@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { useSignedIn } from "../../auth/AuthProvider";
 import { loadingState } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
-import { useAvailability, useUsers } from "../../data/queries";
+import { useAvailability, useMeetings, useUsers, type Meeting } from "../../data/queries";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { personName } from "../tasks/tasks";
@@ -18,13 +18,12 @@ import {
   weekStart,
   type Span,
 } from "./availability";
+import { MeetingList, ProposeDialog, dayLabel, isLive, timeLabel, useSaveTimeZone } from "./Meetings";
 
 // Availability: each admin marks when they're free this week and the two after on a week grid (drag to paint, drag
 // over free times to clear them), and sees the times that suit them and one other admin. Each person's
 // times are saved for the whole week at once (set_my_availability); the database lets them change only theirs.
 
-const dayLabel = (day: Date) => day.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-const timeLabel = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 const hourLabel = (hour: number) => new Date(2000, 0, 1, hour).toLocaleTimeString("en-US", { hour: "numeric" });
 
 // The weeks on the switch, by how many weeks from now.
@@ -76,7 +75,10 @@ export function AvailabilityPage() {
   const nextMonday = addDays(monday, 7);
   const blocks = useAvailability(monday, nextMonday);
   const users = useUsers();
+  const meetings = useMeetings();
   const save = useSaveWeek();
+  const [proposing, setProposing] = useState<Span | null>(null);
+  useSaveTimeZone();
   const [draft, setDraft] = useState<Set<number> | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -96,7 +98,13 @@ export function AvailabilityPage() {
   const theirs = other ? coveredSlots(spansOf(other.id), allSlots) : new Set<number>();
   const shown = (start: number, day: number, slot: number) =>
     drag && inDrag(drag, day, slot) && start >= now ? drag.adding : mine.has(start);
-  const matches = other ? timesThatWork(slotsToSpans(mine), spansOf(other.id), now) : [];
+  // Meetings still on (proposed or confirmed) hold their time: it's not offered again.
+  const live = (meetings.data ?? []).filter(isLive);
+  const meetingAt = (start: number): Meeting | undefined =>
+    live.find((m) => Date.parse(m.starts_at) <= start && start < Date.parse(m.ends_at));
+  const busy = live.map((m): Span => ({ start: Date.parse(m.starts_at), end: Date.parse(m.ends_at) }));
+  const matches = other ? timesThatWork(slotsToSpans(mine), spansOf(other.id), now, busy) : [];
+  const meetingsThisWeek = allSlots.some((s) => meetingAt(s));
 
   // Saves the week with the drag applied. Past slots never change.
   const commit = (done: Drag) => {
@@ -161,7 +169,7 @@ export function AvailabilityPage() {
     commit({ adding: !mine.has(slots[cell.day][cell.slot]), from: cell, to: cell });
   };
 
-  const waiting = loadingState([blocks, users]);
+  const waiting = loadingState([blocks, users, meetings]);
   const days = Array.from({ length: 7 }, (_, d) => addDays(monday, d));
   const otherName = other ? personName(other) : "";
 
@@ -210,6 +218,16 @@ export function AvailabilityPage() {
                   </li>
                 </>
               )}
+              {meetingsThisWeek && (
+                <>
+                  <li>
+                    <span className="swatch meeting" /> Meeting
+                  </li>
+                  <li>
+                    <span className="swatch pending" /> Waiting for an answer
+                  </li>
+                </>
+              )}
             </ul>
             <div className="availability-scroll">
               <div className="availability-grid" onPointerMove={moveDrag} role="grid" aria-label="Your free times">
@@ -230,18 +248,20 @@ export function AvailabilityPage() {
                       const free = shown(start, d, slot);
                       const theyAre = theirs.has(start);
                       const past = start < now;
+                      const meeting = meetingAt(start);
                       const tone = free && theyAre ? "both" : free ? "mine" : theyAre ? "theirs" : "";
+                      const booked = meeting ? (meeting.status === "accepted" ? " meeting" : " pending") : "";
                       return (
                         <button
                           key={d}
                           type="button"
                           role="gridcell"
-                          className={`slot ${tone}${past ? " past" : ""}${slot % 2 ? " half" : ""}`}
+                          className={`slot ${tone}${booked}${past ? " past" : ""}${slot % 2 ? " half" : ""}`}
                           data-day={d}
                           data-slot={slot}
                           aria-pressed={free}
                           aria-disabled={past || undefined}
-                          aria-label={`${dayLabel(day)} ${timeLabel(start)}${free ? ", you're free" : ""}${theyAre ? `, ${otherName} is free` : ""}`}
+                          aria-label={`${dayLabel(day)} ${timeLabel(start)}${free ? ", you're free" : ""}${theyAre ? `, ${otherName} is free` : ""}${meeting ? `, meeting: ${meeting.title}` : ""}`}
                           onPointerDown={(e) => startDrag(e, { day: d, slot }, start)}
                           onKeyDown={(e) => !past && keyToggle(e, { day: d, slot })}
                         />
@@ -252,28 +272,35 @@ export function AvailabilityPage() {
               </div>
             </div>
           </section>
-          <section className="card section availability-matches">
-            <h2>Times that work</h2>
-            {!other ? (
-              <p className="empty">When another admin marks their free times, the times that suit you both show here.</p>
-            ) : matches.length === 0 ? (
-              <p className="empty">
-                No times yet when you and {otherName} are both free{week === 0 ? " for the rest of this week" : ` in the week of ${dayLabel(monday)}`}.
-              </p>
-            ) : (
-              <ul className="match-list">
-                {matches.map((m) => (
-                  <li key={m.start}>
-                    <strong>{dayLabel(new Date(m.start))}</strong>
-                    <span>
-                      {timeLabel(m.start)} – {timeLabel(m.end)}
-                    </span>
-                    <span className="muted">{duration(m)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <div className="availability-side">
+            {proposing && other && <ProposeDialog span={proposing} other={other} onClose={() => setProposing(null)} />}
+            <section className="card section availability-matches">
+              <h2>Times that work</h2>
+              {!other ? (
+                <p className="empty">When another admin marks their free times, the times that suit you both show here.</p>
+              ) : matches.length === 0 ? (
+                <p className="empty">
+                  No times yet when you and {otherName} are both free{week === 0 ? " for the rest of this week" : ` in the week of ${dayLabel(monday)}`}.
+                </p>
+              ) : (
+                <ul className="match-list">
+                  {matches.map((m) => (
+                    <li key={m.start}>
+                      <strong>{dayLabel(new Date(m.start))}</strong>
+                      <span>
+                        {timeLabel(m.start)} – {timeLabel(m.end)}
+                      </span>
+                      <span className="muted">{duration(m)}</span>
+                      <button type="button" className="small" onClick={() => setProposing(m)}>
+                        Propose
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <MeetingList meetings={meetings.data ?? []} users={users.data ?? []} />
+          </div>
         </div>
       )}
     </>

@@ -213,7 +213,11 @@ A feature being tried out can come with a rollback script in `supabase/rollbacks
 removes everything the migration added (and its data) in one transaction, and forgets the migration so it can be applied
 again later. Tasks (`20261126120000_tasks.sql`) has one: run its rollback on MARGEN TEST, redeploy `send-emails` from
 `main`, and leave the `tasks` branch unmerged. Availability (`20261128100000_availability.sql`) has one too: run its
-rollback, then revert the Availability commit.
+rollback, then revert the Availability commit. Its meetings (`20261128140000_meeting_proposals.sql`) have their own:
+run that rollback first, redeploy `send-emails` from the commit before meetings, then revert the meetings commit.
+Personal Dashboard layouts (`20261128160000_dashboard_layout.sql`) have one too: run its rollback, then revert that commit.
+The production steps on Orders by status (`20261128180000_dashboard_production_steps.sql`) have one as well: run its
+rollback, then revert that commit.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

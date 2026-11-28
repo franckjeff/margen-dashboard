@@ -11,7 +11,11 @@ export type Kind =
   | "athlete_note_added"
   | "order_note_from_factory"
   | "order_note_from_admin"
-  | "task_assigned";
+  | "task_assigned"
+  | "meeting_proposed"
+  | "meeting_accepted"
+  | "meeting_declined"
+  | "meeting_cancelled";
 export type Details = Record<string, string | number | null>;
 
 // What a template needs to know about the email it writes.
@@ -25,7 +29,9 @@ export type EmailFacts = {
   details: Details | null;
 };
 
-export type Message = { subject: string; html: string; text: string };
+// A file sent with the email, its content in base64 (Resend's attachment format).
+export type Attachment = { filename: string; content: string; content_type: string };
+export type Message = { subject: string; html: string; text: string; attachments?: Attachment[] };
 
 // Must match src/lib/constants.ts.
 const ORDER_STATUSES: Record<string, string> = {
@@ -43,6 +49,73 @@ const escape = (value: unknown) =>
 const day = (value: unknown) =>
   value ? new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
 
+// A meeting's time in the time zone of the person the email is for, e.g. "Tue, Dec 1, 10:00 AM – 10:30 AM GMT+1".
+function meetingTime(d: Details) {
+  if (!d.starts_at || !d.ends_at) return "";
+  const timeZone = String(d.time_zone || "UTC");
+  const start = new Date(String(d.starts_at)).toLocaleString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+  const end = new Date(String(d.ends_at)).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone, timeZoneName: "short" });
+  return `${start} – ${end}`;
+}
+
+// iCalendar (.ics) text: escaped values, UTC times, and lines folded at 75 characters.
+const icsText = (value: unknown) =>
+  String(value ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const icsTime = (value: unknown) => new Date(String(value)).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const fold = (line: string) => line.match(/.{1,74}/g)!.join("\r\n ");
+
+// The calendar invite for an accepted meeting, or the cancellation that takes it out of calendars again. Its UID
+// stays the same and its SEQUENCE goes up, so calendars replace the meeting they have. The Dashboard's sender is
+// the organizer; answering happens in the Dashboard, so nobody is asked to reply.
+export function meetingInvite(d: Details, sender: string | undefined, cancel: boolean, now = new Date()) {
+  const organizer = sender?.match(/<([^>]+)>/)?.[1] ?? sender?.trim();
+  const attendee = (name: unknown, email: unknown) =>
+    email ? [`ATTENDEE;CN=${icsText(name || email)};ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${email}`] : [];
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//MARGEN//Dashboard//EN",
+    "CALSCALE:GREGORIAN",
+    `METHOD:${cancel ? "CANCEL" : "REQUEST"}`,
+    "BEGIN:VEVENT",
+    `UID:meeting-${d.meeting_id}@margen-dashboard`,
+    `SEQUENCE:${Number(d.sequence ?? 0)}`,
+    `DTSTAMP:${icsTime(now.toISOString())}`,
+    `DTSTART:${icsTime(d.starts_at)}`,
+    `DTEND:${icsTime(d.ends_at)}`,
+    `SUMMARY:${icsText(d.meeting_title)}`,
+    ...(d.body ? [`DESCRIPTION:${icsText(d.body)}`] : []),
+    ...(organizer ? [`ORGANIZER;CN=MARGEN Dashboard:mailto:${organizer}`] : []),
+    ...attendee(d.proposer_name, d.proposer_email),
+    ...attendee(d.invitee_name, d.invitee_email),
+    `STATUS:${cancel ? "CANCELLED" : "CONFIRMED"}`,
+    "TRANSP:OPAQUE",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+// Base64 of text as UTF-8, in Deno and in the browser.
+function base64(text: string) {
+  let binary = "";
+  new TextEncoder().encode(text).forEach((byte) => (binary += String.fromCharCode(byte)));
+  return btoa(binary);
+}
+
+const inviteFile = (d: Details, sender: string | undefined, cancel: boolean, now: Date): Attachment => ({
+  filename: cancel ? "cancelled-meeting.ics" : "meeting.ics",
+  content: base64(meetingInvite(d, sender, cancel, now)),
+  content_type: `text/calendar; charset=utf-8; method=${cancel ? "CANCEL" : "REQUEST"}`,
+});
+
 const isLink = (value: unknown) => typeof value === "string" && /^https?:\/\//i.test(value);
 
 type Row = [label: string, value: unknown, link?: boolean];
@@ -50,33 +123,34 @@ type Row = [label: string, value: unknown, link?: boolean];
 // One email: a heading, a few lines of text, a table of details and a button into the Dashboard.
 function layout(title: string, intro: string[], rows: Row[], button: { label: string; url: string }) {
   const shown = rows.filter(([, value]) => value !== null && value !== undefined && value !== "");
-  const html = `<!doctype html><html><body style="margin:0;background:#f1f3f5;font-family:Segoe UI,Arial,sans-serif;color:#002138">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f5;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px;overflow:hidden">
-<tr><td style="background:#002138;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:700;letter-spacing:2px">MARGEN<span style="display:block;height:3px;width:40px;background:#7ef84d;margin-top:8px"></span></td></tr>
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Montserrat,Arial,sans-serif;color:#282828">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fafafa;border:1px solid #dedede">
+<tr><td style="background:#454a40;padding:20px 24px;color:#fdfdfd;font-size:20px;font-weight:400;letter-spacing:4px">MARGEN</td></tr>
 <tr><td style="padding:24px">
-<h1 style="font-size:20px;margin:0 0 12px">${escape(title)}</h1>
-${intro.map((line) => `<p style="margin:0 0 10px;line-height:1.5">${escape(line)}</p>`).join("")}
+<h1 style="font-size:20px;font-weight:400;letter-spacing:0.5px;text-transform:uppercase;margin:0 0 14px">${escape(title)}</h1>
+${intro.map((line) => `<p style="margin:0 0 10px;line-height:1.7">${escape(line)}</p>`).join("")}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:14px 0 20px;border-collapse:collapse;width:100%">
 ${shown
   .map(
     ([label, value, link]) =>
-      `<tr><td style="padding:6px 12px 6px 0;color:#4f6b79;white-space:nowrap;vertical-align:top">${escape(label)}</td><td style="padding:6px 0;font-weight:600">${
-        link && isLink(value) ? `<a href="${escape(value)}" style="color:#002138">${escape(value)}</a>` : escape(value).replace(/\n/g, "<br>")
+      `<tr><td style="padding:6px 12px 6px 0;color:#666666;white-space:nowrap;vertical-align:top">${escape(label)}</td><td style="padding:6px 0;font-weight:600">${
+        link && isLink(value) ? `<a href="${escape(value)}" style="color:#454a40">${escape(value)}</a>` : escape(value).replace(/\n/g, "<br>")
       }</td></tr>`,
   )
   .join("")}
 </table>
-<a href="${escape(button.url)}" style="display:inline-block;background:#002138;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:6px">${escape(button.label)}</a>
+<a href="${escape(button.url)}" style="display:inline-block;background:#454a40;color:#fdfdfd;text-decoration:none;font-weight:400;text-transform:uppercase;letter-spacing:0.5px;padding:11px 20px">${escape(button.label)}</a>
 </td></tr>
-<tr><td style="padding:14px 24px;color:#4f6b79;font-size:12px;border-top:1px solid #dbe2e7">Sent automatically by the MARGEN Dashboard.</td></tr>
+<tr><td style="padding:14px 24px;color:#666666;font-size:12px;border-top:1px solid #dedede">Sent automatically by the MARGEN Dashboard.</td></tr>
 </table></td></tr></table></body></html>`;
   const text = [title, "", ...intro, "", ...shown.map(([label, value]) => `${label}: ${value}`), "", `${button.label}: ${button.url}`].join("\n");
   return { html, text };
 }
 
 // Writes one email. A sample uses made-up details (only the greeting's first name is real) and says so in its subject.
-export function write(email: EmailFacts, appUrl: string, today = new Date()): Message {
+// sender is the From address, the organizer of meeting invites. Samples come without invites.
+export function write(email: EmailFacts, appUrl: string, today = new Date(), sender?: string): Message {
   const d = email.sample ? { ...sampleDetails(today), first_name: email.details?.first_name ?? null } : (email.details ?? {});
   const hello = d.first_name ? `Hello ${d.first_name},` : "Hello,";
   const open = (path: string) => (email.sample ? `${appUrl}/` : `${appUrl}/#/${path}`);
@@ -218,6 +292,71 @@ export function write(email: EmailFacts, appUrl: string, today = new Date()): Me
             { label: "Open the task", url: open(`tasks/${d.task_id}`) },
           ),
         };
+      // To the admin a meeting is proposed to. They answer on the Availability page.
+      case "meeting_proposed":
+        return {
+          subject: `${d.proposer_name} proposed a meeting: ${d.meeting_title}`,
+          ...layout(
+            String(d.meeting_title ?? "New meeting"),
+            [hello, `${d.proposer_name} would like to meet at this time. Accept or decline it in the MARGEN Dashboard.`],
+            [
+              ["When", meetingTime(d)],
+              ["With", d.proposer_name],
+              ["Note", d.body],
+            ],
+            { label: "Answer in the Dashboard", url: open("availability") },
+          ),
+        };
+      // To both people, with the calendar invite.
+      case "meeting_accepted":
+        return {
+          subject: `Meeting confirmed: ${d.meeting_title}`,
+          ...layout(
+            String(d.meeting_title ?? "Meeting confirmed"),
+            [hello, `Your meeting with ${d.with_name} is confirmed. Open the attached invite to add it to your calendar.`],
+            [
+              ["When", meetingTime(d)],
+              ["With", d.with_name],
+              ["Note", d.body],
+            ],
+            { label: "Open Availability", url: open("availability") },
+          ),
+          ...(email.sample ? {} : { attachments: [inviteFile(d, sender, false, today)] }),
+        };
+      // To the admin who proposed it.
+      case "meeting_declined":
+        return {
+          subject: `${d.invitee_name} declined: ${d.meeting_title}`,
+          ...layout(
+            `${d.invitee_name} can't make it`,
+            [hello, `${d.invitee_name} declined your meeting. You can propose another time on the Availability page.`],
+            [
+              ["Meeting", d.meeting_title],
+              ["When", meetingTime(d)],
+            ],
+            { label: "Find another time", url: open("availability") },
+          ),
+        };
+      // To the other person, or both once it was accepted, with a cancellation for their calendar.
+      case "meeting_cancelled":
+        return {
+          subject: `Meeting cancelled: ${d.meeting_title}`,
+          ...layout(
+            `${d.meeting_title} is cancelled`,
+            [
+              hello,
+              `${d.cancelled_by || "Someone"} cancelled this meeting.` +
+                (d.was_accepted ? " Open the attached cancellation to take it out of your calendar." : ""),
+            ],
+            [
+              ["Meeting", d.meeting_title],
+              ["When", meetingTime(d)],
+              ["With", d.with_name],
+            ],
+            { label: "Open Availability", url: open("availability") },
+          ),
+          ...(email.sample || !d.was_accepted ? {} : { attachments: [inviteFile(d, sender, true, today)] }),
+        };
     }
   })();
   return email.sample ? { ...message, subject: `[Sample] ${message.subject}` } : message;
@@ -251,5 +390,18 @@ export function sampleDetails(today = new Date()): Details {
     task_id: null,
     task_title: "Send the size chart for SAMPLE-001",
     due_date: isoDay(new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000)),
+    meeting_id: null,
+    meeting_title: "Catch-up",
+    starts_at: `${isoDay(new Date(today.getTime() + 2 * 24 * 60 * 60 * 1000))}T15:00:00Z`,
+    ends_at: `${isoDay(new Date(today.getTime() + 2 * 24 * 60 * 60 * 1000))}T15:30:00Z`,
+    time_zone: "UTC",
+    sequence: 0,
+    was_accepted: 1,
+    proposer_name: "Alex Sample",
+    proposer_email: "alex@example.com",
+    invitee_name: "Sam Sample",
+    invitee_email: "sam@example.com",
+    with_name: "Alex Sample",
+    cancelled_by: "Alex Sample",
   };
 }

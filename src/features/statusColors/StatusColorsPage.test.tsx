@@ -43,11 +43,11 @@ describe("Status colors page", () => {
     renderPage();
     const save = screen.getByRole("button", { name: "Save colors" });
     expect(save).toBeDisabled();
-    expect(screen.getByTestId("badge-order:shipped")).toHaveStyle({ backgroundColor: "#006400", color: "#ffffff" });
+    expect(screen.getByTestId("badge-order:shipped")).toHaveStyle({ backgroundColor: "#006400", color: "#fdfdfd" });
 
     // Pick a color for Received: the badge previews it with readable text.
     fireEvent.change(screen.getByLabelText("Color for order status Received"), { target: { value: "#ffe066" } });
-    expect(screen.getByTestId("badge-order:received")).toHaveStyle({ backgroundColor: "#ffe066", color: "#000c1c" });
+    expect(screen.getByTestId("badge-order:received")).toHaveStyle({ backgroundColor: "#ffe066", color: "#282828" });
     expect(screen.getByText("1 change not saved yet.")).toBeInTheDocument();
 
     // Set Shipped back to its built-in color.

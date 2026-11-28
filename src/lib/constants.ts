@@ -19,6 +19,15 @@ export const TASK_STATUSES: Record<string, string> = {
 };
 export const TASK_TONES: Record<string, string> = { todo: "muted", in_progress: "yellow", done: "success" };
 
+// Must match the check constraint on meeting_proposals.status.
+export const MEETING_STATUSES: Record<string, string> = {
+  proposed: "Waiting for an answer",
+  accepted: "Confirmed",
+  declined: "Declined",
+  cancelled: "Cancelled",
+};
+export const MEETING_TONES: Record<string, string> = { proposed: "yellow", accepted: "success", declined: "muted", cancelled: "muted" };
+
 // Must match the check constraints on orders.order_status and orders.production_status.
 export const ORDER_STATUSES: Record<string, string> = {
   received: "Received",

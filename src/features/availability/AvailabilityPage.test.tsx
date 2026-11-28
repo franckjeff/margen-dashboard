@@ -7,6 +7,8 @@ import { addDays, weekStart } from "./availability";
 import { AvailabilityPage } from "./AvailabilityPage";
 
 const rpc = vi.hoisted(() => vi.fn());
+const write = vi.hoisted(() => vi.fn());
+const meetings = vi.hoisted(() => ({ list: [] as object[] }));
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => ({ userId: "me", role: "admin" }) }));
 vi.mock("../../lib/supabase", async (original) => ({
   ...(await original<typeof import("../../lib/supabase")>()),
@@ -15,6 +17,22 @@ vi.mock("../../lib/supabase", async (original) => ({
       rpc(name, args);
       return { data: null, error: null };
     },
+    from: (table: string) => ({
+      insert: (row: object) => ({
+        select: async () => {
+          write("insert", table, row);
+          return { data: [{ id: "new" }], error: null };
+        },
+      }),
+      update: (row: object) => ({
+        eq: (_: string, id: string) => ({
+          select: async () => {
+            write("update", table, id, row);
+            return { data: [{ id }], error: null };
+          },
+        }),
+      }),
+    }),
   },
 }));
 
@@ -36,6 +54,7 @@ vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useAvailability: () => ({ data: blocks, isPending: false, isError: false }),
   useUsers: () => ({ data: users, isPending: false, isError: false }),
+  useMeetings: () => ({ data: meetings.list, isPending: false, isError: false }),
 }));
 
 const renderPage = () =>
@@ -50,6 +69,8 @@ const renderPage = () =>
 beforeEach(() => {
   resetUiState();
   rpc.mockReset();
+  write.mockReset();
+  meetings.list = [];
 });
 
 describe("Availability", () => {
@@ -61,7 +82,52 @@ describe("Availability", () => {
     expect(screen.queryByRole("option", { name: "With Fay Factory" })).not.toBeInTheDocument();
     const matches = screen.getByRole("heading", { name: "Times that work" }).closest("section")!;
     expect(within(matches).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(matches).getByRole("listitem")).toHaveTextContent(/11:00\sAM – 12:00\sPM\s*1 h$/);
+    expect(within(matches).getByRole("listitem")).toHaveTextContent(/11:00\sAM – 12:00\sPM\s*1 h\s*Propose$/);
+  });
+
+  it("proposes a meeting in a time that works for both", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.click(screen.getByRole("button", { name: "Propose" }));
+    const dialog = screen.getByRole("dialog", { name: "Propose a meeting with Alex Sample" });
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Length" }), "1 h");
+    await user.type(within(dialog).getByRole("textbox", { name: /Note/ }), "Orders for next month");
+    await user.click(within(dialog).getByRole("button", { name: "Propose" }));
+    expect(write).toHaveBeenCalledWith("insert", "meeting_proposals", {
+      proposed_to: "alex",
+      title: "Catch-up",
+      note: "Orders for next month",
+      starts_at: at(11),
+      ends_at: at(12),
+    });
+  });
+
+  it("lets me accept a meeting proposed to me, and doesn't offer its time again", async () => {
+    meetings.list = [
+      {
+        id: "m1",
+        proposed_by: "alex",
+        proposed_to: "me",
+        title: "Plan the week",
+        note: null,
+        starts_at: at(11),
+        ends_at: at(12),
+        status: "proposed",
+        sequence: 0,
+        answered_at: null,
+        cancelled_by: null,
+        created_at: at(8),
+        updated_at: at(8),
+      },
+    ];
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    expect(screen.getByRole("heading", { name: "Waiting for your answer" })).toBeInTheDocument();
+    expect(screen.getByText(/No times yet when you and Alex Sample are both free/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    expect(write).toHaveBeenCalledWith("update", "meeting_proposals", "m1", { status: "accepted" });
   });
 
   it("shows this week and the two after", async () => {

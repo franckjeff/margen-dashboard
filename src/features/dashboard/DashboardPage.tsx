@@ -1,169 +1,121 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useNotice } from "../../components/Notice";
 import { Count, loadingState } from "../../components/ui";
-import { keys, useDashboardCounts, useDismissals, useFactories, useNotes, useOrders, useOrganizations } from "../../data/queries";
-import { ROLE_LABELS, isOpenOrder, orderListOf } from "../../lib/constants";
+import { keys, useDismissals, useFactories, useNotes, useOrganizations } from "../../data/queries";
+import { ROLE_LABELS } from "../../lib/constants";
 import { fullName } from "../../lib/format";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { NoteMeta } from "../notes/NotesSection";
 import { AppErrors } from "./AppErrors";
 import { OrderFlow } from "./OrderFlow";
+import { ArrangedDashboard, type DashboardSection } from "./Arranged";
+import { ADMIN_TILES, ADMIN_USUAL, CLIENT_TILES, CLIENT_USUAL, CountTiles, FACTORY_TILES, FACTORY_USUAL, tileLabels, type CountTile } from "./Counts";
 import { Scrapbook } from "./Scrapbook";
+import { UpcomingMeetings, UpcomingTasks } from "./Upcoming";
 import { dailyLine, greeting, quoteOfTheDay } from "./welcome";
 
 function Welcome() {
   const { role, firstName } = useSignedIn();
-  const [quote, author] = quoteOfTheDay();
   return (
-    <div className="welcome-grid">
-      <section className="card welcome">
-        <p className="eyebrow">Welcome back</p>
-        <h1>{greeting(firstName)}</h1>
-        <p className="welcome-line">{dailyLine()}</p>
-        {!firstName && role === "admin" && (
-          <p className="muted small">
-            Add your first name on the <Link to="/users">Users</Link> page and we'll greet you by name.
-          </p>
-        )}
-      </section>
-      <figure className="card quote">
-        <p className="eyebrow">Quote of the day</p>
-        <blockquote>“{quote}”</blockquote>
-        <figcaption>{author}</figcaption>
-      </figure>
-    </div>
+    <section className="card welcome">
+      <p className="eyebrow">Welcome back</p>
+      <h1>{greeting(firstName)}</h1>
+      <p className="welcome-line">{dailyLine()}</p>
+      {!firstName && role === "admin" && (
+        <p className="muted small">
+          Add your first name on the <Link to="/users">Users</Link> page and we'll greet you by name.
+        </p>
+      )}
+    </section>
   );
 }
+
+function QuoteOfTheDay() {
+  const [quote, author] = quoteOfTheDay();
+  return (
+    <figure className="card quote">
+      <p className="eyebrow">Quote of the day</p>
+      <blockquote>“{quote}”</blockquote>
+      <figcaption>{author}</figcaption>
+    </figure>
+  );
+}
+
+// Each role's Dashboard sections, in their usual order. Each user can rearrange theirs (see Arranged.tsx).
+// Welcome back and the quote sit side by side unless moved. Each user also picks the blocks of their Counts.
+const welcome: DashboardSection = { id: "welcome", label: "Welcome back", half: true, render: () => <Welcome /> };
+const quote: DashboardSection = { id: "quote", label: "Quote of the day", half: true, render: () => <QuoteOfTheDay /> };
+const tasks: DashboardSection = { id: "tasks", label: "Upcoming tasks", render: () => <UpcomingTasks /> };
+const scrapbook: DashboardSection = { id: "scrapbook", label: "Scrapbook", render: () => <Scrapbook /> };
+const counts = (label: string, usual: string[], choices: CountTile[], Stats: (props: { tiles: string[] }) => ReactNode): DashboardSection => ({
+  id: "counts",
+  label,
+  tiles: usual,
+  tileChoices: choices.map((c) => c.id),
+  tileLabels: tileLabels(choices),
+  render: (tiles) => <Stats tiles={tiles} />,
+});
+const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
+  admin: [
+    welcome,
+    quote,
+    tasks,
+    { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> },
+    { id: "flow", label: "Orders by status", render: () => <OrderFlow /> },
+    counts("Counts", ADMIN_USUAL, ADMIN_TILES, ({ tiles }) => <CountTiles tiles={tiles} choices={ADMIN_TILES} />),
+    scrapbook,
+    { id: "notes", label: "Notes", render: () => <DashboardNotes /> },
+    { id: "errors", label: "App errors", render: () => <AppErrors /> },
+  ],
+  factory: [welcome, quote, tasks, counts("Orders", FACTORY_USUAL, FACTORY_TILES, FactoryStats), scrapbook],
+  client: [welcome, quote, counts("Orders", CLIENT_USUAL, CLIENT_TILES, ClientStats), scrapbook],
+};
 
 export function DashboardPage() {
   const { role } = useSignedIn();
-  if (role === "factory") {
-    return (
-      <>
-        <Welcome />
-        <FactoryStats />
-        <Scrapbook />
-      </>
-    );
-  }
-  if (role === "client") {
-    return (
-      <>
-        <Welcome />
-        <ClientStats />
-        <Scrapbook />
-      </>
-    );
-  }
-  if (role !== "admin") {
-    return (
-      <>
-        <Welcome />
-        <p className="muted">You're signed in with a {ROLE_LABELS[role]} account. More will appear here soon.</p>
-        <Scrapbook />
-      </>
-    );
-  }
-  return (
-    <>
-      <Welcome />
-      <OrderFlow />
-      <AdminStats />
-      <Scrapbook />
-      <DashboardNotes />
-      <AppErrors />
-    </>
-  );
+  const sections = SECTIONS[role] ?? [
+    welcome,
+    quote,
+    { id: "account", label: "Your account", render: () => <p className="muted">You're signed in with a {ROLE_LABELS[role]} account. More will appear here soon.</p> },
+    scrapbook,
+  ];
+  return <ArrangedDashboard sections={sections} />;
 }
 
-// A factory user's own factory and its orders; the database returns nothing else to them.
-function FactoryStats() {
+// A factory user's own factory and the counts they chose; the database returns nothing else to them.
+function FactoryStats({ tiles }: { tiles: string[] }) {
   const factories = useFactories();
-  const orders = useOrders();
-  const waiting = loadingState([factories, orders]);
+  const waiting = loadingState([factories]);
   if (waiting) return waiting;
   const factory = factories.data![0];
   if (!factory) {
     return <p className="muted">Your account isn't linked to a factory yet. Ask a MARGEN admin to link it on the Users page.</p>;
   }
-  const all = orders.data!;
-  const open = all.filter(isOpenOrder);
   return (
     <>
       <p className="muted">Orders assigned to {factory.name}.</p>
-      <div className="stats">
-        <Link to="/customs" className="card stat">
-          <span className="stat-label">Open orders</span>
-          <span className="stat-value">{open.length}</span>
-        </Link>
-        <Link to="/production-orders" className="card stat">
-          <span className="stat-label">In production</span>
-          <span className="stat-value">{all.filter((o) => orderListOf(o) === "production-orders").length}</span>
-        </Link>
-        <Link to="/customs" className="card stat">
-          <span className="stat-label">All orders</span>
-          <span className="stat-value">{all.length}</span>
-        </Link>
-      </div>
+      <CountTiles tiles={tiles} choices={FACTORY_TILES} />
     </>
   );
 }
 
-// A client user's own organization and its orders; the database returns nothing else to them.
-function ClientStats() {
+// A client user's own organization and the counts they chose; the database returns nothing else to them.
+function ClientStats({ tiles }: { tiles: string[] }) {
   const organizations = useOrganizations();
-  const orders = useOrders();
-  const waiting = loadingState([organizations, orders]);
+  const waiting = loadingState([organizations]);
   if (waiting) return waiting;
   const organization = organizations.data![0];
   if (!organization) {
     return <p className="muted">Your account isn't linked to an organization yet. Ask a MARGEN admin to link it on the Users page.</p>;
   }
-  const all = orders.data!;
-  const open = all.filter(isOpenOrder);
   return (
     <>
       <p className="muted">Orders for {organization.name}.</p>
-      <div className="stats">
-        <Link to="/customs" className="card stat">
-          <span className="stat-label">Open orders</span>
-          <span className="stat-value">{open.length}</span>
-        </Link>
-        <Link to="/production-orders" className="card stat">
-          <span className="stat-label">In production</span>
-          <span className="stat-value">{all.filter((o) => orderListOf(o) === "production-orders").length}</span>
-        </Link>
-        <Link to="/customs" className="card stat">
-          <span className="stat-label">All orders</span>
-          <span className="stat-value">{all.length}</span>
-        </Link>
-      </div>
+      <CountTiles tiles={tiles} choices={CLIENT_TILES} />
     </>
-  );
-}
-
-// Counted by the database in one request, rather than loading each table to count it.
-function AdminStats() {
-  const counts = useDashboardCounts().data;
-  const stat = (label: string, value: number | undefined, to: string) => (
-    <Link to={to} className="card stat">
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value ?? "…"}</span>
-    </Link>
-  );
-  return (
-    <div className="stats">
-      {stat("Orders", counts?.orders, "/customs")}
-      {stat("New order requests", counts?.new_order_requests, "/order-requests")}
-      {stat("Open leads", counts?.open_leads, "/leads")}
-      {stat("Athletes", counts?.athletes, "/athletes")}
-      {stat("Organizations", counts?.organizations, "/organizations")}
-      {stat("Contacts", counts?.contacts, "/contacts")}
-      {stat("Links", counts?.links, "/organizations")}
-      {stat("Contacts without an organization", counts?.contacts_without_organization, "/contacts")}
-    </div>
   );
 }
 

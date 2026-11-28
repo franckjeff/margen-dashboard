@@ -1,4 +1,4 @@
-import { coveredSlots, duration, mergeSpans, overlap, slotStart, slotsToSpans, timesThatWork, weekStart } from "./availability";
+import { coveredSlots, duration, mergeSpans, overlap, slotStart, slotsToSpans, timesThatWork, weekStart, withoutSpans } from "./availability";
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).getTime();
 const span = (day: number, from: number, to: number) => ({ start: at(day, from), end: at(day, to) });
@@ -47,5 +47,13 @@ describe("Times that work for two people", () => {
     expect(duration({ start: at(30, 9), end: at(30, 10, 30) })).toBe("1 h 30");
     expect(duration(span(30, 9, 11))).toBe("2 h");
     expect(duration({ start: at(30, 9), end: at(30, 9, 45) })).toBe("45 min");
+  });
+});
+
+describe("Meetings", () => {
+  it("take their time out of the times that work", () => {
+    const busy = [{ start: at(30, 10), end: at(30, 10, 30) }];
+    expect(withoutSpans([span(30, 9, 12)], busy)).toEqual([span(30, 9, 10), { start: at(30, 10, 30), end: at(30, 12) }]);
+    expect(timesThatWork([span(30, 9, 11)], [span(30, 10, 12)], at(30, 8), [span(30, 10, 11)])).toEqual([]);
   });
 });

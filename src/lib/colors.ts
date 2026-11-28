@@ -3,7 +3,7 @@
 export function textOn(background: string): string {
   const hex = background.replace("#", "");
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return (r * 299 + g * 587 + b * 114) / 1000 >= 150 ? "#000c1c" : "#ffffff";
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 150 ? "#282828" : "#fdfdfd";
 }
 
 // Where the colour picker starts for a status that still has the app's built-in colour.
@@ -12,8 +12,8 @@ export const BUILT_IN_COLORS: Record<string, string> = {
   "order:received": "#ffa94d",
   "order:accepted": "#ffe066",
   "order:in_production": "#ffe066",
-  "order:shipped": "#7ef84d",
+  "order:shipped": "#454a40",
   "order:cancelled": "#e5484d",
-  "production:shipped": "#7ef84d",
+  "production:shipped": "#454a40",
 };
-export const builtInColor = (key: string) => BUILT_IN_COLORS[key] ?? "#e2eaef";
+export const builtInColor = (key: string) => BUILT_IN_COLORS[key] ?? "#ededed";

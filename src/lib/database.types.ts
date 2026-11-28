@@ -197,6 +197,7 @@ export type Database = {
           kind: string
           last_error: string | null
           lead_id: string | null
+          meeting_id: string | null
           note_id: string | null
           order_id: string | null
           order_request_id: string | null
@@ -219,6 +220,7 @@ export type Database = {
           kind: string
           last_error?: string | null
           lead_id?: string | null
+          meeting_id?: string | null
           note_id?: string | null
           order_id?: string | null
           order_request_id?: string | null
@@ -241,6 +243,7 @@ export type Database = {
           kind?: string
           last_error?: string | null
           lead_id?: string | null
+          meeting_id?: string | null
           note_id?: string | null
           order_id?: string | null
           order_request_id?: string | null
@@ -267,6 +270,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_proposals"
             referencedColumns: ["id"]
           },
           {
@@ -464,6 +474,76 @@ export type Database = {
           status?: string
         }
         Relationships: []
+      }
+      meeting_proposals: {
+        Row: {
+          answered_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          proposed_by: string
+          proposed_to: string
+          sequence: number
+          starts_at: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          answered_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          ends_at: string
+          id?: string
+          note?: string | null
+          proposed_by?: string
+          proposed_to: string
+          sequence?: number
+          starts_at: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          answered_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          ends_at?: string
+          id?: string
+          note?: string | null
+          proposed_by?: string
+          proposed_to?: string
+          sequence?: number
+          starts_at?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_proposals_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_proposals_proposed_by_fkey"
+            columns: ["proposed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_proposals_proposed_to_fkey"
+            columns: ["proposed_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       note_dismissals: {
         Row: {
@@ -901,6 +981,7 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          dashboard_layout: Json | null
           disabled_at: string | null
           email: string | null
           factory_id: string | null
@@ -911,9 +992,11 @@ export type Database = {
           muted_email_kinds: string[]
           organization_id: string | null
           role: string
+          time_zone: string | null
         }
         Insert: {
           created_at?: string
+          dashboard_layout?: Json | null
           disabled_at?: string | null
           email?: string | null
           factory_id?: string | null
@@ -924,9 +1007,11 @@ export type Database = {
           muted_email_kinds?: string[]
           organization_id?: string | null
           role?: string
+          time_zone?: string | null
         }
         Update: {
           created_at?: string
+          dashboard_layout?: Json | null
           disabled_at?: string | null
           email?: string | null
           factory_id?: string | null
@@ -937,6 +1022,7 @@ export type Database = {
           muted_email_kinds?: string[]
           organization_id?: string | null
           role?: string
+          time_zone?: string | null
         }
         Relationships: [
           {
@@ -1140,6 +1226,8 @@ export type Database = {
         Args: { blocks: Json; from_time: string; to_time: string }
         Returns: undefined
       }
+      set_my_dashboard_layout: { Args: { layout: Json }; Returns: undefined }
+      set_my_time_zone: { Args: { time_zone: string }; Returns: undefined }
       submit_order_request: {
         Args: {
           contact_name: string

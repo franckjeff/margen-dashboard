@@ -25,6 +25,7 @@ create function pg_temp.user_id(who text) returns uuid language sql immutable as
     when 'factory_b' then '0000ace5-0000-4000-8000-000000000003'
     when 'client' then '0000ace5-0000-4000-8000-000000000004'
     when 'client_b' then '0000ace5-0000-4000-8000-000000000006'
+    when 'admin_b' then '0000ace5-0000-4000-8000-000000000007'
   end::uuid
 $$;
 
@@ -679,6 +680,7 @@ select pg_temp.check('status_colors: factory can''t reset them', 'factory', $q$w
 
 -- dashboard_counts: the admin Dashboard's numbers. Admins only; it counts what the admin can see.
 select pg_temp.check('dashboard_counts: admin gets the counts', 'admin', $q$select ((public.dashboard_counts()->>'orders')::int = (select count(*) from public.orders) and (public.dashboard_counts()->>'contacts')::int = (select count(*) from public.contacts))::int$q$, '1');
+select pg_temp.check('dashboard_counts: production steps count the orders in production', 'admin', $q$select ((select coalesce(sum(v::int), 0) from jsonb_each_text(public.dashboard_counts()->'production_statuses') t(k, v)) = (select count(*) from public.orders where archived_at is null and order_status = 'in_production'))::int$q$, '1');
 select pg_temp.check('dashboard_counts: factory is refused', 'factory', $q$select public.dashboard_counts()$q$, 'denied');
 select pg_temp.check('dashboard_counts: client is refused', 'client', $q$select public.dashboard_counts()$q$, 'denied');
 select pg_temp.check('dashboard_counts: the public is refused', 'anon', $q$select public.dashboard_counts()$q$, 'denied');
@@ -809,6 +811,72 @@ select pg_temp.check('availability: admin can''t remove someone else''s', 'admin
 select pg_temp.check('availability: factory can''t save free times', 'factory', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]')$q$, 'denied');
 select pg_temp.check('availability: factory can''t add', 'factory', $q$insert into public.availability_blocks (starts_at, ends_at) values ('2030-01-08 09:00Z', '2030-01-08 10:00Z')$q$, 'denied');
 select pg_temp.check('availability: client can''t save free times', 'client', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]')$q$, 'denied');
+
+-- Meetings (Availability phase 2), between the admin and a second admin added here. Meeting 1 is proposed by the
+-- admin; meeting 2 was proposed by the admin and accepted. Both are in 2030.
+insert into auth.users (id, email, aud, role)
+values (pg_temp.user_id('admin_b'), 'admin_b@access-test.invalid', 'authenticated', 'authenticated');
+update public.profiles set role = 'admin' where id = pg_temp.user_id('admin_b');
+insert into public.meeting_proposals (id, proposed_by, proposed_to, title, starts_at, ends_at) values
+  ('0000ace5-0000-4000-8000-0000000a1001', pg_temp.user_id('admin'), pg_temp.user_id('admin_b'), 'Access test meeting', '2030-01-08 09:00Z', '2030-01-08 09:30Z'),
+  ('0000ace5-0000-4000-8000-0000000a1002', pg_temp.user_id('admin'), pg_temp.user_id('admin_b'), 'Access test meeting 2', '2030-01-09 09:00Z', '2030-01-09 09:30Z');
+update public.meeting_proposals set status = 'accepted' where id = '0000ace5-0000-4000-8000-0000000a1002';
+select pg_temp.check('meetings: the proposer sees them', 'admin', $q$select count(*) from public.meeting_proposals where id::text like '0000ace5-%'$q$, '2');
+select pg_temp.check('meetings: the invited admin sees them', 'admin_b', $q$select count(*) from public.meeting_proposals$q$, '2');
+select pg_temp.check('meetings: factory sees none', 'factory', $q$select count(*) from public.meeting_proposals$q$, '0');
+select pg_temp.check('meetings: client sees none', 'client', $q$select count(*) from public.meeting_proposals$q$, '0');
+select pg_temp.check('meetings: visitors see none', 'anon', $q$select count(*) from public.meeting_proposals$q$, '0');
+select pg_temp.check('meetings: the invited admin is emailed', 'admin', $q$select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_proposed' and recipient_id = '0000ace5-0000-4000-8000-000000000007'$q$, '1');
+select pg_temp.check('meetings: once accepted, both are emailed', 'admin', $q$select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1002' and kind = 'meeting_accepted'$q$, '2');
+select pg_temp.check('meetings: admin proposes one, as themselves', 'admin', $q$with x as (insert into public.meeting_proposals (proposed_by, proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000007', '0000ace5-0000-4000-8000-000000000007', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z') returning proposed_by) select count(*) from x where proposed_by = auth.uid()$q$, '1');
+select pg_temp.check('meetings: only to an admin', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000002', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'error');
+select pg_temp.check('meetings: not with yourself', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'error');
+select pg_temp.check('meetings: not in the past', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000007', 'x', '2020-01-10 09:00Z', '2020-01-10 09:30Z')$q$, 'error');
+select pg_temp.check('meetings: factory can''t propose', 'factory', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'denied');
+select pg_temp.check('meetings: the proposer can''t accept it', 'admin', $q$update public.meeting_proposals set status = 'accepted' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'denied');
+select pg_temp.check('meetings: the proposer can''t decline it', 'admin', $q$update public.meeting_proposals set status = 'declined' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'denied');
+select pg_temp.check('meetings: the invited admin accepts, and both are emailed', 'admin_b', $q$do $d$ begin
+  update public.meeting_proposals set status = 'accepted' where id = '0000ace5-0000-4000-8000-0000000a1001';
+  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_accepted') <> 2 then raise exception 'not emailed'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('meetings: the invited admin declines, and the proposer is emailed', 'admin_b', $q$do $d$ begin
+  update public.meeting_proposals set status = 'declined' where id = '0000ace5-0000-4000-8000-0000000a1001';
+  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_declined' and recipient_id = '0000ace5-0000-4000-8000-000000000001') <> 1 then raise exception 'not emailed'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('meetings: the invited admin can''t cancel a proposal', 'admin_b', $q$update public.meeting_proposals set status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'denied');
+select pg_temp.check('meetings: the proposer cancels a proposal, and the other is emailed', 'admin', $q$do $d$ begin
+  update public.meeting_proposals set status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000a1001';
+  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_cancelled') <> 1 then raise exception 'wrong emails'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('meetings: either cancels an accepted one, and both are emailed', 'admin_b', $q$do $d$ begin
+  update public.meeting_proposals set status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000a1002';
+  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1002' and kind = 'meeting_cancelled') <> 2 then raise exception 'wrong emails'; end if;
+  if (select sequence from public.meeting_proposals where id = '0000ace5-0000-4000-8000-0000000a1002') <> 1 then raise exception 'calendars not told'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('meetings: can''t be moved', 'admin', $q$update public.meeting_proposals set starts_at = starts_at + interval '1 hour' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'error');
+select pg_temp.check('meetings: factory can''t answer', 'factory', $q$with x as (update public.meeting_proposals set status = 'accepted' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('meetings: nobody deletes them', 'admin', $q$with x as (delete from public.meeting_proposals returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('time zone: anyone signed in saves theirs', 'client', $q$select public.set_my_time_zone('Europe/Paris')$q$, 'ok');
+select pg_temp.check('time zone: only a real one', 'admin', $q$select public.set_my_time_zone('Mars/Olympus')$q$, 'error');
+select pg_temp.check('time zone: visitors can''t', 'anon', $q$select public.set_my_time_zone('Europe/Paris')$q$, 'denied');
+
+-- Dashboard layouts: everyone signed in arranges their own Dashboard; it's kept on their profile only.
+select pg_temp.check('dashboard layout: anyone signed in saves theirs', 'client', $q$do $d$ begin
+  perform public.set_my_dashboard_layout('[{"id":"scrapbook"},{"id":"counts","half":true},{"id":"welcome","hidden":true}]');
+  if (select dashboard_layout -> 1 ->> 'id' from public.profiles where id = auth.uid()) is distinct from 'counts' then raise exception 'not saved'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('dashboard layout: back to the usual one', 'factory', $q$do $d$ begin
+  perform public.set_my_dashboard_layout('[{"id":"tasks"}]');
+  perform public.set_my_dashboard_layout(null);
+  if (select dashboard_layout from public.profiles where id = auth.uid()) is not null then raise exception 'not reset'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('dashboard layout: only a list of sections', 'admin', $q$select public.set_my_dashboard_layout('{"id":"notes"}')$q$, 'error');
+select pg_temp.check('dashboard layout: only known settings', 'admin', $q$select public.set_my_dashboard_layout('[{"id":"notes","colour":"red"}]')$q$, 'error');
+select pg_temp.check('dashboard layout: settings are on or off', 'admin', $q$select public.set_my_dashboard_layout('[{"id":"notes","half":"yes"}]')$q$, 'error');
+select pg_temp.check('dashboard layout: count blocks are a list', 'admin', $q$select public.set_my_dashboard_layout('[{"id":"counts","tiles":["orders","open_leads"]}]')$q$, 'ok');
+select pg_temp.check('dashboard layout: count blocks are names', 'admin', $q$select public.set_my_dashboard_layout('[{"id":"counts","tiles":"orders"}]')$q$, 'error');
+select pg_temp.check('dashboard layout: count blocks are names, not numbers', 'admin', $q$select public.set_my_dashboard_layout('[{"id":"counts","tiles":[1]}]')$q$, 'error');
+select pg_temp.check('dashboard layout: visitors can''t', 'anon', $q$select public.set_my_dashboard_layout('[]')$q$, 'denied');
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

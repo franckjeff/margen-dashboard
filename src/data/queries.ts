@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { CONTACT_DETAIL_COLUMNS, ORDER_LISTS, type OrderList, type PageName, type Role } from "../lib/constants";
-import type { Tables } from "../lib/database.types";
+import type { Json, Tables } from "../lib/database.types";
 import { byName, byPerson } from "../lib/format";
 import { DbError, supabase, unwrap } from "../lib/supabase";
 
@@ -12,6 +12,8 @@ import { DbError, supabase, unwrap } from "../lib/supabase";
 
 export const keys = {
   profile: (userId: string) => ["profile", userId] as const,
+  // Under the profile's key, so saving the profile refreshes it too.
+  dashboardLayout: (userId: string) => ["profile", userId, "dashboardLayout"] as const,
   organizations: ["organizations"] as const,
   contacts: ["contacts"] as const,
   athletes: ["athletes"] as const,
@@ -34,6 +36,7 @@ export const keys = {
   dashboardCounts: ["dashboardCounts"] as const,
   tasks: ["tasks"] as const,
   availability: ["availability"] as const,
+  meetings: ["meetings"] as const,
 };
 
 // disabled: an admin disabled the account; it keeps its profile but has no access.
@@ -87,6 +90,18 @@ export function useProfile(userId: string) {
       const { data, error } = await supabase.from("profiles").select("role, first_name, disabled_at, must_change_password").eq("id", userId).maybeSingle();
       if (error) throw new DbError(error);
       return { role: (data?.role as Role | undefined) ?? null, firstName: data?.first_name ?? null, disabled: Boolean(data?.disabled_at), mustChangePassword: data?.must_change_password ?? false };
+    },
+  });
+}
+
+// How the signed-in user arranged their Dashboard (see features/dashboard/layout.ts); null for the usual layout.
+export function useDashboardLayout(userId: string) {
+  return useQuery({
+    queryKey: keys.dashboardLayout(userId),
+    queryFn: async (): Promise<Json | null> => {
+      const { data, error } = await supabase.from("profiles").select("dashboard_layout").eq("id", userId).maybeSingle();
+      if (error) throw new DbError(error);
+      return data?.dashboard_layout ?? null;
     },
   });
 }
@@ -221,6 +236,16 @@ export function useAvailability(from: Date, to: Date) {
           .gt("ends_at", from.toISOString())
           .order("starts_at"),
       ),
+  });
+}
+
+// The signed-in admin's meetings that haven't ended: those they proposed and those proposed to them.
+export type Meeting = Tables<"meeting_proposals">;
+export function useMeetings() {
+  return useQuery({
+    queryKey: keys.meetings,
+    queryFn: async (): Promise<Meeting[]> =>
+      unwrap(await supabase.from("meeting_proposals").select("*").gt("ends_at", new Date().toISOString()).order("starts_at")),
   });
 }
 
@@ -442,6 +467,8 @@ export function useEmailSettings() {
 export type DashboardCounts = {
   orders: number;
   order_statuses: Record<string, number>;
+  // Orders in production at each production step; not_started when none is set.
+  production_statuses: Record<string, number>;
   new_order_requests: number;
   open_leads: number;
   athletes: number;

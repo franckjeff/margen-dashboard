@@ -19,8 +19,13 @@ export function AdminAccountSection() {
       <h3>The menu</h3>
       <ul>
         <li>
-          <Ui>Dashboard</Ui>: counts across the app, and the latest notes. Hide a note from your Dashboard with its button; it
-          stays on the page it was added to.
+          <Ui>Dashboard</Ui>: your next 10 tasks, the meetings you've agreed on with other admins, how many orders are at each status (and, for those in
+          production, at each production step), counts across the app, and
+          the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
+          stays on the page it was added to. Click <Ui>Customize</Ui> to arrange the Dashboard your way: drag sections by their
+          bar (or use the arrows), hide the ones you don't use, set any to <Ui>Half width</Ui> so two sit side by side, and
+          pick the blocks of the Counts section (move them, remove them, or add others with <Ui>Add a block</Ui>), then click{" "}
+          <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
         </li>
         <li>
           <Ui>Tasks</Ui>: your to-dos, and the ones you give other admins and factory users. The number beside it is how many of
@@ -306,7 +311,38 @@ export function AdminAvailabilitySection() {
           Everyone sees the grid in their own time zone, so the times line up even if you're in different countries.
         </li>
       </ul>
-      <p>Only admins see Availability, and each admin can change only their own free times.</p>
+      <h3>Meetings</h3>
+      <ol className="guide-steps">
+        <li>
+          Click <Ui>Propose</Ui> next to a time that works. Give it a title, pick when it starts and how long it lasts, add a
+          note if you like, then click <Ui>Propose</Ui>.
+        </li>
+        <li>
+          The other admin gets an email, and the meeting waits under <em>Meetings</em> on their Availability page. They click{" "}
+          <Ui>Accept</Ui> or <Ui>Decline</Ui> there.
+        </li>
+        <li>
+          Once it's accepted, you both get an email with a calendar invite. Open it to add the meeting to Outlook or any other
+          calendar. If it's declined, you get an email and can propose another time.
+        </li>
+      </ol>
+      <ul>
+        <li>
+          While a meeting waits for an answer, or once it's confirmed, its time is outlined or shaded on the grid and no longer
+          listed under <em>Times that work</em>.
+        </li>
+        <li>
+          Click <Ui>Cancel meeting</Ui> to call it off: the one who proposed it can cancel it before it's answered, and either of
+          you can cancel it once it's confirmed. The other gets an email, and for a confirmed meeting you both get a cancellation
+          that takes it out of your calendars.
+        </li>
+        <li>A meeting can't be moved. Cancel it and propose another time.</li>
+        <li>Emails show the time in each person's own time zone.</li>
+      </ul>
+      <p>
+        Only admins see Availability, and each admin can change only their own free times. A meeting is seen only by the two
+        admins it's between.
+      </p>
     </>
   );
 }

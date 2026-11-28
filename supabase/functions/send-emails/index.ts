@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     let failure: string | null = null;
     try {
       if (!email.details) throw new Error("The order, request, lead or note no longer exists.");
-      const message = write(email, appUrl);
+      const message = write(email, appUrl, new Date(), settings.from_address);
       // On MARGEN TEST every email goes to one address, its subject saying who it was for.
       const redirect = settings.mode === "redirect";
       const response = await fetch("https://api.resend.com/emails", {
@@ -55,6 +55,8 @@ Deno.serve(async (req) => {
           subject: redirect ? `[TEST for ${email.recipient_email}] ${message.subject}` : message.subject,
           html: message.html,
           text: message.text,
+          // Meeting emails carry a calendar invite.
+          attachments: message.attachments,
         }),
       });
       const result = await response.json().catch(() => ({}));

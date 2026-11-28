@@ -25,6 +25,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   notes: [keys.notes, keys.emails],
   tasks: [keys.tasks, keys.notes, keys.emails],
   availability_blocks: [keys.availability],
+  meeting_proposals: [keys.meetings, keys.emails],
   note_dismissals: [keys.dismissals],
   scrapbooks: [keys.scrapbook],
   order_requests: [keys.orderRequests, keys.emails, keys.dashboardCounts, keys.leads],
