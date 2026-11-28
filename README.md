@@ -212,7 +212,8 @@ Every schema change follows the same steps:
 A feature being tried out can come with a rollback script in `supabase/rollbacks/`, named after its migration. It
 removes everything the migration added (and its data) in one transaction, and forgets the migration so it can be applied
 again later. Tasks (`20261126120000_tasks.sql`) has one: run its rollback on MARGEN TEST, redeploy `send-emails` from
-`main`, and leave the `tasks` branch unmerged.
+`main`, and leave the `tasks` branch unmerged. Availability (`20261128100000_availability.sql`) has one too: run its
+rollback, then revert the Availability commit.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

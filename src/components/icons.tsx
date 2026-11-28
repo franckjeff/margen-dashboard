@@ -56,6 +56,12 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
       <path d="M8 12.3l2.8 2.8L16.2 9.5" />
     </>
   ),
+  availability: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="1.5" />
+      <path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4" />
+    </>
+  ),
   reports: <path d="M4 20.5h16M7 17v-5M12 17V6M17 17V9" />,
   Admin: (
     <>

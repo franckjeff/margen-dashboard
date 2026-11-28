@@ -86,6 +86,7 @@ export const LEAD_TEXT_FIELDS = ["organization_name", "email", "phone", "state",
 export type PageName =
   | "dashboard"
   | "tasks"
+  | "availability"
   | "customs"
   | "production-orders"
   | "shipped-orders"
@@ -115,6 +116,8 @@ export const PAGES: Page[] = [
   { name: "dashboard", label: "Dashboard", roles: ["admin", "factory", "client"] },
   // To-dos admins give each other and factory users. Factory users see only theirs.
   { name: "tasks", label: "Tasks", roles: ["admin", "factory"] },
+  // When each admin is free this week and the two after, and the times that suit two of them.
+  { name: "availability", label: "Availability", roles: ["admin"] },
   // Consecutive pages with the same group sit under that heading in the menu.
   // Factory users see only the orders assigned to their factory; client users only their organization's.
   // Orders are listed by order status: new ones (received or accepted), those in production, and shipped

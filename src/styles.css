@@ -872,3 +872,33 @@ th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { 
   .task-row { flex-wrap: wrap; }
   .task-meta { flex-basis: 100%; justify-content: flex-start; padding-left: 32px; }
 }
+
+/* ---------- availability (features/availability) ---------- */
+/* The week grid: a time column, then one column per day; each row is half an hour. */
+.availability { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+.availability-help { margin: 0 0 10px; }
+.availability-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0 0 14px; padding: 0; font-size: 0.85rem; }
+.availability-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border); }
+.availability-scroll { overflow-x: auto; }
+.availability-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(58px, 1fr)); min-width: 460px; user-select: none; }
+.availability-grid .slot-row { display: contents; }
+.availability-grid .day-head { padding: 0 2px 6px; font-size: 0.78rem; font-weight: 600; text-align: center; line-height: 1.3; }
+.availability-grid .day-head span { display: block; font-weight: 400; color: var(--muted); }
+/* The hours stay in view when the grid scrolls sideways on a phone. */
+.availability-grid .hour, .availability-grid .corner { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.availability-grid .hour { font-size: 0.72rem; color: var(--muted); text-align: right; padding-right: 6px; line-height: 1; }
+.slot { height: 18px; padding: 0; border: 0; border-radius: 0; border-left: 1px solid var(--border); border-top: 1px solid var(--border); background: var(--surface); touch-action: none; cursor: pointer; }
+.slot.half { border-top-style: dotted; }
+.slot:hover { background: var(--surface-2); }
+.slot.past { cursor: default; background: var(--surface-2); opacity: 0.55; }
+.slot.mine, .swatch.mine { background: rgb(97 128 143 / 0.55); }
+.slot.theirs, .swatch.theirs { background: repeating-linear-gradient(135deg, var(--surface-2) 0 4px, var(--border) 4px 6px); }
+.slot.both, .swatch.both { background: var(--green); box-shadow: none; }
+.slot:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.match-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.match-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 2px; border-bottom: 1px solid var(--border); }
+.match-list li strong { grid-column: 1 / -1; }
+@media (max-width: 1200px) {
+  .availability { grid-template-columns: minmax(0, 1fr); }
+}

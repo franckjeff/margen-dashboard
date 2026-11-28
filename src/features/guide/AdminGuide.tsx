@@ -286,6 +286,31 @@ export function AdminTasksSection() {
   );
 }
 
+export function AdminAvailabilitySection() {
+  return (
+    <>
+      <p>
+        <Link to="/availability">Availability</Link> helps two admins find a time to talk. Each of you marks when you're free
+        this week and the two after, and the page lists the times that suit you both.
+      </p>
+      <ul>
+        <li>
+          Drag across the grid to mark when you're free, from 7 AM to 9 PM, half an hour at a time. Drag over your free times to
+          clear them. It saves as you go. Times that have passed are greyed out.
+        </li>
+        <li>
+          Choose who to compare with at the top. Their free times are striped; the times you're both free are green, and are
+          listed under <em>Times that work</em>.
+        </li>
+        <li>
+          Everyone sees the grid in their own time zone, so the times line up even if you're in different countries.
+        </li>
+      </ul>
+      <p>Only admins see Availability, and each admin can change only their own free times.</p>
+    </>
+  );
+}
+
 export function AdminUsersSection() {
   return (
     <>

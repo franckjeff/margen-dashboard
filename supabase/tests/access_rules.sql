@@ -783,6 +783,33 @@ select pg_temp.check('notes: factory can''t add to someone else''s task', 'facto
 select pg_temp.check('notes: other factory doesn''t see the task''s notes', 'factory_b', $q$select count(*) from public.notes where task_id is not null$q$, '0');
 select pg_temp.check('notes: other factory can''t add to the task', 'factory_b', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a0001', 'x')$q$, 'denied');
 
+-- Availability. The admin is free on a day in 2030; the second block stands for someone else's free time.
+insert into public.availability_blocks (user_id, starts_at, ends_at) values
+  (pg_temp.user_id('admin'), '2030-01-07 09:00Z', '2030-01-07 11:00Z'),
+  (pg_temp.user_id('factory'), '2030-01-07 10:00Z', '2030-01-07 12:00Z');
+select pg_temp.check('availability: admin sees everyone''s free times', 'admin', $q$select count(*) from public.availability_blocks where starts_at >= '2030-01-07' and starts_at < '2030-01-08'$q$, '2');
+select pg_temp.check('availability: factory sees none', 'factory', $q$select count(*) from public.availability_blocks$q$, '0');
+select pg_temp.check('availability: client sees none', 'client', $q$select count(*) from public.availability_blocks$q$, '0');
+select pg_temp.check('availability: visitors see none', 'anon', $q$select count(*) from public.availability_blocks$q$, '0');
+-- Saving replaces the week's free times: these fail unless the count afterwards is right.
+select pg_temp.check('availability: admin saves their week', 'admin', $q$do $d$ begin
+  perform public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[{"starts_at":"2030-01-08 09:00Z","ends_at":"2030-01-08 10:00Z"},{"starts_at":"2030-01-09 09:00Z","ends_at":"2030-01-09 09:30Z"}]');
+  if (select count(*) from public.availability_blocks where user_id = auth.uid() and starts_at >= '2030-01-07' and starts_at < '2030-01-14') <> 2 then raise exception 'not saved'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('availability: saving a week leaves others'' times alone', 'admin', $q$do $d$ begin
+  perform public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]');
+  if (select count(*) from public.availability_blocks where starts_at >= '2030-01-07' and starts_at < '2030-01-14') <> 1 then raise exception 'wrong times removed'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('availability: a week is saved one at a time', 'admin', $q$select public.set_my_availability('2030-01-07Z', '2030-02-07Z', '[]')$q$, 'error');
+select pg_temp.check('availability: free times stay in the week saved', 'admin', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[{"starts_at":"2030-01-20 09:00Z","ends_at":"2030-01-20 10:00Z"}]')$q$, 'error');
+select pg_temp.check('availability: a free time ends after it starts', 'admin', $q$insert into public.availability_blocks (starts_at, ends_at) values ('2030-01-08 10:00Z', '2030-01-08 09:00Z')$q$, 'error');
+select pg_temp.check('availability: admin can''t add for someone else', 'admin', $q$insert into public.availability_blocks (user_id, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000002', '2030-01-08 09:00Z', '2030-01-08 10:00Z')$q$, 'denied');
+select pg_temp.check('availability: admin can''t change someone else''s', 'admin', $q$with x as (update public.availability_blocks set ends_at = ends_at + interval '1 hour' where user_id <> auth.uid() returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('availability: admin can''t remove someone else''s', 'admin', $q$with x as (delete from public.availability_blocks where user_id <> auth.uid() returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('availability: factory can''t save free times', 'factory', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]')$q$, 'denied');
+select pg_temp.check('availability: factory can''t add', 'factory', $q$insert into public.availability_blocks (starts_at, ends_at) values ('2030-01-08 09:00Z', '2030-01-08 10:00Z')$q$, 'denied');
+select pg_temp.check('availability: client can''t save free times', 'client', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]')$q$, 'denied');
+
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no
 -- later check uses the factory user.

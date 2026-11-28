@@ -33,6 +33,7 @@ export const keys = {
   statusColors: ["statusColors"] as const,
   dashboardCounts: ["dashboardCounts"] as const,
   tasks: ["tasks"] as const,
+  availability: ["availability"] as const,
 };
 
 // disabled: an admin disabled the account; it keeps its profile but has no access.
@@ -202,6 +203,23 @@ export function useTasks() {
           .select("*, assignee:profiles!tasks_assignee_id_fkey(first_name, last_name, email), order:orders(margen_order_id)")
           .order("due_date", { ascending: true, nullsFirst: false })
           .order("created_at", { ascending: false }),
+      ),
+  });
+}
+
+// Everyone's free times that overlap from..to (one week of the Availability grid). Only admins can read them.
+export type AvailabilityBlock = Pick<Tables<"availability_blocks">, "id" | "user_id" | "starts_at" | "ends_at">;
+export function useAvailability(from: Date, to: Date) {
+  return useQuery({
+    queryKey: [...keys.availability, from.toISOString(), to.toISOString()],
+    queryFn: async (): Promise<AvailabilityBlock[]> =>
+      unwrap(
+        await supabase
+          .from("availability_blocks")
+          .select("id, user_id, starts_at, ends_at")
+          .lt("starts_at", to.toISOString())
+          .gt("ends_at", from.toISOString())
+          .order("starts_at"),
       ),
   });
 }

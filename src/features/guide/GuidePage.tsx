@@ -17,6 +17,7 @@ import {
   AdminOtherGuidesSection,
   AdminPeopleSection,
   AdminTasksSection,
+  AdminAvailabilitySection,
   AdminUsersSection,
 } from "./AdminGuide";
 import { Ui, type Section } from "./GuideUi";
@@ -110,6 +111,7 @@ function adminGuideSections(): Section[] {
     { id: "admin-order", title: "Working on an order", body: <AdminOrderSection /> },
     { id: "admin-people", title: "Organizations, factories and contacts", body: <AdminPeopleSection /> },
     { id: "admin-tasks", title: "Tasks", body: <AdminTasksSection /> },
+    { id: "admin-availability", title: "Availability", body: <AdminAvailabilitySection /> },
     { id: "admin-leads", title: "Leads and athletes", body: <AdminLeadsSection /> },
     { id: "admin-users", title: "Users and access", body: <AdminUsersSection /> },
     { id: "admin-emails", title: "Emails", body: <AdminEmailsSection /> },

@@ -86,6 +86,38 @@ export type Database = {
         }
         Relationships: []
       }
+      availability_blocks: {
+        Row: {
+          created_at: string
+          ends_at: string
+          id: string
+          starts_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          ends_at: string
+          id?: string
+          starts_at: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string
+          id?: string
+          starts_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_blocks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           address_line1: string | null
@@ -1102,6 +1134,10 @@ export type Database = {
       }
       set_email_sending_paused: {
         Args: { paused: boolean }
+        Returns: undefined
+      }
+      set_my_availability: {
+        Args: { blocks: Json; from_time: string; to_time: string }
         Returns: undefined
       }
       submit_order_request: {
