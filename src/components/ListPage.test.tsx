@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { ListPage, type ListRow } from "./ListPage";
+import { ListPage, SortHeader, useRemoteList, type ListRow } from "./ListPage";
 
 const row = (key: string, name: string, filteredOut = false): ListRow => ({
   key,
@@ -98,5 +98,47 @@ describe("ListPage", () => {
     await user.keyboard("{/Control}");
     await user.type(screen.getByRole("searchbox"), "puf");
     expect(screen.getByRole("status")).toHaveTextContent("1 thing selected · keys 2");
+  });
+});
+
+describe("a list the database searches and sorts", () => {
+  // The page's part: it sends the search once typing pauses, and gives back the rows the database found.
+  function RemoteThings({ found }: { found: (search: string) => string[] }) {
+    const remote = useRemoteList("Remote things");
+    return (
+      <ListPage
+        title="Remote things"
+        count={2}
+        placeholder="Search things"
+        head={<SortHeader column="name">Name</SortHeader>}
+        rows={found(remote.search).map((name) => ({ key: name, to: `/things/${name}`, cells: <td>{name}</td> }))}
+        loading={null}
+        remote={{ ...remote.list, more: <button type="button">Show more</button> }}
+      />
+    );
+  }
+
+  it("shows the rows it's given in their order, and passes on the search and sort", async () => {
+    const searches: string[] = [];
+    const found = (search: string) => {
+      searches.push(search);
+      return search ? [] : ["Puff", "Outrigger"];
+    };
+    render(
+      <MemoryRouter>
+        <RemoteThings found={found} />
+      </MemoryRouter>,
+    );
+    // Not sorted A to Z here: the database sorts.
+    expect(screen.getAllByRole("row").slice(1).map((r) => r.textContent)).toEqual(["Puff", "Outrigger"]);
+    expect(screen.getByRole("button", { name: "Show more" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /Name/ }));
+    expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getAllByRole("row").slice(1).map((r) => r.textContent)).toEqual(["Puff", "Outrigger"]);
+    await userEvent.type(screen.getByRole("searchbox"), " zzz ");
+    // Sent once typing pauses, without the spaces around it.
+    await waitFor(() => expect(screen.queryAllByRole("row")).toHaveLength(0));
+    expect(screen.getByText("No matches.")).toBeVisible();
+    expect(searches.at(-1)).toBe("zzz");
   });
 });

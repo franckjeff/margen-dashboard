@@ -38,7 +38,7 @@ export const OrDash = ({ children }: { children?: string | null }) => (children 
 export const Count = ({ n }: { n: number }) => <span className="count">{n}</span>;
 
 // What to show while queries load: the first error, "Loading…", or null once all have data.
-export function loadingState(queries: UseQueryResult[]): ReactNode {
+export function loadingState(queries: Pick<UseQueryResult, "isError" | "isPending" | "error">[]): ReactNode {
   const failed = queries.find((q) => q.isError);
   if (failed) return <p className="notice error">Couldn't load data: {messageOf(failed.error)}</p>;
   if (queries.some((q) => q.isPending)) return <p className="empty">Loading…</p>;

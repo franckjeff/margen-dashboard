@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useNotice } from "../../components/Notice";
 import { BackLink, OrDash, QueryGate } from "../../components/ui";
 import { invalidate } from "../../data/mutations";
-import { useOrders, useOrganizations, type Order, type Organization } from "../../data/queries";
+import { useOrdersNamed, useOrganizations, type Order, type Organization } from "../../data/queries";
 import { plural } from "../../lib/format";
 import { downloadSheet, readFirstSheet } from "../../lib/spreadsheet";
 import { messageOf, supabase } from "../../lib/supabase";
@@ -14,7 +14,6 @@ import { CHANGE_LABELS, IMPORT_TEMPLATE, checkImportRows, sheetToRows, type Chec
 type Preview = { fileName: string; raw: RawRow[] } | null;
 
 export function ImportPage() {
-  const orders = useOrders();
   const organizations = useOrganizations();
   const [preview, setPreview] = useUiState<Preview>("importPreview", null);
   const { notify, clear } = useNotice();
@@ -67,20 +66,28 @@ export function ImportPage() {
             clear a production status.
           </p>
         </section>
-        {preview && (
-          <QueryGate queries={[orders, organizations]}>
-            {() => (
-              <ImportPreview
-                preview={preview}
-                orders={orders.data!}
-                organizations={organizations.data!}
-                onClear={() => setPreview(null)}
-              />
-            )}
-          </QueryGate>
-        )}
+        {preview && <ImportCheck preview={preview} organizations={organizations} onClear={() => setPreview(null)} />}
       </div>
     </>
+  );
+}
+
+// Loads only the orders the file's rows name, by Margen or factory order ID, then shows what the import would do.
+function ImportCheck({
+  preview,
+  organizations,
+  onClear,
+}: {
+  preview: NonNullable<Preview>;
+  organizations: ReturnType<typeof useOrganizations>;
+  onClear: () => void;
+}) {
+  const named = (field: "margen_order_id" | "factory_order_id") => [...new Set(preview.raw.map((r) => r[field]).filter(Boolean))];
+  const orders = useOrdersNamed(named("margen_order_id"), named("factory_order_id"));
+  return (
+    <QueryGate queries={[orders, organizations]}>
+      {() => <ImportPreview preview={preview} orders={orders.data!} organizations={organizations.data!} onClear={onClear} />}
+    </QueryGate>
   );
 }
 

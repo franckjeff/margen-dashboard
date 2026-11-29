@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
-import { ListPage, SortHeader } from "../../components/ListPage";
+import { ListPage, SortHeader, useRemoteList } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import {
   BackLink,
@@ -20,10 +20,10 @@ import {
 } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { DatePicker } from "../../components/DatePicker";
-import { useFactories, useOrder, useOrderLines, useOrders, useOrganizations, type Order } from "../../data/queries";
-import { ORDER_STATUSES, PAGES, PRODUCTION_STATUSES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
+import { useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, type Order } from "../../data/queries";
+import { ORDER_STATUSES, PAGES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
-import { formatDate, formatDay, orderOrganizationName, plural } from "../../lib/format";
+import { formatDate, formatDay, plural } from "../../lib/format";
 import { deleteMessage, formValues, orNull } from "../../lib/forms";
 import { canArchive, canChangeFactory, canRemoveFactory, notStartedAllowed, orderStatusLabels, productionLabels } from "../../lib/statusFlow";
 import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
@@ -243,22 +243,41 @@ function OrderRecord({ id, editing }: { id: string; editing: boolean }) {
   );
 }
 
+// An order list: the database searches and sorts it, and sends 100 orders at a time.
 function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; adding: boolean }) {
   const archived = list === "archived-orders";
-  const orders = useOrders();
-  const { role } = useSignedIn();
+  const title = PAGES.find((p) => p.name === list)!.label;
+  const remote = useRemoteList(title);
+  const orders = useOrderList(list, remote.search, remote.sort);
+  const { role, userId } = useSignedIn();
+  // The menu's count: every order on the list, whatever the search.
+  const total = useMenuCount(list, role, userId);
   const adminView = role === "admin";
   const factoryView = role === "factory";
 
-  const all = (orders.data ?? []).filter((o) => orderListOf(o) === list);
-  const title = PAGES.find((p) => p.name === list)!.label;
+  // An order that moved up the list between two pages could come twice.
+  const all = [...new Map((orders.data?.pages ?? []).flatMap((p) => p.orders).map((o) => [o.id, o])).values()];
+  const matching = orders.data?.pages.at(-1)?.total ?? 0;
   const isNew = list === "customs";
   return (
     <>
       {adding && <AddOrder />}
       <ListPage
         title={title}
-        count={all.length}
+        count={total.data ?? matching}
+        remote={{
+          ...remote.list,
+          more: orders.hasNextPage && (
+            <div className="list-more">
+              <span className="muted small">
+                Showing {all.length} of {matching}
+              </span>
+              <button type="button" onClick={() => orders.fetchNextPage()} disabled={orders.isFetchingNextPage}>
+                {orders.isFetchingNextPage ? "Loading…" : "Show more"}
+              </button>
+            </div>
+          ),
+        }}
         newTo={adminView && isNew ? "/customs/new" : undefined}
         newLabel="Add"
         placeholder="Search orders"
@@ -312,21 +331,6 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
         rows={all.map((o) => ({
           key: o.id,
           to: `/customs/${o.id}`,
-          // Statuses sort in the order an order goes through them, not A to Z.
-          sort: {
-            id: o.margen_order_id,
-            factory_order: o.factory_order_id,
-            organization: orderOrganizationName(o),
-            factory: o.factory?.name,
-            status: Object.keys(ORDER_STATUSES).indexOf(o.order_status),
-            production: o.production_status ? Object.keys(PRODUCTION_STATUSES).indexOf(o.production_status) : null,
-            ship: o.estimated_ship_date,
-            pieces: o.pieces,
-            archived: o.archived_at,
-          },
-          search: `${o.margen_order_id} ${o.factory_order_id ?? ""} ${orderOrganizationName(o) ?? ""} ${o.factory?.name ?? ""} ${ORDER_STATUSES[o.order_status]} ${productionLabel(
-            o.production_status,
-          )}`.toLowerCase(),
           cells: (
             <>
               <td>

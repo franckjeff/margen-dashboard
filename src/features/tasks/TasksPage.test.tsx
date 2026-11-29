@@ -61,10 +61,9 @@ const tasks = [
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useTasks: () => ({ data: tasks, isPending: false, isError: false }),
-  useNotes: () => ({ data: [], isPending: false, isError: false }),
   useUsers: () => ({ data: [], isPending: false, isError: false }),
   useFactories: () => ({ data: [], isPending: false, isError: false }),
-  useOrders: () => ({ data: [], isPending: false, isError: false }),
+  useOpenOrders: () => ({ data: [], isPending: false, isError: false }),
 }));
 
 const renderPage = (path = "/tasks", id?: string) =>

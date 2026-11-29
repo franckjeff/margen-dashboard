@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { PostgrestError } from "@supabase/supabase-js";
-import { CONTACT_DETAIL_COLUMNS, ORDER_LISTS, type OrderList, type PageName, type Role } from "../lib/constants";
+import { CONTACT_DETAIL_COLUMNS, OPEN_ORDER_STATUSES, ORDER_LISTS, type OrderList, type PageName, type Role } from "../lib/constants";
 import type { Json, Tables } from "../lib/database.types";
 import { byName, byPerson } from "../lib/format";
 import { DbError, supabase, unwrap } from "../lib/supabase";
@@ -23,6 +23,9 @@ export const keys = {
   orders: ["orders"] as const,
   order: (id: string) => ["orders", id] as const,
   ordersOf: (column: "organization_id" | "factory_id", id: string) => ["orders", column, id] as const,
+  orderList: (list: OrderList | "archived-orders", search: string, sort: OrderSort) => ["orders", "list", list, search, sort.column, sort.descending] as const,
+  openOrders: ["orders", "open"] as const,
+  ordersNamed: (margenIds: string[], factoryIds: string[]) => ["orders", "named", margenIds, factoryIds] as const,
   orderEvents: ["orderEvents"] as const,
   orderHistory: (orderId: string) => ["orderEvents", orderId] as const,
   items: ["items"] as const,
@@ -243,6 +246,89 @@ export function useOrdersOf(column: "organization_id" | "factory_id", id: string
   });
 }
 
+// The orders a list shows: the order page's statuses, archived orders aside; or, on Cancelled & Archived, cancelled
+// orders and archived ones. Must match orderListOf in constants.ts. A filter for .or().
+const orderListFilter = (list: OrderList | "archived-orders") =>
+  list === "archived-orders" ? "archived_at.not.is.null,order_status.eq.cancelled" : `and(archived_at.is.null,order_status.in.(${ORDER_LISTS[list].join(",")}))`;
+
+// The columns an order list can be sorted by (see SortHeader), and what the database sorts each one by (see the
+// order_lists migration). With none chosen, the list is newest first.
+const ORDER_SORTS = {
+  id: "order_sort_id",
+  factory_order: "order_sort_factory_order",
+  organization: "order_sort_organization",
+  factory: "order_sort_factory",
+  status: "order_sort_status",
+  production: "order_sort_production",
+  ship: "estimated_ship_date",
+  pieces: "order_pieces",
+  archived: "archived_at",
+} as const;
+export type OrderSort = { column: string; descending: boolean };
+const ORDER_LIST_PAGE = 100;
+
+// For ilike: the text typed, matched as it is (% and _ aren't wildcards).
+const likeText = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+// One order list, searched and sorted by the database and loaded 100 orders at a time (fetchNextPage for more).
+// Each page also says how many orders match, for "Show more". While a new search or sort loads, the list keeps
+// showing the previous one.
+export function useOrderList(list: OrderList | "archived-orders", search: string, sort: OrderSort) {
+  return useInfiniteQuery({
+    queryKey: keys.orderList(list, search, sort),
+    initialPageParam: 0,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ pageParam }): Promise<{ orders: Order[]; total: number }> => {
+      let query = supabase.from("orders").select(ORDER_COLUMNS, { count: "exact" }).or(orderListFilter(list));
+      if (search) query = query.ilike("order_search", likeText(search));
+      const column = ORDER_SORTS[sort.column as keyof typeof ORDER_SORTS];
+      // Empty values last either way; then newest first, so every page follows on from the one before.
+      if (column) query = query.order(column, { ascending: !sort.descending, nullsFirst: false });
+      const { data, count, error } = await query
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(pageParam, pageParam + ORDER_LIST_PAGE - 1)
+        .overrideTypes<Order[], { merge: false }>();
+      if (error) throw new DbError(error);
+      return { orders: data, total: count ?? 0 };
+    },
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, page) => n + page.orders.length, 0);
+      return loaded < last.total ? loaded : undefined;
+    },
+  });
+}
+
+// The orders a task can be about: those not shipped, cancelled or archived yet, newest first.
+export type OrderChoice = Pick<Order, "id" | "margen_order_id"> & { factory: { name: string } | null };
+export function useOpenOrders() {
+  return useQuery({
+    queryKey: keys.openOrders,
+    queryFn: async (): Promise<OrderChoice[]> =>
+      unwrap(
+        await supabase
+          .from("orders")
+          .select("id, margen_order_id, factory:factories(name)")
+          .is("archived_at", null)
+          .in("order_status", OPEN_ORDER_STATUSES)
+          .order("created_at", { ascending: false }),
+      ),
+  });
+}
+
+// The orders with any of these Margen or factory order IDs: what an import's rows update or clash with.
+export function useOrdersNamed(margenIds: string[], factoryIds: string[]) {
+  return useQuery({
+    queryKey: keys.ordersNamed(margenIds, factoryIds),
+    queryFn: async (): Promise<Order[]> => {
+      const matching = async (column: "margen_order_id" | "factory_order_id", ids: string[]) =>
+        ids.length ? unwrap(await supabase.from("orders").select(ORDER_COLUMNS).in(column, ids).overrideTypes<Order[], { merge: false }>()) : [];
+      const [byMargenId, byFactoryId] = await Promise.all([matching("margen_order_id", margenIds), matching("factory_order_id", factoryIds)]);
+      return [...new Map([...byMargenId, ...byFactoryId].map((o) => [o.id, o])).values()];
+    },
+  });
+}
+
 // A task, with who it's for and the order it's about. Factory users get only their own tasks, and can't read
 // admins' profiles: who created it is kept on the task (created_by_name).
 export type Task = Tables<"tasks"> & {
@@ -292,10 +378,10 @@ export function useMeetings() {
   });
 }
 
-// The orders an order page lists (archived ones aside), counted.
-const orderListCount = (list: OrderList) => ({
+// The orders an order page lists, counted.
+const orderListCount = (list: OrderList | "archived-orders") => ({
   key: keys.orders,
-  count: () => supabase.from("orders").select("id", { count: "exact", head: true }).is("archived_at", null).in("order_status", ORDER_LISTS[list]),
+  count: () => supabase.from("orders").select("id", { count: "exact", head: true }).or(orderListFilter(list)),
 });
 
 // The menu items that show how many records their page lists, and how each is counted.
@@ -314,11 +400,7 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
   customs: orderListCount("customs"),
   "production-orders": orderListCount("production-orders"),
   "shipped-orders": orderListCount("shipped-orders"),
-  "archived-orders": {
-    key: keys.orders,
-    // Cancelled orders and archived ones.
-    count: () => supabase.from("orders").select("id", { count: "exact", head: true }).or("archived_at.not.is.null,order_status.eq.cancelled"),
-  },
+  "archived-orders": orderListCount("archived-orders"),
   leads: { key: keys.leads, count: () => supabase.from("leads").select("id", { count: "exact", head: true }) },
   contacts: { key: keys.contacts, count: () => supabase.from("contacts").select("id", { count: "exact", head: true }) },
   // Factory and client users' Contacts page lists their own factory's or organization's contacts.

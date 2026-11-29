@@ -888,6 +888,10 @@ select pg_temp.check('list summaries: an organization''s orders, open orders and
 select pg_temp.check('list summaries: a factory''s orders and open orders', 'admin', $q$select format('%s%s', public.factory_order_count(f), public.factory_open_order_count(f)) from public.factories f where id = '0000ace5-0000-4000-8000-0000000f0001'$q$, '10');
 select pg_temp.check('list summaries: an item''s orders and pieces', 'admin', $q$select format('%s%s', public.item_order_count(i), public.item_pieces(i)) from public.items i where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '11');
 select pg_temp.check('list summaries: visitors can''t', 'anon', $q$select public.order_pieces(o) from public.orders o$q$, 'denied');
+select pg_temp.check('order lists: admins search an order by its organization and factory', 'admin', $q$select format('%s%s', (public.order_search(o) like '%access test organization%')::int, (public.order_search(o) like '%access test factory a%')::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '11');
+select pg_temp.check('order lists: a factory can''t search or sort by the client''s organization', 'factory', $q$select format('%s%s', (public.order_search(o) like '%access test organization%')::int, (public.order_sort_organization(o) is null)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '01');
+select pg_temp.check('order lists: numbers in IDs sort by value', 'factory', $q$select (private.sort_key('ACCESS_2') < private.sort_key('access_10'))::int$q$, '1');
+select pg_temp.check('order lists: visitors can''t', 'anon', $q$select public.order_search(o) from public.orders o$q$, 'denied');
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

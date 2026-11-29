@@ -219,8 +219,9 @@ Personal Dashboard layouts (`20261128160000_dashboard_layout.sql`) have one too:
 The production steps on Orders by status (`20261128180000_dashboard_production_steps.sql`) have one as well: run its
 rollback, then revert that commit. So does letting factories set the factory order ID
 (`20261128153516_factory_sets_factory_order_id.sql`): run its rollback, then revert that commit. The lists' summary
-columns (`20261129153000_list_summaries.sql`), which the app reads, go the other way round: revert that commit
-first, then run the rollback.
+columns (`20261129153000_list_summaries.sql`) and the order lists' sort and search columns
+(`20261129190000_order_lists.sql`), which the app reads, go the other way round: revert that commit first, then run
+the rollback.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

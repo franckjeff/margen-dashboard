@@ -7,7 +7,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { countNotes, useFactories, useNotesAbout, useOrders, useTasks, useUsers, type Task } from "../../data/queries";
+import { countNotes, useFactories, useNotesAbout, useOpenOrders, useTasks, useUsers, type OrderChoice, type Task } from "../../data/queries";
 import { TASK_STATUSES, TASK_TONES } from "../../lib/constants";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
 import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
@@ -31,7 +31,7 @@ function TaskForm({ task }: { task?: Task }) {
   const { notify } = useNotice();
   const users = useUsers();
   const factories = useFactories();
-  const orders = useOrders();
+  const orders = useOpenOrders();
   const back = task ? `/tasks/${task.id}` : "/tasks";
 
   // Admins and factory users with an active account; the one it's given to now stays in the list.
@@ -43,10 +43,11 @@ function TaskForm({ task }: { task?: Task }) {
     `${personName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "admin" ? "Admin" : (factoryName(u.factory_id) ?? "Factory")}`;
   const admins = people.filter((u) => u.role === "admin");
   const factoryUsers = people.filter((u) => u.role === "factory");
-  // Orders not shipped or cancelled yet, and the one the task is about.
-  const orderChoices = (orders.data ?? []).filter(
-    (o) => o.id === task?.order_id || (!o.archived_at && !["shipped", "cancelled"].includes(o.order_status)),
-  );
+  // Orders not shipped, cancelled or archived yet, and the one the task is about, wherever it is now.
+  const open = orders.data ?? [];
+  const current: OrderChoice[] =
+    task?.order_id && task.order && !open.some((o) => o.id === task.order_id) ? [{ id: task.order_id, margen_order_id: task.order.margen_order_id, factory: null }] : [];
+  const orderChoices = [...current, ...open];
 
   return (
     <>

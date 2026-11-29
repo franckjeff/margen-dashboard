@@ -7,7 +7,7 @@ import { Count } from "./ui";
 export type ListRow = {
   key: string;
   to: string; // the row's own page; clicking anywhere on the row opens it (double-clicking, in a selectable list)
-  search: string; // lowercase text the search box matches against
+  search?: string; // lowercase text the search box matches against (not needed when the database searches the list)
   label?: string; // the row's name, for its tick box ("Select …")
   filteredOut?: boolean; // left out by the list's filters, whatever the search says
   // The values its sortable columns sort by, by column name (see SortHeader). Empty ones go last.
@@ -18,7 +18,7 @@ export type ListRow = {
 };
 
 export type SortValue = string | number | null | undefined;
-type ListSort = { column: string; descending: boolean };
+export type ListSort = { column: string; descending: boolean };
 const SortContext = createContext<{ sort: ListSort; setSort: (sort: ListSort) => void } | null>(null);
 
 // A column name that sorts the list when clicked, and reverses it when clicked again, with an arrow showing the
@@ -52,6 +52,29 @@ export function SortHeader({
       </button>
     </th>
   );
+}
+
+// The list's chosen sort, remembered under key while moving between pages.
+export function useListSort(key: string) {
+  return useUiState<ListSort>(`listSort:${key}`, { column: "", descending: false });
+}
+
+// For a list the database searches, sorts and loads a page at a time: the page's own search and sort, which the rows
+// it gives already follow, and what goes under them (e.g. a Show more button).
+export type RemoteList = { search: ReturnType<typeof useSearch>; sort: ReturnType<typeof useListSort>; more?: ReactNode };
+
+// A list the database searches and sorts: its search box and sort, and the search to send it, once typing pauses.
+const SEARCH_DELAY_MS = 300;
+export function useRemoteList(sortKey: string) {
+  const search = useSearch();
+  const sort = useListSort(sortKey);
+  const typed = search.query.trim();
+  const [sent, setSent] = useState(typed);
+  useEffect(() => {
+    const timer = setTimeout(() => setSent(typed), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  return { list: { search, sort } satisfies RemoteList, search: sent, sort: sort[0] };
 }
 
 // Rows in the chosen column's order, empty values last either way; equal ones keep the page's own order.
@@ -183,6 +206,7 @@ export function ListPage({
   search,
   deletion,
   sortKey,
+  remote,
 }: {
   title: string;
   count: number;
@@ -202,13 +226,15 @@ export function ListPage({
   deletion?: ListDeletion;
   // Where the chosen sort is remembered while moving between pages; the title unless given.
   sortKey?: string;
+  remote?: RemoteList;
 }) {
   const navigate = useNavigate();
   const ownSearch = useSearch();
-  const { query, setQuery, matches } = search ?? ownSearch;
-  const visible = (row: ListRow) => !row.filteredOut && matches(row.search);
-  const [sort, setSort] = useUiState<ListSort>(`listSort:${sortKey ?? title}`, { column: "", descending: false });
-  const sorted = sortRows(rows, sort);
+  const { query, setQuery, matches } = remote?.search ?? search ?? ownSearch;
+  const visible = (row: ListRow) => !row.filteredOut && (Boolean(remote) || matches(row.search ?? ""));
+  const ownSort = useListSort(sortKey ?? title);
+  const [sort, setSort] = remote?.sort ?? ownSort;
+  const sorted = remote ? rows : sortRows(rows, sort);
   const rowSelection = useRowSelection(sorted.filter(visible).map((r) => r.key));
 
   // Ticked rows: only those shown that can be deleted count, and the header box ticks every one of them.
@@ -348,7 +374,13 @@ export function ListPage({
       </div>
       <div className="layout">
         <section className="card list">
-          {loading ?? <SortContext.Provider value={{ sort, setSort }}>{table(sorted, empty)}</SortContext.Provider>}
+          {loading ?? (
+            <SortContext.Provider value={{ sort, setSort }}>
+              {/* A list the database searched has no rows left when nothing matches. */}
+              {table(sorted, remote && query.trim() ? "No matches." : empty)}
+              {remote?.more}
+            </SortContext.Provider>
+          )}
           {bar}
         </section>
       </div>

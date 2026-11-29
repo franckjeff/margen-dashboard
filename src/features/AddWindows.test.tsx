@@ -19,9 +19,8 @@ vi.mock("../data/queries", async (original) => ({
   useFactories: none,
   useItems: none,
   useLeads: none,
-  useNotes: none,
-  useOrderItems: none,
-  useOrders: none,
+  useMenuCount: () => ({ data: 0 }),
+  useOrderList: () => ({ data: { pages: [] }, isPending: false, isError: false, hasNextPage: false }),
   useOrganizations: none,
   useStatusColors: () => ({ data: {} }),
 }));

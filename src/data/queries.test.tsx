@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { invalidate } from "./mutations";
-import { countNotes, useItemLines, useNotesAbout, useOrder, useOrderHistory, useOrderLines, useOrdersOf } from "./queries";
+import { countNotes, useItemLines, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersNamed, useOrdersOf } from "./queries";
 
 // Records each request's table and filters; every request answers with no rows.
 const requests = vi.hoisted(() => [] as { table: string; filters: string[] }[]);
@@ -13,7 +13,26 @@ vi.mock("../lib/supabase", async (original) => {
     requests.push(entry);
     const query = {
       select: () => query,
-      order: () => query,
+      order: (column: string, options?: { ascending?: boolean }) => {
+        entry.filters.push(`order ${column}${options?.ascending === false ? " desc" : ""}`);
+        return query;
+      },
+      or: (filter: string) => {
+        entry.filters.push(`or ${filter}`);
+        return query;
+      },
+      is: (column: string, value: null) => {
+        entry.filters.push(`${column} is ${value}`);
+        return query;
+      },
+      ilike: (column: string, pattern: string) => {
+        entry.filters.push(`${column} ilike ${pattern}`);
+        return query;
+      },
+      range: (from: number, to: number) => {
+        entry.filters.push(`rows ${from}-${to}`);
+        return query;
+      },
       overrideTypes: () => query,
       eq: (column: string, value: string) => {
         entry.filters.push(`${column}=${value}`);
@@ -53,8 +72,8 @@ describe("an order's page asks only for its own data", () => {
     expect(requests).toEqual([
       { table: "orders", filters: ["id=o1"] },
       { table: "order_items", filters: ["order_id=o1"] },
-      { table: "order_events", filters: ["order_id=o1"] },
-      { table: "notes", filters: ["order_id=o1"] },
+      { table: "order_events", filters: ["order_id=o1", "order changed_at desc"] },
+      { table: "notes", filters: ["order_id=o1", "order created_at desc"] },
     ]);
   });
 
@@ -77,8 +96,8 @@ describe("record pages ask only for their own orders", () => {
   it("loads an organization's or factory's orders, and the lines using an item", async () => {
     await open(() => [useOrdersOf("organization_id", "org1"), useOrdersOf("factory_id", "f1"), useItemLines("i1")]);
     expect(requests).toEqual([
-      { table: "orders", filters: ["organization_id=org1"] },
-      { table: "orders", filters: ["factory_id=f1"] },
+      { table: "orders", filters: ["organization_id=org1", "order created_at desc"] },
+      { table: "orders", filters: ["factory_id=f1", "order created_at desc"] },
       { table: "order_items", filters: ["item_id=i1"] },
     ]);
   });
@@ -88,6 +107,57 @@ describe("record pages ask only for their own orders", () => {
     requests.length = 0;
     await invalidate(client, "orders");
     expect(tables()).toEqual(["order_items", "orders"]);
+  });
+});
+
+describe("the order lists ask the database for one page of their own orders", () => {
+  const newestFirst = ["order created_at desc", "order id", "rows 0-99"];
+
+  it("loads the first 100 orders on the list, newest first", async () => {
+    await open(() => [useOrderList("customs", "", { column: "", descending: false })]);
+    expect(requests).toEqual([{ table: "orders", filters: ["or and(archived_at.is.null,order_status.in.(received,accepted))", ...newestFirst] }]);
+  });
+
+  it("searches and sorts in the database, matching what was typed as it is", async () => {
+    await open(() => [useOrderList("production-orders", "50%_off", { column: "organization", descending: true })]);
+    expect(requests).toEqual([
+      {
+        table: "orders",
+        filters: ["or and(archived_at.is.null,order_status.in.(in_production))", "order_search ilike %50\\%\\_off%", "order order_sort_organization desc", ...newestFirst],
+      },
+    ]);
+  });
+
+  it("lists cancelled orders and archived ones on Cancelled & Archived", async () => {
+    await open(() => [useOrderList("archived-orders", "", { column: "pieces", descending: false })]);
+    expect(requests).toEqual([{ table: "orders", filters: ["or archived_at.not.is.null,order_status.eq.cancelled", "order order_pieces", ...newestFirst] }]);
+  });
+
+  it("refreshes when an order changes", async () => {
+    await open(() => [useOrderList("customs", "", { column: "", descending: false })]);
+    requests.length = 0;
+    await invalidate(client, "orders");
+    expect(tables()).toEqual(["orders"]);
+  });
+});
+
+describe("other pages ask only for the orders they need", () => {
+  it("the task form loads only open orders", async () => {
+    await open(() => [useOpenOrders()]);
+    expect(requests).toEqual([{ table: "orders", filters: ["archived_at is null", "order_status in received,accepted,in_production", "order created_at desc"] }]);
+  });
+
+  it("an import loads only the orders its rows name", async () => {
+    await open(() => [useOrdersNamed(["2026_1", "2026_2"], ["RKU-1"])]);
+    expect(requests).toEqual([
+      { table: "orders", filters: ["margen_order_id in 2026_1,2026_2"] },
+      { table: "orders", filters: ["factory_order_id in RKU-1"] },
+    ]);
+  });
+
+  it("an import with no factory order IDs doesn't ask for them", async () => {
+    await open(() => [useOrdersNamed(["2026_1"], [])]);
+    expect(requests).toEqual([{ table: "orders", filters: ["margen_order_id in 2026_1"] }]);
   });
 });
 
