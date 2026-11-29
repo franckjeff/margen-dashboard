@@ -372,6 +372,8 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .tab.active .menu-icon, .tab:hover .menu-icon, .tab-group-label:hover .menu-icon { opacity: 1; }
 .tab-group-name { display: flex; align-items: center; }
 .tab-count { margin-left: 6px; font-weight: 600; color: var(--on-olive); }
+/* Beside What's new until the newest version's notes have been opened. */
+.new-marker { margin-left: 8px; padding: 1px 7px; border-radius: 9px; background: var(--on-olive); color: var(--olive); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 /* Double-clicking the menu folds it to a narrow olive strip with the logo's three strokes and each entry's icon
    (its name on hover); the arrow at the bottom opens it again, as does a group's icon.
    Only on wide screens: below 860px the menu is a top bar and never folds. */
@@ -382,6 +384,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   .sidebar.collapsed .logo,
   .sidebar.collapsed .tab-label,
   .sidebar.collapsed .tab-count,
+  .sidebar.collapsed .new-marker,
   .sidebar.collapsed .tab-group-label .chevron,
   .sidebar.collapsed .tab-group-pages { display: none; }
   .sidebar.collapsed .brand { display: flex; justify-content: center; padding: 26px 0 22px; }
@@ -816,6 +819,16 @@ input.qty { width: 76px; padding: 4px 8px; text-align: right; }
 /* ---------- user guide ---------- */
 
 .guide { max-width: 880px; display: grid; gap: 18px; }
+/* What's new: one card per version. */
+.whats-new { max-width: 880px; display: grid; gap: 18px; }
+.whats-new .page-head { margin-bottom: 0; }
+.whats-new .notice { margin: 0; }
+.release-date { font-size: 0.85rem; font-weight: 400; margin-left: 8px; }
+.release-notes { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
+/* The version, at the foot of every page, linking to What's new. */
+.app-footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.8rem; }
+.app-footer a { color: var(--muted); text-decoration: none; }
+.app-footer a:hover { color: var(--text, inherit); text-decoration: underline; }
 .guide .page-head { margin-bottom: 0; }
 .guide .notice { margin: 0; }
 .guide-section { scroll-margin-top: 16px; }

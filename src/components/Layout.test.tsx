@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
+import { APP_VERSION } from "../features/whatsNew/releases";
+import { markVersionSeen } from "../features/whatsNew/seenVersion";
 import { resetUiState } from "../lib/uiState";
 import { Layout } from "./Layout";
 import { useMenuPage } from "./menuPage";
@@ -164,5 +166,21 @@ describe("an order's page", () => {
     await user.click(screen.getByRole("link", { name: "Back to New" }));
     expect(item(/^New/)).toHaveClass("active");
     expect(item(/^In Production/)).not.toHaveClass("active");
+  });
+});
+
+describe("the version", () => {
+  it("shows at the foot of the page, linking to What's new", () => {
+    renderLayout();
+    expect(screen.getByRole("link", { name: `Version ${APP_VERSION}` })).toHaveAttribute("href", "/whats-new");
+  });
+
+  it("marks What's new in the menu until its notes are opened", () => {
+    const { unmount } = renderLayout();
+    expect(screen.getByRole("link", { name: /What's new/ }).querySelector(".new-marker")).toBeInTheDocument();
+    unmount();
+    markVersionSeen();
+    renderLayout();
+    expect(screen.getByRole("link", { name: /What's new/ }).querySelector(".new-marker")).not.toBeInTheDocument();
   });
 });

@@ -111,6 +111,7 @@ export type PageName =
   | "emails"
   | "my-contacts"
   | "guide"
+  | "whats-new"
   | "status-colors";
 
 // A page with a heading sits under that heading inside its group (e.g. Admin > Email > Settings).
@@ -155,6 +156,8 @@ export const PAGES: Page[] = [
   { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Admin" },
   // How the app works: a guide for admins, one for factory users and one for client users; admins can read all three.
   { name: "guide", label: "User guide", roles: ["admin", "factory", "client"] },
+  // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
+  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client"] },
 ];
 
 export const visiblePages = (role: Role) => PAGES.filter((p) => p.roles.includes(role));

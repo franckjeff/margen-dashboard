@@ -8,6 +8,8 @@ import { ROLE_LABELS, visiblePages, type Page } from "../lib/constants";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
+import { APP_VERSION, RELEASES } from "../features/whatsNew/releases";
+import { useUnseenVersion } from "../features/whatsNew/seenVersion";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { MenuPageContext } from "./menuPage";
 import { ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
@@ -17,6 +19,15 @@ import { NoticeBar, useNotice } from "./Notice";
 export const Logo = () => <img src={logo} alt="MARGEN" className="logo" />;
 
 type MenuEntry = Page | { group: string; pages: Page[] };
+
+// Marks What's new in the menu until this browser has opened the newest version's notes, when they say something
+// to this kind of user.
+function NewMarker() {
+  const { role } = useSignedIn();
+  const unseen = useUnseenVersion();
+  if (!unseen || RELEASES[0].notes[role].length === 0) return null;
+  return <span className="new-marker">New</span>;
+}
 
 // How many records a menu item's page lists, beside it. Nothing shows until it has loaded.
 function MenuCount({ page }: { page: Page }) {
@@ -88,6 +99,7 @@ export function Layout() {
       {topLevel && <MenuIcon name={p.name} />}
       <span className="tab-label">{p.label}</span>
       {hasMenuCount(p.name) && <MenuCount page={p} />}
+      {p.name === "whats-new" && <NewMarker />}
     </NavLink>
   );
 
@@ -208,6 +220,11 @@ export function Layout() {
             </MenuPageContext.Provider>
           </Suspense>
         </ErrorBoundary>
+        <footer className="app-footer">
+          <Link to="/whats-new" title="What's new in this version">
+            Version {APP_VERSION}
+          </Link>
+        </footer>
       </main>
     </div>
   );

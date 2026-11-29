@@ -126,6 +126,18 @@ through the `submit_order_request` database function, which limits how many requ
 Every role has a **Scrapbook** on its Dashboard: free text that saves itself as you type.
 Each person sees only their own; not even admins can read anyone else's.
 
+## Versions and release notes
+
+The app's version (major.minor.patch) shows at the foot of every page and links to **What's new** (`#/whats-new`),
+which lists each version's changes for admins, factory users and client users, in plain words. The menu marks What's
+new as "New" until the newest notes have been opened in that browser. The notes are in
+`src/features/whatsNew/releases.ts`, newest first; its first version must match `"version"` in `package.json`.
+Each released version is tagged `v<version>` in git. With Claude Code, `/release-notes` drafts the next version's
+notes from the commits since the last tag, and releases it once approved.
+
+Claude Code also has `/ship-migration` (a database change from MARGEN TEST to live, then the app) and `/check-live`
+(whether the live site has the latest commit, and any new app errors).
+
 ## App errors
 
 When a page crashes, the user sees "Something went wrong on this page" with a Reload button, and

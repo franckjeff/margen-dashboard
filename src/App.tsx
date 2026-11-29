@@ -22,6 +22,7 @@ const OrderEntryPage = lazy(() => import("./features/orderEntry/OrderEntryPage")
 const OrderRequestsPage = lazy(() =>
   import("./features/orderRequests/OrderRequestsPage").then((m) => ({ default: m.OrderRequestsPage })),
 );
+const WhatsNewPage = lazy(() => import("./features/whatsNew/WhatsNewPage").then((m) => ({ default: m.WhatsNewPage })));
 const GuidePage = lazy(() => import("./features/guide/GuidePage").then((m) => ({ default: m.GuidePage })));
 const ItemsPage = lazy(() => import("./features/items/ItemsPage").then((m) => ({ default: m.ItemsPage })));
 const LeadsPage = lazy(() => import("./features/leads/LeadsPage").then((m) => ({ default: m.LeadsPage })));
@@ -142,6 +143,7 @@ function AppRoutes() {
         <Route path="emails" element={page("emails", <EmailsPage />)} />
         {records("my-contacts", (id, editing) => <MyContactsPage id={id} editing={editing} />)}
         <Route path="guide" element={page("guide", <GuidePage />)} />
+        <Route path="whats-new" element={page("whats-new", <WhatsNewPage />)} />
         <Route path="status-colors" element={page("status-colors", <StatusColorsPage />)} />
         {/* Everyone's Change password page; it's not in the menu, but linked beside Sign out. */}
         <Route path="account" element={<AccountPage />} />
