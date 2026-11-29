@@ -95,7 +95,7 @@ h3 { font-size: 14px; font-weight: 400; letter-spacing: 0.025em; color: var(--mu
   border-radius: var(--radius);
 }
 
-.logo { display: block; height: 20px; width: auto; }
+.logo { display: block; height: 44px; width: auto; max-width: 100%; }
 
 /* ---------- controls ---------- */
 
@@ -171,7 +171,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 /* ---------- login ---------- */
 
 .login {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--site-bar));
   display: grid;
   place-content: center;
   justify-items: center;
@@ -180,7 +180,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   background: var(--olive);
 }
 .login-brand { display: grid; justify-items: center; gap: 14px; }
-.login-brand .logo { height: 40px; max-width: 80vw; }
+.login-brand .logo { height: 80px; max-width: 80vw; }
 .tagline {
   margin: 0;
   font: 400 0.75rem var(--heading);
@@ -188,6 +188,8 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   letter-spacing: 0.2em;
   color: var(--on-olive-soft);
 }
+/* Who runs MARGEN Customs, beside the footer's tagline, in normal letters. */
+.tagline-by { text-transform: none; letter-spacing: 0.02em; }
 .login-card { width: 100%; max-width: 360px; width: min(360px, calc(100vw - 32px)); padding: 28px; display: grid; gap: 14px; }
 .login-card .notice { margin: 0; padding: 8px 12px; }
 .login-card p { margin: 0; }
@@ -197,12 +199,12 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 
 .home { min-height: 100vh; background: var(--bg); }
 .home-head {
-  position: sticky; top: 0; z-index: 5;
+  position: sticky; top: var(--site-bar); z-index: 5;
   display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
   padding: 14px max(16px, calc((100vw - 1100px) / 2));
   background: var(--olive); border-bottom: 1px solid var(--on-olive-12);
 }
-.home-head .logo { height: 22px; }
+.home-head .logo { height: 40px; }
 .home-nav { display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; }
 .home-nav .link-button { color: var(--on-olive-soft); text-decoration: none; font: 400 0.8rem var(--heading); text-transform: uppercase; letter-spacing: 0.025em; }
 .home-nav .link-button:hover { color: var(--on-olive); }
@@ -223,10 +225,10 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .home-hero h1 { font-size: clamp(1.4rem, 3.4vw, 38px); letter-spacing: 0.025em; line-height: 1.35; }
 .home-intro { margin: 0; font-size: 1.05rem; line-height: 1.7; color: var(--on-olive); }
 .home-actions { display: flex; gap: 12px; flex-wrap: wrap; }
-.home-signin-card { scroll-margin-top: 90px; }
+.home-signin-card { scroll-margin-top: calc(var(--site-bar) + 90px); }
 .home-signin-card .login-card { color: var(--text); }
 
-.home-section { max-width: 1100px; margin: 0 auto; padding: 64px 16px 8px; scroll-margin-top: 60px; }
+.home-section { max-width: 1100px; margin: 0 auto; padding: 64px 16px 8px; scroll-margin-top: calc(var(--site-bar) + 60px); }
 .home-section h2 { font-size: 22px; margin-bottom: 18px; }
 .home-section h3 { margin: 0 0 6px; color: var(--text); }
 .home-lead { max-width: 760px; margin: 0 0 12px; font-size: 1rem; line-height: 1.7; }
@@ -243,6 +245,8 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .home-quote .home-cta { margin-top: 10px; }
 .home-orders-note { justify-self: stretch; margin: 18px 0 6px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); }
 .home-foot { display: grid; justify-items: center; gap: 10px; padding: 32px 16px; background: var(--olive); }
+.home-foot-logos { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 40px; }
+.home-foot .margen-logo { display: block; width: 160px; height: auto; max-width: 100%; }
 
 @media (max-width: 860px) {
   .home-hero { grid-template-columns: minmax(0, 1fr); padding-top: 40px; padding-bottom: 48px; }
@@ -293,11 +297,20 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 
 /* Olive sidebar on the left: logo, menu, then the signed-in user at the bottom.
    Below 860px it turns into a top bar (see the small-screen rules). */
-.app-shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+/* The bar above every page, linking back to marinegeneration.com. It stays at the top; what sticks below it starts under it. */
+:root { --site-bar: 28px; }
+.site-bar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center; height: var(--site-bar); padding: 0 16px;
+  background: var(--ink); font: 500 0.68rem var(--heading); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.site-bar a { color: #7cf74e; text-decoration: none; }
+.site-bar a:hover { text-decoration: underline; }
+.app-shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: calc(100vh - var(--site-bar)); }
 .sidebar {
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: var(--site-bar);
+  height: calc(100vh - var(--site-bar));
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -748,7 +761,7 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
   .dash-block.half { grid-column: 1 / -1; }
 }
 .dashboard-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-.dashboard-tools.editing { position: sticky; top: 0; z-index: 5; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: var(--surface); border: 1px solid var(--text); }
+.dashboard-tools.editing { position: sticky; top: var(--site-bar); z-index: 5; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: var(--surface); border: 1px solid var(--text); }
 .dashboard-tools.editing p { margin: 0; }
 .dashboard-tools-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 /* While arranging: each section in a dashed frame under a bar that drags it. */
@@ -793,7 +806,7 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .crash { max-width: 640px; }
 .crash-whole { margin: 48px auto; }
 
-.panel { padding: 22px; position: sticky; top: 16px; }
+.panel { padding: 22px; position: sticky; top: calc(var(--site-bar) + 16px); }
 .panel-head { display: flex; align-items: start; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
 
 .link-form { display: flex; gap: 8px; }
@@ -827,15 +840,15 @@ input.qty { width: 76px; padding: 4px 8px; text-align: right; }
 .release-date { font-size: 0.85rem; font-weight: 400; margin-left: 8px; }
 .release-notes { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
 /* The version, the menu's last line: plain text, starting where the pages' icons do. */
-.tab.menu-version, .tab.menu-version:hover { min-height: 39px; background: none; color: #dfff00; font-size: 0.7rem; cursor: default; }
-/* Fluo yellow on the menu: the page icons and the role chip (Admin, Factory, Client). */
-.sidebar .menu-icon { color: #dfff00; opacity: 1; }
-.sidebar .role { background: #dfff00; }
+.tab.menu-version, .tab.menu-version:hover { min-height: 39px; background: none; color: #7cf74e; font-size: 0.7rem; cursor: default; }
+/* The logo's fluo green on the menu: the page icons and the role chip (Admin, Factory, Client). */
+.sidebar .menu-icon { color: #7cf74e; opacity: 1; }
+.sidebar .role { background: #7cf74e; }
 .sidebar.collapsed .tab.menu-version { display: none; }
 @media (max-width: 860px) { .tab.menu-version { display: none; } }
 .guide .page-head { margin-bottom: 0; }
 .guide .notice { margin: 0; }
-.guide-section { scroll-margin-top: 16px; }
+.guide-section { scroll-margin-top: calc(var(--site-bar) + 16px); }
 .guide-section > h2 { display: flex; align-items: center; gap: 12px; }
 .guide-number {
   display: inline-grid;
@@ -898,7 +911,7 @@ input.qty { width: 76px; padding: 4px 8px; text-align: right; }
     border-right: 0;
   }
   .sidebar .brand { padding: 16px 0; }
-  .sidebar .logo { height: 16px; }
+  .sidebar .logo { height: 30px; width: auto; }
   .user { margin: 0 0 0 auto; padding: 0; border: 0; display: flex; align-items: center; }
   .user-email { display: none; }
   .tabs {
@@ -922,7 +935,7 @@ input.qty { width: 76px; padding: 4px 8px; text-align: right; }
 
 @media (max-width: 600px) {
   h1 { font-size: 20px; }
-  .sidebar .logo { height: 15px; }
+  .sidebar .logo { height: 26px; width: auto; }
   .page { padding: 16px; }
   .search { width: 100%; order: 3; }
   .filter { order: 4; flex: 1 1 140px; min-width: 0; }

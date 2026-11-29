@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { HashRouter, Navigate, Route, Routes, useParams } from "react-router";
 import { SignedInProvider, useRecovery, useSession, useSignedIn } from "./auth/AuthProvider";
+import { SiteBar } from "./components/SiteBar";
 import { ChooseOwnPasswordPage, LoginPage, NoAccess, SetPasswordPage } from "./auth/LoginPage";
 import { Layout } from "./components/Layout";
 import { useProfile } from "./data/queries";
@@ -52,6 +53,7 @@ function RecordRoute({ render, editing = false }: { render: (id?: string, editin
 export function App() {
   return (
     <HashRouter>
+      <SiteBar />
       <Routes>
         {/* The public Request a quote page: no sign-in needed. It becomes a lead. */}
         <Route

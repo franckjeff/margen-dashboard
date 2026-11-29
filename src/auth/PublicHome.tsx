@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import margenLogo from "../assets/margen-logo.svg";
 import { Logo } from "../components/Layout";
 import { ABOUT, HERO, QUOTE, WHY } from "./publicText";
 
@@ -100,8 +101,14 @@ export function PublicHome({ signIn }: { signIn: ReactNode }) {
       </section>
 
       <footer className="home-foot">
-        <Logo />
-        <p className="tagline">For the Marine Generation</p>
+        {/* MARGEN Customs, and MARGEN beside it, no wider. */}
+        <div className="home-foot-logos">
+          <Logo />
+          <img src={margenLogo} alt="MARGEN" className="margen-logo" />
+        </div>
+        <p className="tagline">
+          For the Marine Generation / <span className="tagline-by">By Offshore Collective Limited &amp; Marine Generation Limited</span>
+        </p>
       </footer>
     </div>
   );

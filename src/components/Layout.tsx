@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import logo from "../assets/margen-logo.svg";
+import logo from "../assets/margen-customs-logo.png";
 import mark from "../assets/margen-mark.svg";
 import { useSignedIn } from "../auth/AuthProvider";
 import { hasMenuCount, useMenuCount } from "../data/queries";
@@ -15,8 +15,9 @@ import { MenuPageContext } from "./menuPage";
 import { ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
 import { NoticeBar, useNotice } from "./Notice";
 
-// The primary logo always sits on navy, as the brand guidelines show it.
-export const Logo = () => <img src={logo} alt="MARGEN" className="logo" />;
+// The MARGEN Customs logo, from the brand's green files. Its letters are cut out, so it reads on the dark menu and on
+// light pages alike.
+export const Logo = () => <img src={logo} alt="MARGEN Customs" className="logo" />;
 
 type MenuEntry = Page | { group: string; pages: Page[] };
 
