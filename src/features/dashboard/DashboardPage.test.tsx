@@ -24,7 +24,7 @@ vi.mock("./Upcoming", () => ({
   UpcomingTasks: () => <section>Tasks section</section>,
   UpcomingMeetings: () => <section>Meetings section</section>,
 }));
-vi.mock("./OrderFlow", () => ({ OrderFlow: () => <section>Flow section</section> }));
+vi.mock("./OrderFlow", () => ({ OrderFlow: () => <section>Flow section</section>, FactoryOrderFlow: () => <section>Flow section</section> }));
 vi.mock("./Scrapbook", () => ({ Scrapbook: () => <section>Scrapbook section</section> }));
 vi.mock("./AppErrors", () => ({ AppErrors: () => <section>Errors section</section> }));
 const none = { data: [], isPending: false, isError: false };
@@ -133,10 +133,10 @@ describe("Dashboard layout", () => {
     signedIn.role = "factory";
     const user = userEvent.setup();
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Counts", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Flow", "Counts", "Scrapbook"]);
     await user.click(screen.getByRole("button", { name: "Customize" }));
     const bars = within(document.querySelector(".dashboard-layout") as HTMLElement).getAllByRole("button", { name: /^Hide / });
-    expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders", "Hide Scrapbook"]);
+    expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders by status", "Hide Orders", "Hide Scrapbook"]);
   });
 
   it("shows the count blocks I chose, in my order", () => {

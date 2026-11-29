@@ -10,7 +10,7 @@ import { fullName } from "../../lib/format";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { NoteMeta } from "../notes/NotesSection";
 import { AppErrors } from "./AppErrors";
-import { OrderFlow } from "./OrderFlow";
+import { FactoryOrderFlow, OrderFlow } from "./OrderFlow";
 import { ArrangedDashboard, type DashboardSection } from "./Arranged";
 import { ADMIN_TILES, ADMIN_USUAL, CLIENT_TILES, CLIENT_USUAL, CountTiles, FACTORY_TILES, FACTORY_USUAL, tileLabels, type CountTile } from "./Counts";
 import { Scrapbook } from "./Scrapbook";
@@ -70,7 +70,14 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     { id: "notes", label: "Notes", render: () => <DashboardNotes /> },
     { id: "errors", label: "App errors", render: () => <AppErrors /> },
   ],
-  factory: [welcome, quote, tasks, counts("Orders", FACTORY_USUAL, FACTORY_TILES, FactoryStats), scrapbook],
+  factory: [
+    welcome,
+    quote,
+    tasks,
+    { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> },
+    counts("Orders", FACTORY_USUAL, FACTORY_TILES, FactoryStats),
+    scrapbook,
+  ],
   client: [welcome, quote, counts("Orders", CLIENT_USUAL, CLIENT_TILES, ClientStats), scrapbook],
 };
 
