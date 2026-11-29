@@ -321,7 +321,15 @@ type OrderFilters<Q> = {
   lt(column: string, value: string): Q;
   or(filters: string): Q;
 };
-function matching<Q extends OrderFilters<Q>>(query: Q, match: OrderMatch): Q {
+// The orders after one, newest first: older ones, then those added at the same moment (e.g. in one import) with a
+// later ID.
+type OrderKey = { created_at: string; id: string };
+const after = (last: OrderKey) =>
+  `created_at.lt.${quoted(last.created_at)},and(created_at.eq.${quoted(last.created_at)},id.gt.${last.id})`;
+
+// The filters for a match, and optionally only the orders after one. The database takes a single "or" filter, so
+// when both need one they're joined into one.
+function matching<Q extends OrderFilters<Q>>(query: Q, match: OrderMatch, afterOrder?: OrderKey): Q {
   let filtered = query;
   for (const column of ["organization_id", "factory_id", "order_status", "production_status"] as const) {
     const value = match[column];
@@ -330,10 +338,11 @@ function matching<Q extends OrderFilters<Q>>(query: Q, match: OrderMatch): Q {
   }
   if (match.added_from) filtered = filtered.gte("created_at", match.added_from);
   if (match.added_before) filtered = filtered.lt("created_at", match.added_before);
-  if (match.order_id_contains) {
-    const pattern = quoted(likeText(match.order_id_contains));
-    filtered = filtered.or(`margen_order_id.ilike.${pattern},factory_order_id.ilike.${pattern}`);
-  }
+  const pattern = match.order_id_contains && quoted(likeText(match.order_id_contains));
+  const ids = pattern && `margen_order_id.ilike.${pattern},factory_order_id.ilike.${pattern}`;
+  const later = afterOrder && after(afterOrder);
+  if (ids && later) filtered = filtered.or(`and(or(${ids}),or(${later}))`);
+  else if (ids || later) filtered = filtered.or((ids || later) as string);
   return filtered;
 }
 
@@ -350,17 +359,18 @@ export function useReportCount(match: OrderMatch) {
 }
 
 // The orders a report covers, newest first, loaded when it's downloaded, 1,000 at a time (the most the database
-// sends at once).
+// sends at once). Each page asks for the orders after the last one received, rather than skipping the ones before:
+// skipping makes the database build every skipped order, so each page would cost more than the last.
 const REPORT_PAGE = 1000;
 export async function loadReportOrders(match: OrderMatch, withLines: boolean): Promise<ReportOrder[]> {
   const columns = withLines ? `${ORDER_COLUMNS}, lines:order_items(size, quantity, item:items(item_code, name))` : ORDER_COLUMNS;
   const orders: ReportOrder[] = [];
-  for (let from = 0; ; from += REPORT_PAGE) {
+  for (;;) {
     const page = unwrap(
-      await matching(supabase.from("orders").select(columns), match)
+      await matching(supabase.from("orders").select(columns), match, orders.at(-1))
         .order("created_at", { ascending: false })
         .order("id")
-        .range(from, from + REPORT_PAGE - 1)
+        .limit(REPORT_PAGE)
         .overrideTypes<(Order & { lines?: ReportOrder["lines"] })[], { merge: false }>(),
     );
     orders.push(...page.map((o) => ({ ...o, lines: o.lines ?? [] })));

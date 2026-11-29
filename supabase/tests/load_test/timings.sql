@@ -33,6 +33,8 @@ declare
   page int;
   got int;
   rows_total int;
+  after_last text;
+  last_key text[];
   started timestamptz;
   ms numeric;
   fastest numeric;
@@ -72,7 +74,7 @@ begin
       ('admin', 'Dashboard: notes count', 'select count(*) from public.notes n where not exists (select 1 from public.note_dismissals d where d.note_id = n.id)', false),
       ('admin', 'Reports: count, one factory, last 12 months', format($q$select count(*) from public.orders o where o.factory_id = %L and o.created_at >= now() - interval '1 year'$q$, a_factory), false),
       ('admin', 'Reports: order ID suggestions for "12"', $q$select o.margen_order_id from public.orders o where o.margen_order_id ilike '%12%' order by o.created_at desc limit 20$q$, false),
-      ('admin', 'Reports: download every order with its lines', '{{ORDERS_WITH_LINES}} order by' || newest || 'limit 1000 offset {{OFFSET}}', true),
+      ('admin', 'Reports: download every order with its lines', '{{ORDERS_WITH_LINES}} where {{AFTER}} order by' || newest || 'limit 1000', true),
       ('admin', 'Organization page: its orders', format('{{ORDERS}} where o.organization_id = %L order by o.created_at desc', an_organization), false),
       ('admin', 'Item page: every line using the most used item', format($q$
         select l.id, l.order_id, l.item_id, l.size, l.quantity,
@@ -111,11 +113,20 @@ begin
       started := clock_timestamp();
       rows_total := 0;
       page := 0;
+      after_last := 'true';
       loop
         -- json_agg makes the database build every column, as the app's requests do.
-        execute format('select coalesce(json_array_length(json_agg(q)), 0) from (%s) q', replace(t.query, '{{OFFSET}}', (page * 1000)::text)) into got;
+        if t.paged then
+          -- Like the app's download: each page is the orders after the last one received (loadReportOrders).
+          execute format('with p as (%s) select (select coalesce(json_array_length(json_agg(p)), 0) from p),
+                            (select array[created_at::text, id::text] from p order by created_at, id desc limit 1)',
+                         replace(t.query, '{{AFTER}}', after_last)) into got, last_key;
+        else
+          execute format('select coalesce(json_array_length(json_agg(q)), 0) from (%s) q', t.query) into got;
+        end if;
         rows_total := rows_total + got;
         exit when not t.paged or got < 1000;
+        after_last := format('(o.created_at < %1$L or (o.created_at = %1$L and o.id > %2$L))', last_key[1], last_key[2]);
         page := page + 1;
       end loop;
       ms := round(extract(epoch from clock_timestamp() - started) * 1000, 1);

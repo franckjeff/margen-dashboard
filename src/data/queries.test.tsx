@@ -4,11 +4,12 @@ import type { ReactNode } from "react";
 import { invalidate } from "./mutations";
 import { countNotes, loadReportOrders, useDashboardNotes, useItemLines, useOrderIdSuggestions, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersNamed, useOrdersOf } from "./queries";
 
-// Records each request's table and filters; every request answers with no rows.
+// Records each request's table and filters. Each request answers with the next of `pages`, or with no rows.
 const requests = vi.hoisted(() => [] as { table: string; filters: string[] }[]);
+const pages = vi.hoisted(() => [] as unknown[][]);
 vi.mock("../lib/supabase", async (original) => {
-  const answer = { data: [], error: null, count: 3 };
   const request = (table: string) => {
+    const answer = { data: pages.shift() ?? [], error: null, count: 3 };
     const entry = { table, filters: [] as string[] };
     requests.push(entry);
     const query = {
@@ -75,6 +76,7 @@ const tables = () => requests.map((r) => r.table).sort();
 
 beforeEach(() => {
   requests.length = 0;
+  pages.length = 0;
   client = new QueryClient();
 });
 
@@ -193,7 +195,28 @@ describe("reports ask the database for their orders", () => {
 
   it("loads the matching orders when downloading, newest first, a page at a time", async () => {
     expect(await loadReportOrders({ order_status: "shipped" }, true)).toEqual([]);
-    expect(requests).toEqual([{ table: "orders", filters: ["order_status=shipped", "order created_at desc", "order id", "rows 0-999"] }]);
+    expect(requests).toEqual([{ table: "orders", filters: ["order_status=shipped", "order created_at desc", "order id", "limit 1000"] }]);
+  });
+
+  // 1,000 orders, the last added at noon with ID "o999".
+  const fullPage = () => Array.from({ length: 1000 }, (_, i) => ({ id: `o${i}`, created_at: "2026-11-29T12:00:00+00:00" }));
+
+  it("asks for each next page after the last order received, not by skipping", async () => {
+    pages.push(fullPage());
+    expect(await loadReportOrders({ order_status: "shipped" }, false)).toHaveLength(1000);
+    const later = 'created_at.lt."2026-11-29T12:00:00+00:00",and(created_at.eq."2026-11-29T12:00:00+00:00",id.gt.o999)';
+    expect(requests.map((r) => r.filters)).toEqual([
+      ["order_status=shipped", "order created_at desc", "order id", "limit 1000"],
+      ["order_status=shipped", `or ${later}`, "order created_at desc", "order id", "limit 1000"],
+    ]);
+  });
+
+  it("joins the next-page filter with an order ID search into one", async () => {
+    pages.push(fullPage());
+    await loadReportOrders({ order_id_contains: "12" }, false);
+    const ids = 'margen_order_id.ilike."%12%",factory_order_id.ilike."%12%"';
+    const later = 'created_at.lt."2026-11-29T12:00:00+00:00",and(created_at.eq."2026-11-29T12:00:00+00:00",id.gt.o999)';
+    expect(requests[1].filters[0]).toBe(`or and(or(${ids}),or(${later}))`);
   });
 
   it("suggests up to 20 order IDs containing what's typed", async () => {
