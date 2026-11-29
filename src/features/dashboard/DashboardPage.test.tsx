@@ -33,10 +33,9 @@ vi.mock("../../data/queries", async (original) => ({
   useDashboardLayout: () => ({ data: saved.layout, isPending: false, isError: false }),
   useDashboardCounts: () => ({ data: { orders: 12, open_leads: 3 } }),
   useMenuCount: () => ({ data: 7 }),
-  useNotes: () => none,
-  useDismissals: () => ({ data: new Set(), isPending: false, isError: false }),
+  useDashboardNotes: () => ({ data: { notes: [], total: 0 }, isPending: false, isError: false }),
+  useMyOrderCounts: () => ({ data: { orders: 4, order_statuses: { received: 1, in_production: 2 }, production_statuses: {} } }),
   useFactories: () => ({ data: [{ id: "f", name: "Sample Factory" }], isPending: false, isError: false }),
-  useOrders: () => none,
   useOrganizations: () => none,
 }));
 
@@ -137,6 +136,14 @@ describe("Dashboard layout", () => {
     await user.click(screen.getByRole("button", { name: "Customize" }));
     const bars = within(document.querySelector(".dashboard-layout") as HTMLElement).getAllByRole("button", { name: /^Hide / });
     expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders by status", "Hide Orders", "Hide Scrapbook"]);
+  });
+
+  it("counts a factory user's own orders from the database's counts", () => {
+    signedIn.role = "factory";
+    renderPage();
+    const tiles = Array.from(document.querySelectorAll(".stat"), (s) => s.textContent);
+    // Open: received, accepted and in production, which leave out archived orders.
+    expect(tiles).toEqual(["Open orders3", "In production2", "All orders4"]);
   });
 
   it("shows the count blocks I chose, in my order", () => {

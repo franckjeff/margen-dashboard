@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { invalidate } from "./mutations";
-import { countNotes, useItemLines, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersNamed, useOrdersOf } from "./queries";
+import { countNotes, loadReportOrders, useDashboardNotes, useItemLines, useOrderIdSuggestions, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersNamed, useOrdersOf } from "./queries";
 
 // Records each request's table and filters; every request answers with no rows.
 const requests = vi.hoisted(() => [] as { table: string; filters: string[] }[]);
@@ -27,6 +27,18 @@ vi.mock("../lib/supabase", async (original) => {
       },
       ilike: (column: string, pattern: string) => {
         entry.filters.push(`${column} ilike ${pattern}`);
+        return query;
+      },
+      gte: (column: string, value: string) => {
+        entry.filters.push(`${column} >= ${value}`);
+        return query;
+      },
+      lt: (column: string, value: string) => {
+        entry.filters.push(`${column} < ${value}`);
+        return query;
+      },
+      limit: (n: number) => {
+        entry.filters.push(`limit ${n}`);
         return query;
       },
       range: (from: number, to: number) => {
@@ -158,6 +170,42 @@ describe("other pages ask only for the orders they need", () => {
   it("an import with no factory order IDs doesn't ask for them", async () => {
     await open(() => [useOrdersNamed(["2026_1"], [])]);
     expect(requests).toEqual([{ table: "orders", filters: ["margen_order_id in 2026_1"] }]);
+  });
+});
+
+describe("reports ask the database for their orders", () => {
+  it("counts the orders matching the filters, without loading them", async () => {
+    await open(() => [
+      useReportCount({ organization_id: null, factory_id: "f1", production_status: null, added_from: "2026-11-01T00:00", added_before: "2026-12-01T00:00" }),
+    ]);
+    expect(requests).toEqual([
+      { table: "orders", filters: ["organization_id is null", "factory_id=f1", "production_status is null", "created_at >= 2026-11-01T00:00", "created_at < 2026-12-01T00:00"] },
+    ]);
+  });
+
+  it("looks for part of either order ID, taking commas, quotes and wildcards as typed", async () => {
+    await open(() => [useReportCount({ order_id_contains: 'a,"_' })]);
+    expect(requests).toEqual([
+      // In quotes, a quote and a backslash are escaped, and the _ was already escaped for ilike.
+      { table: "orders", filters: ['or margen_order_id.ilike."%a,\\"\\\\_%",factory_order_id.ilike."%a,\\"\\\\_%"'] },
+    ]);
+  });
+
+  it("loads the matching orders when downloading, newest first, a page at a time", async () => {
+    expect(await loadReportOrders({ order_status: "shipped" }, true)).toEqual([]);
+    expect(requests).toEqual([{ table: "orders", filters: ["order_status=shipped", "order created_at desc", "order id", "rows 0-999"] }]);
+  });
+
+  it("suggests up to 20 order IDs containing what's typed", async () => {
+    await open(() => [useOrderIdSuggestions("2026_1")]);
+    expect(requests).toEqual([{ table: "orders", filters: ["margen_order_id ilike %2026\\_1%", "order created_at desc", "limit 20"] }]);
+  });
+});
+
+describe("the Dashboard asks only for what it shows", () => {
+  it("loads the newest 50 notes this user hasn't hidden", async () => {
+    await open(() => [useDashboardNotes()]);
+    expect(requests).toEqual([{ table: "notes", filters: ["note_dismissals is null", "order created_at desc", "limit 50"] }]);
   });
 });
 

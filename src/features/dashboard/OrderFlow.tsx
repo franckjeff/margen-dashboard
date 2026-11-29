@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { loadingState, OrderBadge } from "../../components/ui";
-import { useDashboardCounts, useOrders, type DashboardCounts } from "../../data/queries";
+import { useDashboardCounts, useMyOrderCounts, type OrderCounts } from "../../data/queries";
 import { orderListOf, PRODUCTION_STATUSES } from "../../lib/constants";
 import { FACTORY_FLOW_STATUSES, FLOW_STATUSES, SIDE_STATUSES } from "./statusCounts";
 
@@ -34,7 +34,7 @@ function ProductionSteps({ counts }: { counts: Record<string, number> }) {
   );
 }
 
-type FlowCounts = Pick<DashboardCounts, "order_statuses" | "production_statuses">;
+type FlowCounts = Pick<OrderCounts, "order_statuses" | "production_statuses">;
 
 // A card for each status with the number of orders in it now, In production broken down by production step.
 // side sits beside the main ones. Each card opens the page that lists its orders.
@@ -78,23 +78,9 @@ export function OrderFlow() {
 }
 
 // A factory user's orders by status: only In production and Shipped, and only their factory's orders
-// (the database returns no others to them).
+// (the database counts no others for them).
 export function FactoryOrderFlow() {
-  const orders = useOrders();
-  const waiting = loadingState([orders]);
-  if (waiting) return <FlowSection>{waiting}</FlowSection>;
-  const counts: FlowCounts = { order_statuses: {}, production_statuses: {} };
-  for (const o of orders.data!) {
-    if (o.archived_at || !FACTORY_FLOW_STATUSES.includes(o.order_status)) continue;
-    counts.order_statuses[o.order_status] = (counts.order_statuses[o.order_status] ?? 0) + 1;
-    if (o.order_status === "in_production") {
-      const step = o.production_status ?? "not_started";
-      counts.production_statuses[step] = (counts.production_statuses[step] ?? 0) + 1;
-    }
-  }
-  return (
-    <FlowSection>
-      <Flow counts={counts} main={FACTORY_FLOW_STATUSES} className="pipe-two" />
-    </FlowSection>
-  );
+  const counts = useMyOrderCounts();
+  const waiting = loadingState([counts]);
+  return <FlowSection>{waiting ?? <Flow counts={counts.data} main={FACTORY_FLOW_STATUSES} className="pipe-two" />}</FlowSection>;
 }

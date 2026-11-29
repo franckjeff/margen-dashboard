@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
-import { useDashboardCounts, useMenuCount, useOrders, type DashboardCounts } from "../../data/queries";
-import { isOpenOrder, orderListOf, type PageName } from "../../lib/constants";
+import { useDashboardCounts, useMenuCount, useMyOrderCounts, type DashboardCounts, type OrderCounts } from "../../data/queries";
+import { OPEN_ORDER_STATUSES, type PageName } from "../../lib/constants";
 
 // The blocks of the Dashboard's Counts section. Each user picks which ones it shows, and in what order, with
 // Customize; usual says which it shows until they do. Each block counts only what that user can see.
@@ -25,16 +25,17 @@ const listed = (id: string, label: string, page: PageName): CountTile => ({
     return useMenuCount(page, role, userId).data;
   },
 });
-// A factory or client user's own orders.
-const ownOrders = (id: string, label: string, to: string, count: (orders: NonNullable<ReturnType<typeof useOrders>["data"]>) => number): CountTile => ({
+// A factory or client user's own orders, counted by the database in one request (my_order_counts).
+const ownOrders = (id: string, label: string, to: string, count: (counts: OrderCounts) => number): CountTile => ({
   id,
   label,
   to,
   useValue: () => {
-    const orders = useOrders().data;
-    return orders && count(orders);
+    const counts = useMyOrderCounts().data;
+    return counts && count(counts);
   },
 });
+const inStatus = (counts: OrderCounts, status: string) => counts.order_statuses[status] ?? 0;
 
 const ORDER_PAGES = [
   listed("orders_new", "New orders", "customs"),
@@ -61,9 +62,10 @@ export const ADMIN_TILES: CountTile[] = [
 export const ADMIN_USUAL = ADMIN_TILES.slice(0, 8).map((t) => t.id);
 
 const OWN_ORDERS = [
-  ownOrders("open_orders", "Open orders", "/customs", (orders) => orders.filter(isOpenOrder).length),
-  ownOrders("in_production", "In production", "/production-orders", (orders) => orders.filter((o) => orderListOf(o) === "production-orders").length),
-  ownOrders("all_orders", "All orders", "/customs", (orders) => orders.length),
+  // Archived orders aren't open, whatever their status, and order_statuses leaves them out.
+  ownOrders("open_orders", "Open orders", "/customs", (counts) => OPEN_ORDER_STATUSES.reduce((n, s) => n + inStatus(counts, s), 0)),
+  ownOrders("in_production", "In production", "/production-orders", (counts) => inStatus(counts, "in_production")),
+  ownOrders("all_orders", "All orders", "/customs", (counts) => counts.orders),
 ];
 const OWN_USUAL = OWN_ORDERS.map((t) => t.id);
 

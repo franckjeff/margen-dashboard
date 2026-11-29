@@ -1212,6 +1212,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      my_order_counts: { Args: never; Returns: Json }
       order_entry_items: {
         Args: never
         Returns: {

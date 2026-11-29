@@ -25,6 +25,10 @@ export const keys = {
   ordersOf: (column: "organization_id" | "factory_id", id: string) => ["orders", column, id] as const,
   orderList: (list: OrderList | "archived-orders", search: string, sort: OrderSort) => ["orders", "list", list, search, sort.column, sort.descending] as const,
   openOrders: ["orders", "open"] as const,
+  reportCount: (match: OrderMatch) => ["orders", "report", match] as const,
+  orderIdSuggestions: (text: string) => ["orders", "idSuggestions", text] as const,
+  // Under the orders' key, so any order change refreshes them.
+  myOrderCounts: ["orders", "myCounts"] as const,
   ordersNamed: (margenIds: string[], factoryIds: string[]) => ["orders", "named", margenIds, factoryIds] as const,
   orderEvents: ["orderEvents"] as const,
   orderHistory: (orderId: string) => ["orderEvents", orderId] as const,
@@ -35,7 +39,8 @@ export const keys = {
   itemLines: (itemId: string) => ["orderItems", "item_id", itemId] as const,
   notes: ["notes"] as const,
   notesAbout: (column: NoteSubject, id: string) => ["notes", column, id] as const,
-  dismissals: ["dismissals"] as const,
+  // Under the notes' key, so a new note shows on the Dashboard too.
+  dashboardNotes: ["notes", "dashboard"] as const,
   scrapbook: ["scrapbook"] as const,
   orderRequests: ["orderRequests"] as const,
   appErrors: ["appErrors"] as const,
@@ -214,18 +219,10 @@ export function useLeads() {
   });
 }
 
-// Newest orders first, with the linked organization's and factory's names. The client's types don't know the
+// An order's columns, with the linked organization's and factory's names. The client's types don't know the
 // database's computed columns (pieces, has_contact_email), so the orders queries type their rows themselves.
 const ORDER_COLUMNS =
   "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name), pieces:order_pieces, has_contact_email:order_has_contact_email";
-
-export function useOrders() {
-  return useQuery({
-    queryKey: keys.orders,
-    queryFn: async (): Promise<Order[]> =>
-      unwrap(await supabase.from("orders").select(ORDER_COLUMNS).order("created_at", { ascending: false }).overrideTypes<Order[], { merge: false }>()),
-  });
-}
 
 // One order, for its page; null when it doesn't exist or the user can't see it.
 export function useOrder(id: string) {
@@ -295,6 +292,91 @@ export function useOrderList(list: OrderList | "archived-orders", search: string
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, page) => n + page.orders.length, 0);
       return loaded < last.total ? loaded : undefined;
+    },
+  });
+}
+
+// Which orders a report covers (see reports.ts). A field left out matches every order; null matches the orders
+// without one.
+export type OrderMatch = {
+  organization_id?: string | null;
+  factory_id?: string | null;
+  order_status?: string;
+  production_status?: string | null;
+  added_from?: string; // added at or after this time
+  added_before?: string; // added before this time
+  order_id_contains?: string; // part of the Margen or factory order ID, in any case
+};
+// A report's order, with its lines when the report asks for them.
+export type ReportOrder = Order & { lines: { size: string; quantity: number; item: { item_code: string; name: string } }[] };
+
+// A value for .or(), quoted so that commas and brackets in it are taken as they are.
+const quoted = (text: string) => `"${text.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
+
+// The filters an orders query needs for a match, whatever it selects.
+type OrderFilters<Q> = {
+  eq(column: string, value: string): Q;
+  is(column: string, value: null): Q;
+  gte(column: string, value: string): Q;
+  lt(column: string, value: string): Q;
+  or(filters: string): Q;
+};
+function matching<Q extends OrderFilters<Q>>(query: Q, match: OrderMatch): Q {
+  let filtered = query;
+  for (const column of ["organization_id", "factory_id", "order_status", "production_status"] as const) {
+    const value = match[column];
+    if (value === null) filtered = filtered.is(column, null);
+    else if (value !== undefined) filtered = filtered.eq(column, value);
+  }
+  if (match.added_from) filtered = filtered.gte("created_at", match.added_from);
+  if (match.added_before) filtered = filtered.lt("created_at", match.added_before);
+  if (match.order_id_contains) {
+    const pattern = quoted(likeText(match.order_id_contains));
+    filtered = filtered.or(`margen_order_id.ilike.${pattern},factory_order_id.ilike.${pattern}`);
+  }
+  return filtered;
+}
+
+// How many orders a report covers.
+export function useReportCount(match: OrderMatch) {
+  return useQuery({
+    queryKey: keys.reportCount(match),
+    queryFn: async (): Promise<number> => {
+      const { count, error } = await matching(supabase.from("orders").select("id", { count: "exact", head: true }), match);
+      if (error) throw new DbError(error);
+      return count ?? 0;
+    },
+  });
+}
+
+// The orders a report covers, newest first, loaded when it's downloaded, 1,000 at a time (the most the database
+// sends at once).
+const REPORT_PAGE = 1000;
+export async function loadReportOrders(match: OrderMatch, withLines: boolean): Promise<ReportOrder[]> {
+  const columns = withLines ? `${ORDER_COLUMNS}, lines:order_items(size, quantity, item:items(item_code, name))` : ORDER_COLUMNS;
+  const orders: ReportOrder[] = [];
+  for (let from = 0; ; from += REPORT_PAGE) {
+    const page = unwrap(
+      await matching(supabase.from("orders").select(columns), match)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, from + REPORT_PAGE - 1)
+        .overrideTypes<(Order & { lines?: ReportOrder["lines"] })[], { merge: false }>(),
+    );
+    orders.push(...page.map((o) => ({ ...o, lines: o.lines ?? [] })));
+    if (page.length < REPORT_PAGE) return orders;
+  }
+}
+
+// Up to 20 Margen order IDs containing the text, newest first, to suggest while typing one.
+export function useOrderIdSuggestions(text: string) {
+  return useQuery({
+    queryKey: keys.orderIdSuggestions(text),
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<string[]> => {
+      let query = supabase.from("orders").select("margen_order_id");
+      if (text) query = query.ilike("margen_order_id", likeText(text));
+      return unwrap(await query.order("created_at", { ascending: false }).limit(20)).map((o) => o.margen_order_id);
     },
   });
 }
@@ -501,13 +583,6 @@ export function useMyContacts(role: Role) {
 
 const ORDER_LINE_COLUMNS = "id, order_id, item_id, size, quantity";
 
-export function useOrderItems() {
-  return useQuery({
-    queryKey: keys.orderItems,
-    queryFn: async (): Promise<OrderLine[]> => unwrap(await supabase.from("order_items").select(ORDER_LINE_COLUMNS)),
-  });
-}
-
 // One order's lines.
 export function useOrderLines(orderId: string) {
   return useQuery({
@@ -534,10 +609,23 @@ export function useItemLines(itemId: string) {
 const NOTE_COLUMNS =
   "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, body, created_at, created_by, author_name, from_factory, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(first_name, last_name), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title)";
 
-export function useNotes() {
+// The Dashboard's notes: the newest 50 this user hasn't hidden, and how many that leaves in all. A note's
+// dismissals are only this user's own (the access rules show no others), so "none" means they haven't hidden it.
+const DASHBOARD_NOTES = 50;
+export function useDashboardNotes() {
   return useQuery({
-    queryKey: keys.notes,
-    queryFn: async (): Promise<Note[]> => unwrap(await supabase.from("notes").select(NOTE_COLUMNS).order("created_at", { ascending: false })),
+    queryKey: keys.dashboardNotes,
+    queryFn: async (): Promise<{ notes: Note[]; total: number }> => {
+      const { data, count, error } = await supabase
+        .from("notes")
+        .select(`${NOTE_COLUMNS}, note_dismissals!left(note_id)`, { count: "exact" })
+        .is("note_dismissals", null)
+        .order("created_at", { ascending: false })
+        .limit(DASHBOARD_NOTES)
+        .overrideTypes<Note[], { merge: false }>();
+      if (error) throw new DbError(error);
+      return { notes: data, total: count ?? 0 };
+    },
   });
 }
 
@@ -557,7 +645,6 @@ export async function countNotes(column: NoteSubject, ids: string[]) {
   return count ?? 0;
 }
 
-// Ids of notes this user has hidden from the Dashboard. Only their own dismissals are visible to them.
 export type OrderRequestLine = Pick<Tables<"order_request_lines">, "id" | "item_id" | "size" | "quantity"> & { item: { name: string } | null };
 export type OrderRequest = Tables<"order_requests"> & { lines: OrderRequestLine[] };
 
@@ -627,8 +714,6 @@ export function useEmailSettings() {
   });
 }
 
-// Badge colours admins chose on the Status colors page, read by everyone signed in.
-// "order:received" -> "#ffa94d"; a status that isn't listed keeps the app's built-in colour.
 // The admin Dashboard's numbers, counted by the database (see the dashboard_counts migration)
 // so the Dashboard doesn't load whole tables to count them.
 export type DashboardCounts = {
@@ -652,6 +737,17 @@ export function useDashboardCounts() {
   });
 }
 
+// A factory or client user's own orders, counted the same way by the database (see the my_order_counts migration).
+export type OrderCounts = Pick<DashboardCounts, "orders" | "order_statuses" | "production_statuses">;
+export function useMyOrderCounts() {
+  return useQuery({
+    queryKey: keys.myOrderCounts,
+    queryFn: async () => unwrap(await supabase.rpc("my_order_counts")) as OrderCounts,
+  });
+}
+
+// Badge colours admins chose on the Status colors page, read by everyone signed in.
+// "order:received" -> "#ffa94d"; a status that isn't listed keeps the app's built-in colour.
 export type StatusColors = Record<string, string>;
 export const statusColorKey = (kind: "order" | "production", status: string) => `${kind}:${status}`;
 
@@ -679,14 +775,6 @@ export function useScrapbook() {
       if (error) throw new DbError(error);
       return data;
     },
-  });
-}
-
-export function useDismissals() {
-  return useQuery({
-    queryKey: keys.dismissals,
-    queryFn: async (): Promise<Set<string>> =>
-      new Set(unwrap(await supabase.from("note_dismissals").select("note_id")).map((d) => d.note_id)),
   });
 }
 

@@ -47,9 +47,6 @@ export const PRODUCTION_STATUSES: Record<string, string> = {
 };
 // Orders still being worked on, as opposed to shipped or cancelled.
 export const OPEN_ORDER_STATUSES = ["received", "accepted", "in_production"];
-// An archived order doesn't count as open, whatever its status.
-export const isOpenOrder = (o: { order_status: string; archived_at: string | null }) =>
-  !o.archived_at && OPEN_ORDER_STATUSES.includes(o.order_status);
 export const ORDER_TONES: Record<string, string> = {
   received: "orange",
   accepted: "yellow",

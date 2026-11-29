@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type MouseEvent
 import { Link, useNavigate } from "react-router";
 import { plural } from "../lib/format";
 import { useUiState } from "../lib/uiState";
+import { useSettled } from "../lib/useSettled";
 import { Count } from "./ui";
 
 export type ListRow = {
@@ -64,17 +65,10 @@ export function useListSort(key: string) {
 export type RemoteList = { search: ReturnType<typeof useSearch>; sort: ReturnType<typeof useListSort>; more?: ReactNode };
 
 // A list the database searches and sorts: its search box and sort, and the search to send it, once typing pauses.
-const SEARCH_DELAY_MS = 300;
 export function useRemoteList(sortKey: string) {
   const search = useSearch();
   const sort = useListSort(sortKey);
-  const typed = search.query.trim();
-  const [sent, setSent] = useState(typed);
-  useEffect(() => {
-    const timer = setTimeout(() => setSent(typed), SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [typed]);
-  return { list: { search, sort } satisfies RemoteList, search: sent, sort: sort[0] };
+  return { list: { search, sort } satisfies RemoteList, search: useSettled(search.query.trim()), sort: sort[0] };
 }
 
 // Rows in the chosen column's order, empty values last either way; equal ones keep the page's own order.

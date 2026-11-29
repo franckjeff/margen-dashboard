@@ -14,9 +14,6 @@ export function orderLinesOf(lines: OrderLine[], items: Item[], orderId: string)
     .sort((a, b) => a.item.name.localeCompare(b.item.name) || bySize(a, b));
 }
 
-export const piecesIn = (lines: OrderLine[], orderId: string) =>
-  lines.filter((l) => l.order_id === orderId).reduce((sum, l) => sum + l.quantity, 0);
-
 export const sortBySize = <T extends { size: string }>(lines: T[]) => [...lines].sort(bySize);
 
 // A quantity typed into a form: a whole number of 1 or more, or null.

@@ -892,6 +892,10 @@ select pg_temp.check('order lists: admins search an order by its organization an
 select pg_temp.check('order lists: a factory can''t search or sort by the client''s organization', 'factory', $q$select format('%s%s', (public.order_search(o) like '%access test organization%')::int, (public.order_sort_organization(o) is null)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '01');
 select pg_temp.check('order lists: numbers in IDs sort by value', 'factory', $q$select (private.sort_key('ACCESS_2') < private.sort_key('access_10'))::int$q$, '1');
 select pg_temp.check('order lists: visitors can''t', 'anon', $q$select public.order_search(o) from public.orders o$q$, 'denied');
+select pg_temp.check('order counts: a factory counts only its own orders', 'factory', $q$select public.my_order_counts()->>'orders'$q$, '1');
+select pg_temp.check('order counts: a client counts only their organization''s orders', 'client', $q$select public.my_order_counts()->>'orders'$q$, '1');
+select pg_temp.check('order counts: a client of another organization counts none', 'client_b', $q$select public.my_order_counts()->>'orders'$q$, '0');
+select pg_temp.check('order counts: visitors can''t', 'anon', $q$select public.my_order_counts()$q$, 'denied');
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useNotice } from "../../components/Notice";
 import { Count, loadingState } from "../../components/ui";
-import { keys, useDismissals, useFactories, useNotes, useOrganizations } from "../../data/queries";
+import { keys, useDashboardNotes, useFactories, useOrganizations, type Note } from "../../data/queries";
 import { ROLE_LABELS } from "../../lib/constants";
 import { fullName } from "../../lib/format";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
@@ -126,10 +126,10 @@ function ClientStats({ tiles }: { tiles: string[] }) {
   );
 }
 
-// Notes this user hasn't hidden yet, newest first, each with the contact, organization, athlete, factory, order, lead or task it's about.
+// Notes this user hasn't hidden yet, newest first, each with the contact, organization, athlete, factory, order, lead or task
+// it's about. The newest 50 are shown; hiding one brings in the next.
 function DashboardNotes() {
-  const notes = useNotes();
-  const dismissals = useDismissals();
+  const notes = useDashboardNotes();
   const queryClient = useQueryClient();
   const { notify } = useNotice();
 
@@ -140,18 +140,20 @@ function DashboardNotes() {
       // Already hidden (e.g. from another tab) is fine.
       if (error && error.code !== "23505") throw new DbError(error);
     },
-    onMutate: (id) => queryClient.setQueryData<Set<string>>(keys.dismissals, (ids) => new Set(ids).add(id)),
-    onError: (error) => {
-      queryClient.invalidateQueries({ queryKey: keys.dismissals });
-      notify("error", `Couldn't hide the note: ${messageOf(error)}`);
-    },
+    // Gone from the list at once; then the list is loaded again, which brings in the next note.
+    onMutate: (id) =>
+      queryClient.setQueryData<{ notes: Note[]; total: number }>(keys.dashboardNotes, (shown) =>
+        shown && { notes: shown.notes.filter((n) => n.id !== id), total: shown.total - 1 },
+      ),
+    onError: (error) => notify("error", `Couldn't hide the note: ${messageOf(error)}`),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.dashboardNotes }),
   });
 
-  const waiting = loadingState([notes, dismissals]);
+  const waiting = loadingState([notes]);
   if (waiting) return <section className="card section dashboard-notes">{waiting}</section>;
 
-  const visible = notes.data!.filter((n) => !dismissals.data!.has(n.id));
-  // Each note comes with the name of what it's about (see useNotes).
+  const { notes: visible, total } = notes.data!;
+  // Each note comes with the name of what it's about (see useDashboardNotes).
   const subjectOf = (n: (typeof visible)[number]) => {
     if (n.contact_id) return { kind: "Contact", to: `/contacts/${n.contact_id}`, name: n.contact && fullName(n.contact) };
     if (n.organization_id) return { kind: "Organization", to: `/organizations/${n.organization_id}`, name: n.organization?.name };
@@ -165,7 +167,7 @@ function DashboardNotes() {
   return (
     <section className="card section dashboard-notes">
       <h2>
-        Notes <Count n={visible.length} />
+        Notes <Count n={total} />
       </h2>
       {visible.length ? (
         <ol className="notes-list">
@@ -201,7 +203,14 @@ function DashboardNotes() {
           })}
         </ol>
       ) : (
-        <p className="empty">No new notes. Notes added to contacts, organizations, athletes and factories appear here until you hide them.</p>
+        total === 0 && (
+          <p className="empty">No new notes. Notes added to contacts, organizations, athletes and factories appear here until you hide them.</p>
+        )
+      )}
+      {total > visible.length && (
+        <p className="muted small">
+          The newest {visible.length} of {total}. Hide some to see older ones.
+        </p>
       )}
     </section>
   );

@@ -1,8 +1,8 @@
-import type { Item, Order, OrderLine } from "../../data/queries";
-import { orderLinesOf, parseQuantity, piecesIn } from "../orders/lines";
-import { REPORTS, reportCells, withinDates, type ReportData } from "./reports";
+import type { Item, OrderLine, ReportOrder } from "../../data/queries";
+import { orderLinesOf, parseQuantity } from "../orders/lines";
+import { REPORTS, dayStart, reportCells } from "./reports";
 
-const order = (id: string, margen: string, extra: Partial<Order> = {}): Order => ({
+const order = (id: string, margen: string, extra: Partial<ReportOrder> = {}): ReportOrder => ({
   id,
   margen_order_id: margen,
   factory_order_id: null,
@@ -21,6 +21,7 @@ const order = (id: string, margen: string, extra: Partial<Order> = {}): Order =>
   created_at: "2026-11-02T10:00:00",
   pieces: 0,
   has_contact_email: false,
+  lines: [],
   ...extra,
 });
 const items: Item[] = [
@@ -32,23 +33,20 @@ const lines: OrderLine[] = [
   { id: "l2", order_id: "1", item_id: "i1", size: "S", quantity: 2 },
   { id: "l3", order_id: "1", item_id: "i2", size: "M", quantity: 5 },
 ];
-const data: ReportData = {
-  orders: [
-    order("1", "2026_1_OUTRIGGER", {
-      factory_order_id: "RKU1",
-      production_status: "sewing",
-      factory_id: "f1",
-      factory: { id: "f1", name: "Rokau" },
-      estimated_ship_date: "2026-12-01",
-      tracking_number: "1Z999",
-    }),
-    order("2", "2026_2_PUFF"),
-  ],
-  organizations: [],
-  factories: [{ id: "f1", name: "Rokau", country: "China", description: null, created_at: "", contacts: [], order_count: 0, open_order_count: 0 }],
-  orderItems: lines,
-  items,
-};
+// As the database sends them for a report: newest first, each with its lines and pieces.
+const orders: ReportOrder[] = [
+  order("1", "2026_1_OUTRIGGER", {
+    factory_order_id: "RKU1",
+    production_status: "sewing",
+    factory_id: "f1",
+    factory: { id: "f1", name: "Rokau" },
+    estimated_ship_date: "2026-12-01",
+    tracking_number: "1Z999",
+    pieces: 10,
+    lines: lines.map((l) => ({ size: l.size, quantity: l.quantity, item: items.find((i) => i.id === l.item_id)! })),
+  }),
+  order("2", "2026_2_PUFF"),
+];
 
 describe("order lines", () => {
   it("sorts by item name, then size in size order", () => {
@@ -59,11 +57,6 @@ describe("order lines", () => {
     ]);
   });
 
-  it("totals the pieces on an order", () => {
-    expect(piecesIn(lines, "1")).toBe(10);
-    expect(piecesIn(lines, "2")).toBe(0);
-  });
-
   it("accepts only whole quantities of 1 or more", () => {
     expect(parseQuantity("4")).toBe(4);
     expect(parseQuantity("0")).toBeNull();
@@ -72,29 +65,47 @@ describe("order lines", () => {
   });
 });
 
-describe("withinDates", () => {
-  it("includes both ends of the range, on the local calendar", () => {
-    expect(withinDates("2026-11-02T23:59:00", "2026-11-02", "2026-11-02")).toBe(true);
-    expect(withinDates("2026-11-03T00:00:00", "", "2026-11-02")).toBe(false);
-    expect(withinDates("2026-11-01T23:59:00", "2026-11-02", "")).toBe(false);
+describe("dayStart", () => {
+  it("starts the day, or the next one, on the local calendar", () => {
+    expect(dayStart("2026-11-02")).toBe(new Date("2026-11-02T00:00:00").toISOString());
+    expect(dayStart("2026-11-30", 1)).toBe(new Date("2026-12-01T00:00:00").toISOString());
   });
 });
 
 describe("reports", () => {
   const [orderReport, detailReport] = REPORTS;
 
-  it("filters the order report by production status, with not started", () => {
-    expect(orderReport.records({ production_status: "not_started" }, data).map((o) => o.id)).toEqual(["2"]);
-    expect(orderReport.records({ production_status: "sewing" }, data).map((o) => o.id)).toEqual(["1"]);
+  it("matches every order when no filter is chosen", () => {
+    expect(orderReport.match({})).toEqual({});
+    expect(detailReport.match({ order: "  " })).toEqual({});
   });
 
-  it("filters the order report by factory, with not assigned", () => {
-    expect(orderReport.records({ factory_id: "f1" }, data).map((o) => o.id)).toEqual(["1"]);
-    expect(orderReport.records({ factory_id: "none" }, data).map((o) => o.id)).toEqual(["2"]);
+  it("asks for orders without a production status, organization or factory with not started and none", () => {
+    expect(orderReport.match({ production_status: "not_started", organization_id: "none", factory_id: "none" })).toEqual({
+      production_status: null,
+      organization_id: null,
+      factory_id: null,
+    });
+    expect(orderReport.match({ production_status: "sewing", factory_id: "f1", order_status: "received" })).toEqual({
+      production_status: "sewing",
+      factory_id: "f1",
+      order_status: "received",
+    });
+  });
+
+  it("includes both days of the date range", () => {
+    expect(orderReport.match({ from: "2026-11-02", to: "2026-11-02" })).toEqual({
+      added_from: dayStart("2026-11-02"),
+      added_before: dayStart("2026-11-02", 1),
+    });
+  });
+
+  it("finds orders by part of either ID", () => {
+    expect(detailReport.match({ order: " rku " })).toEqual({ order_id_contains: "rku" });
   });
 
   it("puts the factory and pieces in the order report", () => {
-    const [first, second] = reportCells(orderReport, {}, data);
+    const [first, second] = reportCells(orderReport, orders);
     expect(first.slice(0, 2)).toEqual(["2026_1_OUTRIGGER", "RKU1"]);
     expect(first[3]).toBe("Rokau");
     expect(second[3]).toBe("");
@@ -102,13 +113,8 @@ describe("reports", () => {
     expect(first[10]).toBe(10);
   });
 
-  it("finds orders by part of either ID, ignoring case", () => {
-    expect(detailReport.records({ order: "rku" }, data).map((o) => o.id)).toEqual(["1"]);
-    expect(detailReport.records({ order: "puff" }, data).map((o) => o.id)).toEqual(["2"]);
-  });
-
-  it("gives one detail row per line, and one for an order without items", () => {
-    const rows = reportCells(detailReport, {}, data);
+  it("gives one detail row per line, by item then size, and one for an order without items", () => {
+    const rows = reportCells(detailReport, orders);
     expect(rows.map((r) => [r[0], r[12], r[13], r[14]])).toEqual([
       ["2026_1_OUTRIGGER", "Men's Tank", "M", 5],
       ["2026_1_OUTRIGGER", "Women's Racerback", "S", 2],

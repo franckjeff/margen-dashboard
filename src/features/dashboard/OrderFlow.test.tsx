@@ -7,21 +7,17 @@ const counts = vi.hoisted(() => ({
   order_statuses: { received: 3, accepted: 2, in_production: 5, shipped: 12, cancelled: 1 },
   production_statuses: { not_started: 1, sewing: 3, trimming: 1 },
 }));
-// A factory user's orders, as the database returns them: only their factory's.
-const orders = vi.hoisted(() => [
-  { order_status: "in_production", production_status: null, archived_at: null },
-  { order_status: "in_production", production_status: "sewing", archived_at: null },
-  { order_status: "in_production", production_status: "sewing", archived_at: null },
-  { order_status: "in_production", production_status: "sewing", archived_at: "2026-11-01T00:00:00Z" },
-  { order_status: "shipped", production_status: null, archived_at: null },
-  { order_status: "accepted", production_status: null, archived_at: null },
-  { order_status: "received", production_status: null, archived_at: null },
-]);
+// A factory user's own orders, as the database counts them: only their factory's, archived ones aside.
+const own = vi.hoisted(() => ({
+  orders: 8,
+  order_statuses: { in_production: 3, shipped: 1, accepted: 1, received: 1 },
+  production_statuses: { not_started: 1, sewing: 2 },
+}));
 
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useDashboardCounts: () => ({ data: counts, isPending: false, isError: false }),
-  useOrders: () => ({ data: orders, isPending: false, isError: false }),
+  useMyOrderCounts: () => ({ data: own, isPending: false, isError: false }),
   useStatusColors: () => ({ data: {} }),
 }));
 
@@ -58,7 +54,7 @@ describe("OrderFlow", () => {
 });
 
 describe("FactoryOrderFlow", () => {
-  it("shows only In production and Shipped, counting the factory's orders that aren't archived", () => {
+  it("shows only In production and Shipped, from the factory's own counts", () => {
     render(
       <MemoryRouter>
         <FactoryOrderFlow />

@@ -1,15 +1,17 @@
-import type { Factory, Item, Order, OrderLine, Organization } from "../../data/queries";
+import type { Factory, Order, OrderMatch, Organization, ReportOrder } from "../../data/queries";
 import { orderOrganizationName } from "../../lib/format";
 import { ORDER_STATUSES, PRODUCTION_STATUSES, productionLabel } from "../../lib/constants";
-import { orderLinesOf, piecesIn, type LineWithItem } from "../orders/lines";
+import { sortBySize } from "../orders/lines";
 
-export type ReportData = { orders: Order[]; organizations: Organization[]; factories: Factory[]; orderItems: OrderLine[]; items: Item[] };
+// What the filters offer to choose from.
+export type ReportOptions = { organizations: Organization[]; factories: Factory[] };
 export type FilterValues = Record<string, string>; // "" or missing means all
 
 export type Filter =
   | { name: string; label: string; type: "select"; options: [value: string, label: string][] }
   | { name: string; label: string; type: "date" }
-  | { name: string; label: string; type: "search"; placeholder: string; suggestions: string[] };
+  // Part of a Margen or factory order ID; the page suggests the Margen order IDs that contain what's typed.
+  | { name: string; label: string; type: "order_id"; placeholder: string };
 
 // One spreadsheet column: heading, how a row becomes the cell's value, and the column width.
 type Column<R> = [heading: string, value: (row: R) => string | number | Date, width: number];
@@ -20,19 +22,21 @@ export type Report<R = unknown> = {
   description: string;
   noun: [one: string, many: string];
   fileName: string;
-  filters: (data: ReportData) => Filter[];
-  // Which orders match the filters; each becomes one or more spreadsheet rows (rows).
-  records: (filters: FilterValues, data: ReportData) => Order[];
-  rows: (orders: Order[], data: ReportData) => R[];
+  filters: (options: ReportOptions) => Filter[];
+  // Which orders match the filters, for the database to count and load.
+  match: (filters: FilterValues) => OrderMatch;
+  // Whether each order comes with its lines (item, size and quantity).
+  withLines: boolean;
+  // The spreadsheet rows the matching orders become, newest order first.
+  rows: (orders: ReportOrder[]) => R[];
   columns: Column<R>[];
 };
 
-// Inclusive date range on the user's local calendar; from/to are "YYYY-MM-DD" or "".
-export function withinDates(timestamp: string, from?: string, to?: string) {
-  const at = new Date(timestamp);
-  if (from && at < new Date(`${from}T00:00:00`)) return false;
-  if (to && at >= new Date(new Date(`${to}T00:00:00`).getTime() + 86400000)) return false;
-  return true;
+// The start of a "YYYY-MM-DD" day on the user's local calendar, as a timestamp; with after, the start of the next day.
+export function dayStart(day: string, after = 0) {
+  const start = new Date(`${day}T00:00:00`);
+  start.setDate(start.getDate() + after);
+  return start.toISOString();
 }
 
 // A "YYYY-MM-DD" day as a spreadsheet date on that same day, or an empty cell.
@@ -45,7 +49,10 @@ const shippingColumns = <R>(orderOf: (row: R) => Order): Column<R>[] => [
   ["Tracker", (r) => orderOf(r).tracking_number ?? "", 24],
 ];
 
-const orderReport: Report<Order & { pieces: number }> = {
+// "none" picks the orders without one.
+const pickedOrNone = (value?: string) => (!value ? undefined : value === "none" ? null : value);
+
+const orderReport: Report<Order> = {
   id: "orders",
   title: "Order report",
   description: "Every order with its IDs, organization, factory, statuses, shipping details and date added.",
@@ -78,16 +85,17 @@ const orderReport: Report<Order & { pieces: number }> = {
     { name: "from", label: "Added from", type: "date" },
     { name: "to", label: "Added to", type: "date" },
   ],
-  records: (f, { orders }) =>
-    orders.filter(
-      (o) =>
-        (!f.organization_id || (f.organization_id === "none" ? !o.organization_id : o.organization_id === f.organization_id)) &&
-        (!f.factory_id || (f.factory_id === "none" ? !o.factory_id : o.factory_id === f.factory_id)) &&
-        (!f.order_status || o.order_status === f.order_status) &&
-        (!f.production_status || (o.production_status ?? "not_started") === f.production_status) &&
-        withinDates(o.created_at, f.from, f.to),
-    ),
-  rows: (orders, { orderItems }) => orders.map((o) => ({ ...o, pieces: piecesIn(orderItems, o.id) })),
+  // The dates include both days, on the user's local calendar.
+  match: (f) => ({
+    organization_id: pickedOrNone(f.organization_id),
+    factory_id: pickedOrNone(f.factory_id),
+    order_status: f.order_status || undefined,
+    production_status: !f.production_status ? undefined : f.production_status === "not_started" ? null : f.production_status,
+    added_from: f.from ? dayStart(f.from) : undefined,
+    added_before: f.to ? dayStart(f.to, 1) : undefined,
+  }),
+  withLines: false,
+  rows: (orders) => orders,
   columns: [
     ["Margen order ID", (o) => o.margen_order_id, 22],
     ["Factory order ID", (o) => o.factory_order_id ?? "", 18],
@@ -95,13 +103,13 @@ const orderReport: Report<Order & { pieces: number }> = {
     ["Factory", (o) => o.factory?.name ?? "", 24],
     ["Order status", (o) => ORDER_STATUSES[o.order_status], 14],
     ["Production status", (o) => productionLabel(o.production_status), 20],
-    ...shippingColumns<Order & { pieces: number }>((o) => o),
+    ...shippingColumns<Order>((o) => o),
     ["Pieces", (o) => o.pieces, 10],
     ["Added", (o) => new Date(o.created_at), 14],
   ],
 };
 
-type DetailRow = { order: Order; line: LineWithItem | null };
+type DetailRow = { order: ReportOrder; line: ReportOrder["lines"][number] | null };
 
 const orderDetailReport: Report<DetailRow> = {
   id: "order_detail",
@@ -110,26 +118,14 @@ const orderDetailReport: Report<DetailRow> = {
     "Orders with all their details and every item ordered: one row per item and size. Search for an order ID, or leave it empty for every order.",
   noun: ["order", "orders"],
   fileName: "margen-order-detail",
-  filters: ({ orders }) => [
-    {
-      name: "order",
-      label: "Order ID",
-      type: "search",
-      placeholder: "Margen or factory order ID",
-      suggestions: orders.map((o) => o.margen_order_id),
-    },
-  ],
+  filters: () => [{ name: "order", label: "Order ID", type: "order_id", placeholder: "Margen or factory order ID" }],
   // Matches any part of the Margen or factory order ID, ignoring case.
-  records: (f, { orders }) => {
-    const query = (f.order ?? "").trim().toLowerCase();
-    return orders.filter(
-      (o) => o.margen_order_id.toLowerCase().includes(query) || (o.factory_order_id ?? "").toLowerCase().includes(query),
-    );
-  },
-  // One spreadsheet row per order line; an order without items still gets a row.
-  rows: (orders, { orderItems, items }) =>
+  match: (f) => ({ order_id_contains: f.order?.trim() || undefined }),
+  withLines: true,
+  // One spreadsheet row per order line, by item name then size; an order without items still gets a row.
+  rows: (orders) =>
     orders.flatMap((order): DetailRow[] => {
-      const lines = orderLinesOf(orderItems, items, order.id);
+      const lines = sortBySize(order.lines).sort((a, b) => a.item.name.localeCompare(b.item.name));
       return lines.length ? lines.map((line) => ({ order, line })) : [{ order, line: null }];
     }),
   columns: [
@@ -155,6 +151,6 @@ const anyRows = <R>(report: Report<R>) => report as unknown as Report;
 export const REPORTS: Report[] = [anyRows(orderReport), anyRows(orderDetailReport)];
 
 // The spreadsheet's rows of cell values, after the heading row.
-export function reportCells(report: Report, filters: FilterValues, data: ReportData) {
-  return report.rows(report.records(filters, data), data).map((row) => report.columns.map(([, value]) => value(row)));
+export function reportCells(report: Report, orders: ReportOrder[]) {
+  return report.rows(orders).map((row) => report.columns.map(([, value]) => value(row)));
 }
