@@ -192,6 +192,10 @@ export function Layout() {
               </div>
             );
           })}
+          {/* The version: the menu's last line, aligned with the pages above it but not a link. */}
+          <div className="tab menu-version">
+            <span className="tab-label">Version {APP_VERSION}</span>
+          </div>
         </nav>
         <div className="user">
           <span className="user-email">{email}</span>
@@ -220,11 +224,6 @@ export function Layout() {
             </MenuPageContext.Provider>
           </Suspense>
         </ErrorBoundary>
-        <footer className="app-footer">
-          <Link to="/whats-new" title="What's new in this version">
-            Version {APP_VERSION}
-          </Link>
-        </footer>
       </main>
     </div>
   );

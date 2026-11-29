@@ -1,7 +1,7 @@
 import type { Audience } from "../guide/guideText";
 
 // The app's releases, newest first, with what changed for each kind of user, in plain words. The What's new page
-// shows them and the page footer shows the newest version, which must match "version" in package.json. Written by
+// shows them and the menu's last line shows the newest version, which must match "version" in package.json. Written by
 // the release-notes skill (.claude/skills/release-notes): each note says what people can now do or will notice,
 // not how it was built. A release with no notes for an audience doesn't show for them.
 export type ReleaseNote = { title: string; text: string };

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { APP_VERSION } from "../features/whatsNew/releases";
@@ -170,9 +170,13 @@ describe("an order's page", () => {
 });
 
 describe("the version", () => {
-  it("shows at the foot of the page, linking to What's new", () => {
+  it("shows as the menu's last line, under What's new, as plain text", () => {
     renderLayout();
-    expect(screen.getByRole("link", { name: `Version ${APP_VERSION}` })).toHaveAttribute("href", "/whats-new");
+    const menu = screen.getByRole("navigation", { name: "Main menu" });
+    const version = within(menu).getByText(`Version ${APP_VERSION}`);
+    expect(version.closest("a")).toBeNull();
+    expect(menu.lastElementChild).toContainElement(version);
+    expect(screen.queryByRole("link", { name: `Version ${APP_VERSION}` })).not.toBeInTheDocument();
   });
 
   it("marks What's new in the menu until its notes are opened", () => {
