@@ -12,7 +12,7 @@ import { APP_VERSION, RELEASES } from "../features/whatsNew/releases";
 import { useUnseenVersion } from "../features/whatsNew/seenVersion";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { MenuPageContext } from "./menuPage";
-import { ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
+import { BurgerIcon, ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
 import { NoticeBar, useNotice } from "./Notice";
 
 // The MARGEN Customs logo, from the brand's green files. Its letters are cut out, so it reads on the dark menu and on
@@ -68,6 +68,8 @@ export function Layout() {
   // Menu group name -> open (true) or closed (false), once the user toggles it.
   const [menuGroups, setMenuGroups] = useUiState<Record<string, boolean>>("menuGroups", {});
   const [menuCollapsed, setMenuCollapsed] = useMenuCollapsed();
+  // On phones the menu is closed behind a Menu button, and closes again once a page is picked.
+  const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
   // The menu item a page claims (see useMenuPage), or else the one its address starts with.
   const [menuPage, setMenuPage] = useState<string | null>(null);
   const page = menuPage ?? pathname.split("/")[1];
@@ -110,7 +112,7 @@ export function Layout() {
     <div className={`app-shell${menuCollapsed ? " menu-collapsed" : ""}`}>
       {/* Double-clicking the menu's background (not a link or button) folds it to a thin strip. */}
       <aside
-        className={`sidebar${menuCollapsed ? " collapsed" : ""}`}
+        className={`sidebar${menuCollapsed ? " collapsed" : ""}${phoneMenuOpen ? " phone-menu-open" : ""}`}
         onDoubleClick={(e) => {
           if (menuCollapsed || (e.target as HTMLElement).closest("a, button, input, select, textarea")) return;
           if (!window.matchMedia("(min-width: 861px)").matches) return;
@@ -132,7 +134,24 @@ export function Layout() {
           {/* The folded menu keeps only the logo's three green strokes. */}
           <img src={mark} alt="MARGEN" className="logo-mark" />
         </Link>
-        <nav className="tabs" aria-label="Main menu">
+        <button
+          type="button"
+          className="phone-menu-toggle"
+          aria-expanded={phoneMenuOpen}
+          aria-controls="main-menu"
+          onClick={() => setPhoneMenuOpen((open) => !open)}
+        >
+          <BurgerIcon open={phoneMenuOpen} />
+          Menu
+        </button>
+        <nav
+          className="tabs"
+          id="main-menu"
+          aria-label="Main menu"
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a")) setPhoneMenuOpen(false);
+          }}
+        >
           {entries.map((entry) => {
             if (!("pages" in entry)) return tab(entry, true);
             // Groups start closed; the one holding the current page opens unless the user closed it.

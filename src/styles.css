@@ -245,8 +245,16 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .home-quote .home-cta { margin-top: 10px; }
 .home-orders-note { justify-self: stretch; margin: 18px 0 6px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); }
 .home-foot { display: grid; justify-items: center; gap: 10px; padding: 32px 16px; background: var(--olive); }
-.home-foot-logos { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 40px; }
-.home-foot .margen-logo { display: block; width: 160px; height: auto; max-width: 100%; }
+/* Side by side at every width: on a phone both shrink, MARGEN staying narrower than MARGEN Customs. */
+.home-foot-logos { display: flex; align-items: center; justify-content: center; gap: clamp(16px, 5vw, 40px); }
+.home-foot-logos .logo { width: min(180px, 44vw); height: auto; }
+.home-foot .margen-logo { display: block; width: min(160px, 38vw); height: auto; }
+.home-foot .tagline { text-align: center; }
+/* On a phone, the company line goes under the tagline, without the "/". */
+@media (max-width: 600px) {
+  .home-foot .tagline-sep { display: none; }
+  .home-foot .tagline-by { display: block; margin-top: 6px; font-size: 0.62rem; letter-spacing: 0; }
+}
 
 @media (max-width: 860px) {
   .home-hero { grid-template-columns: minmax(0, 1fr); padding-top: 40px; padding-bottom: 48px; }
@@ -845,7 +853,23 @@ input.qty { width: 76px; padding: 4px 8px; text-align: right; }
 .sidebar .menu-icon { color: #7cf74e; opacity: 1; }
 .sidebar .role { background: #7cf74e; }
 .sidebar.collapsed .tab.menu-version { display: none; }
-@media (max-width: 860px) { .tab.menu-version { display: none; } }
+/* The phone menu's button (shown below 860px, beside the logo). */
+.phone-menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--on-olive-12);
+  border-radius: 0;
+  background: none;
+  color: var(--on-olive);
+  font: 400 0.78rem var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.phone-menu-toggle svg { width: 18px; height: 18px; color: #7cf74e; }
+.phone-menu-toggle:hover { background: var(--on-olive-12); border-color: var(--on-olive-12); }
 .guide .page-head { margin-bottom: 0; }
 .guide .notice { margin: 0; }
 .guide-section { scroll-margin-top: calc(var(--site-bar) + 16px); }
@@ -911,37 +935,84 @@ input.qty { width: 76px; padding: 4px 8px; text-align: right; }
     border-right: 0;
   }
   .sidebar .brand { padding: 16px 0; }
-  .sidebar .logo { height: 30px; width: auto; }
-  .user { margin: 0 0 0 auto; padding: 0; border: 0; display: flex; align-items: center; }
-  .user-email { display: none; }
+  .sidebar .logo { height: 38px; width: auto; }
+  /* The signed-in user takes the full row under the logo: email first, then role, theme and links. */
+  .user {
+    flex-basis: 100%;
+    margin: 0;
+    padding: 0 0 12px;
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+  .user-email { display: block; flex-basis: 100%; min-width: 0; }
+  .user .user-links { margin-left: auto; }
+  /* The menu opens from the Menu button beside the logo, as the same list as on a computer, full width. */
+  .phone-menu-toggle { display: inline-flex; }
   .tabs {
+    display: none;
     order: 3;
     flex-basis: 100%;
-    flex-direction: row;
-    overflow-x: auto;
-    height: 44px;
     margin: 0 -16px;
-    padding: 0 4px;
+    padding: 4px 0 8px;
     border-top: 1px solid var(--on-olive-12);
   }
-  .tab, .tab-group .tab { padding: 0 12px; border-left: 0; border-bottom: 2px solid transparent; }
-  /* In the one-row menu the group's pages sit inline and the heading is dropped. */
-  .tab-group, .tab-group-pages, .tab-group:not(.open) .tab-group-pages { display: contents; }
-  .tab-group-label { display: none; }
-  .menu-icon { display: none; }
-  .tab:hover, .tab.active { background: none; }
-  .tab.active { border-bottom-color: var(--on-olive); }
+  .sidebar.phone-menu-open .tabs { display: flex; }
 }
 
 @media (max-width: 600px) {
   h1 { font-size: 20px; }
-  .sidebar .logo { height: 26px; width: auto; }
+  .sidebar .logo { height: 34px; width: auto; }
   .page { padding: 16px; }
   .search { width: 100%; order: 3; }
   .filter { order: 4; flex: 1 1 140px; min-width: 0; }
   th, td { padding: 10px 12px; }
   .hide-sm { display: none; }
   .role-cell select { min-width: 0; }
+
+  /* Tables on phones: nothing scrolls sideways. Each row becomes a card, each cell a line with its column's name
+     in front (data-label, set by lib/tableLabels.ts). */
+  .list, .table-wrap, .table-scroll { overflow-x: visible; }
+  table, tbody, tfoot, tr, td { display: block; width: auto; }
+  thead { display: none; }
+  tbody tr { position: relative; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  /* Columns hidden on narrow tables have room in a card. */
+  td.hide-sm { display: block; }
+  tbody tr:last-child { border-bottom: 0; }
+  td, .table-wrap td, .users-table td {
+    position: relative;
+    min-width: 0;
+    max-width: none;
+    padding: 4px 12px;
+    border-bottom: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  /* The column name in a left column, the value beside it. */
+  td[data-label]:not([data-label=""]), .users-table td[data-label]:not([data-label=""]) { padding-left: calc(38% + 12px); }
+  td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    position: absolute;
+    top: 7px;
+    left: 12px;
+    width: calc(38% - 12px);
+    font: 500 0.62rem var(--heading);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  td:empty { display: none; }
+  td > * { min-width: 0; max-width: 100%; }
+  td select, td input:not([type="checkbox"]), .users-table td .name-input, .users-table td.link-cell select { width: 100%; max-width: 100%; }
+  .num, .row-actions { text-align: left; }
+  .users-table td.email-cell { max-width: none; overflow: visible; text-overflow: clip; }
+  /* A row's tick box sits in the card's top-right corner. */
+  tbody td.check-cell { position: absolute; top: 12px; right: 0; width: auto; padding: 0 12px; }
+  tbody td.check-cell input { width: 18px; height: 18px; max-width: none; }
+  tr:has(> td.check-cell) > td:not(.check-cell) { padding-right: 44px; }
 }
 
 /* Users page: a Status column, checkboxes, and Disable/Enable/Delete for the ticked users beside Add. */
@@ -983,6 +1054,11 @@ th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { 
 .view-switch button { border: 0; border-radius: 0; padding: 6px 14px; background: var(--surface); }
 .view-switch button + button { border-left: 1px solid var(--border); }
 .view-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+/* On phones a row of buttons (e.g. the order's Production steps) wraps under its label instead of running off. */
+@media (max-width: 600px) {
+  .inline-select { flex-wrap: wrap; }
+  .inline-select .view-switch { flex-wrap: wrap; max-width: 100%; }
+}
 .my-tasks .task-group + .task-group { margin-top: 18px; }
 .my-tasks .task-group h2 { margin-bottom: 6px; }
 .task-group-overdue h2 { color: var(--danger); }
@@ -1047,4 +1123,11 @@ th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { 
 .meeting-actions:empty { display: none; }
 @media (max-width: 1200px) {
   .availability { grid-template-columns: minmax(0, 1fr); }
+}
+/* On phones the week grid shrinks to the screen instead of scrolling sideways. */
+@media (max-width: 600px) {
+  .availability-scroll { overflow-x: visible; }
+  .availability-grid { min-width: 0; grid-template-columns: 34px repeat(7, minmax(0, 1fr)); }
+  .availability-grid .day-head { padding: 0 0 6px; font-size: 0.66rem; overflow-wrap: anywhere; }
+  .availability-grid .hour { font-size: 0.62rem; padding-right: 3px; }
 }

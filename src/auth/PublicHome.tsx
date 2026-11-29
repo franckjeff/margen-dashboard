@@ -107,7 +107,8 @@ export function PublicHome({ signIn }: { signIn: ReactNode }) {
           <img src={margenLogo} alt="MARGEN" className="margen-logo" />
         </div>
         <p className="tagline">
-          For the Marine Generation / <span className="tagline-by">By Offshore Collective Limited &amp; Marine Generation Limited</span>
+          For the Marine Generation<span className="tagline-sep"> / </span>
+          <span className="tagline-by">By Offshore Collective Limited &amp; Marine Generation Limited</span>
         </p>
       </footer>
     </div>

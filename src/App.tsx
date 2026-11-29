@@ -6,6 +6,7 @@ import { ChooseOwnPasswordPage, LoginPage, NoAccess, SetPasswordPage } from "./a
 import { Layout } from "./components/Layout";
 import { useProfile } from "./data/queries";
 import { visiblePages, type PageName } from "./lib/constants";
+import { useTableLabels } from "./lib/tableLabels";
 
 // Each page's code is downloaded the first time it's opened, so the app starts fast however many pages it has.
 const AccountPage = lazy(() => import("./features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
@@ -51,6 +52,7 @@ function RecordRoute({ render, editing = false }: { render: (id?: string, editin
 // Hash URLs (#/customs/<id>) work on any static host with no server set-up, and keep every
 // link from the previous version of the app working.
 export function App() {
+  useTableLabels();
   return (
     <HashRouter>
       <SiteBar />
