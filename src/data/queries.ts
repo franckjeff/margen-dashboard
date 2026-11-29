@@ -7,6 +7,8 @@ import { DbError, supabase, unwrap } from "../lib/supabase";
 
 // Each table is fetched by its own query and cached under its own key, so a page only loads
 // what it shows and a change only refetches what it touched (see INVALIDATES in mutations.ts).
+// A record's own data (one order, its lines, its history, a record's notes) is cached under its table's key
+// followed by the record, so refetching the table refetches it too.
 // Only admins can read these tables, except that factory users can read their own factory, its
 // orders, and those orders' lines and items (see the factory_users_see_their_orders migration).
 
@@ -19,11 +21,17 @@ export const keys = {
   athletes: ["athletes"] as const,
   leads: ["leads"] as const,
   orders: ["orders"] as const,
+  order: (id: string) => ["orders", id] as const,
+  ordersOf: (column: "organization_id" | "factory_id", id: string) => ["orders", column, id] as const,
   orderEvents: ["orderEvents"] as const,
+  orderHistory: (orderId: string) => ["orderEvents", orderId] as const,
   items: ["items"] as const,
   factories: ["factories"] as const,
   orderItems: ["orderItems"] as const,
+  orderLines: (orderId: string) => ["orderItems", orderId] as const,
+  itemLines: (itemId: string) => ["orderItems", "item_id", itemId] as const,
   notes: ["notes"] as const,
+  notesAbout: (column: NoteSubject, id: string) => ["notes", column, id] as const,
   dismissals: ["dismissals"] as const,
   scrapbook: ["scrapbook"] as const,
   orderRequests: ["orderRequests"] as const,
@@ -45,7 +53,14 @@ export type Profile = { role: Role | null; firstName: string | null; disabled: b
 export type LinkedContact = Pick<Tables<"contacts">, "id" | "first_name" | "last_name" | "email" | "phone" | "whatsapp" | "city" | "country"> & { is_default: boolean };
 export type LinkedOrganization = Pick<Tables<"organizations">, "id" | "name" | "state" | "country"> & { is_default: boolean };
 export type LinkedFactory = Pick<Tables<"factories">, "id" | "name" | "country"> & { is_default: boolean };
-export type Organization = Tables<"organizations"> & { contacts: LinkedContact[] };
+// The counts after each record's own columns are worked out by the database (see the list_summaries migration).
+export type Organization = Tables<"organizations"> & {
+  contacts: LinkedContact[];
+  order_count: number;
+  // Orders neither cancelled nor archived, and linked client accounts: either one stops a delete.
+  open_order_count: number;
+  account_count: number;
+};
 export type Contact = Tables<"contacts"> & { organizations: LinkedOrganization[]; factories: LinkedFactory[] };
 export type Athlete = Tables<"athletes">;
 export type Lead = Tables<"leads">;
@@ -53,9 +68,12 @@ export type Order = Omit<Tables<"orders">, "created_at"> & {
   created_at: string;
   organization: { id: string; name: string } | null;
   factory: { id: string; name: string } | null;
+  pieces: number;
+  // Whether the organization's default contact has an email, so they're told when the order ships.
+  has_contact_email: boolean;
 };
-export type Item = Tables<"items">;
-export type Factory = Tables<"factories"> & { contacts: LinkedContact[] };
+export type Item = Tables<"items"> & { order_count: number; pieces: number };
+export type Factory = Tables<"factories"> & { contacts: LinkedContact[]; order_count: number; open_order_count: number };
 // A factory or client user's own contacts (see the emails_to_default_contacts migration).
 export type MyContact = Omit<Tables<"contacts">, "created_at"> & { owner_id: string; is_default: boolean };
 export type OrderLine = Pick<Tables<"order_items">, "id" | "order_id" | "item_id" | "size" | "quantity">;
@@ -77,6 +95,8 @@ export type Note = Pick<
   lead: { first_name: string; last_name: string } | null;
   task: { title: string } | null;
 };
+// The columns that say what a note is about; a note has exactly one of them.
+export type NoteSubject = "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id";
 export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
@@ -108,8 +128,11 @@ export function useDashboardLayout(userId: string) {
 
 const LINKED_CONTACT = "id, first_name, last_name, email, phone, whatsapp, city, country";
 
+// Link rows to contacts, as organizations and factories embed them.
+type ContactLinks = { is_default: boolean; contacts: Omit<LinkedContact, "is_default"> | null }[];
+
 // Flattens link rows so each linked contact carries the link's is_default flag.
-const flattenContacts = (links: { is_default: boolean; contacts: Omit<LinkedContact, "is_default"> | null }[]): LinkedContact[] =>
+const flattenContacts = (links: ContactLinks): LinkedContact[] =>
   links
     .filter((l) => l.contacts)
     .map((l) => ({ ...l.contacts!, is_default: l.is_default }))
@@ -122,8 +145,12 @@ export function useOrganizations() {
       const rows = unwrap(
         await supabase
           .from("organizations")
-          .select(`id, name, state, country, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT}))`)
-          .order("name"),
+          .select(
+            `id, name, state, country, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT})), order_count:organization_order_count, open_order_count:organization_open_order_count, account_count:organization_account_count`,
+          )
+          .order("name")
+          // The client's types don't know the database's computed columns, so the rows are typed here.
+          .overrideTypes<(Omit<Organization, "contacts"> & { organization_contacts: ContactLinks })[], { merge: false }>(),
       );
       return rows.map(({ organization_contacts: links, ...o }) => ({ ...o, contacts: flattenContacts(links) }));
     },
@@ -184,18 +211,34 @@ export function useLeads() {
   });
 }
 
-// Newest orders first, with the linked organization's and factory's names.
+// Newest orders first, with the linked organization's and factory's names. The client's types don't know the
+// database's computed columns (pieces, has_contact_email), so the orders queries type their rows themselves.
+const ORDER_COLUMNS =
+  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name), pieces:order_pieces, has_contact_email:order_has_contact_email";
+
 export function useOrders() {
   return useQuery({
     queryKey: keys.orders,
     queryFn: async (): Promise<Order[]> =>
+      unwrap(await supabase.from("orders").select(ORDER_COLUMNS).order("created_at", { ascending: false }).overrideTypes<Order[], { merge: false }>()),
+  });
+}
+
+// One order, for its page; null when it doesn't exist or the user can't see it.
+export function useOrder(id: string) {
+  return useQuery({
+    queryKey: keys.order(id),
+    queryFn: async (): Promise<Order | null> => unwrap(await supabase.from("orders").select(ORDER_COLUMNS).eq("id", id).maybeSingle().overrideTypes<Order | null, { merge: false }>()),
+  });
+}
+
+// An organization's or a factory's orders, newest first.
+export function useOrdersOf(column: "organization_id" | "factory_id", id: string) {
+  return useQuery({
+    queryKey: keys.ordersOf(column, id),
+    queryFn: async (): Promise<Order[]> =>
       unwrap(
-        await supabase
-          .from("orders")
-          .select(
-            "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name)",
-          )
-          .order("created_at", { ascending: false }),
+        await supabase.from("orders").select(ORDER_COLUMNS).eq(column, id).order("created_at", { ascending: false }).overrideTypes<Order[], { merge: false }>(),
       ),
   });
 }
@@ -309,14 +352,16 @@ export function useMenuCount(page: PageName, role: Role, userId: string) {
 }
 
 // Written by a database trigger on every order change; newest first, with who made it.
-export function useOrderEvents() {
+// One order's history, newest first.
+export function useOrderHistory(orderId: string) {
   return useQuery({
-    queryKey: keys.orderEvents,
+    queryKey: keys.orderHistory(orderId),
     queryFn: async (): Promise<OrderEvent[]> =>
       unwrap(
         await supabase
           .from("order_events")
           .select("id, order_id, action, changes, changed_at, changed_by_name, author:profiles(email)")
+          .eq("order_id", orderId)
           .order("changed_at", { ascending: false }),
       ) as unknown as OrderEvent[],
   });
@@ -326,7 +371,13 @@ export function useItems() {
   return useQuery({
     queryKey: keys.items,
     queryFn: async (): Promise<Item[]> =>
-      unwrap(await supabase.from("items").select("id, item_code, name, created_at").order("name")),
+      unwrap(
+        await supabase
+          .from("items")
+          .select("id, item_code, name, created_at, order_count:item_order_count, pieces:item_pieces")
+          .order("name")
+          .overrideTypes<Item[], { merge: false }>(),
+      ),
   });
 }
 
@@ -337,8 +388,9 @@ export function useFactories() {
       const rows = unwrap(
         await supabase
           .from("factories")
-          .select(`id, name, country, description, created_at, factory_contacts(is_default, contacts(${LINKED_CONTACT}))`)
-          .order("name"),
+          .select(`id, name, country, description, created_at, factory_contacts(is_default, contacts(${LINKED_CONTACT})), order_count:factory_order_count, open_order_count:factory_open_order_count`)
+          .order("name")
+          .overrideTypes<(Omit<Factory, "contacts"> & { factory_contacts: ContactLinks })[], { merge: false }>(),
       );
       return rows.map(({ factory_contacts: links, ...f }) => ({ ...f, contacts: flattenContacts(links) }));
     },
@@ -365,29 +417,62 @@ export function useMyContacts(role: Role) {
   });
 }
 
+const ORDER_LINE_COLUMNS = "id, order_id, item_id, size, quantity";
+
 export function useOrderItems() {
   return useQuery({
     queryKey: keys.orderItems,
-    queryFn: async (): Promise<OrderLine[]> =>
-      unwrap(await supabase.from("order_items").select("id, order_id, item_id, size, quantity")),
+    queryFn: async (): Promise<OrderLine[]> => unwrap(await supabase.from("order_items").select(ORDER_LINE_COLUMNS)),
+  });
+}
+
+// One order's lines.
+export function useOrderLines(orderId: string) {
+  return useQuery({
+    queryKey: keys.orderLines(orderId),
+    queryFn: async (): Promise<OrderLine[]> => unwrap(await supabase.from("order_items").select(ORDER_LINE_COLUMNS).eq("order_id", orderId)),
+  });
+}
+
+export type ItemLine = OrderLine & { order: { id: string; margen_order_id: string; created_at: string } };
+
+// The order lines that use one item, with their order's ID; newest orders first.
+export function useItemLines(itemId: string) {
+  return useQuery({
+    queryKey: keys.itemLines(itemId),
+    queryFn: async (): Promise<ItemLine[]> => {
+      const lines = unwrap(await supabase.from("order_items").select(`${ORDER_LINE_COLUMNS}, order:orders(id, margen_order_id, created_at)`).eq("item_id", itemId));
+      return lines.sort((a, b) => b.order.created_at.localeCompare(a.order.created_at));
+    },
   });
 }
 
 // Newest notes first, with who wrote them. The foreign key is named because notes also
 // reach profiles through note_dismissals, which makes a bare "profiles" ambiguous.
+const NOTE_COLUMNS =
+  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, body, created_at, created_by, author_name, from_factory, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(first_name, last_name), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title)";
+
 export function useNotes() {
   return useQuery({
     queryKey: keys.notes,
-    queryFn: async (): Promise<Note[]> =>
-      unwrap(
-        await supabase
-          .from("notes")
-          .select(
-            "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, body, created_at, created_by, author_name, from_factory, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(first_name, last_name), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title)",
-          )
-          .order("created_at", { ascending: false }),
-      ),
+    queryFn: async (): Promise<Note[]> => unwrap(await supabase.from("notes").select(NOTE_COLUMNS).order("created_at", { ascending: false })),
   });
+}
+
+// The notes about one record, e.g. useNotesAbout("order_id", order.id), newest first.
+export function useNotesAbout(column: NoteSubject, id: string) {
+  return useQuery({
+    queryKey: keys.notesAbout(column, id),
+    queryFn: async (): Promise<Note[]> =>
+      unwrap(await supabase.from("notes").select(NOTE_COLUMNS).eq(column, id).order("created_at", { ascending: false })),
+  });
+}
+
+// How many notes are about any of these records, for a delete's confirmation.
+export async function countNotes(column: NoteSubject, ids: string[]) {
+  const { count, error } = await supabase.from("notes").select("id", { count: "exact", head: true }).in(column, ids);
+  if (error) throw new DbError(error);
+  return count ?? 0;
 }
 
 // Ids of notes this user has hidden from the Dashboard. Only their own dismissals are visible to them.

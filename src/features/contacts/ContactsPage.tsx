@@ -4,7 +4,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, EmailInput, FormButtons, Missing, OrDash, Optional, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useContacts, useFactories, useNotes, useOrganizations, type Contact } from "../../data/queries";
+import { countNotes, useContacts, useFactories, useNotesAbout, useOrganizations, type Contact } from "../../data/queries";
 import { addressLines, contactLocation, formatDate, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
@@ -69,7 +69,6 @@ function AddContact() {
 export function ContactsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const contacts = useContacts();
-  const notes = useNotes();
   const removeMany = useDeleteRecords("contacts", "contacts");
 
   // A selected contact gets its own page; adding one (#/contacts/new) opens a window over the list.
@@ -103,7 +102,7 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
             const picked = all.filter((c) => ids.includes(c.id));
             const links = picked.reduce((n, c) => n + c.organizations.length + c.factories.length, 0);
             const defaults = picked.flatMap((c) => [...c.organizations, ...c.factories].filter((o) => o.is_default).map((o) => o.name));
-            const noteCount = (notes.data ?? []).filter((n) => n.contact_id && ids.includes(n.contact_id)).length;
+            const noteCount = await countNotes("contact_id", ids);
             const message = deleteManyMessage(picked.map(fullName), "contacts", [
               links > 0 && `${plural(links, "link")} to organizations and factories will be removed too. They themselves are kept.`,
               defaults.length > 0 && `Default contact of ${defaults.join(", ")}, so their emails need a new default contact.`,
@@ -160,13 +159,13 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
 function ContactPage({ contact, editing }: { contact: Contact; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("contacts");
-  const notes = useNotes();
+  const notes = useNotesAbout("contact_id", contact.id);
   const label = fullName(contact);
 
   const confirmDelete = async () => {
     const links = contact.organizations.length + contact.factories.length;
     const defaults = [...contact.organizations, ...contact.factories].filter((o) => o.is_default).map((o) => o.name);
-    const noteCount = (notes.data ?? []).filter((n) => n.contact_id === contact.id).length;
+    const noteCount = notes.data?.length ?? 0;
     const message = deleteMessage(label, [
       links > 0 && `Its ${plural(links, "link")} to organizations and factories will be removed too. They themselves are kept.`,
       defaults.length > 0 && `It's the default contact of ${defaults.join(", ")}, so their emails need a new default contact.`,

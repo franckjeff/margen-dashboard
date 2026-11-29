@@ -2,11 +2,10 @@ import { useRef, type ReactNode } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, DateTime } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
-import { useNotes, type Note } from "../../data/queries";
+import { useNotesAbout, type Note, type NoteSubject } from "../../data/queries";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
 
-type SubjectColumn = "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id";
 type Subject =
   | { contact_id: string }
   | { athlete_id: string }
@@ -43,12 +42,12 @@ export function NoteMeta({ note, before, after }: { note: Note; before?: ReactNo
 // Admins delete any note; anyone else (a factory, on its orders and tasks) only their own.
 export function NotesSection({ subject, placeholder, hint }: { subject: Subject; placeholder?: string; hint?: string }) {
   const ask = useConfirm();
-  const notes = useNotes();
   const { role, userId } = useSignedIn();
   const canDelete = (n: Note) => role === "admin" || n.created_by === userId;
   const input = useRef<HTMLTextAreaElement>(null);
-  const [column, subjectId] = Object.entries(subject)[0] as [SubjectColumn, string];
-  const own = (notes.data ?? []).filter((n) => n[column] === subjectId);
+  const [column, subjectId] = Object.entries(subject)[0] as [NoteSubject, string];
+  const notes = useNotesAbout(column, subjectId);
+  const own = notes.data ?? [];
 
   // The database stamps the time and author.
   const add = useDbAction({

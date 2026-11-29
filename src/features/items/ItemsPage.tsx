@@ -4,7 +4,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useItems, useOrderItems, useOrders, type Item } from "../../data/queries";
+import { useItemLines, useItems, type Item, type ItemLine } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
 import { sortBySize } from "../orders/lines";
@@ -50,10 +50,13 @@ function AddItem() {
   );
 }
 
+// Why an item can't be deleted, or null when it can: the database refuses to delete an item that orders use.
+const deleteBlocker = (i: Item) =>
+  i.order_count ? `${i.name} is on ${plural(i.order_count, "order")}, so it can't be deleted. Remove it from those orders first.` : null;
+
 export function ItemsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const items = useItems();
-  const orderItems = useOrderItems();
   const removeMany = useDeleteRecords("items", "items");
 
   if (id && id !== "new") {
@@ -68,7 +71,6 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
   }
 
   const all = items.data ?? [];
-  const lines = orderItems.data ?? [];
   return (
     <>
       {id === "new" && <AddItem />}
@@ -78,7 +80,7 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
         newTo="/items/new"
         newLabel="Add"
         placeholder="Search items"
-        loading={loadingState([items, orderItems])}
+        loading={loadingState([items])}
         deletion={{
           nouns: "items",
           busy: removeMany.isPending,
@@ -100,32 +102,26 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
             </SortHeader>
           </>
         }
-        rows={all.map((i) => {
-          const own = lines.filter((l) => l.item_id === i.id);
-          const orders = new Set(own.map((l) => l.order_id)).size;
-          const pieces = own.reduce((sum, l) => sum + l.quantity, 0);
-          return {
-            key: i.id,
-            to: `/items/${i.id}`,
-            label: i.name,
-            sort: { code: i.item_code, name: i.name, orders, pieces },
-            // The database refuses to delete an item that orders use.
-            blocker: orders ? `${i.name} is on ${plural(orders, "order")}, so it can't be deleted. Remove it from those orders first.` : null,
-            search: `${i.item_code} ${i.name}`.toLowerCase(),
-            cells: (
-              <>
-                <td>
-                  <Link to={`/items/${i.id}`} className="strong mono">
-                    {i.item_code}
-                  </Link>
-                </td>
-                <td>{i.name}</td>
-                <td className="num hide-sm">{orders || <Dash />}</td>
-                <td className="num">{pieces || <Dash />}</td>
-              </>
-            ),
-          };
-        })}
+        rows={all.map((i) => ({
+          key: i.id,
+          to: `/items/${i.id}`,
+          label: i.name,
+          sort: { code: i.item_code, name: i.name, orders: i.order_count, pieces: i.pieces },
+          blocker: deleteBlocker(i),
+          search: `${i.item_code} ${i.name}`.toLowerCase(),
+          cells: (
+            <>
+              <td>
+                <Link to={`/items/${i.id}`} className="strong mono">
+                  {i.item_code}
+                </Link>
+              </td>
+              <td>{i.name}</td>
+              <td className="num hide-sm">{i.order_count || <Dash />}</td>
+              <td className="num">{i.pieces || <Dash />}</td>
+            </>
+          ),
+        }))}
       />
     </>
   );
@@ -134,14 +130,8 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
 function ItemPage({ item, editing }: { item: Item; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("items");
-  const orderItems = useOrderItems();
-  // The database refuses to delete an item that orders use, so Delete is greyed out, saying why.
-  const orders = new Set((orderItems.data ?? []).filter((l) => l.item_id === item.id).map((l) => l.order_id)).size;
-  const blocker = orderItems.data
-    ? orders
-      ? `${item.name} is on ${plural(orders, "order")}, so it can't be deleted. Remove it from those orders first.`
-      : null
-    : "Loading…";
+  // Delete is greyed out, saying why.
+  const blocker = deleteBlocker(item);
 
   const confirmDelete = async () => {
     if (await ask(deleteMessage(item.name))) remove.mutate({ id: item.id, label: item.name });
@@ -201,15 +191,16 @@ function ItemPage({ item, editing }: { item: Item; editing: boolean }) {
 
 // The orders this item is on, with how many of each size.
 function ItemOrders({ item }: { item: Item }) {
-  const orders = useOrders();
-  const orderItems = useOrderItems();
-  const waiting = loadingState([orders, orderItems]);
-  const rows = (orders.data ?? [])
-    .map((order) => ({
-      order,
-      lines: sortBySize((orderItems.data ?? []).filter((l) => l.order_id === order.id && l.item_id === item.id)),
-    }))
-    .filter((o) => o.lines.length);
+  const itemLines = useItemLines(item.id);
+  const waiting = loadingState([itemLines]);
+  // One row per order, newest first, with its lines of this item by size.
+  const byOrder = new Map<string, { order: ItemLine["order"]; lines: ItemLine[] }>();
+  for (const line of itemLines.data ?? []) {
+    let row = byOrder.get(line.order_id);
+    if (!row) byOrder.set(line.order_id, (row = { order: line.order, lines: [] }));
+    row.lines.push(line);
+  }
+  const rows = [...byOrder.values()].map((row) => ({ ...row, lines: sortBySize(row.lines) }));
 
   return (
     <>

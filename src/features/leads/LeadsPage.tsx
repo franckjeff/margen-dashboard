@@ -5,7 +5,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, EmailInput, FormButtons, LeadBadge, Missing, OrDash, Options, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useLeads, useNotes, type Lead } from "../../data/queries";
+import { countNotes, useLeads, useNotesAbout, type Lead } from "../../data/queries";
 import { LEAD_STATUSES, LEAD_TEXT_FIELDS } from "../../lib/constants";
 import { formatDate, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
@@ -89,7 +89,6 @@ function AddLead() {
 export function LeadsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const leads = useLeads();
-  const notes = useNotes();
   const removeMany = useDeleteRecords("leads", "leads");
 
   // A selected lead gets its own page; adding one (#/leads/new) opens a window over the list.
@@ -120,7 +119,7 @@ export function LeadsPage({ id, editing = false }: { id?: string; editing?: bool
           busy: removeMany.isPending,
           onDelete: async (ids, done) => {
             const picked = all.filter((l) => ids.includes(l.id));
-            const noteCount = (notes.data ?? []).filter((n) => n.lead_id && ids.includes(n.lead_id)).length;
+            const noteCount = await countNotes("lead_id", ids);
             const message = deleteManyMessage(picked.map(fullName), "leads", [noteCount > 0 && `${plural(noteCount, "note")} will be deleted too.`]);
             if (await ask(message))
               removeMany.mutate(picked.map((l) => ({ id: l.id, label: fullName(l) })), { onSettled: done });
@@ -169,8 +168,8 @@ export function LeadsPage({ id, editing = false }: { id?: string; editing?: bool
 function LeadPage({ lead, editing }: { lead: Lead; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("leads");
-  const notes = useNotes();
-  const noteCount = (notes.data ?? []).filter((n) => n.lead_id === lead.id).length;
+  const notes = useNotesAbout("lead_id", lead.id);
+  const noteCount = notes.data?.length ?? 0;
   const label = fullName(lead);
   const setStatus = useDbAction({
     tables: ["leads"],

@@ -1,28 +1,13 @@
-import type { LinkedContact, Order, OrderLine } from "../../data/queries";
+import type { Order } from "../../data/queries";
+import { failing, type Check } from "../../lib/checks";
 
 // One thing checked before a Received order is accepted.
-export type ReadinessCheck = {
-  label: string;
-  ok: boolean;
-  // Needed: the order can't sensibly be accepted without it. Otherwise it's worth fixing, but doesn't block.
-  needed: boolean;
-  // Shown when the check fails: what's missing and where to fix it.
-  missing: string;
-};
-
-type Context = {
-  lines: OrderLine[];
-  // The order's organization's linked contacts, or undefined when the order has none.
-  organizationContacts?: LinkedContact[];
-};
-
-const defaultEmail = (contacts?: LinkedContact[]) => contacts?.find((c) => c.is_default)?.email ?? null;
+export type ReadinessCheck = Check;
 
 // Whether a Received order seems to have everything it needs to be Accepted. The factory isn't one of
 // them: it is assigned once the order is Accepted, which starts production.
-export function readinessOf(order: Order, { lines, organizationContacts }: Context): ReadinessCheck[] {
-  const ownLines = lines.filter((l) => l.order_id === order.id);
-  const pieces = ownLines.reduce((sum, l) => sum + l.quantity, 0);
+// The database counts the order's pieces and checks its organization's email (see the list_summaries migration).
+export function readinessOf(order: Order): ReadinessCheck[] {
   const checks: (ReadinessCheck | false)[] = [
     {
       label: "Organization",
@@ -32,20 +17,21 @@ export function readinessOf(order: Order, { lines, organizationContacts }: Conte
     },
     {
       label: "Items",
-      ok: pieces > 0,
+      ok: order.pieces > 0,
       needed: true,
       missing: "No items: add the order's lines under Items.",
     },
-    {
+    // The factory gives the estimated shipping date, so it's only checked once a factory is assigned.
+    Boolean(order.factory_id) && {
       label: "Estimated shipping date",
       ok: Boolean(order.estimated_ship_date),
       needed: false,
-      missing: "No estimated shipping date yet (Edit).",
+      missing: "No estimated shipping date yet: the factory adds it.",
     },
     // The email is only checked once there's an organization to email.
     Boolean(order.organization_id) && {
       label: "Organization email",
-      ok: Boolean(defaultEmail(organizationContacts)),
+      ok: order.has_contact_email,
       needed: false,
       missing: "The organization's default contact has no email, so they won't be told when the order ships.",
     },
@@ -54,3 +40,9 @@ export function readinessOf(order: Order, { lines, organizationContacts }: Conte
 }
 
 export const isReady = (checks: ReadinessCheck[]) => checks.every((c) => c.ok || !c.needed);
+
+// The order lists' warning sign: the same checks as the order page, failing ones only, on orders still under way
+// (Received, Accepted or In production, not archived).
+const UNDER_WAY = ["received", "accepted", "in_production"];
+export const listWarnings = (order: Order): ReadinessCheck[] =>
+  UNDER_WAY.includes(order.order_status) && !order.archived_at ? failing(readinessOf(order)) : [];

@@ -1177,6 +1177,14 @@ export type Database = {
         Returns: string
       }
       dashboard_counts: { Args: never; Returns: Json }
+      factory_open_order_count: {
+        Args: { f: Database["public"]["Tables"]["factories"]["Row"] }
+        Returns: number
+      }
+      factory_order_count: {
+        Args: { f: Database["public"]["Tables"]["factories"]["Row"] }
+        Returns: number
+      }
       finish_email: {
         Args: {
           email_id: string
@@ -1185,6 +1193,14 @@ export type Database = {
           secret: string
         }
         Returns: undefined
+      }
+      item_order_count: {
+        Args: { i: Database["public"]["Tables"]["items"]["Row"] }
+        Returns: number
+      }
+      item_pieces: {
+        Args: { i: Database["public"]["Tables"]["items"]["Row"] }
+        Returns: number
       }
       log_app_error: {
         Args: {
@@ -1203,6 +1219,26 @@ export type Database = {
           item_code: string
           name: string
         }[]
+      }
+      order_has_contact_email: {
+        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
+        Returns: boolean
+      }
+      order_pieces: {
+        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
+        Returns: number
+      }
+      organization_account_count: {
+        Args: { org: Database["public"]["Tables"]["organizations"]["Row"] }
+        Returns: number
+      }
+      organization_open_order_count: {
+        Args: { org: Database["public"]["Tables"]["organizations"]["Row"] }
+        Returns: number
+      }
+      organization_order_count: {
+        Args: { org: Database["public"]["Tables"]["organizations"]["Row"] }
+        Returns: number
       }
       password_changed: { Args: never; Returns: undefined }
       send_sample_email: { Args: { kind: string }; Returns: string }

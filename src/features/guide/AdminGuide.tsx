@@ -130,7 +130,10 @@ export function AdminNewOrdersSection() {
         <li>
           On <Link to="/customs">New</Link>, click <Ui>Add</Ui>.
         </li>
-        <li>Enter its Margen order ID, and if you have them, its factory order ID, organization and shipping details.</li>
+        <li>
+          Enter its Margen order ID and, if you have it, its organization. The factory order ID and the estimated shipping
+          date come later: the factory sets them once the order is assigned to it.
+        </li>
         <li>
           Click <Ui>Add order</Ui>. The order's page opens: click <Ui>Edit</Ui> and add its items under <em>Items</em>.
         </li>

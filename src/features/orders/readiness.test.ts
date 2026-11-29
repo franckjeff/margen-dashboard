@@ -1,6 +1,7 @@
-import type { LinkedContact, Order, OrderLine } from "../../data/queries";
-import { isReady, readinessOf } from "./readiness";
+import type { Order } from "../../data/queries";
+import { isReady, listWarnings, readinessOf } from "./readiness";
 
+// An order with items and an organization whose default contact has an email, unless changed.
 const order = (changes: Partial<Order> = {}) =>
   ({
     id: "o1",
@@ -8,22 +9,22 @@ const order = (changes: Partial<Order> = {}) =>
     organization_id: "org",
     factory_id: null,
     estimated_ship_date: "2026-12-01",
+    pieces: 2,
+    has_contact_email: true,
     ...changes,
   }) as Order;
-const line = (order_id: string, quantity = 2) => ({ id: `${order_id}-${quantity}`, order_id, item_id: "i", size: "M", quantity }) as OrderLine;
-const contact = (email: string | null, is_default = true) => ({ id: "c", first_name: "A", last_name: "B", email, city: null, country: null, is_default }) as LinkedContact;
 
 const missing = (checks: ReturnType<typeof readinessOf>) => checks.filter((c) => !c.ok).map((c) => c.label);
 
 describe("readinessOf", () => {
   it("is ready when the order has an organization and items, with no factory yet", () => {
-    const checks = readinessOf(order(), { lines: [line("o1")], organizationContacts: [contact("a@b.co")] });
+    const checks = readinessOf(order());
     expect(missing(checks)).toEqual([]);
     expect(isReady(checks)).toBe(true);
   });
 
-  it("lists what's needed, counting only this order's lines", () => {
-    const checks = readinessOf(order({ organization_id: null }), { lines: [line("other")] });
+  it("lists what's needed", () => {
+    const checks = readinessOf(order({ organization_id: null, pieces: 0, has_contact_email: false }));
     expect(missing(checks)).toEqual(["Organization", "Items"]);
     // No organization yet: its email isn't checked.
     expect(checks.map((c) => c.label)).not.toContain("Organization email");
@@ -31,11 +32,35 @@ describe("readinessOf", () => {
   });
 
   it("flags missing emails and date without blocking", () => {
-    const checks = readinessOf(order({ estimated_ship_date: null }), {
-      lines: [line("o1")],
-      organizationContacts: [contact("a@b.co", false)],
-    });
+    const checks = readinessOf(order({ estimated_ship_date: null, factory_id: "f1", has_contact_email: false }));
     expect(missing(checks)).toEqual(["Estimated shipping date", "Organization email"]);
     expect(isReady(checks)).toBe(true);
+  });
+
+  it("doesn't check the shipping date before a factory is assigned: the factory gives it", () => {
+    const checks = readinessOf(order({ estimated_ship_date: null }));
+    expect(checks.map((c) => c.label)).not.toContain("Estimated shipping date");
+  });
+});
+
+describe("listWarnings", () => {
+  const labels = (checks: ReturnType<typeof listWarnings>) => checks.map((c) => c.label);
+
+  it("flags missing items and organization email, and the shipping date only once a factory is assigned", () => {
+    expect(labels(listWarnings(order({ estimated_ship_date: null, pieces: 0, has_contact_email: false })))).toEqual(["Items", "Organization email"]);
+    const assigned = listWarnings(order({ estimated_ship_date: null, factory_id: "f1", order_status: "in_production" }));
+    expect(labels(assigned)).toEqual(["Estimated shipping date"]);
+  });
+
+  it("flags nothing when the order has what it needs", () => {
+    expect(listWarnings(order())).toEqual([]);
+  });
+
+  it("flags only orders still under way", () => {
+    const bare = { pieces: 0, has_contact_email: false };
+    expect(labels(listWarnings(order({ ...bare, order_status: "in_production" })))).toEqual(["Items", "Organization email"]);
+    expect(listWarnings(order({ ...bare, order_status: "shipped" }))).toEqual([]);
+    expect(listWarnings(order({ ...bare, order_status: "cancelled" }))).toEqual([]);
+    expect(listWarnings(order({ ...bare, archived_at: "2026-11-01T00:00:00Z" }))).toEqual([]);
   });
 });

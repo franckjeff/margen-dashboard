@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Count, DateTime } from "../../components/ui";
-import { useOrderEvents, type OrderEvent } from "../../data/queries";
+import { useOrderHistory, type OrderEvent } from "../../data/queries";
 import { ORDER_STATUSES, PRODUCTION_STATUSES } from "../../lib/constants";
 import { formatDay } from "../../lib/format";
 
@@ -94,8 +94,8 @@ function fieldChanges(e: OrderEvent): ReactNode[] {
 
 // Every change to the order, newest first, with who made it. Written by database triggers.
 export function OrderHistory({ orderId }: { orderId: string }) {
-  const events = useOrderEvents();
-  const own = (events.data ?? []).filter((e) => e.order_id === orderId);
+  const events = useOrderHistory(orderId);
+  const own = events.data ?? [];
   return (
     <>
       <h2>

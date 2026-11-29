@@ -7,7 +7,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useFactories, useNotes, useOrders, useTasks, useUsers, type Task } from "../../data/queries";
+import { countNotes, useFactories, useNotesAbout, useOrders, useTasks, useUsers, type Task } from "../../data/queries";
 import { TASK_STATUSES, TASK_TONES } from "../../lib/constants";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
 import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
@@ -265,7 +265,6 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
 function AllTasks({ switcher }: { switcher: ReactNode }) {
   const ask = useConfirm();
   const tasks = useTasks();
-  const notes = useNotes();
   const toggle = useToggleDone();
   const removeMany = useDeleteRecords("tasks", "tasks");
   const [status, setStatus] = useUiState("tasksStatusFilter", "open");
@@ -297,7 +296,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
         busy: removeMany.isPending,
         onDelete: async (ids, done) => {
           const picked = all.filter((t) => ids.includes(t.id));
-          const noteCount = (notes.data ?? []).filter((n) => n.task_id && ids.includes(n.task_id)).length;
+          const noteCount = await countNotes("task_id", ids);
           const message = deleteManyMessage(
             picked.map((t) => t.title),
             "tasks",
@@ -364,8 +363,8 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   const isAdmin = role === "admin";
   const remove = useDeleteRecord("tasks");
   const toggle = useToggleDone();
-  const notes = useNotes();
-  const noteCount = (notes.data ?? []).filter((n) => n.task_id === task.id).length;
+  const notes = useNotesAbout("task_id", task.id);
+  const noteCount = notes.data?.length ?? 0;
   const label = `"${task.title}"`;
   const setStatus = useDbAction({
     tables: ["tasks"],

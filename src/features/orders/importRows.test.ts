@@ -2,7 +2,7 @@ import type { Order, Organization } from "../../data/queries";
 import { checkImportRows, parseStatus, sheetToRows } from "./importRows";
 import { ORDER_STATUSES } from "../../lib/constants";
 
-const org = (id: string, name: string): Organization => ({ id, name, state: null, country: null, created_at: "2026-01-01", contacts: [] });
+const org = (id: string, name: string): Organization => ({ id, name, state: null, country: null, created_at: "2026-01-01", contacts: [], order_count: 0, open_order_count: 0, account_count: 0 });
 const order = (o: Partial<Order> & Pick<Order, "id" | "margen_order_id">): Order => ({
   factory_order_id: null,
   order_status: "received",
@@ -10,6 +10,8 @@ const order = (o: Partial<Order> & Pick<Order, "id" | "margen_order_id">): Order
   organization_id: null,
   organization_name: null,
   organization: null,
+  pieces: 0,
+  has_contact_email: false,
   factory_id: null,
   factory: null,
   estimated_ship_date: null,

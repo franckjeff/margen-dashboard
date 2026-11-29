@@ -19,11 +19,13 @@ const order = (id: string, margen: string, extra: Partial<Order> = {}): Order =>
   tracking_number: null,
   archived_at: null,
   created_at: "2026-11-02T10:00:00",
+  pieces: 0,
+  has_contact_email: false,
   ...extra,
 });
 const items: Item[] = [
-  { id: "i1", item_code: "WMN-RACERBACK", name: "Women's Racerback", created_at: "" },
-  { id: "i2", item_code: "MEN-TANK", name: "Men's Tank", created_at: "" },
+  { id: "i1", item_code: "WMN-RACERBACK", name: "Women's Racerback", created_at: "", order_count: 0, pieces: 0 },
+  { id: "i2", item_code: "MEN-TANK", name: "Men's Tank", created_at: "", order_count: 0, pieces: 0 },
 ];
 const lines: OrderLine[] = [
   { id: "l1", order_id: "1", item_id: "i1", size: "XL", quantity: 3 },
@@ -43,7 +45,7 @@ const data: ReportData = {
     order("2", "2026_2_PUFF"),
   ],
   organizations: [],
-  factories: [{ id: "f1", name: "Rokau", country: "China", description: null, created_at: "", contacts: [] }],
+  factories: [{ id: "f1", name: "Rokau", country: "China", description: null, created_at: "", contacts: [], order_count: 0, open_order_count: 0 }],
   orderItems: lines,
   items,
 };

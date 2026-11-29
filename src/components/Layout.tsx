@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { MenuPageContext } from "./menuPage";
 import { ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
 import { NoticeBar, useNotice } from "./Notice";
 
@@ -55,7 +56,9 @@ export function Layout() {
   // Menu group name -> open (true) or closed (false), once the user toggles it.
   const [menuGroups, setMenuGroups] = useUiState<Record<string, boolean>>("menuGroups", {});
   const [menuCollapsed, setMenuCollapsed] = useMenuCollapsed();
-  const page = pathname.split("/")[1];
+  // The menu item a page claims (see useMenuPage), or else the one its address starts with.
+  const [menuPage, setMenuPage] = useState<string | null>(null);
+  const page = menuPage ?? pathname.split("/")[1];
 
   // A notice is dropped on navigation, except the one that announced the navigation itself.
   useEffect(() => {
@@ -79,7 +82,8 @@ export function Layout() {
       key={p.name}
       to={`/${p.name}`}
       title={menuCollapsed && topLevel ? p.label : undefined}
-      className={({ isActive }) => `tab${underHeading ? " sub" : ""}${isActive ? " active" : ""}`}
+      className={({ isActive }) => `tab${underHeading ? " sub" : ""}${(menuPage ? p.name === menuPage : isActive) ? " active" : ""}`}
+      aria-current={menuPage && p.name !== menuPage ? "false" : "page"}
     >
       {topLevel && <MenuIcon name={p.name} />}
       <span className="tab-label">{p.label}</span>
@@ -199,7 +203,9 @@ export function Layout() {
         {/* Moving to another page clears the crash message. */}
         <ErrorBoundary resetOn={pathname}>
           <Suspense fallback={<p className="empty">Loading…</p>}>
-            <Outlet />
+            <MenuPageContext.Provider value={setMenuPage}>
+              <Outlet />
+            </MenuPageContext.Provider>
           </Suspense>
         </ErrorBoundary>
       </main>

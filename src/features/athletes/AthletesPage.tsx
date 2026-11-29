@@ -4,7 +4,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, FormButtons, Missing, OrDash, Optional, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useAthletes, useNotes, type Athlete } from "../../data/queries";
+import { countNotes, useAthletes, useNotesAbout, type Athlete } from "../../data/queries";
 import { formatDate, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
@@ -61,7 +61,6 @@ function AddAthlete() {
 export function AthletesPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const athletes = useAthletes();
-  const notes = useNotes();
   const removeMany = useDeleteRecords("athletes", "athletes");
 
   // A selected athlete gets its own page; adding one (#/athletes/new) opens a window over the list.
@@ -92,7 +91,7 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
           busy: removeMany.isPending,
           onDelete: async (ids, done) => {
             const picked = all.filter((a) => ids.includes(a.id));
-            const noteCount = (notes.data ?? []).filter((n) => n.athlete_id && ids.includes(n.athlete_id)).length;
+            const noteCount = await countNotes("athlete_id", ids);
             const message = deleteManyMessage(picked.map(fullName), "athletes", [noteCount > 0 && `${plural(noteCount, "note")} will be deleted too.`]);
             if (await ask(message)) removeMany.mutate(picked.map((a) => ({ id: a.id, label: fullName(a) })), { onSettled: done });
           },
@@ -137,11 +136,11 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
 function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("athletes");
-  const notes = useNotes();
+  const notes = useNotesAbout("athlete_id", athlete.id);
   const label = fullName(athlete);
 
   const confirmDelete = async () => {
-    const noteCount = (notes.data ?? []).filter((n) => n.athlete_id === athlete.id).length;
+    const noteCount = notes.data?.length ?? 0;
     const message = deleteMessage(label, [noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`]);
     if (await ask(message)) remove.mutate({ id: athlete.id, label });
   };

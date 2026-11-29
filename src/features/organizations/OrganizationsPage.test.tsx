@@ -3,30 +3,44 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { NoticeBar, NoticeProvider } from "../../components/Notice";
-import type { Order, Organization, User } from "../../data/queries";
+import type { Order, Organization } from "../../data/queries";
 import { resetUiState } from "../../lib/uiState";
 import { OrganizationsPage } from "./OrganizationsPage";
 
-const org = (id: string, name: string): Organization => ({ id, name, state: null, country: null, created_at: "2026-11-01", contacts: [] });
-const order = (id: string, organization_id: string, extra: Partial<Order> = {}) =>
-  ({ id, margen_order_id: id, organization_id, organization: null, organization_name: null, order_status: "received", archived_at: null, ...extra }) as Order;
+// The counts are the database's (see the list_summaries migration).
+const org = (id: string, name: string, counts: Partial<Organization> = {}): Organization => ({
+  id,
+  name,
+  state: null,
+  country: null,
+  created_at: "2026-11-01",
+  contacts: [],
+  order_count: 0,
+  open_order_count: 0,
+  account_count: 0,
+  ...counts,
+});
 
 // "open" has an order still going; "done" only cancelled and archived ones; "users" a client account; "empty" nothing.
-const ORGS = [org("done", "Done Club"), org("empty", "Empty Club"), org("open", "Open Club"), org("users", "Users Club")];
-const ORDERS = [
-  order("o1", "open"),
-  order("o2", "done", { order_status: "cancelled" }),
-  order("o3", "done", { order_status: "shipped", archived_at: "2026-11-20" }),
+// "open" also has a default contact with an email, so it isn't missing anything.
+const ORGS = [
+  org("done", "Done Club", { order_count: 2 }),
+  org("empty", "Empty Club"),
+  {
+    ...org("open", "Open Club", { order_count: 1, open_order_count: 1 }),
+    contacts: [{ id: "c1", first_name: "Ann", last_name: "Lee", email: "ann@example.com", phone: null, whatsapp: false, city: null, country: null, is_default: true }],
+  },
+  org("users", "Users Club", { account_count: 1 }),
 ];
-const USERS = [{ id: "u1", role: "client", organization_id: "users" } as User];
+const OPEN_ORDERS = [{ id: "o1", margen_order_id: "o1", organization_id: "open", order_status: "received", archived_at: null } as Order];
 
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => ({ userId: "me", role: "admin", email: "me@example.com", firstName: "Me" }) }));
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useOrganizations: () => ({ data: ORGS, isPending: false, isError: false }),
-  useOrders: () => ({ data: ORDERS, isPending: false, isError: false }),
-  useUsers: () => ({ data: USERS, isPending: false, isError: false }),
-  useNotes: () => ({ data: [], isPending: false, isError: false }),
+  useOrdersOf: (_: string, id: string) => ({ data: id === "open" ? OPEN_ORDERS : [], isPending: false, isError: false }),
+  useNotesAbout: () => ({ data: [], isPending: false, isError: false }),
+  countNotes: async () => 0,
 }));
 
 // Records which organizations the page asks the database to delete.
@@ -110,6 +124,22 @@ describe("Organizations page", () => {
     await user.click(screen.getByLabelText("Select Empty Club"));
     await user.type(screen.getByRole("searchbox"), "empty");
     expect(screen.getByText("1 selected")).toBeInTheDocument();
+  });
+
+  it("marks the ones without a contact with a warning sign", () => {
+    renderPage();
+    expect(screen.getByTestId("organization-warning-empty")).toHaveAttribute("title", "No contacts: link one under Contacts.");
+    expect(screen.getByTestId("organization-warning-empty")).toHaveClass("needed");
+    expect(screen.queryByTestId("organization-warning-open")).not.toBeInTheDocument();
+  });
+
+  it("says on its page what's missing, and nothing when it has it all", () => {
+    const { unmount } = renderPage("/organizations/empty");
+    const missing = screen.getByRole("region", { name: "Missing information" });
+    expect(missing).toHaveTextContent("No contacts: link one under Contacts.");
+    unmount();
+    renderPage("/organizations/open");
+    expect(screen.queryByRole("region", { name: "Missing information" })).not.toBeInTheDocument();
   });
 
   it("can't be deleted from its own page while it has orders still going", () => {

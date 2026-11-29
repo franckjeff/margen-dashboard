@@ -8,17 +8,30 @@ import { keys } from "./queries";
 type TableName = keyof Database["public"]["Tables"];
 
 // Which cached queries a change to each table can affect. Lists embed data from other tables
-// (an order shows its organization's and factory's names, an item its piece counts, an order its history),
-// so those are refetched too, as are the admin Dashboard's counts. Add a line here when a new table or embed is added.
+// (an order shows its organization's and factory's names, an order its history) and counts the database works
+// out from them (an order's pieces and contact email, an item's orders, an organization's orders and accounts,
+// a factory's orders), so those are refetched too, as are the admin Dashboard's counts. Add a line here when a
+// new table, embed or count is added.
 const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   organizations: [keys.organizations, keys.contacts, keys.orders, keys.notes, keys.dashboardCounts],
-  contacts: [keys.contacts, keys.organizations, keys.factories, keys.myContacts, keys.notes, keys.dashboardCounts],
-  organization_contacts: [keys.organizations, keys.contacts, keys.myContacts, keys.dashboardCounts],
+  contacts: [keys.contacts, keys.organizations, keys.factories, keys.orders, keys.myContacts, keys.notes, keys.dashboardCounts],
+  organization_contacts: [keys.organizations, keys.contacts, keys.orders, keys.myContacts, keys.dashboardCounts],
   factory_contacts: [keys.factories, keys.contacts, keys.myContacts],
   athletes: [keys.athletes, keys.notes, keys.dashboardCounts],
   leads: [keys.leads, keys.notes, keys.dashboardCounts],
-  orders: [keys.orders, keys.orderItems, keys.orderEvents, keys.orderRequests, keys.emails, keys.dashboardCounts, keys.tasks],
-  order_items: [keys.orderItems, keys.orderEvents],
+  orders: [
+    keys.orders,
+    keys.orderItems,
+    keys.orderEvents,
+    keys.items,
+    keys.organizations,
+    keys.factories,
+    keys.orderRequests,
+    keys.emails,
+    keys.dashboardCounts,
+    keys.tasks,
+  ],
+  order_items: [keys.orderItems, keys.orderEvents, keys.orders, keys.items],
   order_events: [keys.orderEvents],
   items: [keys.items, keys.orderItems, keys.orderRequests],
   factories: [keys.factories, keys.orders, keys.notes],
@@ -30,7 +43,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   scrapbooks: [keys.scrapbook],
   order_requests: [keys.orderRequests, keys.emails, keys.dashboardCounts, keys.leads],
   order_request_lines: [keys.orderRequests],
-  profiles: [keys.users, ["profile"], keys.tasks],
+  profiles: [keys.users, ["profile"], keys.organizations, keys.tasks],
   app_errors: [keys.appErrors],
   email_outbox: [keys.emails],
   email_settings: [keys.emailSettings],

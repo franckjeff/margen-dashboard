@@ -17,13 +17,15 @@ import {
   loadingState,
 } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useFactories, useNotes, useOrders, type Factory } from "../../data/queries";
-import { isOpenOrder } from "../../lib/constants";
+import { countNotes, useFactories, useNotesAbout, useOrdersOf, type Factory } from "../../data/queries";
 import { formatDate, fullName, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { LinkedContacts } from "../contacts/LinkedContacts";
 import { NotesSection } from "../notes/NotesSection";
 import { useConfirm } from "../../components/Confirm";
+import { MissingInformation, WarningSign } from "../../components/Checks";
+import { failing } from "../../lib/checks";
+import { factoryChecks } from "./checks";
 
 function FactoryForm({ factory }: { factory?: Factory }) {
   const save = useSaveRecord("factories");
@@ -69,11 +71,13 @@ function AddFactory() {
   );
 }
 
+// Why a factory can't be deleted, or null when it can: the database refuses to delete a factory that orders are assigned to.
+const deleteBlocker = (f: Factory) =>
+  f.order_count ? `${f.name} has ${plural(f.order_count, "order")}, so it can't be deleted. Assign those orders elsewhere first.` : null;
+
 export function FactoriesPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const factories = useFactories();
-  const orders = useOrders();
-  const notes = useNotes();
   const removeMany = useDeleteRecords("factories", "factories");
 
   if (id && id !== "new") {
@@ -92,7 +96,6 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
   }
 
   const all = factories.data ?? [];
-  const allOrders = orders.data ?? [];
   return (
     <>
       {id === "new" && <AddFactory />}
@@ -102,13 +105,13 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
         newTo="/factories/new"
         newLabel="Add"
         placeholder="Search factories"
-        loading={loadingState([factories, orders])}
+        loading={loadingState([factories])}
         deletion={{
           nouns: "factories",
           busy: removeMany.isPending,
           onDelete: async (ids, done) => {
             const picked = all.filter((f) => ids.includes(f.id));
-            const noteCount = (notes.data ?? []).filter((n) => n.factory_id && ids.includes(n.factory_id)).length;
+            const noteCount = await countNotes("factory_id", ids);
             const links = picked.reduce((n, f) => n + f.contacts.length, 0);
             const message = deleteManyMessage(picked.map((f) => f.name), "factories", [
               links > 0 && `${plural(links, "contact link")} will be removed. The contacts themselves are kept.`,
@@ -135,20 +138,18 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
           </>
         }
         rows={all.map((f) => {
-          const own = allOrders.filter((o) => o.factory_id === f.id);
-          const open = own.filter(isOpenOrder).length;
           const def = f.contacts.find((c) => c.is_default);
           return {
             key: f.id,
             to: `/factories/${f.id}`,
             label: f.name,
-            sort: { name: f.name, contact: def ? fullName(def) : null, country: f.country, open, all: own.length },
-            // The database refuses to delete a factory that orders are assigned to.
-            blocker: own.length ? `${f.name} has ${plural(own.length, "order")}, so it can't be deleted. Assign those orders elsewhere first.` : null,
+            sort: { name: f.name, contact: def ? fullName(def) : null, country: f.country, open: f.open_order_count, all: f.order_count },
+            blocker: deleteBlocker(f),
             search: `${f.name} ${f.contacts.map(fullName).join(" ")} ${f.country ?? ""} ${f.description ?? ""}`.toLowerCase(),
             cells: (
               <>
                 <td>
+                  <WarningSign missing={failing(factoryChecks(f))} testId={`factory-warning-${f.id}`} />
                   <Link to={`/factories/${f.id}`} className="strong">
                     {f.name}
                   </Link>
@@ -157,8 +158,8 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
                 <td className="hide-sm">
                   <OrDash>{f.country}</OrDash>
                 </td>
-                <td className="num">{open || <Dash />}</td>
-                <td className="num hide-sm">{own.length || <Dash />}</td>
+                <td className="num">{f.open_order_count || <Dash />}</td>
+                <td className="num hide-sm">{f.order_count || <Dash />}</td>
               </>
             ),
           };
@@ -171,19 +172,13 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
 function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("factories");
-  const orders = useOrders();
-  const notes = useNotes();
+  const notes = useNotesAbout("factory_id", factory.id);
   const defaultContact = factory.contacts.find((c) => c.is_default);
-  // The database refuses to delete a factory that orders are assigned to, so Delete is greyed out, saying why.
-  const assigned = (orders.data ?? []).filter((o) => o.factory_id === factory.id).length;
-  const blocker = orders.data
-    ? assigned
-      ? `${factory.name} has ${plural(assigned, "order")}, so it can't be deleted. Assign those orders elsewhere first.`
-      : null
-    : "Loading…";
+  // Delete is greyed out, saying why.
+  const blocker = deleteBlocker(factory);
 
   const confirmDelete = async () => {
-    const noteCount = (notes.data ?? []).filter((n) => n.factory_id === factory.id).length;
+    const noteCount = notes.data?.length ?? 0;
     const message = deleteMessage(factory.name, [noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`]);
     if (await ask(message)) remove.mutate({ id: factory.id, label: factory.name });
   };
@@ -207,6 +202,7 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
           </>
         )}
       </div>
+      {!editing && <MissingInformation checks={factoryChecks(factory)} />}
       {/* Full-width blocks, one under the other: details, contacts, orders, notes. */}
       <div className="detail-grid stacked">
         <section className="card section">
@@ -259,9 +255,9 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
 
 // The orders assigned to this factory, newest first.
 function FactoryOrders({ factory }: { factory: Factory }) {
-  const orders = useOrders();
+  const orders = useOrdersOf("factory_id", factory.id);
   const waiting = loadingState([orders]);
-  const own = (orders.data ?? []).filter((o) => o.factory_id === factory.id);
+  const own = orders.data ?? [];
 
   return (
     <>

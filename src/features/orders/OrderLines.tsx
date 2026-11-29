@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useNotice } from "../../components/Notice";
 import { Count, SizeOptions } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
-import { useItems, useOrderItems, type Order } from "../../data/queries";
+import { useItems, useOrderLines, type Order } from "../../data/queries";
 import { supabase, unwrap } from "../../lib/supabase";
 import { orderLinesOf, parseQuantity, type LineWithItem } from "./lines";
 import { useConfirm } from "../../components/Confirm";
@@ -14,10 +14,10 @@ const QUANTITY_RULE = "The quantity must be a whole number of 1 or more.";
 // Read-only unless the order is being edited (#/customs/<id>/edit). Factory and client users can't edit (canEdit false).
 export function OrderLines({ order, editing, canEdit = true }: { order: Order; editing: boolean; canEdit?: boolean }) {
   const items = useItems();
-  const orderItems = useOrderItems();
-  const lines = orderLinesOf(orderItems.data ?? [], items.data ?? [], order.id);
+  const orderLines = useOrderLines(order.id);
+  const lines = orderLinesOf(orderLines.data ?? [], items.data ?? [], order.id);
   const total = lines.reduce((sum, l) => sum + l.quantity, 0);
-  const loading = items.isPending || orderItems.isPending;
+  const loading = items.isPending || orderLines.isPending;
 
   const table = lines.length > 0 && (
     <div className={`table-wrap${editing ? " editing" : ""}`}>
@@ -162,7 +162,7 @@ function EditableLine({ line }: { line: LineWithItem }) {
 // Adds an item in a size to the order; if the order already has that item and size, adds to its quantity.
 function AddLineForm({ order }: { order: Order }) {
   const items = useItems();
-  const orderItems = useOrderItems();
+  const orderLines = useOrderLines(order.id);
   const { notify } = useNotice();
   const form = useRef<HTMLFormElement>(null);
   const itemSelect = useRef<HTMLSelectElement>(null);
@@ -210,7 +210,7 @@ function AddLineForm({ order }: { order: Order }) {
         const item_id = String(values.get("item_id"));
         const size = String(values.get("size"));
         const name = items.data?.find((i) => i.id === item_id)?.name ?? "the item";
-        const existing = orderItems.data?.find((l) => l.order_id === order.id && l.item_id === item_id && l.size === size);
+        const existing = orderLines.data?.find((l) => l.item_id === item_id && l.size === size);
         add.mutate(
           { item_id, name, size, quantity, existing },
           {

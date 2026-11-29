@@ -155,6 +155,9 @@ function AccountSection({ factory }: { factory: boolean }) {
             {factory ? (
               <>
                 <li>
+                  Set each order's <strong>factory order ID</strong>, your own reference for it.
+                </li>
+                <li>
                   Update each order's <strong>production status</strong>.
                 </li>
                 <li>
@@ -184,7 +187,6 @@ function AccountSection({ factory }: { factory: boolean }) {
             <li>Archiving orders.</li>
             {factory ? (
               <>
-                <li>The factory order ID.</li>
                 <li>Client names and details, which you don't see.</li>
                 <li>Orders of other factories, which you don't see.</li>
               </>
@@ -362,8 +364,13 @@ function OrdersSection({ factory }: { factory: boolean }) {
               it.
             </li>
             <li>
-              <strong>Est. shipping</strong>: type or pick the date you expect to ship. It's saved as soon as the date is
-              complete. Clear the box to remove it.
+              <strong>Factory order ID</strong>: type your reference for the order in its row. It's saved when you press Enter
+              or click elsewhere; Escape puts back the saved one. Each order needs its own.
+            </li>
+            <li>
+              <strong>Est. shipping</strong>: click the date, or the calendar icon when there's none, and pick the day you
+              expect to ship in the calendar. It's saved as soon as you pick it. <Ui>Today</Ui> picks today and{" "}
+              <Ui>Clear</Ui> removes the date. A date that has passed shows in red until the order ships.
             </li>
             <li>
               A message at the top of the page confirms each change. If something goes wrong, it says so in red and your change

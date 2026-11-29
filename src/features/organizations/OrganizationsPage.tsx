@@ -17,13 +17,16 @@ import {
   loadingState,
 } from "../../components/ui";
 import { deleteRow, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
-import { useNotes, useOrders, useOrganizations, useUsers, type Order, type Organization, type User } from "../../data/queries";
+import { countNotes, useNotesAbout, useOrdersOf, useOrganizations, type Organization } from "../../data/queries";
 import { formatDate, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
 import { LinkedContacts } from "../contacts/LinkedContacts";
 import { useConfirm } from "../../components/Confirm";
+import { MissingInformation, WarningSign } from "../../components/Checks";
+import { failing } from "../../lib/checks";
+import { organizationChecks } from "./checks";
 
 function OrganizationForm({ org }: { org?: Organization }) {
   const save = useSaveRecord("organizations");
@@ -71,19 +74,19 @@ function AddOrganization() {
 
 // Why an organization can't be deleted, or null when it can. The database checks the same (organizations_check_delete):
 // no orders that are neither cancelled nor archived, and no client accounts linked to it.
-function deleteBlocker(org: Organization, orders: Order[], users: User[]) {
-  const open = orders.filter((o) => o.organization_id === org.id && !o.archived_at && o.order_status !== "cancelled").length;
+function deleteBlocker(org: Organization) {
+  const open = org.open_order_count;
   if (open) return `${org.name} has ${plural(open, "order")} that ${open === 1 ? "isn't" : "aren't"} cancelled or archived, so it can't be deleted.`;
-  const accounts = users.filter((u) => u.organization_id === org.id).length;
+  const accounts = org.account_count;
   if (accounts) return `${org.name} has ${plural(accounts, "client account")} linked to it. Link ${accounts === 1 ? "it" : "them"} to another organization, or delete ${accounts === 1 ? "it" : "them"}, first.`;
   return null;
 }
 
 // What else goes, or stays, when the organizations are deleted; for the confirmation.
-function deleteConsequences(orgs: Organization[], orders: Order[], noteCount: number) {
-  const ids = new Set(orgs.map((o) => o.id));
+function deleteConsequences(orgs: Organization[], noteCount: number) {
   const links = orgs.reduce((n, o) => n + o.contacts.length, 0);
-  const kept = orders.filter((o) => o.organization_id && ids.has(o.organization_id)).length;
+  // Only organizations without open orders can be deleted, so all their orders are kept.
+  const kept = orgs.reduce((n, o) => n + o.order_count, 0);
   return [
     links > 0 && `${plural(links, "contact link")} will be removed. The contacts themselves are kept.`,
     noteCount > 0 && `${plural(noteCount, "note")} will be deleted.`,
@@ -106,9 +109,6 @@ const distinct = (values: (string | null)[]) =>
 export function OrganizationsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const organizations = useOrganizations();
-  const orders = useOrders();
-  const users = useUsers();
-  const notes = useNotes();
   const remove = useDbAction({
     tables: ["organizations"],
     run: deleteOrganizations,
@@ -137,16 +137,12 @@ export function OrganizationsPage({ id, editing = false }: { id?: string; editin
   const all = organizations.data ?? [];
   const matchesFilters = (o: Organization) =>
     (!filters.country || o.country === filters.country) && (!filters.state || o.state === filters.state);
-  // Until orders and users have loaded, nothing can be ticked: whether each can be deleted isn't known yet.
-  const known = Boolean(orders.data && users.data);
-  const blocker = (o: Organization) => (known ? deleteBlocker(o, orders.data!, users.data!) : "Loading…");
   const confirmDelete = async (ids: string[], done: () => void) => {
     const selected = all.filter((o) => ids.includes(o.id));
-    const noteCount = (notes.data ?? []).filter((n) => n.organization_id && ids.includes(n.organization_id)).length;
     const message = deleteManyMessage(
       selected.map((o) => o.name),
       "organizations",
-      deleteConsequences(selected, orders.data ?? [], noteCount),
+      deleteConsequences(selected, await countNotes("organization_id", ids)),
     );
     if (await ask(message)) remove.mutate(selected, { onSettled: done });
   };
@@ -216,10 +212,11 @@ export function OrganizationsPage({ id, editing = false }: { id?: string; editin
             search: `${o.name} ${place(o)}`.toLowerCase(),
             filteredOut: !matchesFilters(o),
             sort: { name: o.name, state: o.state, country: o.country, contact: def ? fullName(def) : null, contacts: o.contacts.length },
-            blocker: blocker(o),
+            blocker: deleteBlocker(o),
             cells: (
               <>
                 <td>
+                  <WarningSign missing={failing(organizationChecks(o))} testId={`organization-warning-${o.id}`} />
                   <Link to={`/organizations/${o.id}`} className="strong">
                     {o.name}
                   </Link>
@@ -245,15 +242,13 @@ export function OrganizationsPage({ id, editing = false }: { id?: string; editin
 function OrganizationPage({ org, editing }: { org: Organization; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("organizations");
-  const notes = useNotes();
-  const orders = useOrders();
-  const users = useUsers();
+  const notes = useNotesAbout("organization_id", org.id);
   const defaultContact = org.contacts.find((c) => c.is_default);
-  const blocker = orders.data && users.data ? deleteBlocker(org, orders.data, users.data) : "Loading…";
+  const blocker = deleteBlocker(org);
 
   const confirmDelete = async () => {
-    const noteCount = (notes.data ?? []).filter((note) => note.organization_id === org.id).length;
-    if (await ask(deleteMessage(org.name, deleteConsequences([org], orders.data ?? [], noteCount)))) remove.mutate({ id: org.id, label: org.name });
+    const noteCount = notes.data?.length ?? 0;
+    if (await ask(deleteMessage(org.name, deleteConsequences([org], noteCount)))) remove.mutate({ id: org.id, label: org.name });
   };
 
   return (
@@ -275,6 +270,7 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
           </>
         )}
       </div>
+      {!editing && <MissingInformation checks={organizationChecks(org)} />}
       {/* Full-width blocks, one under the other: details, contacts, orders, notes. */}
       <div className="detail-grid stacked">
         <section className="card section">
@@ -330,8 +326,8 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
 }
 
 function OrganizationOrders({ org }: { org: Organization }) {
-  const orders = useOrders();
-  const own = (orders.data ?? []).filter((o) => o.organization_id === org.id);
+  const orders = useOrdersOf("organization_id", org.id);
+  const own = orders.data ?? [];
   return (
     <>
       <h2>

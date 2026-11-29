@@ -18,21 +18,23 @@ import {
   QueryGate,
   loadingState,
 } from "../../components/ui";
-import { expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
-import { useFactories, useOrderItems, useOrders, useOrganizations, type Order } from "../../data/queries";
+import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
+import { DatePicker } from "../../components/DatePicker";
+import { useFactories, useOrder, useOrderLines, useOrders, useOrganizations, type Order } from "../../data/queries";
 import { ORDER_STATUSES, PAGES, PRODUCTION_STATUSES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
 import { formatDate, formatDay, orderOrganizationName, plural } from "../../lib/format";
 import { deleteMessage, formValues, orNull } from "../../lib/forms";
 import { canArchive, canChangeFactory, canRemoveFactory, notStartedAllowed, orderStatusLabels, productionLabels } from "../../lib/statusFlow";
-import { supabase, unwrap } from "../../lib/supabase";
+import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { ImportPage } from "./ImportPage";
-import { piecesIn } from "./lines";
 import { NotesSection } from "../notes/NotesSection";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
-import { isReady, readinessOf } from "./readiness";
+import { isReady, listWarnings, readinessOf } from "./readiness";
 import { useConfirm } from "../../components/Confirm";
+import { CheckList, WarningSign } from "../../components/Checks";
+import { useMenuPage } from "../../components/menuPage";
 
 // An order whose organization was deleted shows the name it kept, without a link.
 const OrderOrganization = ({ order }: { order: Order }) =>
@@ -125,9 +127,9 @@ function OrderForm({ order }: { order?: Order }) {
           const v = formValues(event);
           const row = {
             margen_order_id: v.margen_order_id,
-            factory_order_id: orNull(v.factory_order_id),
             organization_id: orNull(v.organization_id),
-            ...shippingRow(v),
+            // The factory order ID and the shipping details are added later in the workflow, not with a new order.
+            ...(order && { factory_order_id: orNull(v.factory_order_id), ...shippingRow(v) }),
             // A new order starts Received, with production Not started and no factory: the database sets them.
             ...(order && {
               factory_id: canChangeFactory(order) ? orNull(v.factory_id) : order.factory_id,
@@ -143,10 +145,12 @@ function OrderForm({ order }: { order?: Order }) {
           Margen order ID
           <input name="margen_order_id" required autoFocus autoComplete="off" defaultValue={order?.margen_order_id} placeholder="e.g. 2026_1_OUTRIGGER" />
         </label>
-        <label>
-          <Optional>Factory order ID</Optional>
-          <input name="factory_order_id" autoComplete="off" defaultValue={order?.factory_order_id ?? ""} placeholder="e.g. RKU12060-M" />
-        </label>
+        {order && (
+          <label>
+            <Optional>Factory order ID</Optional>
+            <input name="factory_order_id" autoComplete="off" defaultValue={order.factory_order_id ?? ""} placeholder="e.g. RKU12060-M" />
+          </label>
+        )}
         <label>
           <Optional>Organization</Optional>
           {/* Keyed so the saved choice shows once the organizations have loaded. */}
@@ -193,7 +197,7 @@ function OrderForm({ order }: { order?: Order }) {
             The order starts as Received, with production Not started. Accept it, then assign a factory to start production.
           </p>
         )}
-        <ShippingFields order={order} />
+        {order && <ShippingFields order={order} />}
         <FormButtons label={order ? "Save changes" : "Add order"} cancel={back} busy={save.isPending} />
       </form>
     </>
@@ -217,46 +221,52 @@ function AddOrder() {
 }
 
 export function OrdersPage({ id, editing = false, list = "customs" }: { id?: string; editing?: boolean; list?: OrderList | "archived-orders" }) {
+  const { role } = useSignedIn();
+  if (role !== "admin" && (id === "import" || id === "new" || editing)) return <Navigate to={id === "import" || id === "new" ? "/customs" : `/customs/${id}`} replace />;
+  if (id === "import") return <ImportPage />;
+  if (id && id !== "new") return <OrderRecord id={id} editing={editing} />;
+  return <OrdersList list={list} adding={id === "new"} />;
+}
+
+// An order's own page, which loads only that order and, in its sections, only its own lines, history and notes.
+function OrderRecord({ id, editing }: { id: string; editing: boolean }) {
+  const order = useOrder(id);
+  const { role } = useSignedIn();
+  return (
+    <QueryGate queries={[order]}>
+      {() => {
+        if (!order.data) return <Missing back="/customs" backLabel="New" what="order" />;
+        if (role === "admin") return <OrderPage order={order.data} editing={editing} />;
+        return role === "factory" ? <FactoryOrderPage order={order.data} /> : <ClientOrderPage order={order.data} />;
+      }}
+    </QueryGate>
+  );
+}
+
+function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; adding: boolean }) {
   const archived = list === "archived-orders";
   const orders = useOrders();
-  const orderItems = useOrderItems();
   const { role } = useSignedIn();
   const adminView = role === "admin";
   const factoryView = role === "factory";
 
-  if (!adminView && (id === "import" || id === "new" || editing)) return <Navigate to={id === "import" || id === "new" ? "/customs" : `/customs/${id}`} replace />;
-  if (id === "import") return <ImportPage />;
-  if (id && id !== "new") {
-    return (
-      <QueryGate queries={[orders]}>
-        {() => {
-          const order = orders.data!.find((o) => o.id === id);
-          if (!order) return <Missing back="/customs" backLabel="New" what="order" />;
-          if (adminView) return <OrderPage order={order} editing={editing} />;
-          return factoryView ? <FactoryOrderPage order={order} /> : <ClientOrderPage order={order} />;
-        }}
-      </QueryGate>
-    );
-  }
-
   const all = (orders.data ?? []).filter((o) => orderListOf(o) === list);
   const title = PAGES.find((p) => p.name === list)!.label;
-  const lines = orderItems.data ?? [];
   const isNew = list === "customs";
   return (
     <>
-      {id === "new" && <AddOrder />}
+      {adding && <AddOrder />}
       <ListPage
         title={title}
         count={all.length}
         newTo={adminView && isNew ? "/customs/new" : undefined}
         newLabel="Add"
         placeholder="Search orders"
-        loading={loadingState([orders, orderItems])}
+        loading={loadingState([orders])}
         empty="No orders here."
         selection={{
           noun: "order",
-          summary: (ids) => plural(ids.reduce((sum, id) => sum + piecesIn(lines, id), 0), "piece"),
+          summary: (ids) => plural(all.filter((o) => ids.includes(o.id)).reduce((sum, o) => sum + o.pieces, 0), "piece"),
         }}
         actions={
           adminView &&
@@ -270,7 +280,7 @@ export function OrdersPage({ id, editing = false, list = "customs" }: { id?: str
           <>
             <SortHeader column="id">Margen order ID</SortHeader>
             {role !== "client" && (
-              <SortHeader column="factory_order" className="hide-sm">
+              <SortHeader column="factory_order" className={factoryView ? undefined : "hide-sm"}>
                 Factory order ID
               </SortHeader>
             )}
@@ -311,7 +321,7 @@ export function OrdersPage({ id, editing = false, list = "customs" }: { id?: str
             status: Object.keys(ORDER_STATUSES).indexOf(o.order_status),
             production: o.production_status ? Object.keys(PRODUCTION_STATUSES).indexOf(o.production_status) : null,
             ship: o.estimated_ship_date,
-            pieces: piecesIn(lines, o.id),
+            pieces: o.pieces,
             archived: o.archived_at,
           },
           search: `${o.margen_order_id} ${o.factory_order_id ?? ""} ${orderOrganizationName(o) ?? ""} ${o.factory?.name ?? ""} ${ORDER_STATUSES[o.order_status]} ${productionLabel(
@@ -320,14 +330,20 @@ export function OrdersPage({ id, editing = false, list = "customs" }: { id?: str
           cells: (
             <>
               <td>
+                {adminView && <OrderWarning order={o} />}
                 <Link to={`/customs/${o.id}`} className="strong mono">
                   {o.margen_order_id}
                 </Link>
               </td>
-              {role !== "client" && (
-                <td className="mono hide-sm">
-                  <OrDash>{o.factory_order_id}</OrDash>
-                </td>
+              {/* Factory users set their own order ID right in the list. */}
+              {factoryView ? (
+                <FactoryOrderIdCell order={o} />
+              ) : (
+                role !== "client" && (
+                  <td className="mono hide-sm">
+                    <OrDash>{o.factory_order_id}</OrDash>
+                  </td>
+                )
               )}
               {adminView && (
                 <td className="hide-sm">
@@ -355,7 +371,7 @@ export function OrdersPage({ id, editing = false, list = "customs" }: { id?: str
                   </td>
                 </>
               )}
-              <td className="num hide-sm">{piecesIn(lines, o.id) || <Dash />}</td>
+              <td className="num hide-sm">{o.pieces || <Dash />}</td>
               {archived && <td className="hide-sm">{o.archived_at ? formatDate(o.archived_at) : <Dash />}</td>}
             </>
           ),
@@ -367,8 +383,9 @@ export function OrdersPage({ id, editing = false, list = "customs" }: { id?: str
 
 // Fields changed in place: from an order page's header, or in the factory's Orders list.
 // "archived" takes any value to archive the order now, or "" to bring it back.
-type QuickField = "order_status" | "production_status" | "factory_id" | "estimated_ship_date" | "archived";
+type QuickField = "order_status" | "production_status" | "factory_id" | "factory_order_id" | "estimated_ship_date" | "archived";
 const QUICK_CHANGES: Record<QuickField, (value: string) => TablesUpdate<"orders">> = {
+  factory_order_id: (value) => ({ factory_order_id: value.trim() || null }),
   order_status: (value) => ({ order_status: value }),
   production_status: (value) => ({ production_status: value || null }),
   factory_id: (value) => ({ factory_id: value || null }),
@@ -376,9 +393,10 @@ const QUICK_CHANGES: Record<QuickField, (value: string) => TablesUpdate<"orders"
   archived: (value) => ({ archived_at: value ? new Date().toISOString() : null }),
 };
 
-// Back to the list the order is on.
+// Back to the list the order is on, which the menu highlights too.
 function OrdersBackLink({ order }: { order: Order }) {
   const list = orderListOf(order);
+  useMenuPage(list);
   return <BackLink to={`/${list}`}>{PAGES.find((p) => p.name === list)?.label}</BackLink>;
 }
 
@@ -390,13 +408,22 @@ function useSetOrderField(order: Order) {
   const factoryName = (id: string) => factories.data?.find((f) => f.id === id)?.name ?? "the factory";
   return useDbAction({
     tables: ["orders"],
-    run: async ({ field, value }: { field: QuickField; value: string }) =>
-      expectRows(
-        unwrap(await supabase.from("orders").update(QUICK_CHANGES[field](value)).eq("id", order.id).select("id")),
-        `${label} wasn't changed. You may not have permission.`,
-      ),
+    run: async ({ field, value }: { field: QuickField; value: string }) => {
+      try {
+        expectRows(
+          unwrap(await supabase.from("orders").update(QUICK_CHANGES[field](value)).eq("id", order.id).select("id")),
+          `${label} wasn't changed. You may not have permission.`,
+        );
+      } catch (error) {
+        // Factory order IDs are unique.
+        if (field === "factory_order_id" && isDuplicate(error)) throw new NotChanged(`Another order already has the factory order ID ${value.trim()}.`);
+        throw error;
+      }
+    },
     success: ({ field, value }) => {
       const id = order.margen_order_id;
+      if (field === "factory_order_id")
+        return value.trim() ? `Order ${id}'s factory order ID is now ${value.trim()}.` : `Removed the factory order ID of order ${id}.`;
       if (field === "order_status") return `Order ${id} is now ${ORDER_STATUSES[value]}.`;
       if (field === "production_status") return `Order ${id} production: ${productionLabel(value || null)}.`;
       if (field === "archived") return value ? `Archived order ${id}.` : `Order ${id} is no longer archived.`;
@@ -442,23 +469,50 @@ function FactoryRowCells({ order }: { order: Order }) {
         </select>
       </td>
       <td>
-        <input
-          type="date"
-          className="cell-input"
-          aria-label={`Estimated shipping date of ${id}`}
-          // Remounts with the saved date after each change, or when a change fails.
-          key={`${order.estimated_ship_date}-${setField.failureCount}`}
-          defaultValue={order.estimated_ship_date ?? ""}
+        <DatePicker
+          label={`Estimated shipping date of ${id}`}
+          value={order.estimated_ship_date}
           disabled={setField.isPending}
-          onChange={(e) => {
-            const value = e.target.value;
-            // While a year is being typed the box briefly holds dates like 0202-12-01; wait for a real one.
-            if (value && Number(value.slice(0, 4)) < 2000) return;
-            if (value !== (order.estimated_ship_date ?? "")) setField.mutate({ field: "estimated_ship_date", value });
-          }}
+          // A date that has passed shows in red until the order ships.
+          markPast={order.order_status !== "shipped"}
+          onChange={(day) => setField.mutate({ field: "estimated_ship_date", value: day ?? "" })}
         />
       </td>
     </>
+  );
+}
+
+// The factory's Factory order ID cell in the Orders list: typed in place, saved when leaving the box or on Enter.
+// Escape puts back the saved one.
+function FactoryOrderIdCell({ order }: { order: Order }) {
+  const setField = useSetOrderField(order);
+  const saved = order.factory_order_id ?? "";
+  const save = (input: HTMLInputElement) => {
+    const value = input.value.trim();
+    input.value = value;
+    if (value !== saved) setField.mutate({ field: "factory_order_id", value });
+  };
+  return (
+    <td>
+      <input
+        className="cell-input mono"
+        aria-label={`Factory order ID of ${order.margen_order_id}`}
+        placeholder="Add ID"
+        autoComplete="off"
+        // Remounts with the saved ID after each change, or when a change fails.
+        key={`${saved}-${setField.failureCount}`}
+        defaultValue={saved}
+        disabled={setField.isPending}
+        onBlur={(e) => save(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            e.currentTarget.value = saved;
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    </td>
   );
 }
 
@@ -478,16 +532,16 @@ const shippingDetails = (order: Order) => (
   </>
 );
 
+// The warning sign before an order in the admin's lists when it's missing something the order page warns about.
+// Red when the order can't be accepted without it. Hovering it lists what's missing.
+function OrderWarning({ order }: { order: Order }) {
+  return <WarningSign missing={listWarnings(order)} testId={`order-warning-${order.id}`} />;
+}
+
 // For a Received order: whether it seems to have everything it needs to be Accepted, and what's missing.
 export function ReadinessBar({ order }: { order: Order }) {
   const setField = useSetOrderField(order);
-  const orderItems = useOrderItems();
-  const organizations = useOrganizations();
-  if (!orderItems.data || !organizations.data) return null;
-  const checks = readinessOf(order, {
-    lines: orderItems.data,
-    organizationContacts: organizations.data.find((o) => o.id === order.organization_id)?.contacts,
-  });
+  const checks = readinessOf(order);
   const ready = isReady(checks);
   const needed = checks.filter((c) => !c.ok && c.needed);
   const worth = checks.filter((c) => !c.ok && !c.needed);
@@ -518,18 +572,7 @@ export function ReadinessBar({ order }: { order: Order }) {
           </button>
         )}
       </div>
-      <ul className="readiness-checks">
-        {checks.map((c) => (
-          <li key={c.label} className={c.ok ? "ok" : c.needed ? "needed" : "worth"}>
-            <span aria-hidden="true">{c.ok ? "✓" : c.needed ? "✕" : "!"}</span>
-            <span>
-              <span className="strong">{c.label}</span>
-              {!c.ok && <span className="readiness-missing"> · {c.missing}</span>}
-              {!c.ok && <span className="sr-only">{c.needed ? " (needed)" : " (worth adding)"}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <CheckList checks={checks} />
     </section>
   );
 }
@@ -537,13 +580,13 @@ export function ReadinessBar({ order }: { order: Order }) {
 function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("orders");
-  const orderItems = useOrderItems();
+  const orderLines = useOrderLines(order.id);
   const factories = useFactories();
   const setField = useSetOrderField(order);
   const label = `order ${order.margen_order_id}`;
 
   const confirmDelete = async () => {
-    const lineCount = (orderItems.data ?? []).filter((l) => l.order_id === order.id).length;
+    const lineCount = orderLines.data?.length ?? 0;
     const message = deleteMessage(label, [lineCount > 0 && `Its ${plural(lineCount, "item line")} will be deleted too.`]);
     if (await ask(message)) remove.mutate({ id: order.id, label });
   };

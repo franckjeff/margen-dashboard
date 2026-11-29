@@ -428,6 +428,7 @@ select pg_temp.check('orders: unlinked client sees nothing', 'client_b', $q$sele
 select pg_temp.check('orders: sees nothing', 'anon', $q$select count(*) from public.orders$q$, '0');
 select pg_temp.check('orders: factory updates production status', 'factory', $q$with x as (update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: factory updates shipping details', 'factory', $q$with x as (update public.orders set tracking_number = 'T1', shipping_method = 'Air', estimated_ship_date = current_date, actual_ship_date = current_date where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('orders: factory sets the factory order ID', 'factory', $q$with x as (update public.orders set factory_order_id = 'ACCESS-TEST-F1' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: factory can''t update another factory''s order', 'factory', $q$with x as (update public.orders set production_status = 'sewing' where id = '0000ace5-0000-4000-8000-0000000d0002' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('orders: factory can''t change the order status', 'factory', $q$update public.orders set order_status = 'received' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
 select pg_temp.check('orders: factory can''t change the Margen order ID', 'factory', $q$update public.orders set margen_order_id = 'X' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
@@ -877,6 +878,16 @@ select pg_temp.check('dashboard layout: count blocks are a list', 'admin', $q$se
 select pg_temp.check('dashboard layout: count blocks are names', 'admin', $q$select public.set_my_dashboard_layout('[{"id":"counts","tiles":"orders"}]')$q$, 'error');
 select pg_temp.check('dashboard layout: count blocks are names, not numbers', 'admin', $q$select public.set_my_dashboard_layout('[{"id":"counts","tiles":[1]}]')$q$, 'error');
 select pg_temp.check('dashboard layout: visitors can''t', 'anon', $q$select public.set_my_dashboard_layout('[]')$q$, 'denied');
+
+-- The lists' summary columns (list_summaries) count with each user's own access, each digit one count. Order A has
+-- 1 piece of item X and has shipped: still open for its organization (neither cancelled nor archived), which also has
+-- 1 client account and a default contact with an email, but no longer open for factory A.
+select pg_temp.check('list summaries: an order''s pieces, and whether it has a contact email', 'admin', $q$select format('%s%s', public.order_pieces(o), public.order_has_contact_email(o)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '11');
+select pg_temp.check('list summaries: a factory doesn''t learn about the client''s contacts', 'factory', $q$select format('%s%s', public.order_pieces(o), public.order_has_contact_email(o)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '10');
+select pg_temp.check('list summaries: an organization''s orders, open orders and accounts', 'admin', $q$select format('%s%s%s', public.organization_order_count(o), public.organization_open_order_count(o), public.organization_account_count(o)) from public.organizations o where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, '111');
+select pg_temp.check('list summaries: a factory''s orders and open orders', 'admin', $q$select format('%s%s', public.factory_order_count(f), public.factory_open_order_count(f)) from public.factories f where id = '0000ace5-0000-4000-8000-0000000f0001'$q$, '10');
+select pg_temp.check('list summaries: an item''s orders and pieces', 'admin', $q$select format('%s%s', public.item_order_count(i), public.item_pieces(i)) from public.items i where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '11');
+select pg_temp.check('list summaries: visitors can''t', 'anon', $q$select public.order_pieces(o) from public.orders o$q$, 'denied');
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

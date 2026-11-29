@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { resetUiState } from "../lib/uiState";
 import { Layout } from "./Layout";
+import { useMenuPage } from "./menuPage";
 import { NoticeProvider } from "./Notice";
 
 let role = "factory";
@@ -131,5 +132,37 @@ describe("the Email pages in the Admin menu", () => {
     expect(screen.getByRole("button", { name: "Admin" })).toHaveAttribute("aria-expanded", "true");
     await user.click(heading);
     expect(heading).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("an order's page", () => {
+  // Stands in for the order page: it claims the list the order is on.
+  function OrderInProduction() {
+    useMenuPage("production-orders");
+    return <Link to="/customs">Back to New</Link>;
+  }
+
+  it("highlights the list the order is on, not New, and lets go when it closes", async () => {
+    const user = userEvent.setup();
+    render(
+      <NoticeProvider>
+        <MemoryRouter initialEntries={["/customs/o1"]}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="customs/:id" element={<OrderInProduction />} />
+              <Route path="customs" element={<p>New list</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </NoticeProvider>,
+    );
+    const item = (name: RegExp) => screen.getByRole("link", { name });
+    expect(item(/^In Production/)).toHaveClass("active");
+    expect(item(/^New/)).not.toHaveClass("active");
+    expect(item(/^New/)).toHaveAttribute("aria-current", "false");
+
+    await user.click(screen.getByRole("link", { name: "Back to New" }));
+    expect(item(/^New/)).toHaveClass("active");
+    expect(item(/^In Production/)).not.toHaveClass("active");
   });
 });
