@@ -36,6 +36,17 @@ export function productionChoices(order: FlowOrder): (string | null)[] {
   return [now];
 }
 
+// What a factory must fill in before setting production to Shipped, as the database enforces it
+// (supabase/migrations/20261130120000_factory_ships_with_details.sql). The actual shipping date isn't needed:
+// it becomes today's date if it's empty.
+type ShippingDetails = { shipping_method: string | null; tracking_number: string | null };
+export function missingToShip(order: ShippingDetails): string[] {
+  const missing: string[] = [];
+  if (!order.shipping_method?.trim()) missing.push("the shipping method");
+  if (!order.tracking_number?.trim()) missing.push("the tracker");
+  return missing;
+}
+
 // Whether the order can be assigned to a factory, moved or taken off one now.
 export const canChangeFactory = (order: FlowOrder) => !order.archived_at && (order.order_status === "accepted" || order.order_status === "in_production");
 

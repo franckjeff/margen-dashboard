@@ -172,7 +172,7 @@ export function AdminOrderSection() {
       </p>
       <h3>Assigning a factory</h3>
       <p>
-        Once the order is Accepted, pick its factory in the <Ui>Factory</Ui> menu at the top of the order. The order moves to{" "}
+        Once the order is Accepted, click <Ui>Edit</Ui> on the order, pick its <Ui>Factory</Ui> and save. The order moves to{" "}
         <em>In production</em> with production at <em>Not started</em>, and a few minutes later the factory's default contact
         gets an email about it. From then on the factory sets the production status and shipping details; you can too.
       </p>

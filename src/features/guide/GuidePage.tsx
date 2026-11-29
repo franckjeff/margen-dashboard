@@ -466,7 +466,7 @@ function OrderPageSection({ factory }: { factory: boolean }) {
       </p>
       <ul>
         <li>
-          <strong>Production</strong>, at the top right: the same list as on the order pages, saved as soon as you pick a status.
+          <strong>Production</strong>, at the top right: the current status is highlighted, next to the ones the order can move to. Click one to save it straight away.
         </li>
         <li>
           <strong>Details</strong>: the IDs, the order status set by MARGEN and the production status.
@@ -696,9 +696,10 @@ function HabitsSection() {
         surprised.
       </li>
       <li>
-        <strong>When the order ships</strong>, set production to <em>Shipped</em>; the order moves to
-        <Ui>Shipped</Ui> by itself. Then on the order's page enter the actual
-        shipping date, the shipping method and the tracking link, and click <Ui>Save shipping</Ui>.
+        <strong>When the order ships</strong>, first enter the shipping method and the tracking link on the order's
+        page and click <Ui>Save shipping</Ui>: production can't be set to <em>Shipped</em> without them. Then set
+        production to <em>Shipped</em>; the order moves to <Ui>Shipped</Ui> by itself, and the actual shipping date is
+        set to that day if you haven't entered it.
       </li>
       <li>
         <strong>Once a week</strong>, go through <Ui>New</Ui> and <Ui>In Production</Ui> and make sure every open order is

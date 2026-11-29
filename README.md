@@ -233,8 +233,9 @@ rollback, then revert that commit. So does letting factories set the factory ord
 (`20261128153516_factory_sets_factory_order_id.sql`): run its rollback, then revert that commit. The lists' summary
 columns (`20261129153000_list_summaries.sql`), the order lists' sort and search columns
 (`20261129190000_order_lists.sql`), the factory and client Dashboards' order counts
-(`20261129210000_my_order_counts.sql`) and the faster order lists (`20261130090000_order_list_view.sql`), which the
-app reads, go the other way round: revert that commit first, then run the rollback.
+(`20261129210000_my_order_counts.sql`), the faster order lists (`20261130090000_order_list_view.sql`), which the
+app reads, and factories needing the shipping details to ship (`20261130120000_factory_ships_with_details.sql`) go
+the other way round: revert that commit first, then run the rollback.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

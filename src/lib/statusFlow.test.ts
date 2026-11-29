@@ -1,4 +1,4 @@
-import { canArchive, canChangeFactory, canRemoveFactory, orderStatusChoices, productionChoices } from "./statusFlow";
+import { canArchive, canChangeFactory, canRemoveFactory, missingToShip, orderStatusChoices, productionChoices } from "./statusFlow";
 
 const order = (order_status: string, production_status: string | null = null, factory_id: string | null = null) => ({
   order_status,
@@ -62,5 +62,13 @@ describe("archived orders", () => {
     expect(orderStatusChoices(archived)).toEqual(["shipped"]);
     expect(productionChoices(archived)).toEqual(["shipped"]);
     expect(canChangeFactory(archived)).toBe(false);
+  });
+});
+
+describe("shipping as a factory", () => {
+  it("needs the shipping method and the tracker, not blank", () => {
+    expect(missingToShip({ shipping_method: null, tracking_number: null })).toEqual(["the shipping method", "the tracker"]);
+    expect(missingToShip({ shipping_method: "DHL Express", tracking_number: "  " })).toEqual(["the tracker"]);
+    expect(missingToShip({ shipping_method: "DHL Express", tracking_number: "1Z999" })).toEqual([]);
   });
 });

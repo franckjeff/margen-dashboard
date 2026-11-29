@@ -19,13 +19,23 @@ import {
   loadingState,
 } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
-import { DatePicker } from "../../components/DatePicker";
+import { DatePicker, todayIso } from "../../components/DatePicker";
 import { useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, type Order } from "../../data/queries";
 import { ORDER_STATUSES, PAGES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
 import { formatDate, formatDay, plural } from "../../lib/format";
 import { deleteMessage, formValues, orNull } from "../../lib/forms";
-import { canArchive, canChangeFactory, canRemoveFactory, notStartedAllowed, orderStatusLabels, productionLabels } from "../../lib/statusFlow";
+import {
+  PRODUCTION_STEPS,
+  canArchive,
+  canChangeFactory,
+  canRemoveFactory,
+  missingToShip,
+  notStartedAllowed,
+  orderStatusLabels,
+  productionChoices,
+  productionLabels,
+} from "../../lib/statusFlow";
 import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { ImportPage } from "./ImportPage";
 import { NotesSection } from "../notes/NotesSection";
@@ -65,8 +75,10 @@ const Tracker = ({ value }: { value: string | null }) =>
     <>{value}</>
   );
 
-// The shipping inputs, shared by the admin's order form and the factory's shipping form.
-function ShippingFields({ order }: { order?: Order }) {
+// The shipping inputs, shared by the admin's order form and the factory's shipping form. `shipped` makes the actual
+// shipping date, the method and the tracker required: a factory can't remove them once the order has shipped.
+function ShippingFields({ order, shipped = false }: { order?: Order; shipped?: boolean }) {
+  const name = (label: string) => (shipped ? label : <Optional>{label}</Optional>);
   return (
     <div className="shipping-fields">
       <label>
@@ -74,16 +86,16 @@ function ShippingFields({ order }: { order?: Order }) {
         <input type="date" name="estimated_ship_date" defaultValue={order?.estimated_ship_date ?? ""} />
       </label>
       <label>
-        <Optional>Actual shipping date</Optional>
-        <input type="date" name="actual_ship_date" defaultValue={order?.actual_ship_date ?? ""} />
+        {name("Actual shipping date")}
+        <input type="date" name="actual_ship_date" required={shipped} defaultValue={order?.actual_ship_date ?? ""} />
       </label>
       <label>
-        <Optional>Shipping method</Optional>
-        <input name="shipping_method" autoComplete="off" defaultValue={order?.shipping_method ?? ""} placeholder="e.g. DHL Express, sea freight" />
+        {name("Shipping method")}
+        <input name="shipping_method" required={shipped} autoComplete="off" defaultValue={order?.shipping_method ?? ""} placeholder="e.g. DHL Express, sea freight" />
       </label>
       <label>
-        <Optional>Tracker</Optional>
-        <input name="tracking_number" autoComplete="off" defaultValue={order?.tracking_number ?? ""} placeholder="Tracking number or link" />
+        {name("Tracker")}
+        <input name="tracking_number" required={shipped} autoComplete="off" defaultValue={order?.tracking_number ?? ""} placeholder="Tracking number or link" />
       </label>
     </div>
   );
@@ -386,7 +398,8 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
   );
 }
 
-// Fields changed in place: from an order page's header, or in the factory's Orders list.
+// Fields changed in place: production and archiving from an order page's header, accepting from its readiness bar,
+// or in the factory's Orders list.
 // "archived" takes any value to archive the order now, or "" to bring it back.
 type QuickField = "order_status" | "production_status" | "factory_id" | "factory_order_id" | "estimated_ship_date" | "archived";
 const QUICK_CHANGES: Record<QuickField, (value: string) => TablesUpdate<"orders">> = {
@@ -408,15 +421,25 @@ function OrdersBackLink({ order }: { order: Order }) {
 const archivedNote = (order: Order) => (order.archived_at ? ` · Archived ${formatDate(order.archived_at)}` : "");
 
 function useSetOrderField(order: Order) {
+  const { role } = useSignedIn();
   const factories = useFactories();
   const label = `order ${order.margen_order_id}`;
   const factoryName = (id: string) => factories.data?.find((f) => f.id === id)?.name ?? "the factory";
   return useDbAction({
     tables: ["orders"],
     run: async ({ field, value }: { field: QuickField; value: string }) => {
+      let changes = QUICK_CHANGES[field](value);
+      // A factory ships an order once it has a shipping method and a tracker; the actual shipping date becomes today
+      // if it's empty. The database holds them to it too.
+      if (role === "factory" && field === "production_status" && value === "shipped" && order.production_status !== "shipped") {
+        const missing = missingToShip(order);
+        if (missing.length)
+          throw new NotChanged(`Add ${missing.join(" and ")} to order ${order.margen_order_id} before marking it Shipped.`);
+        if (!order.actual_ship_date) changes = { ...changes, actual_ship_date: todayIso() };
+      }
       try {
         expectRows(
-          unwrap(await supabase.from("orders").update(QUICK_CHANGES[field](value)).eq("id", order.id).select("id")),
+          unwrap(await supabase.from("orders").update(changes).eq("id", order.id).select("id")),
           `${label} wasn't changed. You may not have permission.`,
         );
       } catch (error) {
@@ -440,19 +463,30 @@ function useSetOrderField(order: Order) {
   });
 }
 
+// The production status at the top of an order page: the statuses it can move to, as buttons in flow order, with the
+// current one pressed. Clicking another saves it straight away.
 function ProductionSelect({ order, setField }: { order: Order; setField: ReturnType<typeof useSetOrderField> }) {
+  const choices = productionChoices(order).sort((x, y) => PRODUCTION_STEPS.indexOf(x) - PRODUCTION_STEPS.indexOf(y));
   return (
-    <label className="inline-select">
+    <div className="inline-select">
       Production
-      <select
-        aria-label="Production status"
-        value={order.production_status ?? ""}
-        disabled={setField.isPending}
-        onChange={(e) => setField.mutate({ field: "production_status", value: e.target.value })}
-      >
-        <Options labels={productionLabels(order)} emptyLabel={notStartedAllowed(order) ? "Not started" : undefined} />
-      </select>
-    </label>
+      <div className="view-switch" role="group" aria-label="Production status">
+        {choices.map((status) => {
+          const current = status === order.production_status;
+          return (
+            <button
+              key={status ?? "not_started"}
+              type="button"
+              aria-pressed={current}
+              disabled={setField.isPending}
+              onClick={() => !current && setField.mutate({ field: "production_status", value: status ?? "" })}
+            >
+              {productionLabel(status)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -586,7 +620,6 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("orders");
   const orderLines = useOrderLines(order.id);
-  const factories = useFactories();
   const setField = useSetOrderField(order);
   const label = `order ${order.margen_order_id}`;
 
@@ -609,29 +642,6 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
         </div>
         {!editing && (
           <>
-            <label className="inline-select">
-              Order
-              <select
-                aria-label="Order status"
-                value={order.order_status}
-                disabled={setField.isPending}
-                onChange={(e) => setField.mutate({ field: "order_status", value: e.target.value })}
-              >
-                <Options labels={orderStatusLabels(order)} />
-              </select>
-            </label>
-            <label className="inline-select">
-              Factory
-              <select
-                aria-label="Factory"
-                value={order.factory_id ?? ""}
-                disabled={setField.isPending || factories.isPending || !canChangeFactory(order)}
-                title={canChangeFactory(order) ? undefined : "A factory is assigned once the order is Accepted."}
-                onChange={(e) => setField.mutate({ field: "factory_id", value: e.target.value })}
-              >
-                <FactoryOptions allowNone={!order.factory_id || canRemoveFactory(order)} />
-              </select>
-            </label>
             <ProductionSelect order={order} setField={setField} />
             <Link to={`/customs/${order.id}/edit`} className="button">
               Edit
@@ -722,7 +732,13 @@ function ShippingForm({ order }: { order: Order }) {
           save.mutate(shippingRow(v));
         }}
       >
-        <ShippingFields order={order} />
+        {order.production_status !== "shipped" && (
+          <p className="muted small">
+            Fill in the shipping method and the tracker before setting production to Shipped. The actual shipping date
+            is set to the day you mark it Shipped, if it's empty.
+          </p>
+        )}
+        <ShippingFields order={order} shipped={order.production_status === "shipped"} />
         <div className="form-actions">
           <button type="submit" className="primary" disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save shipping"}
