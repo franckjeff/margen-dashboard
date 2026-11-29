@@ -219,10 +219,11 @@ export function useLeads() {
   });
 }
 
-// An order's columns, with the linked organization's and factory's names. The client's types don't know the
-// database's computed columns (pieces, has_contact_email), so the orders queries type their rows themselves.
+// An order's columns, with the linked organization's and factory's names, from orders or the order_list view (where
+// order_has_contact_email is a column). The client's types don't know the database's computed column
+// (has_contact_email on orders), so the orders queries type their rows themselves.
 const ORDER_COLUMNS =
-  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name), pieces:order_pieces, has_contact_email:order_has_contact_email";
+  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name), pieces, has_contact_email:order_has_contact_email";
 
 // One order, for its page; null when it doesn't exist or the user can't see it.
 export function useOrder(id: string) {
@@ -248,17 +249,17 @@ export function useOrdersOf(column: "organization_id" | "factory_id", id: string
 const orderListFilter = (list: OrderList | "archived-orders") =>
   list === "archived-orders" ? "archived_at.not.is.null,order_status.eq.cancelled" : `and(archived_at.is.null,order_status.in.(${ORDER_LISTS[list].join(",")}))`;
 
-// The columns an order list can be sorted by (see SortHeader), and what the database sorts each one by (see the
-// order_lists migration). With none chosen, the list is newest first.
+// The columns an order list can be sorted by (see SortHeader), and what the database sorts each one by (columns of
+// the order_list view, see the order_list_view migration). With none chosen, the list is newest first.
 const ORDER_SORTS = {
-  id: "order_sort_id",
-  factory_order: "order_sort_factory_order",
-  organization: "order_sort_organization",
-  factory: "order_sort_factory",
-  status: "order_sort_status",
-  production: "order_sort_production",
+  id: "sort_id",
+  factory_order: "sort_factory_order",
+  organization: "sort_organization",
+  factory: "sort_factory",
+  status: "sort_status",
+  production: "sort_production",
   ship: "estimated_ship_date",
-  pieces: "order_pieces",
+  pieces: "pieces",
   archived: "archived_at",
 } as const;
 export type OrderSort = { column: string; descending: boolean };
@@ -267,31 +268,45 @@ const ORDER_LIST_PAGE = 100;
 // For ilike: the text typed, matched as it is (% and _ aren't wildcards).
 const likeText = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
+// A list's last order loaded, and its value in the column the list is sorted by.
+type ListKey = OrderKey & { sort_value?: string | number | null };
+// The orders that come after it on a list sorted by the column: empty values last either way, then newest first.
+function listAfter(last: ListKey, column: string | undefined, descending: boolean) {
+  if (!column) return after(last);
+  const value = last.sort_value;
+  if (value === null || value === undefined) return `and(${column}.is.null,or(${after(last)}))`;
+  const v = quoted(String(value));
+  return `${column}.${descending ? "lt" : "gt"}.${v},${column}.is.null,and(${column}.eq.${v},or(${after(last)}))`;
+}
+
 // One order list, searched and sorted by the database and loaded 100 orders at a time (fetchNextPage for more).
-// Each page also says how many orders match, for "Show more". While a new search or sort loads, the list keeps
-// showing the previous one.
+// Each next page asks for the orders after the last one loaded, rather than skipping the ones before, so a page
+// deep in the list costs no more than the first. The first page also says how many orders match, for "Show more".
+// While a new search or sort loads, the list keeps showing the previous one.
 export function useOrderList(list: OrderList | "archived-orders", search: string, sort: OrderSort) {
+  const column: string | undefined = ORDER_SORTS[sort.column as keyof typeof ORDER_SORTS];
   return useInfiniteQuery({
     queryKey: keys.orderList(list, search, sort),
-    initialPageParam: 0,
+    initialPageParam: null as ListKey | null,
     placeholderData: keepPreviousData,
-    queryFn: async ({ pageParam }): Promise<{ orders: Order[]; total: number }> => {
-      let query = supabase.from("orders").select(ORDER_COLUMNS, { count: "exact" }).or(orderListFilter(list));
-      if (search) query = query.ilike("order_search", likeText(search));
-      const column = ORDER_SORTS[sort.column as keyof typeof ORDER_SORTS];
-      // Empty values last either way; then newest first, so every page follows on from the one before.
+    queryFn: async ({ pageParam }): Promise<{ orders: (Order & ListKey)[]; total: number }> => {
+      const columns = column ? `${ORDER_COLUMNS}, sort_value:${column}` : ORDER_COLUMNS;
+      let query = supabase.from("order_list").select(columns, pageParam ? undefined : { count: "exact" });
+      // The database takes a single "or" filter, so the list's and the next page's are joined into one.
+      query = pageParam ? query.or(`and(or(${orderListFilter(list)}),or(${listAfter(pageParam, column, sort.descending)}))`) : query.or(orderListFilter(list));
+      if (search) query = query.ilike("search_text", likeText(search));
       if (column) query = query.order(column, { ascending: !sort.descending, nullsFirst: false });
       const { data, count, error } = await query
         .order("created_at", { ascending: false })
         .order("id")
-        .range(pageParam, pageParam + ORDER_LIST_PAGE - 1)
-        .overrideTypes<Order[], { merge: false }>();
+        .limit(ORDER_LIST_PAGE)
+        .overrideTypes<(Order & ListKey)[], { merge: false }>();
       if (error) throw new DbError(error);
       return { orders: data, total: count ?? 0 };
     },
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, page) => n + page.orders.length, 0);
-      return loaded < last.total ? loaded : undefined;
+      return last.orders.length === ORDER_LIST_PAGE && loaded < pages[0].total ? (last.orders.at(-1) ?? null) : null;
     },
   });
 }

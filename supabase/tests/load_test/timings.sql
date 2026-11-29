@@ -10,15 +10,18 @@ do $$
 declare
   admin uuid := (select id from public.profiles where role = 'admin' and disabled_at is null order by created_at limit 1);
   factory_user uuid := (select id from public.profiles where role = 'factory' and factory_id is not null and disabled_at is null order by created_at limit 1);
-  -- The order lists' columns (ORDER_COLUMNS), with the organization and factory names and the computed columns.
+  -- An order's columns (ORDER_COLUMNS), with the organization and factory names and the computed columns, from
+  -- orders ({{ORDERS}}) or, for the order lists, from the order_list view ({{LIST}}).
   orders_cols constant text := $q$
     select o.id, o.margen_order_id, o.factory_order_id, o.order_status, o.production_status, o.organization_id,
            o.organization_name, o.factory_id, o.estimated_ship_date, o.actual_ship_date, o.shipping_method,
            o.tracking_number, o.archived_at, o.created_at,
            (select json_build_object('id', g.id, 'name', g.name) from public.organizations g where g.id = o.organization_id) as organization,
            (select json_build_object('id', f.id, 'name', f.name) from public.factories f where f.id = o.factory_id) as factory,
-           public.order_pieces(o) as pieces, public.order_has_contact_email(o) as has_contact_email
+           o.pieces, public.order_has_contact_email(o) as has_contact_email
     from public.orders o $q$;
+  list_cols constant text := replace(replace(orders_cols, 'public.order_has_contact_email(o)', 'o.order_has_contact_email'),
+                                     'from public.orders o', 'from public.order_list o');
   open_list constant text := $q$ o.archived_at is null and o.order_status in ('received', 'accepted') $q$;
   production_list constant text := $q$ o.archived_at is null and o.order_status in ('in_production') $q$;
   archived_list constant text := $q$ (o.archived_at is not null or o.order_status = 'cancelled') $q$;
@@ -27,6 +30,9 @@ declare
   an_organization uuid := (select organization_id from public.orders where organization_id is not null group by 1 order by count(*) desc limit 1);
   an_item uuid := (select item_id from public.order_items group by item_id order by count(*) desc limit 1);
   an_order uuid := (select id from public.orders where margen_order_id like 'LOADTEST-%' order by created_at desc limit 1);
+  -- The last order on page 49 of two lists, for page 50 ("Show more" asks for the orders after it).
+  archived_key record;
+  organization_key record;
   t record;
   uid uuid;
   run int;
@@ -47,20 +53,29 @@ begin
   if admin is null then
     raise exception 'TEST has no admin account to run the queries as.';
   end if;
+  execute 'select o.created_at, o.id from public.order_list o where' || archived_list || 'order by' || newest || 'offset 4899 limit 1' into archived_key;
+  execute 'select o.sort_organization, o.created_at, o.id from public.order_list o where' || production_list ||
+          'order by o.sort_organization nulls last,' || newest || 'offset 4899 limit 1' into organization_key;
 
   for t in
     select * from (values
-      -- who, what, the SQL ({{ORDERS}} is the order lists' select), and whether it loads page after page
-      ('admin', 'Customs list: first 100, newest first', '{{ORDERS}} where' || open_list || 'order by' || newest || 'limit 100', false),
-      ('admin', 'Customs list: count', 'select count(*) from public.orders o where' || open_list, false),
-      ('admin', 'Production list: sorted by organization', '{{ORDERS}} where' || production_list || 'order by public.order_sort_organization(o) nulls last,' || newest || 'limit 100', false),
-      ('admin', 'Production list: sorted by order ID', '{{ORDERS}} where' || production_list || 'order by public.order_sort_id(o) nulls last,' || newest || 'limit 100', false),
-      ('admin', 'Production list: sorted by pieces, most first', '{{ORDERS}} where' || production_list || 'order by public.order_pieces(o) desc nulls last,' || newest || 'limit 100', false),
-      ('admin', 'Cancelled & Archived: first 100', '{{ORDERS}} where' || archived_list || 'order by' || newest || 'limit 100', false),
-      ('admin', 'Cancelled & Archived: count', 'select count(*) from public.orders o where' || archived_list, false),
-      ('admin', 'Cancelled & Archived: page 50 (Show more 49 times)', '{{ORDERS}} where' || archived_list || 'order by' || newest || 'limit 100 offset 4900', false),
-      ('admin', 'Cancelled & Archived: search "123"', '{{ORDERS}} where' || archived_list || $q$ and public.order_search(o) ilike '%123%' order by $q$ || newest || 'limit 100', false),
-      ('admin', 'Cancelled & Archived: search count', 'select count(*) from public.orders o where' || archived_list || $q$ and public.order_search(o) ilike '%123%' $q$, false),
+      -- who, what, the SQL ({{LIST}} and {{ORDERS}} are an order's columns, see above), and whether it loads page after page
+      ('admin', 'Customs list: first 100, newest first', '{{LIST}} where' || open_list || 'order by' || newest || 'limit 100', false),
+      ('admin', 'Customs list: count', 'select count(*) from public.order_list o where' || open_list, false),
+      ('admin', 'Production list: sorted by organization', '{{LIST}} where' || production_list || 'order by o.sort_organization nulls last,' || newest || 'limit 100', false),
+      ('admin', 'Production list: sorted by organization, page 50', '{{LIST}} where' || production_list ||
+        format(' and (o.sort_organization > %1$L or o.sort_organization is null or (o.sort_organization = %1$L and (o.created_at < %2$L or (o.created_at = %2$L and o.id > %3$L)))) ',
+               organization_key.sort_organization, organization_key.created_at, organization_key.id) ||
+        'order by o.sort_organization nulls last,' || newest || 'limit 100', false),
+      ('admin', 'Production list: sorted by order ID', '{{LIST}} where' || production_list || 'order by o.sort_id nulls last,' || newest || 'limit 100', false),
+      ('admin', 'Production list: sorted by pieces, most first', '{{LIST}} where' || production_list || 'order by o.pieces desc nulls last,' || newest || 'limit 100', false),
+      ('admin', 'Cancelled & Archived: first 100', '{{LIST}} where' || archived_list || 'order by' || newest || 'limit 100', false),
+      ('admin', 'Cancelled & Archived: count', 'select count(*) from public.order_list o where' || archived_list, false),
+      ('admin', 'Cancelled & Archived: page 50 (Show more 49 times)', '{{LIST}} where' || archived_list ||
+        format(' and (o.created_at < %1$L or (o.created_at = %1$L and o.id > %2$L)) ', archived_key.created_at, archived_key.id) ||
+        'order by' || newest || 'limit 100', false),
+      ('admin', 'Cancelled & Archived: search "123"', '{{LIST}} where' || archived_list || $q$ and o.search_text ilike '%123%' order by $q$ || newest || 'limit 100', false),
+      ('admin', 'Cancelled & Archived: search count', 'select count(*) from public.order_list o where' || archived_list || $q$ and o.search_text ilike '%123%' $q$, false),
       ('admin', 'Dashboard: counts', 'select public.dashboard_counts()', false),
       ('admin', 'Dashboard: order counts by status', 'select public.my_order_counts()', false),
       ('admin', 'Dashboard: newest 50 notes', $q$
@@ -86,8 +101,8 @@ begin
       ('admin', 'Items page: every item with its order and piece counts', 'select i.id, i.item_code, i.name, public.item_order_count(i), public.item_pieces(i) from public.items i', false),
       ('admin', 'Factories page: every factory with its order counts', 'select f.id, f.name, public.factory_order_count(f), public.factory_open_order_count(f) from public.factories f', false),
       ('admin', 'Organizations page: every organization with its counts', 'select g.id, g.name, public.organization_order_count(g), public.organization_open_order_count(g), public.organization_account_count(g) from public.organizations g', false),
-      ('factory', 'Factory: Production list, first 100', '{{ORDERS}} where' || production_list || 'order by' || newest || 'limit 100', false),
-      ('factory', 'Factory: Production list count', 'select count(*) from public.orders o where' || production_list, false),
+      ('factory', 'Factory: Production list, first 100', '{{LIST}} where' || production_list || 'order by' || newest || 'limit 100', false),
+      ('factory', 'Factory: Production list count', 'select count(*) from public.order_list o where' || production_list, false),
       ('factory', 'Factory: Dashboard order counts', 'select public.my_order_counts()', false)
     ) v(who, what, query, paged)
   loop
@@ -96,7 +111,7 @@ begin
       results := results || jsonb_build_object('what', t.what, 'note', 'skipped: TEST has no factory user');
       continue;
     end if;
-    t.query := replace(replace(t.query, '{{ORDERS_WITH_LINES}}', '{{ORDERS}}'), '{{ORDERS}}', orders_cols);
+    t.query := replace(replace(replace(t.query, '{{ORDERS_WITH_LINES}}', '{{ORDERS}}'), '{{ORDERS}}', orders_cols), '{{LIST}}', list_cols);
     if t.what like '%with its lines%' then
       t.query := replace(t.query, 'from public.orders o', $q$,
         (select json_agg(json_build_object('size', l.size, 'quantity', l.quantity, 'item',

@@ -290,6 +290,13 @@ export type Database = {
             foreignKeyName: "email_outbox_order_id_fkey"
             columns: ["order_id"]
             isOneToOne: false
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
@@ -664,6 +671,13 @@ export type Database = {
             foreignKeyName: "notes_order_id_fkey"
             columns: ["order_id"]
             isOneToOne: false
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
@@ -761,6 +775,13 @@ export type Database = {
             foreignKeyName: "order_items_order_id_fkey"
             columns: ["order_id"]
             isOneToOne: false
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
@@ -847,6 +868,13 @@ export type Database = {
             foreignKeyName: "order_requests_order_id_fkey"
             columns: ["order_id"]
             isOneToOne: false
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_requests_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
@@ -865,6 +893,7 @@ export type Database = {
           order_status: string
           organization_id: string | null
           organization_name: string | null
+          pieces: number
           production_status: string | null
           shipping_method: string | null
           tracking_number: string | null
@@ -881,6 +910,7 @@ export type Database = {
           order_status?: string
           organization_id?: string | null
           organization_name?: string | null
+          pieces?: number
           production_status?: string | null
           shipping_method?: string | null
           tracking_number?: string | null
@@ -897,6 +927,7 @@ export type Database = {
           order_status?: string
           organization_id?: string | null
           organization_name?: string | null
+          pieces?: number
           production_status?: string | null
           shipping_method?: string | null
           tracking_number?: string | null
@@ -1150,6 +1181,13 @@ export type Database = {
             foreignKeyName: "tasks_order_id_fkey"
             columns: ["order_id"]
             isOneToOne: false
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
             referencedRelation: "orders"
             referencedColumns: ["id"]
           },
@@ -1157,7 +1195,99 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      order_list: {
+        Row: {
+          actual_ship_date: string | null
+          archived_at: string | null
+          created_at: string | null
+          estimated_ship_date: string | null
+          factory_id: string | null
+          factory_order_id: string | null
+          id: string | null
+          margen_order_id: string | null
+          order_has_contact_email: boolean | null
+          order_status: string | null
+          organization_id: string | null
+          organization_name: string | null
+          pieces: number | null
+          production_status: string | null
+          search_text: string | null
+          shipping_method: string | null
+          sort_factory: string | null
+          sort_factory_order: string | null
+          sort_id: string | null
+          sort_organization: string | null
+          sort_production: number | null
+          sort_status: number | null
+          tracking_number: string | null
+        }
+        Insert: {
+          actual_ship_date?: string | null
+          archived_at?: string | null
+          created_at?: string | null
+          estimated_ship_date?: string | null
+          factory_id?: string | null
+          factory_order_id?: string | null
+          id?: string | null
+          margen_order_id?: string | null
+          order_has_contact_email?: never
+          order_status?: string | null
+          organization_id?: string | null
+          organization_name?: string | null
+          pieces?: number | null
+          production_status?: string | null
+          search_text?: never
+          shipping_method?: string | null
+          sort_factory?: never
+          sort_factory_order?: never
+          sort_id?: never
+          sort_organization?: never
+          sort_production?: never
+          sort_status?: never
+          tracking_number?: string | null
+        }
+        Update: {
+          actual_ship_date?: string | null
+          archived_at?: string | null
+          created_at?: string | null
+          estimated_ship_date?: string | null
+          factory_id?: string | null
+          factory_order_id?: string | null
+          id?: string | null
+          margen_order_id?: string | null
+          order_has_contact_email?: never
+          order_status?: string | null
+          organization_id?: string | null
+          organization_name?: string | null
+          pieces?: number | null
+          production_status?: string | null
+          search_text?: never
+          shipping_method?: string | null
+          sort_factory?: never
+          sort_factory_order?: never
+          sort_id?: never
+          sort_organization?: never
+          sort_production?: never
+          sort_status?: never
+          tracking_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_factory_id_fkey"
+            columns: ["factory_id"]
+            isOneToOne: false
+            referencedRelation: "factories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       add_my_contact: {
@@ -1224,38 +1354,6 @@ export type Database = {
       order_has_contact_email: {
         Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
         Returns: boolean
-      }
-      order_pieces: {
-        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
-        Returns: number
-      }
-      order_search: {
-        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
-        Returns: string
-      }
-      order_sort_factory: {
-        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
-        Returns: string
-      }
-      order_sort_factory_order: {
-        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
-        Returns: string
-      }
-      order_sort_id: {
-        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
-        Returns: string
-      }
-      order_sort_organization: {
-        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
-        Returns: string
-      }
-      order_sort_production: {
-        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
-        Returns: number
-      }
-      order_sort_status: {
-        Args: { o: Database["public"]["Tables"]["orders"]["Row"] }
-        Returns: number
       }
       organization_account_count: {
         Args: { org: Database["public"]["Tables"]["organizations"]["Row"] }

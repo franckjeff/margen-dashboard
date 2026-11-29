@@ -7,9 +7,11 @@ import { countNotes, loadReportOrders, useDashboardNotes, useItemLines, useOrder
 // Records each request's table and filters. Each request answers with the next of `pages`, or with no rows.
 const requests = vi.hoisted(() => [] as { table: string; filters: string[] }[]);
 const pages = vi.hoisted(() => [] as unknown[][]);
+// How many rows each request says match: the next of `counts`, or 3.
+const counts = vi.hoisted(() => [] as number[]);
 vi.mock("../lib/supabase", async (original) => {
   const request = (table: string) => {
-    const answer = { data: pages.shift() ?? [], error: null, count: 3 };
+    const answer = { data: pages.shift() ?? [], error: null, count: counts.shift() ?? 3 };
     const entry = { table, filters: [] as string[] };
     requests.push(entry);
     const query = {
@@ -77,6 +79,7 @@ const tables = () => requests.map((r) => r.table).sort();
 beforeEach(() => {
   requests.length = 0;
   pages.length = 0;
+  counts.length = 0;
   client = new QueryClient();
 });
 
@@ -125,33 +128,54 @@ describe("record pages ask only for their own orders", () => {
 });
 
 describe("the order lists ask the database for one page of their own orders", () => {
-  const newestFirst = ["order created_at desc", "order id", "rows 0-99"];
+  const newestFirst = ["order created_at desc", "order id", "limit 100"];
 
   it("loads the first 100 orders on the list, newest first", async () => {
     await open(() => [useOrderList("customs", "", { column: "", descending: false })]);
-    expect(requests).toEqual([{ table: "orders", filters: ["or and(archived_at.is.null,order_status.in.(received,accepted))", ...newestFirst] }]);
+    expect(requests).toEqual([{ table: "order_list", filters: ["or and(archived_at.is.null,order_status.in.(received,accepted))", ...newestFirst] }]);
   });
 
   it("searches and sorts in the database, matching what was typed as it is", async () => {
     await open(() => [useOrderList("production-orders", "50%_off", { column: "organization", descending: true })]);
     expect(requests).toEqual([
       {
-        table: "orders",
-        filters: ["or and(archived_at.is.null,order_status.in.(in_production))", "order_search ilike %50\\%\\_off%", "order order_sort_organization desc", ...newestFirst],
+        table: "order_list",
+        filters: ["or and(archived_at.is.null,order_status.in.(in_production))", "search_text ilike %50\\%\\_off%", "order sort_organization desc", ...newestFirst],
       },
     ]);
   });
 
   it("lists cancelled orders and archived ones on Cancelled & Archived", async () => {
     await open(() => [useOrderList("archived-orders", "", { column: "pieces", descending: false })]);
-    expect(requests).toEqual([{ table: "orders", filters: ["or archived_at.not.is.null,order_status.eq.cancelled", "order order_pieces", ...newestFirst] }]);
+    expect(requests).toEqual([{ table: "order_list", filters: ["or archived_at.not.is.null,order_status.eq.cancelled", "order pieces", ...newestFirst] }]);
+  });
+
+  // A full first page of 100 orders, of 250, the last added at noon with ID "o99", sorted by organization.
+  async function showMore(organization: string | null) {
+    pages.push(Array.from({ length: 100 }, (_, i) => ({ id: `o${i}`, created_at: "2026-11-29T12:00:00+00:00", sort_value: organization })));
+    counts.push(250);
+    const { result } = renderHook(() => useOrderList("production-orders", "", { column: "organization", descending: true }), { wrapper });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+    await result.current.fetchNextPage();
+    await waitFor(() => expect(requests).toHaveLength(2));
+    return requests[1].filters[0];
+  }
+  const list = "or(and(archived_at.is.null,order_status.in.(in_production)))";
+  const later = 'or(created_at.lt."2026-11-29T12:00:00+00:00",and(created_at.eq."2026-11-29T12:00:00+00:00",id.gt.o99))';
+
+  it("asks for the next page after the last order loaded, not by skipping", async () => {
+    expect(await showMore("Acme")).toBe(`or and(${list},or(sort_organization.lt."Acme",sort_organization.is.null,and(sort_organization.eq."Acme",${later})))`);
+  });
+
+  it("after an order with no value in the sorted column, asks only for the others without one", async () => {
+    expect(await showMore(null)).toBe(`or and(${list},or(and(sort_organization.is.null,${later})))`);
   });
 
   it("refreshes when an order changes", async () => {
     await open(() => [useOrderList("customs", "", { column: "", descending: false })]);
     requests.length = 0;
     await invalidate(client, "orders");
-    expect(tables()).toEqual(["orders"]);
+    expect(tables()).toEqual(["order_list"]);
   });
 });
 

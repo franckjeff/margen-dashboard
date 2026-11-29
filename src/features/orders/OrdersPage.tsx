@@ -255,9 +255,10 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
   const adminView = role === "admin";
   const factoryView = role === "factory";
 
-  // An order that moved up the list between two pages could come twice.
+  // An order changed between two pages could come twice.
   const all = [...new Map((orders.data?.pages ?? []).flatMap((p) => p.orders).map((o) => [o.id, o])).values()];
-  const matching = orders.data?.pages.at(-1)?.total ?? 0;
+  // The first page says how many orders match.
+  const matching = orders.data?.pages[0]?.total ?? 0;
   const isNew = list === "customs";
   return (
     <>
