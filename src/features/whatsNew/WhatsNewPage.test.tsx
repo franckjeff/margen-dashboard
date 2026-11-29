@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import type { Role } from "../../lib/constants";
@@ -16,7 +16,11 @@ const show = (as: Role) => {
     </MemoryRouter>,
   );
 };
-const titles = () => screen.getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent?.replace(/\.$/, ""));
+// The note titles of the newest version shown.
+const titles = () =>
+  within(screen.getAllByRole("region")[0])
+    .getAllByRole("listitem")
+    .map((li) => li.querySelector("strong")?.textContent?.replace(/\.$/, ""));
 
 beforeEach(() => localStorage.clear());
 
@@ -33,6 +37,12 @@ describe("What's new", () => {
     expect(titles()).toEqual(RELEASES[0].notes.admin.map((n) => n.title));
     await userEvent.selectOptions(screen.getByLabelText("Notes for"), "client");
     expect(titles()).toEqual(RELEASES[0].notes.client.map((n) => n.title));
+  });
+
+  it("lists every version with notes for the reader, newest first", () => {
+    show("client");
+    const versions = RELEASES.filter((r) => r.notes.client.length).map((r) => r.version);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.match(/Version (\S+)/)?.[1])).toEqual(versions);
   });
 
   it("remembers in this browser that the newest notes were read", () => {

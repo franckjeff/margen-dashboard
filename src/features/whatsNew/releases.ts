@@ -14,6 +14,28 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.1.0",
+    date: "2026-11-30",
+    summary: "Shipping details before an order ships, production buttons on the order page, and a new look for the menu.",
+    notes: {
+      admin: [
+        { title: "Shipping details before Shipped", text: "Factories can now only mark an order Shipped once it has a shipping method and a tracker. The actual shipping date is set to that day if it's empty, and none of the three can be removed afterwards." },
+        { title: "Production as buttons", text: "On an order's page, production now shows as buttons: the current status, with the step before and after it. Click one to change it." },
+        { title: "Simpler order page", text: "The Order and Factory menus at the top of an order are gone. Change an order's status or factory with Edit." },
+        { title: "New look for the menu", text: "The menu is a darker green, with yellow icons, and the version shows at the bottom of the menu." },
+      ],
+      factory: [
+        { title: "Shipping details before Shipped", text: "Before you mark an order Shipped, enter its shipping method and tracker under Shipping on the order's page. If you haven't entered the actual shipping date, it's set to the day you mark the order Shipped." },
+        { title: "Production as buttons", text: "On an order's page, production now shows as buttons: the current status, with the step before and after it. Click one to change it." },
+        { title: "Clearer Dashboard", text: "In Orders by status, In production and Shipped now take half the width each." },
+        { title: "New look for the menu", text: "The menu is a darker green, with yellow icons, and the version shows at the bottom of the menu." },
+      ],
+      client: [
+        { title: "New look for the menu", text: "The menu is a darker green, with yellow icons, and the version shows at the bottom of the menu." },
+      ],
+    },
+  },
+  {
     version: "1.0.0",
     date: "2026-11-29",
     summary: "The first numbered version of the MARGEN Dashboard. From now on, this page lists what's new in each version.",
