@@ -21,3 +21,6 @@ dist/
 
 # Load test PDF reports (see .claude/skills/run-load-test)
 load-test-reports/
+
+# Supabase command-line tool working files (npm run deploy:function)
+supabase/.temp/

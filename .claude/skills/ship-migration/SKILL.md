@@ -55,7 +55,10 @@ it, following the README's "Database changes" steps. Stop at the first step that
    say the full run was skipped.
 
 6. **Try it in the app** when the change shows there: start the dev server (`preview_start` "margen-dashboard"),
-   which uses TEST, and use the page that changed.
+   which uses TEST, and use the page that changed, signed in as each kind of user it's for. The test accounts
+   (README "Test accounts", `npm run seed:test-accounts`) share `TEST_ACCOUNTS_PASSWORD` from `.env.local`; sign
+   them in at `http://[::1]:5173` so the user's own sign-in at localhost stays put. Edge functions are deployed only
+   with `npm run deploy:function -- <name> test|prod`, never by pasting their code.
 
 7. **Report and ask.** Tell the user, in plain words:
    - what the migration does, and that it's on TEST;

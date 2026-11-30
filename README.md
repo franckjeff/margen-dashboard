@@ -98,8 +98,9 @@ for a new password at the first sign-in; `password_changed()` clears the mark on
 "Forgot your password?" or Change password). When the email can't be sent, the function's reply says why and
 includes a made-up password for the admin to pass on.
 
-The function checks who is calling itself, so it's deployed with "Verify JWT" turned off
-(`npx supabase functions deploy create-user --no-verify-jwt`). Deploy it to MARGEN TEST first, then MARGEN PROD.
+The function checks who is calling itself, so it's deployed with "Verify JWT" turned off. Deploy it from the repo
+with `npm run deploy:function -- create-user test`, try it, then `npm run deploy:function -- create-user prod`
+(see Edge functions below).
 
 The Users page also disables, enables and deletes every account but admins' through the `manage-user`
 function (`supabase/functions/manage-user`), deployed the same way. Disabling bans the account in Supabase Auth,
@@ -200,8 +201,8 @@ Admins change these through database functions that check they're an admin; they
 
 Setting up sending on a project:
 
-1. Deploy the function with "Verify JWT" turned off (`npx supabase functions deploy send-emails --no-verify-jwt`).
-   It checks a shared secret instead. Deploy `index.ts` and `templates.ts` together.
+1. Deploy the function with `npm run deploy:function -- send-emails test` (or `prod`), which turns "Verify JWT"
+   off: it checks a shared secret instead. It uploads `index.ts` and `templates.ts` together.
 2. In the dashboard, under Edge Functions → Secrets, add `RESEND_API_KEY`. Until it's set, nothing is sent.
 3. In the SQL editor, store the function's address and a new random secret in the vault:
    ```sql
@@ -262,6 +263,30 @@ Keep it in step: every migration goes to MARGEN TEST before MARGEN PROD.
 
 On the Free plan, Supabase pauses a project after a week with no activity. If MARGEN TEST is paused,
 restore it from the Supabase dashboard; nothing is lost.
+
+## Edge functions
+
+The functions in `supabase/functions/` are always deployed from the repo, never pasted into the dashboard, so what
+runs is what's in git:
+
+    npm run deploy:function -- <name> test
+    npm run deploy:function -- <name> prod
+
+It uses the Supabase command-line tool (no Docker needed) with "Verify JWT" off, as every function checks who is
+calling it itself. Deploy to MARGEN TEST, try it, then PROD. It needs the same access token as the access tests
+below, and the token must be allowed to change the project you deploy to.
+
+## Test accounts
+
+MARGEN TEST has one sign-in account per access level, all with the password `TEST_ACCOUNTS_PASSWORD` from
+`.env.local`: `test-factory@margen-test.invalid` (linked to the first factory), `test-client@…` (the first
+organization), `test-dealer@…`, `test-athlete@…`, `test-marketing@…` and `test-designer@…`. Use them to try
+every change signed in as the person it's for. To sign in as one while staying signed in as yourself, open the dev
+app at `http://[::1]:5173` instead of `http://localhost:5173`: the browser keeps their sign-ins apart.
+
+`npm run seed:test-accounts` creates them, or puts them back as they should be (password, access level, link, not
+disabled) if someone changed them. It writes them straight into the database, so no welcome emails go out, and runs on
+MARGEN TEST only. If `.env.local` has no `TEST_ACCOUNTS_PASSWORD`, it makes one up and adds it.
 
 ## Access tests
 
