@@ -2,17 +2,19 @@ import type { ReactNode } from "react";
 import { Ui, type Section } from "./GuideUi";
 
 // The guide for Dealer, Athlete, Marketing and Designer accounts, while MARGEN decides what they'll see: the menu, the
-// Dashboard, signing in and reporting problems. It grows as these accounts get pages of their own.
-export function newRolesGuideSections(signIn: ReactNode): Section[] {
+// Dashboard, signing in and reporting problems. It grows as these accounts get pages of their own: Marketing
+// accounts (marketing) also have the Athletes page.
+export function newRolesGuideSections(signIn: ReactNode, marketing = false): Section[] {
   return [
-    { id: "account", title: "Your account", body: <AccountSection /> },
+    { id: "account", title: "Your account", body: <AccountSection marketing={marketing} /> },
     { id: "sign-in", title: "Signing in and your password", body: signIn },
     { id: "dashboard", title: "The Dashboard", body: <DashboardSection /> },
+    ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
     { id: "questions", title: "Questions and problems", body: <QuestionsSection /> },
   ];
 }
 
-function AccountSection() {
+function AccountSection({ marketing }: { marketing: boolean }) {
   return (
     <>
       <p>
@@ -21,7 +23,13 @@ function AccountSection() {
       </p>
       <h3>The menu</h3>
       <p>
-        For now your menu has <Ui>Dashboard</Ui>, your home page, and, under <em>About this app</em>, this <Ui>User guide</Ui>{" "}
+        For now your menu has <Ui>Dashboard</Ui>, your home page,{" "}
+        {marketing && (
+          <>
+            <Ui>Athletes</Ui> under <em>Entities</em>,{" "}
+          </>
+        )}
+        and, under <em>About this app</em>, this <Ui>User guide</Ui>{" "}
         and <Ui>Bug reports</Ui>, to tell MARGEN when something in the app doesn&apos;t work. At the bottom you&apos;ll find
         your email, your access level, a button that switches between light and dark mode, and the links{" "}
         <Ui>Change password</Ui> and <Ui>Sign out</Ui>.
@@ -47,6 +55,27 @@ function DashboardSection() {
         To arrange it your way, click <Ui>Customize</Ui> at the top: drag each section by its bar, hide the ones you don&apos;t
         need, or set any to <Ui>Half width</Ui>. Click <Ui>Done</Ui> to keep it. <Ui>Reset to usual</Ui> brings back the
         usual layout.
+      </p>
+    </>
+  );
+}
+
+function AthletesSection() {
+  return (
+    <>
+      <p>
+        <Ui>Athletes</Ui> lists every athlete MARGEN works with. Type in the search box to find one, and click a column
+        heading to sort. Click a name to open the athlete&apos;s page.
+      </p>
+      <p>
+        To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit</Ui>. Athletes
+        can&apos;t be deleted from your account: ask a MARGEN admin.
+      </p>
+      <h3>Notes</h3>
+      <p>
+        Each athlete&apos;s page has their notes, newest first, with who wrote each one. Type in the box and press Enter to
+        add one (Shift+Enter starts a new line). MARGEN admins get an email about each note you add. You can delete your own
+        notes with the <Ui>×</Ui> beside them.
       </p>
     </>
   );

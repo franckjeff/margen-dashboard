@@ -243,7 +243,8 @@ the other way round: revert that commit first, then run the rollback. So do bug 
 (`20261130170000_bug_reports.sql`): revert that commit and redeploy `send-emails` from the commit before it, then run
 the rollback. So do the Dealer, Athlete, Marketing and Designer access levels
 (`20261130180000_new_account_roles.sql`): revert that commit and redeploy `create-user` and `manage-user` from the
-commit before it, then run the rollback, which stops while any account still has one of those levels.
+commit before it, then run the rollback, which stops while any account still has one of those levels. Marketing's
+access to athletes (`20261130190000_marketing_athletes.sql`) too: revert that commit, then run its rollback.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.
@@ -264,12 +265,19 @@ restore it from the Supabase dashboard; nothing is lost.
 
 ## Access tests
 
-`supabase/tests/access_rules.sql` checks the access rules above automatically: 329 checks of what
-admins, factories, clients and visitors who aren't signed in can see and change, table by
-table, plus the public and admin-only database functions and which emails are queued for whom. To run it, open the **MARGEN TEST** project,
-paste the whole file into the SQL editor and click Run.
+`supabase/tests/access_rules.sql` checks the access rules above automatically: what admins, factories,
+clients, the Dealer, Athlete, Marketing and Designer accounts and visitors who aren't signed in can see and change,
+table by table, plus the public and admin-only database functions and which emails are queued for whom. Run the
+whole file before every database change goes live:
+
+    npm run test:access
+
+It runs the file on **MARGEN TEST** only (it refuses any project with the PROD-only `OnLeadCreated` webhook) and
+prints the result. It needs a Supabase personal access token (supabase.com/dashboard/account/tokens) as a line
+`SUPABASE_ACCESS_TOKEN=...` in `.env.local`, which git ignores. Without it, open the MARGEN TEST project, paste the
+whole file into the SQL editor and click Run.
 
 It always ends with an error, on purpose: that is how everything it did is undone, including the test
-users and records it creates. The error message is the result: `ACCESS TESTS PASSED: 329 checks`, or
+users and records it creates. The error message is the result: `ACCESS TESTS PASSED: <n> checks`, or
 `ACCESS TESTS FAILED` followed by each check that failed. It's also safe to run on the live database,
 which is worth doing once after each change goes live.

@@ -168,7 +168,8 @@ export const PAGES: Page[] = [
   // The people and companies MARGEN works with.
   { name: "factories", label: "Factories", roles: ["admin"], group: "Entities" },
   { name: "organizations", label: "Organizations", roles: ["admin"], group: "Entities" },
-  { name: "athletes", label: "Athletes", roles: ["admin"], group: "Entities" },
+  // Marketing users add and edit athletes and their notes, but don't delete them.
+  { name: "athletes", label: "Athletes", roles: ["admin", "marketing"], group: "Entities" },
   { name: "contacts", label: "Contacts", roles: ["admin"], group: "Entities" },
   { name: "items", label: "Items", roles: ["admin"], group: "Entities" },
   { name: "reports", label: "Reporting", roles: ["admin"] },

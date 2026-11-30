@@ -107,13 +107,18 @@ describe("the menu counts", () => {
 });
 
 describe("the Dealer, Athlete, Marketing and Designer menu", () => {
-  it.each(["dealer", "athlete", "marketing", "designer"])("gives %s users only the Dashboard, the User guide and Bug reports", (r) => {
+  it.each([
+    ["dealer", []],
+    ["athlete", []],
+    ["marketing", ["Athletes"]],
+    ["designer", []],
+  ])("gives %s users the Dashboard, %j, the User guide and Bug reports", (r, pages) => {
     role = r;
     renderLayout("/dashboard");
     const links = within(screen.getByRole("navigation", { name: "Main menu" }))
       .getAllByRole("link")
       .map((a) => a.textContent);
-    expect(links).toEqual(["Dashboard", "User guide", "Bug reports"]);
+    expect(links).toEqual(["Dashboard", ...pages, "User guide", "Bug reports"]);
     // No release notes are written for them, so nothing is marked New.
     expect(document.querySelector(".new-marker")).not.toBeInTheDocument();
   });

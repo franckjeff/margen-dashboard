@@ -69,6 +69,10 @@ begin
 end;
 $$;
 
+-- Every kind of email on and sending not paused, whatever the project's Email settings say, so the email checks
+-- don't depend on them (undone at the end, like everything else).
+update public.email_settings set disabled_kinds = '{}', paused = false;
+
 -- Test data. 0000ace5-… ids can't clash with real records.
 insert into auth.users (id, email, aud, role)
 select pg_temp.user_id(w), w || '@access-test.invalid', 'authenticated', 'authenticated'
@@ -554,7 +558,7 @@ select pg_temp.check('factories: can''t add', 'factory', $q$insert into public.f
 select pg_temp.check('profiles: sees only their own', 'client', $q$select count(*) from public.profiles$q$, '1');
 select pg_temp.check('profiles: sees only their own', 'factory', $q$select count(*) from public.profiles$q$, '1');
 select pg_temp.check('profiles: sees nothing', 'anon', $q$select count(*) from public.profiles$q$, '0');
-select pg_temp.check('profiles: admin sees the test users', 'admin', $q$select count(*) from public.profiles where email like '%@access-test.invalid'$q$, '5');
+select pg_temp.check('profiles: admin sees the test users', 'admin', $q$select count(*) from public.profiles where email like '%@access-test.invalid'$q$, '9');
 select pg_temp.check('profiles: can''t make themselves admin', 'client', $q$with x as (update public.profiles set role = 'admin' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('profiles: factory can''t switch to another factory', 'factory', $q$with x as (update public.profiles set factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('profiles: client can''t switch to another organization', 'client', $q$with x as (update public.profiles set organization_id = null where id = auth.uid() returning 1) select count(*) from x$q$, '0');
@@ -565,7 +569,7 @@ select pg_temp.check('profiles: can''t add', 'client', $q$insert into public.pro
 select pg_temp.check('profiles: admin can change a role', 'admin', $q$with x as (update public.profiles set role = 'factory' where id = '0000ace5-0000-4000-8000-000000000004' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('profiles: admin can set a first name', 'admin', $q$with x as (update public.profiles set first_name = 'Test' where id = '0000ace5-0000-4000-8000-000000000004' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('profiles: admin can set a last name', 'admin', $q$with x as (update public.profiles set last_name = 'Test' where id = '0000ace5-0000-4000-8000-000000000004' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('profiles: designer is no longer a level', 'admin', $q$update public.profiles set role = 'designer' where id = '0000ace5-0000-4000-8000-000000000004'$q$, 'error');
+select pg_temp.check('profiles: an unknown level is refused', 'admin', $q$update public.profiles set role = 'superuser' where id = '0000ace5-0000-4000-8000-000000000004'$q$, 'error');
 
 -- Scrapbooks: each user sees and changes only their own.
 select pg_temp.check('scrapbooks: sees only their own', 'client', $q$select count(*) from public.scrapbooks$q$, '1');
@@ -929,7 +933,8 @@ select pg_temp.check('dashboard layout: visitors can''t', 'anon', $q$select publ
 select pg_temp.check('list summaries: an order''s pieces, and whether it has a contact email', 'admin', $q$select format('%s%s', o.pieces, public.order_has_contact_email(o)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '11');
 select pg_temp.check('list summaries: a factory doesn''t learn about the client''s contacts', 'factory', $q$select format('%s%s', o.pieces, public.order_has_contact_email(o)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '10');
 select pg_temp.check('list summaries: a factory can''t set an order''s piece count', 'factory', $q$update public.orders set pieces = 5 where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
-select pg_temp.check('list summaries: an organization''s orders, open orders and accounts', 'admin', $q$select format('%s%s%s', public.organization_order_count(o), public.organization_open_order_count(o), public.organization_account_count(o)) from public.organizations o where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, '111');
+-- Its accounts are the client and the dealer linked to it (an account counts whatever its access level).
+select pg_temp.check('list summaries: an organization''s orders, open orders and accounts', 'admin', $q$select format('%s%s%s', public.organization_order_count(o), public.organization_open_order_count(o), public.organization_account_count(o)) from public.organizations o where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, '112');
 select pg_temp.check('list summaries: a factory''s orders and open orders', 'admin', $q$select format('%s%s', public.factory_order_count(f), public.factory_open_order_count(f)) from public.factories f where id = '0000ace5-0000-4000-8000-0000000f0001'$q$, '10');
 select pg_temp.check('list summaries: an item''s orders and pieces', 'admin', $q$select format('%s%s', public.item_order_count(i), public.item_pieces(i)) from public.items i where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '11');
 select pg_temp.check('order lists: admins search an order by its organization and factory', 'admin', $q$select format('%s%s', (search_text like '%access test organization%')::int, (search_text like '%access test factory a%')::int) from public.order_list where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '11');
@@ -1001,7 +1006,8 @@ select pg_temp.check('notes: can''t add to someone else''s report', 'client', $q
 select pg_temp.check('notes: admins-only notes are for bug reports alone', 'admin', $q$insert into public.notes (lead_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b0004', 'x', true)$q$, 'error');
 
 -- Dealer, Athlete, Marketing and Designer accounts: nothing beyond their own profile and bug reports until MARGEN decides
--- what each sees. After the bug reports above, so there are reports by other people they mustn't see.
+-- what each sees (Marketing's athletes and their notes are checked below). After the bug reports above, so there are
+-- reports by other people they mustn't see.
 do $$
 declare
   t text;
@@ -1012,6 +1018,7 @@ begin
                              'factories', 'factory_contacts', 'items', 'leads', 'meeting_proposals', 'notes', 'order_events',
                              'order_items', 'order_request_lines', 'order_requests', 'orders', 'organization_contacts',
                              'organizations', 'tasks'] loop
+      continue when who = 'marketing' and t in ('athletes', 'notes');
       perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
     end loop;
     perform pg_temp.check('profiles: new roles see only their own', who, 'select count(*) from public.profiles', '1');
@@ -1023,6 +1030,78 @@ begin
       format($q$with x as (insert into public.bug_reports (title, description) values ('x', 'y') returning reported_by) select count(*) from x where reported_by = %L$q$, pg_temp.user_id(who)), '1');
   end loop;
 end $$;
+
+-- Marketing accounts: every athlete, adding and editing them, and reading and adding their notes; no deleting athletes,
+-- only their own notes. The test's owner adds a note about the test athlete in the admin's name, signed out for a
+-- moment so it isn't in the signed-in user's name.
+create function pg_temp.add_owner_athlete_note() returns void language plpgsql security definer as $f$
+declare
+  claims text := current_setting('request.jwt.claims', true);
+begin
+  perform set_config('request.jwt.claims', '', true);
+  insert into public.notes (athlete_id, body, created_by) values ('0000ace5-0000-4000-8000-0000000b0003', 'Admin athlete note', pg_temp.user_id('admin'));
+  perform set_config('request.jwt.claims', claims, true);
+end $f$;
+-- How many athlete notes the signed-in user sees once the owner's note is there.
+create function pg_temp.athlete_notes_seen() returns int language plpgsql as $f$
+begin
+  perform pg_temp.add_owner_athlete_note();
+  return (select count(*) from public.notes where athlete_id = '0000ace5-0000-4000-8000-0000000b0003');
+end $f$;
+-- The signed-in user adds an athlete note, then deletes athlete notes: 1 per own note deleted, 10 per note by someone else.
+create function pg_temp.delete_athlete_notes() returns int language plpgsql as $f$
+declare
+  own int;
+  others int;
+begin
+  perform pg_temp.add_owner_athlete_note();
+  insert into public.notes (athlete_id, body) values ('0000ace5-0000-4000-8000-0000000b0003', 'Mine');
+  with x as (delete from public.notes where athlete_id is not null and created_by = auth.uid() returning 1) select count(*) into own from x;
+  with x as (delete from public.notes where athlete_id is not null returning 1) select count(*) into others from x;
+  return own + 10 * others;
+end $f$;
+-- The signed-in user adds an athlete note: 1 when it's in their name and every admin with an email gets an email.
+create function pg_temp.marketing_note_emails() returns int language plpgsql as $f$
+declare
+  note uuid;
+  admins int;
+begin
+  insert into public.notes (athlete_id, body) values ('0000ace5-0000-4000-8000-0000000b0003', 'From marketing') returning id into note;
+  admins := pg_temp.admins_with_email();
+  return (select (n.created_by = auth.uid() and pg_temp.note_emails(note, 'athlete_note_added') = admins)::int
+          from public.notes n where n.id = note);
+end $f$;
+-- Disables the marketing user for a moment, then counts the athletes they still see.
+create function pg_temp.disable_marketing() returns void language sql security definer as $f$
+  update public.profiles set disabled_at = now() where id = pg_temp.user_id('marketing');
+$f$;
+create function pg_temp.athletes_seen_when_disabled() returns int language plpgsql as $f$
+begin
+  perform pg_temp.disable_marketing();
+  return (select count(*) from public.athletes);
+end $f$;
+
+select pg_temp.check('athletes: marketing sees them all', 'marketing',
+  $q$select count(*) from public.athletes where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, '1');
+select pg_temp.check('athletes: marketing adds one', 'marketing',
+  $q$with x as (insert into public.athletes (first_name, last_name) values ('New', 'Athlete') returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('athletes: marketing edits one', 'marketing',
+  $q$with x as (update public.athletes set country = 'Spain' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('athletes: marketing can''t delete one', 'marketing',
+  $q$with x as (delete from public.athletes where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('athletes: a disabled marketing user sees none', 'marketing', 'select pg_temp.athletes_seen_when_disabled()', '0');
+select pg_temp.check('athletes: other new roles still see none', 'designer', 'select count(*) from public.athletes', '0');
+select pg_temp.check('notes: marketing reads athlete notes', 'marketing', 'select pg_temp.athlete_notes_seen()', '1');
+select pg_temp.check('notes: marketing sees no other notes', 'marketing',
+  'select count(*) from public.notes where athlete_id is null', '0');
+select pg_temp.check('notes: marketing''s athlete note emails every admin', 'marketing', 'select pg_temp.marketing_note_emails()', '1');
+select pg_temp.check('notes: marketing deletes only their own athlete notes', 'marketing', 'select pg_temp.delete_athlete_notes()', '1');
+select pg_temp.check('notes: marketing can''t add a note about an organization', 'marketing',
+  $q$insert into public.notes (organization_id, body) values ('0000ace5-0000-4000-8000-0000000b0001', 'x')$q$, 'denied');
+select pg_temp.check('notes: marketing can''t add an admins-only athlete note', 'marketing',
+  $q$insert into public.notes (athlete_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b0003', 'x', true)$q$, 'denied');
+select pg_temp.check('notes: designers can''t add athlete notes', 'designer',
+  $q$insert into public.notes (athlete_id, body) values ('0000ace5-0000-4000-8000-0000000b0003', 'x')$q$, 'denied');
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "react-router";
+import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
@@ -60,6 +61,8 @@ function AddAthlete() {
 
 export function AthletesPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
+  // Marketing users add and edit athletes, but only admins delete them.
+  const canDelete = useSignedIn().role === "admin";
   const athletes = useAthletes();
   const removeMany = useDeleteRecords("athletes", "athletes");
 
@@ -86,16 +89,20 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
         newLabel="Add"
         placeholder="Search athletes"
         loading={loadingState([athletes])}
-        deletion={{
-          nouns: "athletes",
-          busy: removeMany.isPending,
-          onDelete: async (ids, done) => {
-            const picked = all.filter((a) => ids.includes(a.id));
-            const noteCount = await countNotes("athlete_id", ids);
-            const message = deleteManyMessage(picked.map(fullName), "athletes", [noteCount > 0 && `${plural(noteCount, "note")} will be deleted too.`]);
-            if (await ask(message)) removeMany.mutate(picked.map((a) => ({ id: a.id, label: fullName(a) })), { onSettled: done });
-          },
-        }}
+        deletion={
+          canDelete
+            ? {
+                nouns: "athletes",
+                busy: removeMany.isPending,
+                onDelete: async (ids, done) => {
+                  const picked = all.filter((a) => ids.includes(a.id));
+                  const noteCount = await countNotes("athlete_id", ids);
+                  const message = deleteManyMessage(picked.map(fullName), "athletes", [noteCount > 0 && `${plural(noteCount, "note")} will be deleted too.`]);
+                  if (await ask(message)) removeMany.mutate(picked.map((a) => ({ id: a.id, label: fullName(a) })), { onSettled: done });
+                },
+              }
+            : undefined
+        }
         head={
           <>
             <SortHeader column="first_name">First name</SortHeader>
@@ -135,6 +142,7 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
 // Full page for one athlete, laid out like the organization and contact pages.
 function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean }) {
   const ask = useConfirm();
+  const canDelete = useSignedIn().role === "admin";
   const remove = useDeleteRecord("athletes");
   const notes = useNotesAbout("athlete_id", athlete.id);
   const label = fullName(athlete);
@@ -158,9 +166,11 @@ function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean 
             <Link to={`/athletes/${athlete.id}/edit`} className="button">
               Edit
             </Link>
-            <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
-              Delete
-            </button>
+            {canDelete && (
+              <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
+                Delete
+              </button>
+            )}
           </>
         )}
       </div>

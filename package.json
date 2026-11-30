@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:access": "node scripts/run-access-tests.mjs",
     "db:types": "npx --yes supabase@2 gen types typescript --project-id bndicnojuvuknmmpgjgw --schema public > src/lib/database.types.ts"
   },
   "dependencies": {

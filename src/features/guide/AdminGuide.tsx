@@ -408,7 +408,11 @@ export function AdminUsersSection() {
               <td>Its organization's orders, read only, without factory details. Sends orders, manages its own contacts.</td>
             </tr>
             <tr>
-              <td className="strong">Dealer, Athlete, Marketing, Designer</td>
+              <td className="strong">Marketing</td>
+              <td>Athletes: sees them all, adds and edits them, and reads and adds their notes. Can&apos;t delete athletes.</td>
+            </tr>
+            <tr>
+              <td className="strong">Dealer, Athlete, Designer</td>
               <td>
                 Nothing yet beyond the Dashboard, the User guide and their own bug reports, until MARGEN decides what each one
                 sees. They need no link to a factory or organization.

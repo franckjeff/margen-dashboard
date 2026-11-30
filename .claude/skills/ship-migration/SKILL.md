@@ -46,11 +46,13 @@ it, following the README's "Database changes" steps. Stop at the first step that
      `export PATH="/c/Program Files/nodejs:$PATH"; npx tsc -b && npx eslint src --quiet && npx vitest run --testTimeout=30000`
    - Fix anything the new types break in the app.
 
-5. **Access tests**, when the change touches who can see or change something (tables, policies, grants, functions,
-   views). Add checks to `supabase/tests/access_rules.sql` for the new access, then run it on TEST. It always ends
-   with an error that holds the result: "ACCESS TESTS PASSED" or "ACCESS TESTS FAILED" with each failure. Nothing it
-   does is kept. If the file is too big for one call, run its setup (everything before the first `pg_temp.check`)
-   with the checks for the area that changed and the report block, and say that only part ran.
+5. **Access tests**, every time. When the change touches who can see or change something (tables, policies, grants,
+   functions, views), first add checks to `supabase/tests/access_rules.sql` for the new access. Then run the whole
+   file on TEST: `export PATH="/c/Program Files/nodejs:$PATH"; npm run -s test:access`. It prints
+   "ACCESS TESTS PASSED" or "ACCESS TESTS FAILED" with each failure, and exits 1 on any failure. Nothing it does is
+   kept. Don't ship with a failure. If it says there's no access token, ask the user to add
+   `SUPABASE_ACCESS_TOKEN=...` to `.env.local` (never read that file or ask for the token in chat); until then,
+   say the full run was skipped.
 
 6. **Try it in the app** when the change shows there: start the dev server (`preview_start` "margen-dashboard"),
    which uses TEST, and use the page that changed.

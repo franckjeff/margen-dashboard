@@ -25,18 +25,20 @@ import { Ui, type Section } from "./GuideUi";
 
 // The User guide: how the app works for the signed-in account. Each kind of user sees only what their own
 // account can do and see; admins read their own guide, or choose any of the others. Dealer, Athlete, Marketing and Designer
-// accounts share one short guide ("new") until MARGEN decides what they see.
-type GuideFor = Audience | "new";
+// accounts share one short guide ("new") until MARGEN decides what they see; Marketing's adds the Athletes page.
+type GuideFor = Audience | "marketing" | "new";
 const AUDIENCE_LABELS: Record<GuideFor, string> = {
   admin: "Admin users",
   factory: "Factory users",
   client: "Client users",
-  new: "Dealer, Athlete, Marketing and Designer users",
+  marketing: "Marketing users",
+  new: "Dealer, Athlete and Designer users",
 };
 const SUBTITLES: Record<GuideFor, string> = {
   admin: "How to run MARGEN's side of the Dashboard: orders, factories, clients, users and emails.",
   factory: "How to follow your MARGEN orders and keep their production and shipping up to date.",
   client: "How to follow your organization's MARGEN orders, from confirmation to delivery.",
+  marketing: "How to keep MARGEN's athletes and their notes up to date.",
   new: "How to get around the Dashboard while MARGEN sets up what your account shows.",
 };
 
@@ -53,9 +55,9 @@ const pageLabel = (name: string) => PAGES.find((p) => p.name === name)?.label;
 export function GuidePage() {
   const { role } = useSignedIn();
   const [chosen, setChosen] = useUiState<GuideFor>("guideAudience", "admin");
-  const audience: GuideFor = role === "admin" ? chosen : (audienceOf(role) ?? "new");
+  const audience: GuideFor = role === "admin" ? chosen : (audienceOf(role) ?? (role === "marketing" ? "marketing" : "new"));
   const sections =
-    audience === "admin" ? adminGuideSections() : audience === "new" ? newRolesGuideSections(<SignInSection />) : guideSections(audience);
+    audience === "admin" ? adminGuideSections() : audience === "new" || audience === "marketing" ? newRolesGuideSections(<SignInSection />, audience === "marketing") : guideSections(audience);
 
   const jump = (id: string) => document.getElementById(`guide-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
