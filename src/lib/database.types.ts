@@ -59,30 +59,110 @@ export type Database = {
         }
         Relationships: []
       }
-      athletes: {
+      athlete_events: {
         Row: {
-          country: string | null
-          created_at: string
-          first_name: string
+          action: string
+          athlete_id: string
+          athlete_name: string
+          changed_at: string
+          changed_by: string | null
+          changed_by_name: string | null
+          changes: Json
           id: string
-          last_name: string
-          state: string | null
         }
         Insert: {
-          country?: string | null
-          created_at?: string
-          first_name: string
+          action: string
+          athlete_id: string
+          athlete_name: string
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_name?: string | null
+          changes?: Json
           id?: string
-          last_name: string
-          state?: string | null
         }
         Update: {
+          action?: string
+          athlete_id?: string
+          athlete_name?: string
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_name?: string | null
+          changes?: Json
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athlete_events_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      athletes: {
+        Row: {
+          bottom_size: string | null
+          clubs: string[]
+          country: string | null
+          created_at: string
+          date_of_birth: string | null
+          delivery_address: string | null
+          disciplines: string[]
+          email: string | null
+          first_name: string
+          id: string
+          jersey_colors: string | null
+          jersey_name: string | null
+          last_name: string
+          phone: string | null
+          social_handle: string | null
+          sponsors: string[]
+          state: string | null
+          status: string
+          top_size: string | null
+        }
+        Insert: {
+          bottom_size?: string | null
+          clubs?: string[]
           country?: string | null
           created_at?: string
+          date_of_birth?: string | null
+          delivery_address?: string | null
+          disciplines?: string[]
+          email?: string | null
+          first_name: string
+          id?: string
+          jersey_colors?: string | null
+          jersey_name?: string | null
+          last_name: string
+          phone?: string | null
+          social_handle?: string | null
+          sponsors?: string[]
+          state?: string | null
+          status?: string
+          top_size?: string | null
+        }
+        Update: {
+          bottom_size?: string | null
+          clubs?: string[]
+          country?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          delivery_address?: string | null
+          disciplines?: string[]
+          email?: string | null
           first_name?: string
           id?: string
+          jersey_colors?: string | null
+          jersey_name?: string | null
           last_name?: string
+          phone?: string | null
+          social_handle?: string | null
+          sponsors?: string[]
           state?: string | null
+          status?: string
+          top_size?: string | null
         }
         Relationships: []
       }
@@ -433,6 +513,77 @@ export type Database = {
           redirect_to?: string | null
         }
         Relationships: []
+      }
+      event_athletes: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          event_id: string
+        }
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          event_id: string
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          event_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_athletes_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_athletes_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          country: string | null
+          created_at: string
+          created_by: string | null
+          event_date: string
+          id: string
+          name: string
+          state: string | null
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          event_date: string
+          id?: string
+          name: string
+          state?: string | null
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          event_date?: string
+          id?: string
+          name?: string
+          state?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       factories: {
         Row: {

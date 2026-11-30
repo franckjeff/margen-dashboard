@@ -247,7 +247,10 @@ the rollback. So do the Dealer, Athlete, Marketing and Designer access levels
 commit before it, then run the rollback, which stops while any account still has one of those levels. Marketing's
 access to athletes (`20261130190000_marketing_athletes.sql`) too: revert that commit, then run its rollback. So do Athlete
 accounts' athlete pages (`20261130200000_athlete_accounts.sql`): revert that commit and redeploy `create-user` from
-the commit before it, then run the rollback.
+the commit before it, then run the rollback. The athletes' details and clubs
+(`20261130210000_athlete_details.sql`) too: revert that commit, then run its rollback, which loses those details. Athlete
+history (`20261130220000_athlete_history.sql`) too: revert that commit, then run its rollback, which loses the history. Events
+(`20261130230000_events.sql`) too: revert that commit, then run its rollback, which loses the events and who goes.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

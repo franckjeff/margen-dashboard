@@ -7,15 +7,21 @@ import { notesFor, releasesFor } from "./releases";
 import { markVersionSeen } from "./seenVersion";
 
 // What's new: each version's changes, newest first, for the signed-in user's kind of account. Like the User guide,
-// admins read their own notes, or choose those factory, client or Marketing users see.
-const AUDIENCE_LABELS: Record<NotesFor, string> = { admin: "Admin users", factory: "Factory users", client: "Client users", marketing: "Marketing users" };
+// admins read their own notes, or choose those factory, client, Marketing or Athlete users see.
+const AUDIENCE_LABELS: Record<NotesFor, string> = {
+  admin: "Admin users",
+  factory: "Factory users",
+  client: "Client users",
+  marketing: "Marketing users",
+  athlete: "Athlete users",
+};
 
 const longDate = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 export function WhatsNewPage() {
   const { role } = useSignedIn();
   const [chosen, setChosen] = useUiState<NotesFor>("whatsNewAudience", "admin");
-  // Dealer, Athlete and Designer accounts have no notes yet (and no What's new in their menu).
+  // Dealer and Designer accounts have no notes yet (and no What's new in their menu).
   const audience: NotesFor | null = role === "admin" ? chosen : audienceOf(role);
 
   // Opening the page reads the newest notes, so the menu stops marking it.
@@ -54,6 +60,7 @@ export function WhatsNewPage() {
       {role === "admin" && audience !== "admin" && (
         <p className="notice">You're reading the notes {AUDIENCE_LABELS[audience].toLowerCase()} see.</p>
       )}
+      {releases.length === 0 && <p className="empty">No release notes for you yet. They&apos;ll show here with the next version.</p>}
       {releases.map((release) => (
         <section key={release.version} className="card section release" aria-labelledby={`release-${release.version}`}>
           <h2 id={`release-${release.version}`}>

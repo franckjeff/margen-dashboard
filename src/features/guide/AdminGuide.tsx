@@ -267,8 +267,14 @@ export function AdminLeadsSection() {
         <em>Message</em>; add your own notes about the lead under <em>Notes</em>, like on contacts and organizations.
       </p>
       <p>
-        <Link to="/athletes">Athletes</Link> keeps the athletes MARGEN works with. A new note about an athlete emails the other
-        admins.
+        <Link to="/athletes">Athletes</Link> keeps the athletes MARGEN works with, in sections by where they&apos;re from. A new
+        note about an athlete emails the other admins. Each athlete&apos;s page has their <em>Athlete history</em>: every change
+        to their details, with when and who made it.
+      </p>
+      <p>
+        <Link to="/events">Events</Link> lists the races, upcoming ones first. Admins, Marketing, Athlete and Dealer users all add
+        events; whoever added one can edit it, and only admins delete them. Add athletes to an event on its page, or events on an
+        athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Dealers see the events but not who goes.
       </p>
     </>
   );
@@ -409,20 +415,31 @@ export function AdminUsersSection() {
             </tr>
             <tr>
               <td className="strong">Marketing</td>
-              <td>Athletes: sees them all, adds and edits them, and reads and adds their notes. Can&apos;t delete athletes.</td>
+              <td>
+                Athletes: sees them all, adds and edits them, and reads and adds their notes. Events: adds and edits any, and
+                sets who goes. Can&apos;t delete athletes or events.
+              </td>
             </tr>
             <tr>
               <td className="strong">Athlete</td>
               <td>
-                Its own athlete page, without notes: sees and edits its details. Added with the athlete it belongs to, chosen
-                under <Ui>Linked to</Ui>.
+                Its own athlete page, without notes: sees and edits its details, except clubs, sponsors and status. Sees every
+                event, adds events, and sets which ones it goes to. Added with the athlete it belongs to, chosen under{" "}
+                <Ui>Linked to</Ui>.
               </td>
             </tr>
             <tr>
-              <td className="strong">Dealer, Designer</td>
+              <td className="strong">Dealer</td>
               <td>
-                Nothing yet beyond the Dashboard, the User guide and their own bug reports, until MARGEN decides what each one
-                sees. They need no link to a factory or organization.
+                Events: sees them all, adds them, and edits the ones it added. Doesn&apos;t see who goes. Needs no link to a
+                factory or organization.
+              </td>
+            </tr>
+            <tr>
+              <td className="strong">Designer</td>
+              <td>
+                Nothing yet beyond the Dashboard, the User guide and their own bug reports, until MARGEN decides what it sees.
+                Needs no link to a factory or organization.
               </td>
             </tr>
           </tbody>

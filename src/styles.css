@@ -1003,8 +1003,9 @@ input.qty { width: 76px; padding: 4px 8px; text-align: right; }
 .user-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .check-cell { width: 1%; padding-right: 0; }
 .check-cell input { margin: 0; }
-.active-badge { background: var(--accent-soft); color: inherit; }
-.disabled-badge { background: var(--danger-soft); color: var(--danger); }
+/* Active and Disabled in every list: the logo's fluo green, and red. Solid fills, the same in light and dark mode. */
+.active-badge { background: #7cf74e; color: #1b2a10; }
+.disabled-badge { background: #e5484d; color: #ffffff; }
 tr.disabled-user td { opacity: 0.6; }
 tr.disabled-user td.check-cell, tr.disabled-user td:nth-child(7) { opacity: 1; }
 /* The Users table fits a laptop screen without scrolling: tighter cells, shorter name boxes and menus,
@@ -1115,3 +1116,18 @@ th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { 
   .availability-grid .day-head { padding: 0 0 6px; font-size: 0.66rem; overflow-wrap: anywhere; }
   .availability-grid .hour { font-size: 0.62rem; padding-right: 3px; }
 }
+.pre-line { white-space: pre-line; overflow-wrap: anywhere; }
+.home-flag { display: inline-flex; align-items: center; width: 24px; margin-right: 8px; vertical-align: -1px; }
+/* A list's section headings (the Athletes list's Hawaiians, Tahitians, Americans). */
+tr.group-row th { padding: 14px 10px 6px; background: var(--surface-2); color: var(--text); font-family: var(--heading); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; cursor: default; }
+tbody + tbody tr.group-row th { border-top: 12px solid var(--surface); }
+tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--surface); }
+/* Events on an athlete's page and athletes on an event's page: one line each, with Remove at the end. */
+.race-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 2px; }
+.race-list li { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.race-list li > button { margin-left: auto; }
+.race-date { min-width: 110px; font-variant-numeric: tabular-nums; }
+.inline-add { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.inline-add select { flex: 1 1 220px; max-width: 360px; }
+.nowrap { white-space: nowrap; }
+.going { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }

@@ -1,15 +1,26 @@
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
-import { ListPage, SortHeader } from "../../components/ListPage";
+import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, FormButtons, Missing, OrDash, Optional, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Dash, FormButtons, Missing, OrDash, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useAthletes, useNotesAbout, type Athlete } from "../../data/queries";
-import { formatDate, fullName, place, plural } from "../../lib/format";
-import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
+import { fullName, place, plural } from "../../lib/format";
+import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
+import { AthleteHistory } from "./AthleteHistory";
+import { AthleteRaces } from "../events/AthleteRaces";
 import { useConfirm } from "../../components/Confirm";
+import { AthleteDetails, AthleteInputs, HomeFlag, STATUS_LABELS, ageOn, athleteRow, homeOf } from "./athleteFields";
+
+// The list's sections, by where athletes are from: Hawaii, then Tahiti, then the rest of the United States.
+const HOME_GROUPS: ListGroup[] = [
+  { key: "hawaii", label: "Hawaiians" },
+  { key: "tahiti", label: "Tahitians" },
+  { key: "usa", label: "Americans" },
+  { key: "other", label: "Others" },
+];
 
 function AthleteForm({ athlete }: { athlete?: Athlete }) {
   const save = useSaveRecord("athletes");
@@ -22,27 +33,12 @@ function AthleteForm({ athlete }: { athlete?: Athlete }) {
         className="stack"
         onSubmit={(event) => {
           const v = formValues(event);
-          const row = { first_name: v.first_name, last_name: v.last_name, state: orNull(v.state), country: orNull(v.country) };
+          const row = athleteRow(v, true);
           if (!row.first_name || !row.last_name) return notify("error", "The athlete needs a first and last name.");
           save.mutate({ row, id: athlete?.id, label: fullName(row) });
         }}
       >
-        <label>
-          First name
-          <input name="first_name" required autoFocus autoComplete="off" defaultValue={athlete?.first_name} />
-        </label>
-        <label>
-          Last name
-          <input name="last_name" required autoComplete="off" defaultValue={athlete?.last_name} />
-        </label>
-        <label>
-          <Optional>State</Optional>
-          <input name="state" autoComplete="off" defaultValue={athlete?.state ?? ""} placeholder="e.g. Hawaii" />
-        </label>
-        <label>
-          <Optional>Country</Optional>
-          <input name="country" autoComplete="off" defaultValue={athlete?.country ?? ""} placeholder="e.g. United States" />
-        </label>
+        <AthleteInputs athlete={athlete} margen />
         <FormButtons label={athlete ? "Save changes" : "Add athlete"} cancel={back} busy={save.isPending} />
       </form>
     </>
@@ -89,6 +85,7 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
         newLabel="Add"
         placeholder="Search athletes"
         loading={loadingState([athletes])}
+        groups={HOME_GROUPS}
         deletion={
           canDelete
             ? {
@@ -107,33 +104,58 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
           <>
             <SortHeader column="first_name">First name</SortHeader>
             <SortHeader column="last_name">Last name</SortHeader>
+            <SortHeader column="age" className="num">
+              Age
+            </SortHeader>
             <SortHeader column="state">State</SortHeader>
             <SortHeader column="country">Country</SortHeader>
+            <SortHeader column="clubs">Clubs</SortHeader>
+            <SortHeader column="status">Status</SortHeader>
           </>
         }
-        rows={all.map((a) => ({
+        rows={all.map((a) => {
+          const age = ageOn(a.date_of_birth);
+          return {
           key: a.id,
+          group: homeOf(a) ?? "other",
           to: `/athletes/${a.id}`,
           label: fullName(a),
-          search: `${fullName(a)} ${place(a)}`.toLowerCase(),
-          sort: { first_name: a.first_name, last_name: a.last_name, state: a.state, country: a.country },
+          search: `${fullName(a)} ${place(a)} ${a.clubs.join(" ")} ${a.sponsors.join(" ")} ${a.disciplines.join(" ")} ${a.jersey_name ?? ""}`.toLowerCase(),
+          sort: {
+            first_name: a.first_name,
+            last_name: a.last_name,
+            age,
+            state: a.state,
+            country: a.country,
+            clubs: a.clubs.join(", ") || null,
+            status: STATUS_LABELS[a.status],
+          },
           cells: (
             <>
               <td>
+                <HomeFlag athlete={a} />
                 <Link to={`/athletes/${a.id}`} className="strong">
                   {a.first_name}
                 </Link>
               </td>
               <td>{a.last_name}</td>
+              <td className="num">{age ?? <Dash />}</td>
               <td>
                 <OrDash>{a.state}</OrDash>
               </td>
               <td>
                 <OrDash>{a.country}</OrDash>
               </td>
+              <td>
+                <OrDash>{a.clubs.join(", ")}</OrDash>
+              </td>
+              <td>
+                <span className={a.status === "active" ? "badge active-badge" : "badge tone-muted"}>{STATUS_LABELS[a.status] ?? a.status}</span>
+              </td>
             </>
           ),
-        }))}
+          };
+        })}
       />
     </>
   );
@@ -182,29 +204,18 @@ function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean 
           ) : (
             <>
               <h2>Details</h2>
-              <dl className="details across">
-                <div>
-                  <dt>State</dt>
-                  <dd>
-                    <OrDash>{athlete.state}</OrDash>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Country</dt>
-                  <dd>
-                    <OrDash>{athlete.country}</OrDash>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Added</dt>
-                  <dd>{formatDate(athlete.created_at)}</dd>
-                </div>
-              </dl>
+              <AthleteDetails athlete={athlete} />
             </>
           )}
         </section>
         <section className="card section">
+          <AthleteRaces athleteId={athlete.id} />
+        </section>
+        <section className="card section">
           <NotesSection subject={{ athlete_id: athlete.id }} />
+        </section>
+        <section className="card section">
+          <AthleteHistory athleteId={athlete.id} />
         </section>
       </div>
     </>

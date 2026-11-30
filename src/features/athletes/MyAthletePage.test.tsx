@@ -7,9 +7,13 @@ import { MyAthletePage } from "./MyAthletePage";
 
 // What the database returns to an Athlete account: its own athlete, or nothing while it isn't linked.
 let athletes: Athlete[] = [];
+const done = (data: unknown) => ({ data, isPending: false, isError: false, isSuccess: true, status: "success" });
+vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => ({ userId: "me", role: "athlete" }) }));
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
-  useAthletes: () => ({ data: athletes, isPending: false, isError: false, isSuccess: true, status: "success" }),
+  useAthletes: () => done(athletes),
+  useAthleteRaces: () => done([{ event_id: "e1", event: { id: "e1", name: "Molokai Hoe", event_date: "2027-10-10", state: "Hawaii", country: "United States" } }]),
+  useEvents: () => done([]),
 }));
 
 const show = (editing = false) =>
@@ -23,7 +27,27 @@ const show = (editing = false) =>
     </QueryClientProvider>,
   );
 
-const KAI: Athlete = { id: "a1", first_name: "Kai", last_name: "Lenny", state: "Hawaii", country: "United States", created_at: "2026-11-01T09:00:00Z" };
+const KAI: Athlete = {
+  id: "a1",
+  first_name: "Kai",
+  last_name: "Lenny",
+  state: "Hawaii",
+  country: "United States",
+  created_at: "2026-11-01T09:00:00Z",
+  date_of_birth: "1992-10-06",
+  sponsors: ["Red Bull", "Naish"],
+  top_size: "M",
+  bottom_size: "32",
+  jersey_name: "KAI",
+  jersey_colors: "Black/ Red",
+  delivery_address: "1 Beach Road, Paia, HI",
+  phone: "+1 808 555 0100",
+  email: "kai@example.com",
+  social_handle: "@kai",
+  disciplines: ["OC1", "SUP"],
+  status: "active",
+  clubs: ["Hawaiian Canoe Club"],
+};
 
 describe("My athlete page", () => {
   it("says the account isn't linked yet when the database returns no athlete", () => {
@@ -41,6 +65,10 @@ describe("My athlete page", () => {
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/my-athlete/edit");
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByText(/notes/i)).not.toBeInTheDocument();
+    for (const text of ["Hawaiian Canoe Club", "Red Bull, Naish", "OC1, SUP", "+1 808 555 0100", "KAI"]) expect(screen.getByText(text)).toBeInTheDocument();
+    // The events they go to, which they add and remove themselves.
+    expect(screen.getByRole("link", { name: "Molokai Hoe" })).toHaveAttribute("href", "/events/e1");
+    expect(screen.getByRole("button", { name: "Remove Molokai Hoe" })).toBeInTheDocument();
   });
 
   it("edits the details in a form", () => {
@@ -49,5 +77,10 @@ describe("My athlete page", () => {
     expect(screen.getByLabelText("First name")).toHaveValue("Kai");
     expect(screen.getByLabelText(/Country/)).toHaveValue("United States");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    // Sponsors and status are MARGEN's to set.
+    expect(screen.queryByLabelText(/Clubs/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Sponsors/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Top size/)).toHaveValue("M");
   });
 });

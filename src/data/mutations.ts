@@ -17,7 +17,10 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   contacts: [keys.contacts, keys.organizations, keys.factories, keys.orders, keys.myContacts, keys.notes, keys.dashboardCounts],
   organization_contacts: [keys.organizations, keys.contacts, keys.orders, keys.myContacts, keys.dashboardCounts],
   factory_contacts: [keys.factories, keys.contacts, keys.myContacts],
-  athletes: [keys.athletes, keys.notes, keys.dashboardCounts],
+  athletes: [keys.athletes, keys.athleteEvents, keys.notes, keys.dashboardCounts],
+  athlete_events: [keys.athleteEvents],
+  events: [keys.events],
+  event_athletes: [keys.events],
   leads: [keys.leads, keys.notes, keys.dashboardCounts],
   orders: [
     keys.orders,
@@ -63,11 +66,12 @@ export function expectRows(rows: unknown[], message: string) {
 }
 
 // Tables edited through a record's own form, and the menu page each one lives under.
-export type RecordTable = "organizations" | "contacts" | "athletes" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks" | "bug_reports";
+export type RecordTable = "organizations" | "contacts" | "athletes" | "events" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks" | "bug_reports";
 const ROUTES: Record<RecordTable, string> = {
   organizations: "organizations",
   contacts: "contacts",
   athletes: "athletes",
+  events: "events",
   leads: "leads",
   orders: "customs",
   items: "items",

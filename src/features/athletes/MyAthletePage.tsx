@@ -1,11 +1,13 @@
 import { Link, useNavigate } from "react-router";
-import { FormButtons, OrDash, Optional, PanelHead, QueryGate } from "../../components/ui";
+import { FormButtons, PanelHead, QueryGate } from "../../components/ui";
 import { useNotice } from "../../components/Notice";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useAthletes, type Athlete } from "../../data/queries";
 import { fullName, place } from "../../lib/format";
-import { formValues, orNull } from "../../lib/forms";
+import { formValues } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
+import { AthleteDetails, AthleteInputs, athleteRow, type AthleteRow } from "./athleteFields";
+import { AthleteRaces } from "../events/AthleteRaces";
 
 // An Athlete account's own page (#/my-athlete): the athlete an admin linked it to on the Users page. The database
 // shows an Athlete account only that athlete, without notes, and lets it change the details but not add or delete
@@ -26,13 +28,13 @@ export function MyAthletePage({ editing = false }: { editing?: boolean }) {
             </>
           );
         }
-        return <AthleteDetails athlete={athlete} editing={editing} />;
+        return <AthletePageBody athlete={athlete} editing={editing} />;
       }}
     </QueryGate>
   );
 }
 
-function AthleteDetails({ athlete, editing }: { athlete: Athlete; editing: boolean }) {
+function AthletePageBody({ athlete, editing }: { athlete: Athlete; editing: boolean }) {
   return (
     <>
       <div className="page-head">
@@ -53,31 +55,16 @@ function AthleteDetails({ athlete, editing }: { athlete: Athlete; editing: boole
           ) : (
             <>
               <h2>Details</h2>
-              <dl className="details across">
-                <div>
-                  <dt>First name</dt>
-                  <dd>{athlete.first_name}</dd>
-                </div>
-                <div>
-                  <dt>Last name</dt>
-                  <dd>{athlete.last_name}</dd>
-                </div>
-                <div>
-                  <dt>State</dt>
-                  <dd>
-                    <OrDash>{athlete.state}</OrDash>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Country</dt>
-                  <dd>
-                    <OrDash>{athlete.country}</OrDash>
-                  </dd>
-                </div>
-              </dl>
+              <AthleteDetails athlete={athlete} />
+              <p className="muted small">Your clubs, sponsors and status are set by MARGEN.</p>
             </>
           )}
         </section>
+        {!editing && (
+          <section className="card section">
+            <AthleteRaces athleteId={athlete.id} />
+          </section>
+        )}
       </div>
     </>
   );
@@ -88,7 +75,7 @@ function MyAthleteForm({ athlete }: { athlete: Athlete }) {
   const { notify } = useNotice();
   const save = useDbAction({
     tables: ["athletes"],
-    run: async (row: Pick<Athlete, "first_name" | "last_name" | "state" | "country">) =>
+    run: async (row: AthleteRow) =>
       expectRows(unwrap(await supabase.from("athletes").update(row).eq("id", athlete.id).select("id")), "Your details weren't saved."),
     success: () => "Saved your details.",
     failure: () => "Couldn't save your details",
@@ -100,27 +87,12 @@ function MyAthleteForm({ athlete }: { athlete: Athlete }) {
         className="stack"
         onSubmit={(event) => {
           const v = formValues(event);
-          const row = { first_name: v.first_name, last_name: v.last_name, state: orNull(v.state), country: orNull(v.country) };
+          const row = athleteRow(v, false);
           if (!row.first_name || !row.last_name) return notify("error", "Your page needs a first and last name.");
           save.mutate(row, { onSuccess: () => navigate("/my-athlete") });
         }}
       >
-        <label>
-          First name
-          <input name="first_name" required autoFocus autoComplete="off" defaultValue={athlete.first_name} />
-        </label>
-        <label>
-          Last name
-          <input name="last_name" required autoComplete="off" defaultValue={athlete.last_name} />
-        </label>
-        <label>
-          <Optional>State</Optional>
-          <input name="state" autoComplete="off" defaultValue={athlete.state ?? ""} placeholder="e.g. Hawaii" />
-        </label>
-        <label>
-          <Optional>Country</Optional>
-          <input name="country" autoComplete="off" defaultValue={athlete.country ?? ""} placeholder="e.g. United States" />
-        </label>
+        <AthleteInputs athlete={athlete} margen={false} />
         <FormButtons label="Save changes" cancel="/my-athlete" busy={save.isPending} />
       </form>
     </>

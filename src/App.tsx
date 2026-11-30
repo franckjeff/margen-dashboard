@@ -11,6 +11,7 @@ import { useTableLabels } from "./lib/tableLabels";
 // Each page's code is downloaded the first time it's opened, so the app starts fast however many pages it has.
 const AccountPage = lazy(() => import("./features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
 const MyAthletePage = lazy(() => import("./features/athletes/MyAthletePage").then((m) => ({ default: m.MyAthletePage })));
+const EventsPage = lazy(() => import("./features/events/EventsPage").then((m) => ({ default: m.EventsPage })));
 const AthletesPage = lazy(() => import("./features/athletes/AthletesPage").then((m) => ({ default: m.AthletesPage })));
 const ContactsPage = lazy(() => import("./features/contacts/ContactsPage").then((m) => ({ default: m.ContactsPage })));
 const EmailSettingsPage = lazy(() => import("./features/emails/EmailSettingsPage").then((m) => ({ default: m.EmailSettingsPage })));
@@ -141,6 +142,7 @@ function AppRoutes() {
         {records("order-requests", (id) => <OrderRequestsPage id={id} />)}
         {records("athletes", (id, editing) => <AthletesPage id={id} editing={editing} />)}
         <Route path="my-athlete" element={page("my-athlete", <MyAthletePage />)} />
+        {records("events", (id, editing) => <EventsPage id={id} editing={editing} />)}
         <Route path="my-athlete/edit" element={page("my-athlete", <MyAthletePage editing />)} />
         {records("leads", (id, editing) => <LeadsPage id={id} editing={editing} />)}
         {records("organizations", (id, editing) => <OrganizationsPage id={id} editing={editing} />)}

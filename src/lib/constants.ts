@@ -116,6 +116,7 @@ export type PageName =
   | "items"
   | "factories"
   | "athletes"
+  | "events"
   | "leads"
   | "organizations"
   | "contacts"
@@ -158,6 +159,8 @@ export const PAGES: Page[] = [
   { name: "my-contacts", label: "Contacts", roles: ["factory", "client"] },
   // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
   { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
+  // Races: admins, Marketing, Athlete and Dealer accounts all see and add them.
+  { name: "events", label: "Events", roles: ["admin", "marketing", "athlete", "dealer"] },
   // The people and companies MARGEN works with.
   { name: "factories", label: "Factories", roles: ["admin"], group: "Entities" },
   { name: "organizations", label: "Organizations", roles: ["admin"], group: "Entities" },
@@ -175,7 +178,7 @@ export const PAGES: Page[] = [
   // How the app works: a guide for admins, one for factory users and one for client users; admins can read all three.
   { name: "guide", label: "User guide", roles: EVERYONE, group: "About this app" },
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
-  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client", "marketing"], group: "About this app" },
+  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client", "marketing", "athlete"], group: "About this app" },
   // Problems with the app that anyone reports. Admins see every report; everyone else only their own.
   { name: "bugs", label: "Bug reports", roles: EVERYONE, group: "About this app" },
 ];

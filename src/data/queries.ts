@@ -32,6 +32,10 @@ export const keys = {
   ordersNamed: (margenIds: string[], factoryIds: string[]) => ["orders", "named", margenIds, factoryIds] as const,
   orderEvents: ["orderEvents"] as const,
   orderHistory: (orderId: string) => ["orderEvents", orderId] as const,
+  athleteEvents: ["athleteEvents"] as const,
+  events: ["events"] as const,
+  eventAthletes: ["events", "athletes"] as const,
+  athleteHistory: (athleteId: string) => ["athleteEvents", athleteId] as const,
   items: ["items"] as const,
   factories: ["factories"] as const,
   orderItems: ["orderItems"] as const,
@@ -89,6 +93,14 @@ export type Factory = Tables<"factories"> & { contacts: LinkedContact[]; order_c
 export type MyContact = Omit<Tables<"contacts">, "created_at"> & { owner_id: string; is_default: boolean };
 export type OrderLine = Pick<Tables<"order_items">, "id" | "order_id" | "item_id" | "size" | "quantity">;
 export type OrderEvent = Pick<Tables<"order_events">, "id" | "order_id" | "action" | "changed_at" | "changed_by_name"> & {
+  changes: Record<string, { from?: unknown; to?: unknown }>;
+  author: { email: string | null } | null;
+};
+// A race. attending counts the athletes going that the signed-in user may see (an athlete sees only themselves).
+export type RaceEvent = Tables<"events"> & { attending: number };
+export type EventAthlete = { event_id: string; athlete_id: string; athlete: Pick<Athlete, "id" | "first_name" | "last_name" | "state" | "country"> | null };
+export type AthleteRace = { event_id: string; event: Pick<RaceEvent, "id" | "name" | "event_date" | "state" | "country"> | null };
+export type AthleteEvent = Pick<Tables<"athlete_events">, "id" | "athlete_id" | "action" | "changed_at" | "changed_by_name"> & {
   changes: Record<string, { from?: unknown; to?: unknown }>;
   author: { email: string | null } | null;
 };
@@ -207,7 +219,7 @@ export function useAthletes() {
       unwrap(
         await supabase
           .from("athletes")
-          .select("id, first_name, last_name, state, country, created_at")
+          .select("*")
           .order("last_name")
           .order("first_name"),
       ),
@@ -593,6 +605,58 @@ export function useOrderHistory(orderId: string) {
           .eq("order_id", orderId)
           .order("changed_at", { ascending: false }),
       ) as unknown as OrderEvent[],
+  });
+}
+
+// Every event (race), soonest first.
+export function useEvents() {
+  return useQuery({
+    queryKey: keys.events,
+    queryFn: async (): Promise<RaceEvent[]> =>
+      unwrap(await supabase.from("events").select("*, going:event_athletes(count)").order("event_date").order("name")).map(({ going, ...e }) => ({
+        ...e,
+        attending: going[0]?.count ?? 0,
+      })),
+  });
+}
+
+// The athletes going to an event (admins and Marketing users; an athlete sees only themselves).
+export function useEventAthletes(eventId: string) {
+  return useQuery({
+    queryKey: [...keys.eventAthletes, "event", eventId],
+    queryFn: async (): Promise<EventAthlete[]> =>
+      unwrap(
+        await supabase
+          .from("event_athletes")
+          .select("event_id, athlete_id, athlete:athletes(id, first_name, last_name, state, country)")
+          .eq("event_id", eventId),
+      ).sort((a, b) => `${a.athlete?.last_name} ${a.athlete?.first_name}`.localeCompare(`${b.athlete?.last_name} ${b.athlete?.first_name}`)),
+  });
+}
+
+// The events an athlete goes to, soonest first.
+export function useAthleteRaces(athleteId: string) {
+  return useQuery({
+    queryKey: [...keys.eventAthletes, "athlete", athleteId],
+    queryFn: async (): Promise<AthleteRace[]> =>
+      unwrap(
+        await supabase.from("event_athletes").select("event_id, event:events(id, name, event_date, state, country)").eq("athlete_id", athleteId),
+      ).sort((a, b) => (a.event?.event_date ?? "").localeCompare(b.event?.event_date ?? "")),
+  });
+}
+
+// Every change to an athlete, newest first (admins and Marketing users).
+export function useAthleteHistory(athleteId: string) {
+  return useQuery({
+    queryKey: keys.athleteHistory(athleteId),
+    queryFn: async (): Promise<AthleteEvent[]> =>
+      unwrap(
+        await supabase
+          .from("athlete_events")
+          .select("id, athlete_id, action, changes, changed_at, changed_by_name, author:profiles(email)")
+          .eq("athlete_id", athleteId)
+          .order("changed_at", { ascending: false }),
+      ) as unknown as AthleteEvent[],
   });
 }
 

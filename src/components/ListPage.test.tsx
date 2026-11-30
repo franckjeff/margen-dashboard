@@ -142,3 +142,35 @@ describe("a list the database searches and sorts", () => {
     expect(searches.at(-1)).toBe("zzz");
   });
 });
+
+describe("ListPage sections", () => {
+  const grouped = (key: string, name: string, group: string): ListRow => ({ ...row(key, name), group });
+
+  it("shows each section under its heading, in the order given, and hides a section the search empties", async () => {
+    render(
+      <MemoryRouter>
+        <ListPage
+          title="Athletes"
+          count={3}
+          placeholder="Search athletes"
+          head={<th>Name</th>}
+          rows={[grouped("1", "Kai", "usa"), grouped("2", "Iloha", "tahiti"), grouped("3", "Kalae", "hawaii")]}
+          loading={null}
+          groups={[
+            { key: "hawaii", label: "Hawaiians" },
+            { key: "tahiti", label: "Tahitians" },
+            { key: "usa", label: "Americans" },
+            { key: "other", label: "Others" },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+    const cells = screen.getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toEqual(["Kalae", "Iloha", "Kai"]);
+    const headings = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(headings).toEqual(["Name", "Hawaiians 1", "Tahitians 1", "Americans 1"]);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search athletes" }), "iloha");
+    expect(screen.getByText(/Hawaiians/).closest("tr")).not.toBeVisible();
+    expect(screen.getByText(/Tahitians/).closest("tr")).toBeVisible();
+  });
+});

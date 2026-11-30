@@ -108,18 +108,18 @@ describe("the menu counts", () => {
 
 describe("the Dealer, Athlete, Marketing and Designer menus", () => {
   it.each([
-    ["dealer", []],
-    ["athlete", ["My athlete page"]],
-    ["designer", []],
-  ])("gives %s users the Dashboard, %j, the User guide and Bug reports", (r, pages) => {
+    ["dealer", ["Events"], []],
+    ["athlete", ["My athlete page", "Events"], ["What's newNew"]],
+    ["designer", [], []],
+  ])("gives %s users the Dashboard, %j, the User guide, %j and Bug reports", (r, pages, about) => {
     role = r;
     renderLayout("/dashboard");
     const links = within(screen.getByRole("navigation", { name: "Main menu" }))
       .getAllByRole("link")
       .map((a) => a.textContent);
-    expect(links).toEqual(["Dashboard", ...pages, "User guide", "Bug reports"]);
-    // No release notes are written for them, so nothing is marked New.
-    expect(document.querySelector(".new-marker")).not.toBeInTheDocument();
+    expect(links).toEqual(["Dashboard", ...pages, "User guide", ...about, "Bug reports"]);
+    // Only Athlete users have release notes (from 1.4.0), so only their What's new is marked New.
+    expect(Boolean(document.querySelector(".new-marker"))).toBe(about.length > 0);
   });
 
   it("gives marketing users Athletes and What's new, marked New until they read it", () => {
@@ -128,7 +128,7 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     const links = within(screen.getByRole("navigation", { name: "Main menu" }))
       .getAllByRole("link")
       .map((a) => a.textContent);
-    expect(links).toEqual(["Dashboard", "Athletes", "User guide", "What's newNew", "Bug reports"]);
+    expect(links).toEqual(["Dashboard", "Events", "Athletes", "User guide", "What's newNew", "Bug reports"]);
   });
 });
 

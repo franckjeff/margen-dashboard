@@ -15,8 +15,13 @@ export type ListRow = {
   sort?: Record<string, SortValue>;
   // In a list with Delete: why this row can't be deleted, which greys out its tick box; null when it can.
   blocker?: string | null;
+  // In a list with sections (ListPage's groups): the key of the section the row belongs to.
+  group?: string;
   cells: ReactNode;
 };
+
+// A section of a list: its rows show under a heading, in the order the sections are given, each sorted on its own.
+export type ListGroup = { key: string; label: string };
 
 export type SortValue = string | number | null | undefined;
 export type ListSort = { column: string; descending: boolean };
@@ -201,6 +206,7 @@ export function ListPage({
   deletion,
   sortKey,
   remote,
+  groups,
 }: {
   title: string;
   count: number;
@@ -221,6 +227,8 @@ export function ListPage({
   // Where the chosen sort is remembered while moving between pages; the title unless given.
   sortKey?: string;
   remote?: RemoteList;
+  // Sections to split the rows into, by each row's group; a section with no rows shown is left out.
+  groups?: ListGroup[];
 }) {
   const navigate = useNavigate();
   const ownSearch = useSearch();
@@ -249,6 +257,66 @@ export function ListPage({
   // A click on a link or a field inside the row is left to it.
   const onControl = (event: MouseEvent) => Boolean((event.target as HTMLElement).closest("a, button, input, select, textarea, label"));
 
+  const rowView = (row: ListRow) => (
+    <tr
+      key={row.key}
+      hidden={!visible(row)}
+      className={rowSelection.selected.has(row.key) ? "selected" : undefined}
+      aria-selected={selection ? rowSelection.selected.has(row.key) : undefined}
+      // In a selectable list a click selects and a double-click opens the row; otherwise a click opens it.
+      onMouseDown={(event) => {
+        if (!selection || event.button !== 0 || onControl(event)) return;
+        event.preventDefault(); // no text highlighting while selecting rows
+        rowSelection.press(row.key, { range: event.shiftKey, add: event.ctrlKey || event.metaKey });
+      }}
+      onMouseEnter={() => selection && rowSelection.enter(row.key)}
+      onClick={(event) => {
+        if (!selection && !onControl(event)) navigate(row.to);
+      }}
+      onDoubleClick={(event) => {
+        if (selection && !onControl(event)) navigate(row.to);
+      }}
+    >
+      {deletion && (
+        // A click beside the box doesn't open the row.
+        <td className="check-cell" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            aria-label={`Select ${row.label ?? row.key}`}
+            disabled={Boolean(row.blocker)}
+            title={row.blocker ?? undefined}
+            checked={ticked.has(row.key) && !row.blocker}
+            onChange={(e) => tick([row.key], e.target.checked)}
+          />
+        </td>
+      )}
+      {row.cells}
+    </tr>
+  );
+
+  // Without sections, one body; with them, a body per section, each under a heading row with its count.
+  const bodies = (tableRows: ListRow[]) =>
+    groups ? (
+      groups.map((group) => {
+        const own = tableRows.filter((r) => r.group === group.key);
+        const shown = own.filter(visible).length;
+        return (
+          own.length > 0 && (
+            <tbody key={group.key}>
+              <tr className="group-row" hidden={shown === 0}>
+                <th colSpan={100} scope="colgroup">
+                  {group.label} <Count n={shown} />
+                </th>
+              </tr>
+              {own.map(rowView)}
+            </tbody>
+          )
+        );
+      })
+    ) : (
+      <tbody>{tableRows.map(rowView)}</tbody>
+    );
+
   const table = (tableRows: ListRow[], none: string) =>
     tableRows.length ? (
       <>
@@ -272,44 +340,7 @@ export function ListPage({
               {head}
             </tr>
           </thead>
-          <tbody>
-            {tableRows.map((row) => (
-              <tr
-                key={row.key}
-                hidden={!visible(row)}
-                className={rowSelection.selected.has(row.key) ? "selected" : undefined}
-                aria-selected={selection ? rowSelection.selected.has(row.key) : undefined}
-                // In a selectable list a click selects and a double-click opens the row; otherwise a click opens it.
-                onMouseDown={(event) => {
-                  if (!selection || event.button !== 0 || onControl(event)) return;
-                  event.preventDefault(); // no text highlighting while selecting rows
-                  rowSelection.press(row.key, { range: event.shiftKey, add: event.ctrlKey || event.metaKey });
-                }}
-                onMouseEnter={() => selection && rowSelection.enter(row.key)}
-                onClick={(event) => {
-                  if (!selection && !onControl(event)) navigate(row.to);
-                }}
-                onDoubleClick={(event) => {
-                  if (selection && !onControl(event)) navigate(row.to);
-                }}
-              >
-                {deletion && (
-                  // A click beside the box doesn't open the row.
-                  <td className="check-cell" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${row.label ?? row.key}`}
-                      disabled={Boolean(row.blocker)}
-                      title={row.blocker ?? undefined}
-                      checked={ticked.has(row.key) && !row.blocker}
-                      onChange={(e) => tick([row.key], e.target.checked)}
-                    />
-                  </td>
-                )}
-                {row.cells}
-              </tr>
-            ))}
-          </tbody>
+          {bodies(tableRows)}
         </table>
         <p className="empty no-match" hidden={tableRows.some(visible)}>
           No matches.

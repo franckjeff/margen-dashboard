@@ -1,0 +1,92 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { useSignedIn } from "../../auth/AuthProvider";
+import { Count, loadingState } from "../../components/ui";
+import { useDbAction } from "../../data/mutations";
+import { useAthleteRaces, useEvents } from "../../data/queries";
+import { formatDay, place } from "../../lib/format";
+import { supabase, unwrap } from "../../lib/supabase";
+
+// The events an athlete goes to, on their page: admins and Marketing users, and the athlete on their own page, add
+// and remove them.
+export function AthleteRaces({ athleteId }: { athleteId: string }) {
+  const { role } = useSignedIn();
+  const races = useAthleteRaces(athleteId);
+  const events = useEvents();
+  const [picked, setPicked] = useState("");
+  const own = races.data ?? [];
+  const going = new Set(own.map((r) => r.event_id));
+  const choices = (events.data ?? []).filter((e) => !going.has(e.id));
+  const mine = role === "athlete";
+
+  const add = useDbAction({
+    tables: ["event_athletes"],
+    run: async (eventId: string) => unwrap(await supabase.from("event_athletes").insert({ event_id: eventId, athlete_id: athleteId })),
+    success: () => (mine ? "Added the event to your page." : "Added the event."),
+    failure: () => "Couldn't add the event",
+  });
+  const remove = useDbAction({
+    tables: ["event_athletes"],
+    run: async (eventId: string) => unwrap(await supabase.from("event_athletes").delete().eq("event_id", eventId).eq("athlete_id", athleteId)),
+    success: () => (mine ? "Removed the event from your page." : "Removed the event."),
+    failure: () => "Couldn't remove the event",
+  });
+
+  return (
+    <>
+      <h2>
+        Events <Count n={own.length} />
+      </h2>
+      {loadingState([races]) ??
+        (own.length ? (
+          <ul className="race-list">
+            {own.map(
+              (r) =>
+                r.event && (
+                  <li key={r.event_id}>
+                    <span className="race-date">{formatDay(r.event.event_date)}</span>
+                    <Link to={`/events/${r.event_id}`} className="strong">
+                      {r.event.name}
+                    </Link>
+                    <span className="muted">{place(r.event)}</span>
+                    <button
+                      type="button"
+                      className="ghost small"
+                      aria-label={`Remove ${r.event.name}`}
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(r.event_id)}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ),
+            )}
+          </ul>
+        ) : (
+          <p className="empty">{mine ? "You haven't added any events yet." : "Not going to any events yet."}</p>
+        ))}
+      <form
+        className="inline-add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (picked) add.mutate(picked, { onSuccess: () => setPicked("") });
+        }}
+      >
+        <select aria-label="Event to add" value={picked} onChange={(e) => setPicked(e.target.value)} disabled={events.isPending}>
+          <option value="">{choices.length ? "Choose an event…" : "No other events yet"}</option>
+          {choices.map((e) => (
+            <option key={e.id} value={e.id}>
+              {formatDay(e.event_date)}: {e.name}
+            </option>
+          ))}
+        </select>
+        <button type="submit" disabled={!picked || add.isPending}>
+          Add event
+        </button>
+        <Link to="/events/new" className="small">
+          New event
+        </Link>
+      </form>
+    </>
+  );
+}

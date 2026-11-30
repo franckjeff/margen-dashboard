@@ -57,6 +57,13 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
       <path d="M8.5 10.7L5 3h5l2 4.5L14 3h5l-3.5 7.7" />
     </>
   ),
+  // A finish flag, for races.
+  events: (
+    <>
+      <path d="M5 21V3.5" />
+      <path d="M5 4h13l-2.5 4.5L18 13H5" />
+    </>
+  ),
   tasks: (
     <>
       <circle cx="12" cy="12" r="8.5" />

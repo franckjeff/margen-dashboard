@@ -9,11 +9,38 @@ export type Release = {
   version: string; // major.minor.patch
   date: string; // YYYY-MM-DD, the day it went live
   summary: string; // one line, for everyone
-  // Marketing's notes start with 1.3.0, so earlier releases leave them out.
-  notes: Record<Audience, ReleaseNote[]> & { marketing?: ReleaseNote[] };
+  // Marketing's notes start with 1.3.0 and Athlete users' after it, so earlier releases leave them out.
+  notes: Record<Audience, ReleaseNote[]> & { marketing?: ReleaseNote[]; athlete?: ReleaseNote[] };
 };
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.4.0",
+    date: "2026-11-30",
+    summary: "Athletes get a full profile and their own page, and a new Events page keeps track of the races they go to.",
+    notes: {
+      admin: [
+        { title: "Events for races", text: "A new Events page lists the races, upcoming ones first. Admin, Marketing, Athlete and Dealer users add them; you add athletes to a race on its page, or races on an athlete's page, and only admins delete them." },
+        { title: "Athlete accounts linked", text: "On the Users page, choose which athlete an Athlete account belongs to. They then see and edit their own athlete page, except their clubs, sponsors and status, and say which races they're going to." },
+        { title: "Everything about an athlete", text: "Athletes now have a date of birth, contact details, a delivery address, sizes, a name and colors for their jersey, clubs, sponsors, disciplines, and an Active or Former status. The athletes from MARGEN's athletes spreadsheet are already filled in." },
+        { title: "Athlete history", text: "Each athlete's page lists every change to their details, with when it was made and by whom." },
+        { title: "Athletes by where they're from", text: "The Athletes list is in sections, Hawaiians, then Tahitians, then other Americans, each with their flag and age." },
+        { title: "Smaller improvements", text: "Active shows in fluo green and Disabled in red on the Users and Athletes lists. Athlete and Dealer users have a User guide of their own, and Athlete users now get What's new." },
+      ],
+      factory: [],
+      client: [],
+      marketing: [
+        { title: "Events for races", text: "A new Events page lists the races, upcoming ones first. Add races, edit any of them, and add athletes to a race on its page, or races on an athlete's page." },
+        { title: "Everything about an athlete", text: "Athletes now have a date of birth, contact details, a delivery address, sizes, a name and colors for their jersey, clubs, sponsors, disciplines, and an Active or Former status." },
+        { title: "Athlete history", text: "Each athlete's page lists every change to their details, with when it was made and by whom." },
+        { title: "Athletes by where they're from", text: "The Athletes list is in sections, Hawaiians, then Tahitians, then other Americans, each with their flag, age and an Active badge." },
+      ],
+      athlete: [
+        { title: "Your athlete page", text: "My athlete page shows your details as MARGEN keeps them. Click Edit to update your date of birth, contact details, delivery address, sizes and what goes on your jersey." },
+        { title: "Races you're going to", text: "Events lists the races: click I'm going on any race to add it to your athlete page, or I'm not going to take it off. If a race isn't there yet, click Add to add it." },
+      ],
+    },
+  },
   {
     version: "1.3.0",
     date: "2026-11-30",

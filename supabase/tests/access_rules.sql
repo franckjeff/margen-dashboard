@@ -431,7 +431,7 @@ declare
   who text;
 begin
   foreach t in array array['organizations', 'contacts', 'organization_contacts', 'athletes', 'leads', 'notes',
-                           'order_requests', 'order_request_lines', 'order_events', 'app_errors'] loop
+                           'order_requests', 'order_request_lines', 'order_events', 'athlete_events', 'app_errors'] loop
     perform pg_temp.check(t || ': admin sees them', 'admin', format('select (count(*) > 0)::int from public.%I', t), '1');
     foreach who in array array['anon', 'client', 'client_b', 'factory'] loop
       continue when t = 'organizations' and who = 'client';
@@ -1014,11 +1014,11 @@ declare
   who text;
 begin
   foreach who in array array['dealer', 'athlete', 'marketing', 'designer'] loop
-    foreach t in array array['app_errors', 'athletes', 'availability_blocks', 'bug_reports', 'contacts', 'email_outbox',
+    foreach t in array array['app_errors', 'athlete_events', 'athletes', 'availability_blocks', 'bug_reports', 'contacts', 'email_outbox',
                              'factories', 'factory_contacts', 'items', 'leads', 'meeting_proposals', 'notes', 'order_events',
                              'order_items', 'order_request_lines', 'order_requests', 'orders', 'organization_contacts',
                              'organizations', 'tasks'] loop
-      continue when who = 'marketing' and t in ('athletes', 'notes');
+      continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes');
       perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
     end loop;
     perform pg_temp.check('profiles: new roles see only their own', who, 'select count(*) from public.profiles', '1');
@@ -1143,6 +1143,100 @@ select pg_temp.check('profiles: admin links an athlete account', 'admin',
 select pg_temp.check('athletes: a disabled athlete sees none', 'athlete', 'select pg_temp.athletes_seen_when_athlete_disabled()', '0');
 select pg_temp.check('athletes: a client linked to an athlete still sees none', 'client_b', 'select count(*) from public.athletes', '0');
 select pg_temp.check('orders: a linked athlete still sees none', 'athlete', 'select count(*) from public.orders', '0');
+
+-- Athletes' details. Clubs, sponsors and status are MARGEN's to set.
+select pg_temp.check('athletes: an athlete edits their own details', 'athlete',
+  $q$with x as (update public.athletes set date_of_birth = '1995-04-01', top_size = 'M', jersey_name = 'ACCESS', phone = '+1 808', disciplines = '{OC1}' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('athletes: an athlete can''t change their clubs', 'athlete',
+  $q$update public.athletes set clubs = '{Mine}' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
+select pg_temp.check('athletes: an athlete can''t change their sponsors', 'athlete',
+  $q$update public.athletes set sponsors = '{Me}' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
+select pg_temp.check('athletes: an athlete can''t change their status', 'athlete',
+  $q$update public.athletes set status = 'former' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
+select pg_temp.check('athletes: marketing sets clubs, sponsors and status', 'marketing',
+  $q$with x as (update public.athletes set clubs = '{Hui Nalu}', sponsors = '{A,B}', status = 'former' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('athletes: an unknown top size is refused', 'admin',
+  $q$update public.athletes set top_size = 'XXL' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'error');
+select pg_temp.check('athletes: an unknown status is refused', 'admin',
+  $q$update public.athletes set status = 'retired' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'error');
+select pg_temp.check('organizations: an athlete still reads none', 'athlete', 'select count(*) from public.organizations', '0');
+select pg_temp.check('organizations: marketing still reads none', 'marketing', 'select count(*) from public.organizations', '0');
+
+-- Events. Event 1 was added by no one in particular and both test athletes go to it; event 2 was added by the dealer.
+insert into public.events (id, name, event_date, country, created_by) values
+  ('0000ace5-0000-4000-8000-0000000e0001', 'Access test race', '2027-05-01', 'United States', null),
+  ('0000ace5-0000-4000-8000-0000000e0002', 'Dealer test race', '2027-06-01', 'French Polynesia', pg_temp.user_id('dealer'));
+insert into public.event_athletes (event_id, athlete_id) values
+  ('0000ace5-0000-4000-8000-0000000e0001', '0000ace5-0000-4000-8000-0000000b0003'),
+  ('0000ace5-0000-4000-8000-0000000e0001', '0000ace5-0000-4000-8000-0000000b0007');
+
+do $$
+declare who text;
+begin
+  foreach who in array array['admin', 'marketing', 'athlete', 'dealer'] loop
+    perform pg_temp.check('events: ' || who || ' sees them', who,
+      $q$select count(*) from public.events where id in ('0000ace5-0000-4000-8000-0000000e0001', '0000ace5-0000-4000-8000-0000000e0002')$q$, '2');
+    perform pg_temp.check('events: ' || who || ' adds one', who,
+      $q$with x as (insert into public.events (name, event_date) values ('New race', '2027-07-01') returning 1) select count(*) from x$q$, '1');
+  end loop;
+  foreach who in array array['anon', 'client', 'factory', 'designer'] loop
+    perform pg_temp.check('events: ' || who || ' sees none', who, 'select count(*) from public.events', '0');
+    perform pg_temp.check('event_athletes: ' || who || ' sees none', who, 'select count(*) from public.event_athletes', '0');
+  end loop;
+  foreach who in array array['client', 'factory', 'designer'] loop
+    perform pg_temp.check('events: ' || who || ' can''t add', who, $q$insert into public.events (name, event_date) values ('X', '2027-07-01')$q$, 'denied');
+  end loop;
+end $$;
+select pg_temp.check('events: an event can''t be added in someone else''s name', 'dealer',
+  format($q$insert into public.events (name, event_date, created_by) values ('X', '2027-07-01', %L)$q$, pg_temp.user_id('admin')), 'denied');
+select pg_temp.check('events: a blank name is refused', 'admin', $q$insert into public.events (name, event_date) values ('  ', '2027-07-01')$q$, 'error');
+select pg_temp.check('events: a dealer edits the event they added', 'dealer',
+  $q$with x as (update public.events set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000e0002' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('events: a dealer can''t edit someone else''s event', 'dealer',
+  $q$with x as (update public.events set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000e0001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('events: an athlete can''t edit someone else''s event', 'athlete',
+  $q$with x as (update public.events set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000e0002' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('events: marketing edits any event', 'marketing',
+  $q$with x as (update public.events set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000e0002' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('events: marketing can''t delete', 'marketing', 'with x as (delete from public.events returning 1) select count(*) from x', '0');
+select pg_temp.check('events: a dealer can''t delete, even their own', 'dealer', 'with x as (delete from public.events returning 1) select count(*) from x', '0');
+select pg_temp.check('events: admin deletes', 'admin',
+  $q$with x as (delete from public.events where id = '0000ace5-0000-4000-8000-0000000e0002' returning 1) select count(*) from x$q$, '1');
+
+select pg_temp.check('event_athletes: marketing sees who goes', 'marketing',
+  $q$select count(*) from public.event_athletes where event_id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '2');
+select pg_temp.check('event_athletes: an athlete sees only their own', 'athlete', 'select count(*) from public.event_athletes', '1');
+select pg_temp.check('event_athletes: a dealer sees no one', 'dealer', 'select count(*) from public.event_athletes', '0');
+select pg_temp.check('event_athletes: an athlete signs up to an event', 'athlete',
+  $q$with x as (insert into public.event_athletes (event_id, athlete_id) values ('0000ace5-0000-4000-8000-0000000e0002', '0000ace5-0000-4000-8000-0000000b0003') returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('event_athletes: an athlete can''t sign up another athlete', 'athlete',
+  $q$insert into public.event_athletes (event_id, athlete_id) values ('0000ace5-0000-4000-8000-0000000e0002', '0000ace5-0000-4000-8000-0000000b0007')$q$, 'denied');
+select pg_temp.check('event_athletes: an athlete stops going', 'athlete',
+  'with x as (delete from public.event_athletes returning 1) select count(*) from x', '1');
+select pg_temp.check('event_athletes: marketing adds an athlete', 'marketing',
+  $q$with x as (insert into public.event_athletes (event_id, athlete_id) values ('0000ace5-0000-4000-8000-0000000e0002', '0000ace5-0000-4000-8000-0000000b0007') returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('event_athletes: marketing removes an athlete', 'marketing',
+  $q$with x as (delete from public.event_athletes where event_id = '0000ace5-0000-4000-8000-0000000e0001' returning 1) select count(*) from x$q$, '2');
+select pg_temp.check('event_athletes: a dealer can''t add athletes', 'dealer',
+  $q$insert into public.event_athletes (event_id, athlete_id) values ('0000ace5-0000-4000-8000-0000000e0002', '0000ace5-0000-4000-8000-0000000b0007')$q$, 'denied');
+
+-- Athlete history: every change is kept, with who made it, and nobody can write or change it.
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('marketing'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+update public.athletes set sponsors = '{History test}' where id = '0000ace5-0000-4000-8000-0000000b0003';
+reset role;
+select set_config('request.jwt.claims', '', true);
+select pg_temp.check('athlete_events: adding an athlete is kept', 'admin',
+  $q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and action = 'created'$q$, '1');
+select pg_temp.check('athlete_events: a change is kept with who made it', 'marketing',
+  format($q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and action = 'updated' and changed_by = %L and changed_by_name is not null and changes->'sponsors'->'to' = '["History test"]'$q$, pg_temp.user_id('marketing')), '1');
+select pg_temp.check('athlete_events: an athlete can''t read their history', 'athlete', 'select count(*) from public.athlete_events', '0');
+select pg_temp.check('athlete_events: admin can''t add', 'admin',
+  $q$insert into public.athlete_events (athlete_id, athlete_name, action) values ('0000ace5-0000-4000-8000-0000000b0003', 'X', 'updated')$q$, 'denied');
+select pg_temp.check('athlete_events: marketing can''t add', 'marketing',
+  $q$insert into public.athlete_events (athlete_id, athlete_name, action) values ('0000ace5-0000-4000-8000-0000000b0003', 'X', 'updated')$q$, 'denied');
+select pg_temp.check('athlete_events: admin can''t change the history', 'admin', $q$with x as (update public.athlete_events set action = 'x' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('athlete_events: marketing can''t delete the history', 'marketing', $q$with x as (delete from public.athlete_events returning 1) select count(*) from x$q$, '0');
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

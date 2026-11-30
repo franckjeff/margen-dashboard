@@ -2,21 +2,25 @@ import type { ReactNode } from "react";
 import { Ui, type Section } from "./GuideUi";
 
 // The guide for Dealer, Athlete, Marketing and Designer accounts: the menu, the Dashboard, signing in and reporting
-// problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, and
-// Athlete accounts their own athlete page.
-export function newRolesGuideSections(signIn: ReactNode, kind: "new" | "marketing" | "athlete" = "new"): Section[] {
+// problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, Athlete
+// accounts their own athlete page, and all but Designers have Events.
+export type NewRolesGuide = "new" | "marketing" | "athlete" | "dealer";
+export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "new"): Section[] {
   const marketing = kind === "marketing";
   return [
-    { id: "account", title: "Your account", body: <AccountSection marketing={marketing} athlete={kind === "athlete"} /> },
+    { id: "account", title: "Your account", body: <AccountSection kind={kind} /> },
     { id: "sign-in", title: "Signing in and your password", body: signIn },
     { id: "dashboard", title: "The Dashboard", body: <DashboardSection /> },
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
+    ...(kind !== "new" ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
     { id: "questions", title: "Questions and problems", body: <QuestionsSection /> },
   ];
 }
 
-function AccountSection({ marketing, athlete }: { marketing: boolean; athlete: boolean }) {
+function AccountSection({ kind }: { kind: NewRolesGuide }) {
+  const marketing = kind === "marketing";
+  const athlete = kind === "athlete";
   return (
     <>
       <p>
@@ -36,8 +40,13 @@ function AccountSection({ marketing, athlete }: { marketing: boolean; athlete: b
             <Ui>My athlete page</Ui>, with your details as MARGEN keeps them,{" "}
           </>
         )}
+        {kind !== "new" && (
+          <>
+            <Ui>Events</Ui>, the races,{" "}
+          </>
+        )}
         and, under <em>About this app</em>, this <Ui>User guide</Ui>,{" "}
-        {marketing && (
+        {(marketing || athlete) && (
           <>
             <Ui>What&apos;s new</Ui>, which lists what changes for you in each version,{" "}
           </>
@@ -76,8 +85,14 @@ function AthletesSection() {
   return (
     <>
       <p>
-        <Ui>Athletes</Ui> lists every athlete MARGEN works with. Type in the search box to find one, and click a column
-        heading to sort. Click a name to open the athlete&apos;s page.
+        <Ui>Athletes</Ui> lists every athlete MARGEN works with, in sections: Hawaiians, then Tahitians, then other
+        Americans, each with their flag and age. Type in the search box to find one, and click a column heading to sort
+        within each section. Click a name to open the athlete&apos;s page.
+      </p>
+      <p>
+        An athlete&apos;s page has everything MARGEN keeps about them: date of birth, contact details, sizes and what goes on
+        their jersey, their clubs and sponsors, and whether they&apos;re a current or former MARGEN athlete. It also lists the
+        events they go to, and their <em>Athlete history</em>: every change to their details, with when and who made it.
       </p>
       <p>
         To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit</Ui>. Athletes
@@ -97,13 +112,47 @@ function MyAthleteSection() {
   return (
     <>
       <p>
-        <Ui>My athlete page</Ui> shows your details as MARGEN keeps them: your first and last name, your state and your
-        country. MARGEN links your account to your page; until they have, it says so.
+        <Ui>My athlete page</Ui> shows your details as MARGEN keeps them: your name, where you&apos;re from, your date of
+        birth, how to reach you and where to deliver your kit, your sizes and what goes on your jersey. Your clubs, sponsors
+        and status are set by MARGEN. MARGEN links your account to your page; until they have, it says so.
+      </p>
+      <p>
+        Below your details are the events you&apos;re going to. Choose one and click <Ui>Add event</Ui>, or <Ui>Remove</Ui>{" "}
+        one you&apos;re no longer going to.
       </p>
       <p>
         To change your details, click <Ui>Edit</Ui>, make your changes and click <Ui>Save changes</Ui>. MARGEN&apos;s team
         sees your page too, and may update it.
       </p>
+    </>
+  );
+}
+
+function EventsSection({ kind }: { kind: NewRolesGuide }) {
+  return (
+    <>
+      <p>
+        <Ui>Events</Ui> lists the races, upcoming ones first, then past ones, each with its date and where it is. Click one to
+        open it. To add a race that isn&apos;t there yet, click <Ui>Add</Ui> and give its name and date, and its state and
+        country if you know them.
+      </p>
+      <p>
+        {kind === "marketing"
+          ? "You can edit any event. Events can't be deleted from your account: ask a MARGEN admin."
+          : "You can edit the events you added; MARGEN edits the others. Events can't be deleted from your account: ask MARGEN."}
+      </p>
+      {kind === "marketing" && (
+        <p>
+          An event&apos;s page lists the athletes going to it. Choose an athlete and click <Ui>Add athlete</Ui>, or{" "}
+          <Ui>Remove</Ui> one. You can also add events on an athlete&apos;s own page.
+        </p>
+      )}
+      {kind === "athlete" && (
+        <p>
+          On an event&apos;s page, click <Ui>I&apos;m going</Ui> to add it to your athlete page, or <Ui>I&apos;m not going</Ui>{" "}
+          to take it off. MARGEN sees which events you&apos;re going to; other athletes don&apos;t.
+        </p>
+      )}
     </>
   );
 }
