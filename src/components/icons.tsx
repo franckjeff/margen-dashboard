@@ -78,6 +78,15 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
       <circle cx="17" cy="18" r="2" />
     </>
   ),
+  // Buildings.
+  Entities: <path d="M3 21h18M5 21V8l6-4v17M11 21V10h8v11M14 13.5h2M14 17h2M7.5 10.5h1M7.5 14h1M7.5 17.5h1" />,
+  // An "i" in a circle.
+  "About this app": (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.5v.01" />
+    </>
+  ),
   "whats-new": <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" />,
   guide: <path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2zM6 21h14v-3M8 7.5h8M8 11h5" />,
   // A bug.

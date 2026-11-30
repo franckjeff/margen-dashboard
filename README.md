@@ -128,9 +128,9 @@ Each person sees only their own; not even admins can read anyone else's.
 
 ## Versions and release notes
 
-The app's version (major.minor.patch) shows as the menu's last line, under **What's new** (`#/whats-new`), which
+The app's version (major.minor.patch) shows as the menu's last line, below **About this app**, whose **What's new** page (`#/whats-new`)
 lists each version's changes for admins, factory users and client users, in plain words. The menu marks What's
-new as "New" until the newest notes have been opened in that browser. The notes are in
+new (or About this app, while it's closed) as "New" until the newest notes have been opened in that browser. The notes are in
 `src/features/whatsNew/releases.ts`, newest first; its first version must match `"version"` in `package.json`.
 Each released version is tagged `v<version>` in git. With Claude Code, `/release-notes` drafts the next version's
 notes from the commits since the last tag, and releases it once approved.
@@ -175,8 +175,8 @@ per person, with recipients always taken from the database (contacts, or admin `
 (`delay_minutes`), and undoing the change in that time cancels them. Every minute a `pg_cron` job checks for
 emails that are due and calls the `send-emails` function (`supabase/functions/send-emails`). The function
 writes each email from fixed templates, sends it through [Resend](https://resend.com) and records the result.
-Failures are tried again, up to 5 times. Admins see every email on the **Email > Logs** page, where they can
-cancel one or send it again. The **Email > Settings** page lets admins:
+Failures are tried again, up to 5 times. Admins see every email on the **Email logs** page, where they can
+cancel one or send it again. The **Email settings** page lets admins:
 
 - **Pause all sending** (`paused`): emails keep queuing and go out on resume.
 - **Turn each kind of email on or off** (`disabled_kinds`): one that's off is still logged, as cancelled, and

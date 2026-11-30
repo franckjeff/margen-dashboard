@@ -48,7 +48,7 @@ export function UpcomingTasks() {
         ))}
       {open.length > SHOWN && (
         <p className="muted small upcoming-more">
-          <Link to="/tasks">{open.length - SHOWN} more on Tasks</Link>
+          <Link to="/tasks">{open.length - SHOWN} more on My tasks</Link>
         </p>
       )}
     </section>

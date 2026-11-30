@@ -106,34 +106,18 @@ describe("the menu counts", () => {
   });
 });
 
-describe("the Email pages in the Admin menu", () => {
-  it("sit under an Email heading, as Settings and Logs, open when one of them is showing", () => {
+describe("the admin menu", () => {
+  it("lists Email settings and Email logs in Admin, and Items in Entities", () => {
     role = "admin";
     renderLayout("/email-settings");
-    const heading = screen.getByRole("button", { name: "Email" });
-    expect(heading).toHaveClass("tab-heading", "active");
-    expect(heading).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/email-settings");
-    expect(screen.getByRole("link", { name: "Settings" })).toHaveClass("sub", "active");
-    expect(screen.getByRole("link", { name: "Logs" })).toHaveAttribute("href", "/emails");
-    // Its two pages sit inside the part it opens and closes.
-    const pages = document.getElementById(heading.getAttribute("aria-controls")!)!;
-    expect(pages).toHaveTextContent("SettingsLogs");
-  });
-  it("opens and closes on a click, and starts closed on other pages", async () => {
-    role = "admin";
-    const user = userEvent.setup();
-    renderLayout("/users");
-    const heading = screen.getByRole("button", { name: "Email" });
-    expect(heading).toHaveAttribute("aria-expanded", "false");
-    expect(heading.parentElement).not.toHaveClass("open");
-    await user.click(heading);
-    expect(heading).toHaveAttribute("aria-expanded", "true");
-    expect(heading.parentElement).toHaveClass("open");
-    // The Admin group around it stays open.
-    expect(screen.getByRole("button", { name: "Admin" })).toHaveAttribute("aria-expanded", "true");
-    await user.click(heading);
-    expect(heading).toHaveAttribute("aria-expanded", "false");
+    const pagesOf = (group: string) =>
+      document.getElementById(screen.getByRole("button", { name: group }).getAttribute("aria-controls")!)!;
+    const settings = within(pagesOf("Admin")).getByRole("link", { name: "Email settings" });
+    expect(settings).toHaveAttribute("href", "/email-settings");
+    expect(settings).toHaveClass("active");
+    expect(within(pagesOf("Admin")).getByRole("link", { name: "Email logs" })).toHaveAttribute("href", "/emails");
+    expect(within(pagesOf("Entities")).getByRole("link", { name: "Items" })).toHaveAttribute("href", "/items");
+    expect(within(pagesOf("Custom Orders")).queryByRole("link", { name: "Items" })).not.toBeInTheDocument();
   });
 });
 
@@ -186,5 +170,18 @@ describe("the version", () => {
     markVersionSeen();
     renderLayout();
     expect(screen.getByRole("link", { name: /What's new/ }).querySelector(".new-marker")).not.toBeInTheDocument();
+  });
+
+  it("puts the User guide, What's new and Bug reports under About this app, marked New while it's closed", async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    const group = screen.getByRole("button", { name: /About this app/ });
+    const pages = document.getElementById(group.getAttribute("aria-controls")!)!;
+    for (const name of ["User guide", "What's new", "Bug reports"]) {
+      expect(within(pages).getByRole("link", { name: new RegExp(name) })).toBeInTheDocument();
+    }
+    expect(group.querySelector(".new-marker")).toBeInTheDocument();
+    await user.click(group);
+    expect(group.querySelector(".new-marker")).not.toBeInTheDocument();
   });
 });

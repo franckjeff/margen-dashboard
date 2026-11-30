@@ -158,7 +158,7 @@ export function TasksPage({ id, editing = false }: { id?: string; editing?: bool
       <QueryGate queries={[tasks]}>
         {() => {
           const task = tasks.data!.find((t) => t.id === id);
-          return task ? <TaskPage task={task} editing={editing && role === "admin"} /> : <Missing back="/tasks" backLabel="Tasks" what="task" />;
+          return task ? <TaskPage task={task} editing={editing && role === "admin"} /> : <Missing back="/tasks" backLabel="My tasks" what="task" />;
         }}
       </QueryGate>
     );
@@ -274,7 +274,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
 
   return (
     <ListPage
-      title="Tasks"
+      title="My tasks"
       count={all.filter(shown).length}
       newTo="/tasks/new"
       newLabel="Add"
@@ -388,7 +388,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
 
   return (
     <>
-      <BackLink to="/tasks">Tasks</BackLink>
+      <BackLink to="/tasks">My tasks</BackLink>
       <div className="page-head">
         <div className="title-block">
           <h1>

@@ -5,7 +5,7 @@ description: Make a new MARGEN Dashboard version - draft plain-words release not
 
 # Release notes and a new version
 
-The app shows its version as the menu's last line, under What's new (`#/whats-new`), a page which lists
+The app shows its version as the menu's last line, below About this app, which holds What's new (`#/whats-new`), a page which lists
 each version's notes for the signed-in user's kind of account. Admins can read all three. The notes live in
 `src/features/whatsNew/releases.ts` (`RELEASES`, newest first). The version is in two places that must match:
 `RELEASES[0].version` and `"version"` in `package.json` (a test checks). Each version also gets a git tag, `v<version>`.
@@ -66,5 +66,5 @@ each version's notes for the signed-in user's kind of account. Admins can read a
 
 7. **Check it's live** with the `check-live` skill, looking for the new version number (`<version>`) in the build.
 
-8. **Report**: the version, the tag, the live build, and where people read the notes: What's new in the menu (marked
+8. **Report**: the version, the tag, the live build, and where people read the notes: What's new under About this app in the menu (marked
    "New" until they open it), with the version on the menu's last line.

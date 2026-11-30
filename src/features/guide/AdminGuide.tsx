@@ -28,19 +28,30 @@ export function AdminAccountSection() {
           <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
         </li>
         <li>
-          <Ui>Tasks</Ui>: your to-dos, and the ones you give other admins and factory users. The number beside it is how many of
+          <em>Custom Orders</em>: the order pages <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
+          <Ui>Cancelled &amp; Archived</Ui>, plus <Ui>Submit an order</Ui> and <Ui>Order requests</Ui>.
+        </li>
+        <li>
+          <Ui>Leads</Ui>.
+        </li>
+        <li>
+          <Ui>My tasks</Ui>: your to-dos, and the ones you give other admins and factory users. The number beside it is how many of
           yours aren't done yet.
         </li>
         <li>
-          <em>Custom Orders</em>: the order pages <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
-          <Ui>Cancelled &amp; Archived</Ui>, plus <Ui>Submit an order</Ui>, <Ui>Order requests</Ui> and <Ui>Items</Ui>.
+          <Ui>Availability</Ui>.
         </li>
         <li>
-          <Ui>Leads</Ui>, <Ui>Contacts</Ui>, <Ui>Athletes</Ui> and <Ui>Reporting</Ui>.
+          <em>Entities</em>: <Ui>Factories</Ui>, <Ui>Organizations</Ui>, <Ui>Athletes</Ui>, <Ui>Contacts</Ui> and <Ui>Items</Ui>.
         </li>
         <li>
-          <em>Admin</em>: <Ui>Factories</Ui>, <Ui>Organizations</Ui>, <Ui>Users</Ui>, <Ui>Email</Ui> (<Ui>Settings</Ui> and <Ui>Logs</Ui>) and{" "}
-          <Ui>Status colors</Ui>.
+          <Ui>Reporting</Ui>.
+        </li>
+        <li>
+          <em>Admin</em>: <Ui>Users</Ui>, <Ui>Email settings</Ui>, <Ui>Email logs</Ui> and <Ui>Status colors</Ui>.
+        </li>
+        <li>
+          <em>About this app</em>: <Ui>User guide</Ui>, <Ui>What&apos;s new</Ui> and <Ui>Bug reports</Ui>.
         </li>
       </ul>
       <h3>Lists</h3>

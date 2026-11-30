@@ -127,17 +127,12 @@ export type PageName =
   | "bugs"
   | "status-colors";
 
-// A page with a heading sits under that heading inside its group (e.g. Admin > Email > Settings).
-export type Page = { name: PageName; label: string; roles: Role[]; group?: string; heading?: string };
+export type Page = { name: PageName; label: string; roles: Role[]; group?: string };
 
 // Menu order, and which roles see each page. The first visible page is the home page.
 // Hiding a page here is only cosmetic: the database's access rules are what protect the data.
 export const PAGES: Page[] = [
   { name: "dashboard", label: "Dashboard", roles: ["admin", "factory", "client"] },
-  // To-dos admins give each other and factory users. Factory users see only theirs.
-  { name: "tasks", label: "Tasks", roles: ["admin", "factory"] },
-  // When each admin is free this week and the two after, and the times that suit two of them.
-  { name: "availability", label: "Availability", roles: ["admin"] },
   // Consecutive pages with the same group sit under that heading in the menu.
   // Factory users see only the orders assigned to their factory; client users only their organization's.
   // Orders are listed by order status: new ones (received or accepted), those in production, and shipped
@@ -151,28 +146,32 @@ export const PAGES: Page[] = [
   { name: "order", label: "Submit an order", roles: ["admin", "client"], group: "Custom Orders" },
   // Orders sent from the Order Entry page (#/order), waiting to be turned into orders.
   { name: "order-requests", label: "Order requests", roles: ["admin"], group: "Custom Orders" },
-  { name: "items", label: "Items", roles: ["admin"], group: "Custom Orders" },
+  { name: "leads", label: "Leads", roles: ["admin"] },
+  // To-dos admins give each other and factory users. Factory users see only theirs.
+  { name: "tasks", label: "My tasks", roles: ["admin", "factory"] },
+  // When each admin is free this week and the two after, and the times that suit two of them.
+  { name: "availability", label: "Availability", roles: ["admin"] },
   // Factory and client users' own contacts; the default one gets the app's emails.
   { name: "my-contacts", label: "Contacts", roles: ["factory", "client"] },
-  { name: "leads", label: "Leads", roles: ["admin"] },
-  // Contacts belong to organizations and factories alike, so they sit outside the groups.
-  { name: "contacts", label: "Contacts", roles: ["admin"] },
-  { name: "athletes", label: "Athletes", roles: ["admin"] },
+  // The people and companies MARGEN works with.
+  { name: "factories", label: "Factories", roles: ["admin"], group: "Entities" },
+  { name: "organizations", label: "Organizations", roles: ["admin"], group: "Entities" },
+  { name: "athletes", label: "Athletes", roles: ["admin"], group: "Entities" },
+  { name: "contacts", label: "Contacts", roles: ["admin"], group: "Entities" },
+  { name: "items", label: "Items", roles: ["admin"], group: "Entities" },
   { name: "reports", label: "Reporting", roles: ["admin"] },
-  { name: "factories", label: "Factories", roles: ["admin"], group: "Admin" },
-  { name: "organizations", label: "Organizations", roles: ["admin"], group: "Admin" },
   { name: "users", label: "Users", roles: ["admin"], group: "Admin" },
   // How the app sends emails, and the log of every email it sent.
-  { name: "email-settings", label: "Settings", roles: ["admin"], group: "Admin", heading: "Email" },
-  { name: "emails", label: "Logs", roles: ["admin"], group: "Admin", heading: "Email" },
+  { name: "email-settings", label: "Email settings", roles: ["admin"], group: "Admin" },
+  { name: "emails", label: "Email logs", roles: ["admin"], group: "Admin" },
   // The colour of each status badge, for everyone.
   { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Admin" },
   // How the app works: a guide for admins, one for factory users and one for client users; admins can read all three.
-  { name: "guide", label: "User guide", roles: ["admin", "factory", "client"] },
+  { name: "guide", label: "User guide", roles: ["admin", "factory", "client"], group: "About this app" },
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
-  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client"] },
+  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client"], group: "About this app" },
   // Problems with the app that anyone reports. Admins see every report; everyone else only their own.
-  { name: "bugs", label: "Bug reports", roles: ["admin", "factory", "client"] },
+  { name: "bugs", label: "Bug reports", roles: ["admin", "factory", "client"], group: "About this app" },
 ];
 
 export const visiblePages = (role: Role) => PAGES.filter((p) => p.roles.includes(role));

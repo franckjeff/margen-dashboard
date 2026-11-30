@@ -215,12 +215,12 @@ function AccountSection({ factory }: { factory: boolean }) {
       </p>
       <h3>The menu</h3>
       <p>
-        Your menu has <Ui>Dashboard</Ui>, your home page;{factory && <> <Ui>Tasks</Ui>, what MARGEN asked you to do;</>} <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
-        <Ui>Cancelled &amp; Archived</Ui>, under <em>Custom Orders</em>;{" "}
-        <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}; this <Ui>User guide</Ui>;{" "}
-        <Ui>What&apos;s new</Ui>, what changed in each version; and <Ui>Bug reports</Ui>, to tell MARGEN when something in the
-        app doesn&apos;t work. Click{" "}
-        <em>Custom Orders</em> to open or close its group. At the bottom you'll find your email, your access level (
+        Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
+        <Ui>Cancelled &amp; Archived</Ui>, under <em>Custom Orders</em>;{factory && <> <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
+        <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}; and, under <em>About this app</em>,
+        this <Ui>User guide</Ui>, <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bug reports</Ui>, to tell
+        MARGEN when something in the app doesn&apos;t work. Click <em>Custom Orders</em> or <em>About this app</em> to open or
+        close its group. At the bottom you'll find your email, your access level (
         <em>{factory ? "Factory" : "Client"}</em>), a button that switches between light and dark mode, and the links{" "}
         <Ui>Change password</Ui> and <Ui>Sign out</Ui>.
       </p>
@@ -670,7 +670,7 @@ function TasksSection() {
     <>
       <p>
         MARGEN can give you tasks: things to do, like sending a photo or checking a size. Each new one also arrives by email.{" "}
-        <Ui>Tasks</Ui> in the menu lists yours by when they're due, and the number beside it is how many aren't done yet.
+        <Ui>My tasks</Ui> in the menu lists yours by when they're due, and the number beside it is how many aren't done yet.
       </p>
       <ul>
         <li>Click the round tick in front of a task when it's done. Done tasks fold away under <em>Completed</em>.</li>
@@ -771,7 +771,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       "Something in the app doesn't work.",
       <>
-        Open <Ui>Bug reports</Ui> in the menu and click <Ui>Report a bug</Ui>. Give it a title and say what happened; the page
+        Open <Ui>Bug reports</Ui> under <em>About this app</em> in the menu and click <Ui>Report a bug</Ui>. Give it a title and say what happened; the page
         you were on, the app&apos;s version and your browser are added for you. MARGEN gets an email. If they have a question,
         you get an email and the report shows <em>Waiting for you</em>: answer with a note on the report. When it&apos;s fixed,
         you get an email saying what was done. If it still isn&apos;t right, click <Ui>Reopen</Ui> and say what&apos;s still

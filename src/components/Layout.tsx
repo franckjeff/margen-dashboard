@@ -93,12 +93,12 @@ export function Layout() {
 
   // Top-level entries have an icon in front; the pages inside a group don't. A folded menu shows only the icons,
   // so their names come up on hover.
-  const tab = (p: Page, topLevel = false, underHeading = false) => (
+  const tab = (p: Page, topLevel = false) => (
     <NavLink
       key={p.name}
       to={`/${p.name}`}
       title={menuCollapsed && topLevel ? p.label : undefined}
-      className={({ isActive }) => `tab${underHeading ? " sub" : ""}${(menuPage ? p.name === menuPage : isActive) ? " active" : ""}`}
+      className={({ isActive }) => `tab${(menuPage ? p.name === menuPage : isActive) ? " active" : ""}`}
       aria-current={menuPage && p.name !== menuPage ? "false" : "page"}
     >
       {topLevel && <MenuIcon name={p.name} />}
@@ -179,37 +179,13 @@ export function Layout() {
                   <span className="tab-group-name">
                     <MenuIcon name={entry.group} />
                     <span className="tab-label">{entry.group}</span>
+                    {/* While the group is closed, its "New" shows on the group instead. */}
+                    {!open && entry.pages.some((p) => p.name === "whats-new") && <NewMarker />}
                   </span>
                   <ChevronIcon />
                 </button>
                 <div className="tab-group-pages" id={id}>
-                  {entry.pages.map((p, i) => {
-                    if (!p.heading) return tab(p);
-                    // Pages sharing a heading (e.g. Email) sit indented under it, and it opens and closes like a group.
-                    if (entry.pages[i - 1]?.heading === p.heading) return null;
-                    const under = entry.pages.filter((q) => q.heading === p.heading);
-                    const headingHoldsPage = under.some((q) => q.name === page);
-                    const key = `${entry.group}/${p.heading}`;
-                    const headingOpen = menuGroups[key] ?? headingHoldsPage;
-                    const headingId = `menu-${entry.group}-${p.heading}`.toLowerCase();
-                    return (
-                      <div key={key} className={`tab-subgroup${headingOpen ? " open" : ""}`}>
-                        <button
-                          type="button"
-                          className={`tab-heading${headingHoldsPage ? " active" : ""}`}
-                          aria-expanded={headingOpen}
-                          aria-controls={headingId}
-                          onClick={() => setMenuGroups((groups) => ({ ...groups, [key]: !headingOpen }))}
-                        >
-                          {p.heading}
-                          <ChevronIcon />
-                        </button>
-                        <div className="tab-subgroup-pages" id={headingId}>
-                          {under.map((q) => tab(q, false, true))}
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {entry.pages.map((p) => tab(p))}
                 </div>
               </div>
             );
