@@ -16,6 +16,7 @@ const person = (id: string, role: User["role"], extra: Partial<User> = {}): User
   role,
   factory_id: null,
   organization_id: null,
+  athlete_id: null,
   created_at: "2026-11-01T09:00:00Z",
   disabled_at: null,
   last_sign_in_at: "2026-11-20T15:42:00Z",
@@ -36,6 +37,7 @@ vi.mock("../../data/queries", async (original) => ({
   useUsers: () => ({ data: USERS, isPending: false, isError: false }),
   useFactories: () => ({ data: [{ id: "fac1", name: "Ocean Factory" }], isPending: false }),
   useOrganizations: () => ({ data: [{ id: "org1", name: "Rowing Club" }], isPending: false }),
+  useAthletes: () => ({ data: [{ id: "ath1", first_name: "Kai", last_name: "Lenny" }], isPending: false }),
 }));
 
 // Records what the page asks the manage-user function to do.
@@ -205,5 +207,25 @@ describe("Users page", () => {
     await user.selectOptions(within(dialog).getByLabelText("Factory"), "Ocean Factory");
     await user.click(within(dialog).getByRole("button", { name: "Add user" }));
     await waitFor(() => expect(calls).toEqual([{ name: "create-user", body: expect.objectContaining({ role: "factory", factory_id: "fac1", organization_id: null }) }]));
+  });
+
+  it("adds an Athlete account only with the athlete it belongs to", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a user" });
+    await user.type(within(dialog).getByLabelText("Email"), "kai@example.com");
+    await user.type(within(dialog).getByLabelText("First name"), "Kai");
+    await user.type(within(dialog).getByLabelText("Last name"), "Lenny");
+    await user.selectOptions(within(dialog).getByLabelText("Access level"), "Athlete");
+    expect(within(dialog).getByLabelText("Athlete")).toBeRequired();
+    await user.click(within(dialog).getByRole("button", { name: "Add user" }));
+    expect(calls).toEqual([]);
+
+    await user.selectOptions(within(dialog).getByLabelText("Athlete"), "Kai Lenny");
+    await user.click(within(dialog).getByRole("button", { name: "Add user" }));
+    await waitFor(() =>
+      expect(calls).toEqual([{ name: "create-user", body: expect.objectContaining({ role: "athlete", athlete_id: "ath1", factory_id: null, organization_id: null }) }]),
+    );
   });
 });

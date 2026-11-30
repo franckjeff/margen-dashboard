@@ -1103,6 +1103,47 @@ select pg_temp.check('notes: marketing can''t add an admins-only athlete note', 
 select pg_temp.check('notes: designers can''t add athlete notes', 'designer',
   $q$insert into public.notes (athlete_id, body) values ('0000ace5-0000-4000-8000-0000000b0003', 'x')$q$, 'denied');
 
+-- Athlete accounts: the one athlete they're linked to, without notes, which they edit; no other athlete, no adding or
+-- deleting athletes, and they can't change their own link. The athlete user was unlinked until now, so the checks above
+-- show an unlinked Athlete account sees nothing. A client linked to an athlete still sees none: the link counts only for
+-- Athlete accounts.
+insert into public.athletes (id, first_name, last_name) values ('0000ace5-0000-4000-8000-0000000b0007', 'Other', 'Athlete');
+update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0003' where id = pg_temp.user_id('athlete');
+update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0003' where id = pg_temp.user_id('client_b');
+create function pg_temp.disable_athlete() returns void language sql security definer as $f$
+  update public.profiles set disabled_at = now() where id = pg_temp.user_id('athlete');
+$f$;
+create function pg_temp.athletes_seen_when_athlete_disabled() returns int language plpgsql as $f$
+begin
+  perform pg_temp.disable_athlete();
+  return (select count(*) from public.athletes);
+end $f$;
+
+select pg_temp.check('athletes: an athlete sees only their own', 'athlete',
+  $q$select count(*) from public.athletes where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, '1');
+select pg_temp.check('athletes: an athlete sees no other athlete', 'athlete',
+  $q$select count(*) from public.athletes where id <> '0000ace5-0000-4000-8000-0000000b0003'$q$, '0');
+select pg_temp.check('athletes: an athlete edits their own', 'athlete',
+  $q$with x as (update public.athletes set country = 'Spain', first_name = 'Changed' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('athletes: an athlete can''t edit another', 'athlete',
+  $q$with x as (update public.athletes set country = 'Spain' where id = '0000ace5-0000-4000-8000-0000000b0007' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('athletes: an athlete can''t move their page to another athlete''s id', 'athlete',
+  $q$update public.athletes set id = '0000ace5-0000-4000-8000-0000000b0008' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
+select pg_temp.check('athletes: an athlete can''t add one', 'athlete',
+  $q$insert into public.athletes (first_name, last_name) values ('New', 'Athlete')$q$, 'denied');
+select pg_temp.check('athletes: an athlete can''t delete their own', 'athlete',
+  $q$with x as (delete from public.athletes returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('notes: an athlete sees no notes, even about themselves', 'athlete', 'select pg_temp.athlete_notes_seen()', '0');
+select pg_temp.check('notes: an athlete can''t add one about themselves', 'athlete',
+  $q$insert into public.notes (athlete_id, body) values ('0000ace5-0000-4000-8000-0000000b0003', 'x')$q$, 'denied');
+select pg_temp.check('profiles: an athlete can''t change their own link', 'athlete',
+  format($q$with x as (update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0007' where id = %L returning 1) select count(*) from x$q$, pg_temp.user_id('athlete')), '0');
+select pg_temp.check('profiles: admin links an athlete account', 'admin',
+  format($q$with x as (update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0007' where id = %L returning 1) select count(*) from x$q$, pg_temp.user_id('athlete')), '1');
+select pg_temp.check('athletes: a disabled athlete sees none', 'athlete', 'select pg_temp.athletes_seen_when_athlete_disabled()', '0');
+select pg_temp.check('athletes: a client linked to an athlete still sees none', 'client_b', 'select count(*) from public.athletes', '0');
+select pg_temp.check('orders: a linked athlete still sees none', 'athlete', 'select count(*) from public.orders', '0');
+
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no
 -- later check uses the factory user.

@@ -6,9 +6,9 @@ import { SearchBox, useSearch } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { Count, Dash, EmailInput, OrDash, Optional, loadingState } from "../../components/ui";
 import { expectRows, invalidate, useDbAction } from "../../data/mutations";
-import { useFactories, useOrganizations, useUsers, type User } from "../../data/queries";
+import { useAthletes, useFactories, useOrganizations, useUsers, type User } from "../../data/queries";
 import { ROLE_LABELS, roleLink, type Role } from "../../lib/roles";
-import { formatDate, formatDateTime } from "../../lib/format";
+import { formatDate, formatDateTime, fullName } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
@@ -21,7 +21,7 @@ const NAME_LABELS: Record<NameField, string> = { first_name: "First name", last_
 const notChanged = (user: User) => `${user.email} wasn't changed. You may not have permission.`;
 const MIN_PASSWORD = 8;
 
-type NewUser = { email: string; first_name: string; last_name: string; role: Role; factory_id: string | null; organization_id: string | null; password: string };
+type NewUser = { email: string; first_name: string; last_name: string; role: Role; factory_id: string | null; organization_id: string | null; athlete_id: string | null; password: string };
 
 // Accounts are created by the create-user function on Supabase's servers (supabase/functions/create-user),
 // because that needs the project's secret key. It refuses anyone who isn't an admin.
@@ -106,6 +106,7 @@ const canManage = (u: User, me: string) => u.id !== me && u.role !== "admin";
 function AddUserForm({ onDone }: { onDone: () => void }) {
   const factories = useFactories();
   const organizations = useOrganizations();
+  const athletes = useAthletes();
   const { notify } = useNotice();
   const [role, setRole] = useState<Role>("client");
   const add = useDbAction({
@@ -129,6 +130,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
               role,
               factory_id: roleLink(role) === "factory" ? v.factory_id || null : null,
               organization_id: roleLink(role) === "organization" ? v.organization_id || null : null,
+              athlete_id: roleLink(role) === "athlete" ? v.athlete_id || null : null,
               password: v.password,
             },
             {
@@ -187,6 +189,22 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
               </select>
             </label>
           )}
+          {roleLink(role) === "athlete" && (
+            <label>
+              Athlete
+              {/* Required: an Athlete account is always added with its athlete. */}
+              <select name="athlete_id" defaultValue="" required>
+                <option value="" disabled>
+                  Choose an athlete
+                </option>
+                {athletes.data?.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {fullName(a)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {roleLink(role) === "factory" && (
             <label>
               Factory
@@ -232,6 +250,7 @@ export function UsersPage() {
   const users = useUsers();
   const factories = useFactories();
   const organizations = useOrganizations();
+  const athletes = useAthletes();
   const { userId } = useSignedIn();
   const { notify } = useNotice();
   const { query, setQuery, matches } = useSearch();
@@ -286,6 +305,22 @@ export function UsersPage() {
   });
   const organizationName = (id: string | null) => organizations.data?.find((o) => o.id === id)?.name ?? "";
 
+  // An athlete account sees and edits only the athlete page it's linked to.
+  const setAthlete = useDbAction({
+    tables: ["profiles"],
+    run: async ({ user, athlete_id }: { user: User; athlete_id: string | null }) =>
+      expectRows(unwrap(await supabase.from("profiles").update({ athlete_id }).eq("id", user.id).select("id")), notChanged(user)),
+    success: ({ user, athlete_id }) =>
+      athlete_id
+        ? `${user.email} now sees ${athleteName(athlete_id)}'s athlete page.`
+        : `${user.email} isn't linked to an athlete any more, so they see no athlete page.`,
+    failure: ({ user }) => `Couldn't change ${user.email}`,
+  });
+  const athleteName = (id: string | null) => {
+    const athlete = athletes.data?.find((a) => a.id === id);
+    return athlete ? fullName(athlete) : "";
+  };
+
   // Accounts other than admins' ticked in the table, for Disable, Enable and Delete beside Add.
   const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -324,9 +359,15 @@ export function UsersPage() {
       return next;
     });
 
-  // The factory or organization the account is linked to, for the roles that have one.
+  // The factory, organization or athlete the account is linked to, for the roles that have one.
   const linkedName = (u: User) =>
-    roleLink(u.role) === "factory" ? factoryName(u.factory_id) : roleLink(u.role) === "organization" ? organizationName(u.organization_id) : "";
+    roleLink(u.role) === "factory"
+      ? factoryName(u.factory_id)
+      : roleLink(u.role) === "organization"
+        ? organizationName(u.organization_id)
+        : roleLink(u.role) === "athlete"
+          ? athleteName(u.athlete_id)
+          : "";
   const searchText = (u: User) => `${u.email} ${u.first_name ?? ""} ${u.last_name ?? ""} ${ROLE_LABELS[u.role]} ${linkedName(u)}`.toLowerCase();
   const visible = all.filter((u) => (!roleFilter || u.role === roleFilter) && matches(searchText(u)));
   const countOf = (role: Role) => all.filter((u) => u.role === role).length;
@@ -496,6 +537,20 @@ export function UsersPage() {
                           {organizations.data?.map((o) => (
                             <option key={o.id} value={o.id}>
                               {o.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : roleLink(u.role) === "athlete" ? (
+                        <select
+                          aria-label={`Athlete for ${u.email}`}
+                          value={u.athlete_id ?? ""}
+                          disabled={athletes.isPending || (setAthlete.isPending && setAthlete.variables?.user.id === u.id)}
+                          onChange={(e) => setAthlete.mutate({ user: u, athlete_id: e.target.value || null })}
+                        >
+                          <option value="">Not linked</option>
+                          {athletes.data?.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {fullName(a)}
                             </option>
                           ))}
                         </select>

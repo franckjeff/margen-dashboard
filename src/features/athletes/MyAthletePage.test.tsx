@@ -1,0 +1,53 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { NoticeProvider } from "../../components/Notice";
+import type { Athlete } from "../../data/queries";
+import { MyAthletePage } from "./MyAthletePage";
+
+// What the database returns to an Athlete account: its own athlete, or nothing while it isn't linked.
+let athletes: Athlete[] = [];
+vi.mock("../../data/queries", async (original) => ({
+  ...(await original<typeof import("../../data/queries")>()),
+  useAthletes: () => ({ data: athletes, isPending: false, isError: false, isSuccess: true, status: "success" }),
+}));
+
+const show = (editing = false) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NoticeProvider>
+        <MemoryRouter>
+          <MyAthletePage editing={editing} />
+        </MemoryRouter>
+      </NoticeProvider>
+    </QueryClientProvider>,
+  );
+
+const KAI: Athlete = { id: "a1", first_name: "Kai", last_name: "Lenny", state: "Hawaii", country: "United States", created_at: "2026-11-01T09:00:00Z" };
+
+describe("My athlete page", () => {
+  it("says the account isn't linked yet when the database returns no athlete", () => {
+    athletes = [];
+    show();
+    expect(screen.getByText(/isn't linked to an athlete page yet/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+  });
+
+  it("shows the linked athlete's details, with Edit and no notes or Delete", () => {
+    athletes = [KAI];
+    show();
+    expect(screen.getByRole("heading", { name: "Kai Lenny" })).toBeInTheDocument();
+    expect(screen.getByText("Hawaii")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/my-athlete/edit");
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/notes/i)).not.toBeInTheDocument();
+  });
+
+  it("edits the details in a form", () => {
+    athletes = [KAI];
+    show(true);
+    expect(screen.getByLabelText("First name")).toHaveValue("Kai");
+    expect(screen.getByLabelText(/Country/)).toHaveValue("United States");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+  });
+});

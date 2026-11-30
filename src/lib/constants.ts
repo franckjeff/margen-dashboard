@@ -124,6 +124,7 @@ export type PageName =
   | "email-settings"
   | "emails"
   | "my-contacts"
+  | "my-athlete"
   | "guide"
   | "whats-new"
   | "bugs"
@@ -155,6 +156,8 @@ export const PAGES: Page[] = [
   { name: "availability", label: "Availability", roles: ["admin"] },
   // Factory and client users' own contacts; the default one gets the app's emails.
   { name: "my-contacts", label: "Contacts", roles: ["factory", "client"] },
+  // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
+  { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
   // The people and companies MARGEN works with.
   { name: "factories", label: "Factories", roles: ["admin"], group: "Entities" },
   { name: "organizations", label: "Organizations", roles: ["admin"], group: "Entities" },

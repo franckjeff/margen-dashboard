@@ -245,7 +245,9 @@ the other way round: revert that commit first, then run the rollback. So do bug 
 the rollback. So do the Dealer, Athlete, Marketing and Designer access levels
 (`20261130180000_new_account_roles.sql`): revert that commit and redeploy `create-user` and `manage-user` from the
 commit before it, then run the rollback, which stops while any account still has one of those levels. Marketing's
-access to athletes (`20261130190000_marketing_athletes.sql`) too: revert that commit, then run its rollback.
+access to athletes (`20261130190000_marketing_athletes.sql`) too: revert that commit, then run its rollback. So do Athlete
+accounts' athlete pages (`20261130200000_athlete_accounts.sql`): revert that commit and redeploy `create-user` from
+the commit before it, then run the rollback.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

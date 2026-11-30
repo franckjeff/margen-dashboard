@@ -11,14 +11,16 @@
 export type Audience = "admin" | "factory" | "client";
 // The release notes written for each kind of account: the audiences, and Marketing's.
 export type NotesFor = Audience | "marketing";
-// The User guide each role reads: one of the audiences, Marketing's, or the short one for roles still being set up.
-export type GuideFor = Audience | "marketing" | "new";
+// The User guide each role reads: one of the audiences, Marketing's, Athletes', or the short one for roles still being set up.
+export type GuideFor = Audience | "marketing" | "athlete" | "new";
+
+export type Link = "factory" | "organization" | "athlete";
 
 type RoleSettings = {
   // How the app names it.
   label: string;
-  // What the account must be linked to on the Users page: its factory, its organization, or nothing.
-  link: "factory" | "organization" | null;
+  // What the account must be linked to on the Users page: its factory, its organization, its athlete, or nothing.
+  link: Link | null;
   // The User guide it reads.
   guide: GuideFor;
   // The release notes it reads on What's new, or null for none yet (What's new isn't in its menu).
@@ -30,7 +32,7 @@ export const ROLES = {
   factory: { label: "Factory", link: "factory", guide: "factory", releaseNotes: "factory" },
   client: { label: "Client", link: "organization", guide: "client", releaseNotes: "client" },
   dealer: { label: "Dealer", link: null, guide: "new", releaseNotes: null },
-  athlete: { label: "Athlete", link: null, guide: "new", releaseNotes: null },
+  athlete: { label: "Athlete", link: "athlete", guide: "athlete", releaseNotes: null },
   marketing: { label: "Marketing", link: null, guide: "marketing", releaseNotes: "marketing" },
   designer: { label: "Designer", link: null, guide: "new", releaseNotes: null },
 } as const satisfies Record<string, RoleSettings>;
@@ -40,4 +42,4 @@ export type Role = keyof typeof ROLES;
 export const ALL_ROLES = Object.keys(ROLES) as Role[];
 export const ROLE_LABELS = Object.fromEntries(ALL_ROLES.map((r) => [r, ROLES[r].label])) as Record<Role, string>;
 
-export const roleLink = (role: Role): "factory" | "organization" | null => ROLES[role].link;
+export const roleLink = (role: Role): Link | null => ROLES[role].link;

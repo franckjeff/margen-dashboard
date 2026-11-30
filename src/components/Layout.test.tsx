@@ -109,7 +109,7 @@ describe("the menu counts", () => {
 describe("the Dealer, Athlete, Marketing and Designer menus", () => {
   it.each([
     ["dealer", []],
-    ["athlete", []],
+    ["athlete", ["My athlete page"]],
     ["designer", []],
   ])("gives %s users the Dashboard, %j, the User guide and Bug reports", (r, pages) => {
     role = r;

@@ -6,7 +6,7 @@
 //   test-factory@margen-test.invalid     Factory, linked to the first factory on TEST
 //   test-client@margen-test.invalid      Client, linked to the first organization on TEST
 //   test-dealer@margen-test.invalid      Dealer
-//   test-athlete@margen-test.invalid     Athlete
+//   test-athlete@margen-test.invalid     Athlete, linked to the first athlete on TEST
 //   test-marketing@margen-test.invalid   Marketing
 //   test-designer@margen-test.invalid    Designer
 //
@@ -117,16 +117,18 @@ set role = w.role,
     last_name = w.label,
     factory_id = case when w.role = 'factory' then (select id from public.factories order by created_at, name limit 1) end,
     organization_id = case when w.role = 'client' then (select id from public.organizations order by created_at, name limit 1) end,
+    athlete_id = case when w.role = 'athlete' then (select id from public.athletes order by created_at, last_name, first_name limit 1) end,
     disabled_at = null,
     must_change_password = false
 from wanted w where w.email = p.email;
 
 commit;
 
-select p.email, p.role, f.name as factory, o.name as organization
+select p.email, p.role, f.name as factory, o.name as organization, a.first_name || ' ' || a.last_name as athlete
 from public.profiles p
 left join public.factories f on f.id = p.factory_id
 left join public.organizations o on o.id = p.organization_id
+left join public.athletes a on a.id = p.athlete_id
 where p.email in (${ACCOUNTS.map(([role]) => literal(`test-${role}@margen-test.invalid`)).join(", ")})
 order by p.email;
 `;
@@ -136,7 +138,7 @@ if (!result.ok) {
   process.exit(1);
 }
 const accounts = Array.isArray(result.body) ? result.body : [];
-for (const a of accounts) console.log(`${a.email.padEnd(38)} ${a.role.padEnd(10)} ${a.factory ?? a.organization ?? ""}`);
+for (const a of accounts) console.log(`${a.email.padEnd(38)} ${a.role.padEnd(10)} ${a.factory ?? a.organization ?? a.athlete ?? ""}`);
 if (accounts.length !== ACCOUNTS.length) {
   console.error(`Expected ${ACCOUNTS.length} accounts, found ${accounts.length}.`);
   process.exit(1);

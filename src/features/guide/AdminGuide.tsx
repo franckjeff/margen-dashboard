@@ -412,7 +412,14 @@ export function AdminUsersSection() {
               <td>Athletes: sees them all, adds and edits them, and reads and adds their notes. Can&apos;t delete athletes.</td>
             </tr>
             <tr>
-              <td className="strong">Dealer, Athlete, Designer</td>
+              <td className="strong">Athlete</td>
+              <td>
+                Its own athlete page, without notes: sees and edits its details. Added with the athlete it belongs to, chosen
+                under <Ui>Linked to</Ui>.
+              </td>
+            </tr>
+            <tr>
+              <td className="strong">Dealer, Designer</td>
               <td>
                 Nothing yet beyond the Dashboard, the User guide and their own bug reports, until MARGEN decides what each one
                 sees. They need no link to a factory or organization.

@@ -1,20 +1,22 @@
 import type { ReactNode } from "react";
 import { Ui, type Section } from "./GuideUi";
 
-// The guide for Dealer, Athlete, Marketing and Designer accounts, while MARGEN decides what they'll see: the menu, the
-// Dashboard, signing in and reporting problems. It grows as these accounts get pages of their own: Marketing
-// accounts (marketing) also have the Athletes page.
-export function newRolesGuideSections(signIn: ReactNode, marketing = false): Section[] {
+// The guide for Dealer, Athlete, Marketing and Designer accounts: the menu, the Dashboard, signing in and reporting
+// problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, and
+// Athlete accounts their own athlete page.
+export function newRolesGuideSections(signIn: ReactNode, kind: "new" | "marketing" | "athlete" = "new"): Section[] {
+  const marketing = kind === "marketing";
   return [
-    { id: "account", title: "Your account", body: <AccountSection marketing={marketing} /> },
+    { id: "account", title: "Your account", body: <AccountSection marketing={marketing} athlete={kind === "athlete"} /> },
     { id: "sign-in", title: "Signing in and your password", body: signIn },
     { id: "dashboard", title: "The Dashboard", body: <DashboardSection /> },
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
+    ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
     { id: "questions", title: "Questions and problems", body: <QuestionsSection /> },
   ];
 }
 
-function AccountSection({ marketing }: { marketing: boolean }) {
+function AccountSection({ marketing, athlete }: { marketing: boolean; athlete: boolean }) {
   return (
     <>
       <p>
@@ -27,6 +29,11 @@ function AccountSection({ marketing }: { marketing: boolean }) {
         {marketing && (
           <>
             <Ui>Athletes</Ui> under <em>Entities</em>,{" "}
+          </>
+        )}
+        {athlete && (
+          <>
+            <Ui>My athlete page</Ui>, with your details as MARGEN keeps them,{" "}
           </>
         )}
         and, under <em>About this app</em>, this <Ui>User guide</Ui>,{" "}
@@ -81,6 +88,21 @@ function AthletesSection() {
         Each athlete&apos;s page has their notes, newest first, with who wrote each one. Type in the box and press Enter to
         add one (Shift+Enter starts a new line). MARGEN admins get an email about each note you add. You can delete your own
         notes with the <Ui>×</Ui> beside them.
+      </p>
+    </>
+  );
+}
+
+function MyAthleteSection() {
+  return (
+    <>
+      <p>
+        <Ui>My athlete page</Ui> shows your details as MARGEN keeps them: your first and last name, your state and your
+        country. MARGEN links your account to your page; until they have, it says so.
+      </p>
+      <p>
+        To change your details, click <Ui>Edit</Ui>, make your changes and click <Ui>Save changes</Ui>. MARGEN&apos;s team
+        sees your page too, and may update it.
       </p>
     </>
   );

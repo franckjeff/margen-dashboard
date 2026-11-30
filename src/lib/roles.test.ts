@@ -25,8 +25,8 @@ describe("the roles", () => {
     expect(list).not.toBeNull();
     expect(quoted(list![1]).sort()).toEqual([...ALL_ROLES].sort());
     for (const role of ALL_ROLES) {
-      const column = { factory: "factory_id", organization: "organization_id" } as const;
-      for (const link of ["factory", "organization"] as const) {
+      const column = { factory: "factory_id", organization: "organization_id", athlete: "athlete_id" } as const;
+      for (const link of ["factory", "organization", "athlete"] as const) {
         const required = source.includes(`role === "${role}" && !body.${column[link]}`);
         expect({ role, link, required }).toEqual({ role, link, required: ROLES[role].link === link });
       }

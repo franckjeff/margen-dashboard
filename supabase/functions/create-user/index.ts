@@ -69,6 +69,7 @@ type Request = {
   role?: string;
   factory_id?: string | null;
   organization_id?: string | null;
+  athlete_id?: string | null;
 };
 
 Deno.serve(async (req) => {
@@ -101,9 +102,11 @@ Deno.serve(async (req) => {
   if (!firstName || !lastName) return reply(400, { error: "Enter a first and last name." });
   if (firstName.length > 100 || lastName.length > 100) return reply(400, { error: "The name is too long." });
   if (!ROLES.includes(role)) return reply(400, { error: "Choose an access level." });
-  // A Factory account is always added with its factory, a Client account with its organization.
+  // A Factory account is always added with its factory, a Client account with its organization, an Athlete account
+  // with its athlete.
   if (role === "factory" && !body.factory_id) return reply(400, { error: "Choose the factory this account belongs to." });
   if (role === "client" && !body.organization_id) return reply(400, { error: "Choose the organization this account belongs to." });
+  if (role === "athlete" && !body.athlete_id) return reply(400, { error: "Choose the athlete this account belongs to." });
   if (typed && typed.length < MIN_PASSWORD) return reply(400, { error: `The password needs at least ${MIN_PASSWORD} characters.` });
   const password = typed || makePassword();
 
@@ -126,6 +129,7 @@ Deno.serve(async (req) => {
       last_name: lastName,
       factory_id: role === "factory" ? body.factory_id : null,
       organization_id: role === "client" ? body.organization_id : null,
+      athlete_id: role === "athlete" ? body.athlete_id : null,
       must_change_password: true,
     })
     .eq("id", created.user.id);

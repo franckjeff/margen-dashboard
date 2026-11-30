@@ -98,6 +98,7 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
   ),
 };
 MENU_ICON_PATHS["my-contacts"] = MENU_ICON_PATHS.contacts;
+MENU_ICON_PATHS["my-athlete"] = MENU_ICON_PATHS.athletes;
 
 // Nothing for a name without an icon.
 export const MenuIcon = ({ name }: { name: string }) =>

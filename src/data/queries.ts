@@ -109,7 +109,7 @@ export type Note = Pick<
 };
 // The columns that say what a note is about; a note has exactly one of them.
 export type NoteSubject = "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "bug_report_id";
-export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "created_at" | "disabled_at"> & {
+export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "athlete_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
 };
@@ -850,7 +850,7 @@ export function useUsers() {
     queryKey: keys.users,
     queryFn: async (): Promise<User[]> => {
       const [users, signIns] = await Promise.all([
-        supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, factory_id, organization_id, created_at, disabled_at").order("email"),
+        supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, factory_id, organization_id, athlete_id, created_at, disabled_at").order("email"),
         supabase.rpc("user_last_sign_ins"),
       ]);
       const lastSignIn = new Map(unwrap(signIns).map((s) => [s.id, s.last_sign_in_at]));

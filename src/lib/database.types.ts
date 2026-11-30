@@ -1102,6 +1102,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          athlete_id: string | null
           created_at: string
           dashboard_layout: Json | null
           disabled_at: string | null
@@ -1117,6 +1118,7 @@ export type Database = {
           time_zone: string | null
         }
         Insert: {
+          athlete_id?: string | null
           created_at?: string
           dashboard_layout?: Json | null
           disabled_at?: string | null
@@ -1132,6 +1134,7 @@ export type Database = {
           time_zone?: string | null
         }
         Update: {
+          athlete_id?: string | null
           created_at?: string
           dashboard_layout?: Json | null
           disabled_at?: string | null
@@ -1147,6 +1150,13 @@ export type Database = {
           time_zone?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "profiles_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "profiles_factory_id_fkey"
             columns: ["factory_id"]
