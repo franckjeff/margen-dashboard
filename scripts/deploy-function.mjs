@@ -7,20 +7,22 @@
 // function checks who is calling it itself, so each is deployed with "Verify JWT" off. Deploy to TEST first, try it,
 // then PROD.
 //
-// Needs the same Supabase personal access token as the access tests: SUPABASE_ACCESS_TOKEN in the environment or as a
-// line in .env.local, which git ignores. It's handed to the command-line tool and never printed.
+// Needs a Supabase personal access token, in the environment or as a line in .env.local, which git ignores. TEST uses
+// SUPABASE_ACCESS_TOKEN, the same one as the access tests, which can be limited to MARGEN TEST. PROD uses
+// SUPABASE_PROD_ACCESS_TOKEN, a separate token allowed to deploy to MARGEN PROD, if there is one. It's handed to the
+// command-line tool and never printed.
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const PROJECTS = { test: "qutuktsinfzkvvvatgwj", prod: "bndicnojuvuknmmpgjgw" };
 
-function accessToken() {
-  if (process.env.SUPABASE_ACCESS_TOKEN) return process.env.SUPABASE_ACCESS_TOKEN.trim();
+function envValue(name) {
+  if (process.env[name]) return process.env[name].trim();
   try {
     const line = readFileSync(new URL("../.env.local", import.meta.url), "utf8")
       .split(/\r?\n/)
-      .find((l) => l.startsWith("SUPABASE_ACCESS_TOKEN="));
-    return line?.slice("SUPABASE_ACCESS_TOKEN=".length).trim().replace(/^["']|["']$/g, "") || null;
+      .find((l) => l.startsWith(`${name}=`));
+    return line?.slice(name.length + 1).trim().replace(/^["']|["']$/g, "") || null;
   } catch {
     return null;
   }
@@ -35,7 +37,8 @@ if (!PROJECTS[where]) {
   console.error('Say where to deploy it: "test" (MARGEN TEST) or "prod" (MARGEN PROD, live).');
   process.exit(1);
 }
-const token = accessToken();
+const tokenName = where === "prod" && envValue("SUPABASE_PROD_ACCESS_TOKEN") ? "SUPABASE_PROD_ACCESS_TOKEN" : "SUPABASE_ACCESS_TOKEN";
+const token = envValue(tokenName);
 if (!token) {
   console.error("No Supabase access token: add SUPABASE_ACCESS_TOKEN=... to .env.local (see the README's Access tests).");
   process.exit(1);

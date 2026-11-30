@@ -273,8 +273,9 @@ runs is what's in git:
     npm run deploy:function -- <name> prod
 
 It uses the Supabase command-line tool (no Docker needed) with "Verify JWT" off, as every function checks who is
-calling it itself. Deploy to MARGEN TEST, try it, then PROD. It needs the same access token as the access tests
-below, and the token must be allowed to change the project you deploy to.
+calling it itself. Deploy to MARGEN TEST, try it, then PROD. TEST deploys use the access tests' token
+(`SUPABASE_ACCESS_TOKEN`, limited to MARGEN TEST). PROD deploys use a second token allowed to change MARGEN PROD,
+`SUPABASE_PROD_ACCESS_TOKEN` in `.env.local`, so nothing else that runs from here can touch the live project.
 
 ## Test accounts
 
