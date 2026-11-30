@@ -14,6 +14,35 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.0",
+    date: "2026-11-30",
+    summary: "Report problems from the new Bug reports page, find pages faster in a tidier menu, and use the Dashboard comfortably on your phone.",
+    notes: {
+      admin: [
+        { title: "Bug reports", text: "Anyone can now report a problem with the app from Bug reports, under About this app. You see every report, can ask the person questions with notes (or keep a note for admins only), and mark it fixed or close it with a note that's emailed to them." },
+        { title: "Bug report emails", text: "You get an email when someone reports a bug or adds a note to their report. The Dashboard counts the open ones." },
+        { title: "A tidier menu", text: "Custom Orders now comes right after Dashboard. Factories, Organizations, Athletes, Contacts and Items are under Entities, and Tasks is now My tasks. Email settings and Email logs sit directly in Admin, and the User guide, What's new and Bug reports are under About this app." },
+        { title: "Made for phones", text: "On a phone, every page fits the screen with no sideways scrolling, and the menu opens from the Menu button. Lists show each row as a card, and order pages and the Availability week fit the screen." },
+        { title: "MARGEN Customs look", text: "The menu and sign-in page show the MARGEN Customs logo, and the menu's icons and version line are fluo green." },
+        { title: "Back to marinegeneration.com", text: "A slim bar at the top of every page opens marinegeneration.com in a new tab." },
+      ],
+      factory: [
+        { title: "Report a bug", text: "If something in the app doesn't work, report it from Bug reports, under About this app. MARGEN may ask you questions there, and you get an email when it's fixed." },
+        { title: "A tidier menu", text: "Custom Orders now comes right after Dashboard, Tasks is now My tasks, and the User guide, What's new and Bug reports are under About this app." },
+        { title: "Made for phones", text: "On a phone, every page fits the screen with no sideways scrolling, and the menu opens from the Menu button. Each order in a list shows as a card, and the Production buttons fit the screen." },
+        { title: "MARGEN Customs look", text: "The menu and sign-in page show the MARGEN Customs logo, and the menu's icons and version line are fluo green." },
+        { title: "Back to marinegeneration.com", text: "A slim bar at the top of every page opens marinegeneration.com in a new tab." },
+      ],
+      client: [
+        { title: "Report a bug", text: "If something in the app doesn't work, report it from Bug reports, under About this app. MARGEN may ask you questions there, and you get an email when it's fixed." },
+        { title: "A tidier menu", text: "Custom Orders now comes right after Dashboard, and the User guide, What's new and Bug reports are under About this app." },
+        { title: "Made for phones", text: "On a phone, every page fits the screen with no sideways scrolling, and the menu opens from the Menu button. Each order in a list shows as a card." },
+        { title: "MARGEN Customs look", text: "The menu and sign-in page show the MARGEN Customs logo, and the menu's icons and version line are fluo green." },
+        { title: "Back to marinegeneration.com", text: "A slim bar at the top of every page opens marinegeneration.com in a new tab." },
+      ],
+    },
+  },
+  {
     version: "1.1.0",
     date: "2026-11-30",
     summary: "Shipping details before an order ships, production buttons on the order page, and a new look for the menu.",
