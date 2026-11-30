@@ -1,10 +1,10 @@
-import { ROLES, type Audience, type Role } from "../../lib/roles";
+import { ROLES, type Audience, type NotesFor, type Role } from "../../lib/roles";
 
 // The audiences of the User guide and release notes (src/lib/roles.ts). Admins read their own, or either of the others.
 export type { Audience } from "../../lib/roles";
 
 // The release notes a role reads, or null for the roles with none of their own yet.
-export const audienceOf = (role: Role): Audience | null => ROLES[role].releaseNotes;
+export const audienceOf = (role: Role): NotesFor | null => ROLES[role].releaseNotes;
 
 // What each order status means for each audience. Every status in ORDER_STATUSES needs all three.
 export const ORDER_STATUS_MEANINGS: Record<Audience, Record<string, string>> = {

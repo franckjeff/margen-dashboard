@@ -9,6 +9,8 @@
 
 // The release notes and guides written for factory and client users, besides admins' own.
 export type Audience = "admin" | "factory" | "client";
+// The release notes written for each kind of account: the audiences, and Marketing's.
+export type NotesFor = Audience | "marketing";
 // The User guide each role reads: one of the audiences, Marketing's, or the short one for roles still being set up.
 export type GuideFor = Audience | "marketing" | "new";
 
@@ -20,7 +22,7 @@ type RoleSettings = {
   // The User guide it reads.
   guide: GuideFor;
   // The release notes it reads on What's new, or null for none yet (What's new isn't in its menu).
-  releaseNotes: Audience | null;
+  releaseNotes: NotesFor | null;
 };
 
 export const ROLES = {
@@ -29,7 +31,7 @@ export const ROLES = {
   client: { label: "Client", link: "organization", guide: "client", releaseNotes: "client" },
   dealer: { label: "Dealer", link: null, guide: "new", releaseNotes: null },
   athlete: { label: "Athlete", link: null, guide: "new", releaseNotes: null },
-  marketing: { label: "Marketing", link: null, guide: "marketing", releaseNotes: null },
+  marketing: { label: "Marketing", link: null, guide: "marketing", releaseNotes: "marketing" },
   designer: { label: "Designer", link: null, guide: "new", releaseNotes: null },
 } as const satisfies Record<string, RoleSettings>;
 

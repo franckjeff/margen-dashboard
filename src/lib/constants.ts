@@ -172,7 +172,7 @@ export const PAGES: Page[] = [
   // How the app works: a guide for admins, one for factory users and one for client users; admins can read all three.
   { name: "guide", label: "User guide", roles: EVERYONE, group: "About this app" },
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
-  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client"], group: "About this app" },
+  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client", "marketing"], group: "About this app" },
   // Problems with the app that anyone reports. Admins see every report; everyone else only their own.
   { name: "bugs", label: "Bug reports", roles: EVERYONE, group: "About this app" },
 ];

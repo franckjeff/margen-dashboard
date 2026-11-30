@@ -1,21 +1,22 @@
 import { useEffect } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useUiState } from "../../lib/uiState";
-import { audienceOf, type Audience } from "../guide/guideText";
-import { releasesFor } from "./releases";
+import type { NotesFor } from "../../lib/roles";
+import { audienceOf } from "../guide/guideText";
+import { notesFor, releasesFor } from "./releases";
 import { markVersionSeen } from "./seenVersion";
 
 // What's new: each version's changes, newest first, for the signed-in user's kind of account. Like the User guide,
-// admins read their own notes, or choose those factory or client users see.
-const AUDIENCE_LABELS: Record<Audience, string> = { admin: "Admin users", factory: "Factory users", client: "Client users" };
+// admins read their own notes, or choose those factory, client or Marketing users see.
+const AUDIENCE_LABELS: Record<NotesFor, string> = { admin: "Admin users", factory: "Factory users", client: "Client users", marketing: "Marketing users" };
 
 const longDate = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 export function WhatsNewPage() {
   const { role } = useSignedIn();
-  const [chosen, setChosen] = useUiState<Audience>("whatsNewAudience", "admin");
-  // Dealer, Athlete, Marketing and Designer accounts have no notes yet (and no What's new in their menu).
-  const audience: Audience | null = role === "admin" ? chosen : audienceOf(role);
+  const [chosen, setChosen] = useUiState<NotesFor>("whatsNewAudience", "admin");
+  // Dealer, Athlete and Designer accounts have no notes yet (and no What's new in their menu).
+  const audience: NotesFor | null = role === "admin" ? chosen : audienceOf(role);
 
   // Opening the page reads the newest notes, so the menu stops marking it.
   useEffect(markVersionSeen, []);
@@ -40,8 +41,8 @@ export function WhatsNewPage() {
         {role === "admin" && (
           <label className="inline-select">
             Notes for
-            <select value={chosen} onChange={(e) => setChosen(e.target.value as Audience)}>
-              {(Object.keys(AUDIENCE_LABELS) as Audience[]).map((a) => (
+            <select value={chosen} onChange={(e) => setChosen(e.target.value as NotesFor)}>
+              {(Object.keys(AUDIENCE_LABELS) as NotesFor[]).map((a) => (
                 <option key={a} value={a}>
                   {AUDIENCE_LABELS[a]}
                 </option>
@@ -60,7 +61,7 @@ export function WhatsNewPage() {
           </h2>
           <p>{release.summary}</p>
           <ul className="release-notes">
-            {release.notes[audience].map((note) => (
+            {notesFor(release, audience).map((note) => (
               <li key={note.title}>
                 <strong>{note.title}.</strong> {note.text}
               </li>

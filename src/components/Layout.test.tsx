@@ -106,11 +106,10 @@ describe("the menu counts", () => {
   });
 });
 
-describe("the Dealer, Athlete, Marketing and Designer menu", () => {
+describe("the Dealer, Athlete, Marketing and Designer menus", () => {
   it.each([
     ["dealer", []],
     ["athlete", []],
-    ["marketing", ["Athletes"]],
     ["designer", []],
   ])("gives %s users the Dashboard, %j, the User guide and Bug reports", (r, pages) => {
     role = r;
@@ -121,6 +120,15 @@ describe("the Dealer, Athlete, Marketing and Designer menu", () => {
     expect(links).toEqual(["Dashboard", ...pages, "User guide", "Bug reports"]);
     // No release notes are written for them, so nothing is marked New.
     expect(document.querySelector(".new-marker")).not.toBeInTheDocument();
+  });
+
+  it("gives marketing users Athletes and What's new, marked New until they read it", () => {
+    role = "marketing";
+    renderLayout("/dashboard");
+    const links = within(screen.getByRole("navigation", { name: "Main menu" }))
+      .getAllByRole("link")
+      .map((a) => a.textContent);
+    expect(links).toEqual(["Dashboard", "Athletes", "User guide", "What's newNew", "Bug reports"]);
   });
 });
 
@@ -182,6 +190,7 @@ describe("the version", () => {
   });
 
   it("marks What's new in the menu until its notes are opened", () => {
+    role = "admin"; // the newest version may have no notes for factory users
     const { unmount } = renderLayout();
     expect(screen.getByRole("link", { name: /What's new/ }).querySelector(".new-marker")).toBeInTheDocument();
     unmount();
@@ -191,6 +200,7 @@ describe("the version", () => {
   });
 
   it("puts the User guide, What's new and Bug reports under About this app, marked New while it's closed", async () => {
+    role = "admin"; // the newest version may have no notes for factory users
     const user = userEvent.setup();
     renderLayout();
     const group = screen.getByRole("button", { name: /About this app/ });

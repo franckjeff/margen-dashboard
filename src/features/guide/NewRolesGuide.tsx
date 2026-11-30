@@ -29,7 +29,12 @@ function AccountSection({ marketing }: { marketing: boolean }) {
             <Ui>Athletes</Ui> under <em>Entities</em>,{" "}
           </>
         )}
-        and, under <em>About this app</em>, this <Ui>User guide</Ui>{" "}
+        and, under <em>About this app</em>, this <Ui>User guide</Ui>,{" "}
+        {marketing && (
+          <>
+            <Ui>What&apos;s new</Ui>, which lists what changes for you in each version,{" "}
+          </>
+        )}
         and <Ui>Bug reports</Ui>, to tell MARGEN when something in the app doesn&apos;t work. At the bottom you&apos;ll find
         your email, your access level, a button that switches between light and dark mode, and the links{" "}
         <Ui>Change password</Ui> and <Ui>Sign out</Ui>.

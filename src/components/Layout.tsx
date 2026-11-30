@@ -8,7 +8,7 @@ import { ROLE_LABELS, visiblePages, type Page } from "../lib/constants";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
-import { APP_VERSION, RELEASES } from "../features/whatsNew/releases";
+import { APP_VERSION, RELEASES, notesFor } from "../features/whatsNew/releases";
 import { useRememberPage } from "../features/bugs/lastPage";
 import { audienceOf } from "../features/guide/guideText";
 import { useUnseenVersion } from "../features/whatsNew/seenVersion";
@@ -29,7 +29,7 @@ function NewMarker() {
   const { role } = useSignedIn();
   const unseen = useUnseenVersion();
   const audience = audienceOf(role);
-  if (!unseen || !audience || RELEASES[0].notes[audience].length === 0) return null;
+  if (!unseen || !audience || notesFor(RELEASES[0], audience).length === 0) return null;
   return <span className="new-marker">New</span>;
 }
 

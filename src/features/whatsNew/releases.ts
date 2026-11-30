@@ -1,4 +1,4 @@
-import type { Audience } from "../guide/guideText";
+import type { Audience, NotesFor } from "../../lib/roles";
 
 // The app's releases, newest first, with what changed for each kind of user, in plain words. The What's new page
 // shows them and the menu's last line shows the newest version, which must match "version" in package.json. Written by
@@ -9,10 +9,30 @@ export type Release = {
   version: string; // major.minor.patch
   date: string; // YYYY-MM-DD, the day it went live
   summary: string; // one line, for everyone
-  notes: Record<Audience, ReleaseNote[]>;
+  // Marketing's notes start with 1.3.0, so earlier releases leave them out.
+  notes: Record<Audience, ReleaseNote[]> & { marketing?: ReleaseNote[] };
 };
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.3.0",
+    date: "2026-11-30",
+    summary: "Four new access levels for the people MARGEN works with, and Marketing accounts that look after the athletes.",
+    notes: {
+      admin: [
+        { title: "Four new access levels", text: "On the Users page you can now give people the Dealer, Athlete, Marketing or Designer access level. They need no link to a factory or organization, and you disable or delete them like any other account." },
+        { title: "Marketing users on Athletes", text: "Marketing users see every athlete, add and edit them, and read and add notes, which are emailed to you like admins' notes. They can't delete athletes, and delete only their own notes." },
+        { title: "Dealer, Athlete and Designer for now", text: "Until MARGEN decides what they see, these accounts get only the Dashboard, the User guide and their own bug reports." },
+        { title: "User guide for each level", text: "Your guide's access-level table covers the new levels, and Marketing users have a guide of their own with an Athletes section." },
+      ],
+      factory: [],
+      client: [],
+      marketing: [
+        { title: "Athletes is yours", text: "Under Entities, Athletes lists every athlete. Add and edit them, and add notes about them, which MARGEN's admins get by email." },
+        { title: "What's new", text: "This page, under About this app, now lists what changes for you in each version of the Dashboard." },
+      ],
+    },
+  },
   {
     version: "1.2.0",
     date: "2026-11-30",
@@ -92,5 +112,6 @@ export const RELEASES: Release[] = [
 
 export const APP_VERSION = RELEASES[0].version;
 
-// The releases an audience has notes in.
-export const releasesFor = (audience: Audience) => RELEASES.filter((r) => r.notes[audience].length > 0);
+// A release's notes for an audience, and the releases an audience has notes in.
+export const notesFor = (release: Release, audience: NotesFor) => release.notes[audience] ?? [];
+export const releasesFor = (audience: NotesFor) => RELEASES.filter((r) => notesFor(r, audience).length > 0);
