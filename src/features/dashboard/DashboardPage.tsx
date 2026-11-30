@@ -161,6 +161,7 @@ function DashboardNotes() {
     if (n.order_id) return { kind: "Order", to: `/customs/${n.order_id}`, name: n.order?.margen_order_id };
     if (n.lead_id) return { kind: "Lead", to: `/leads/${n.lead_id}`, name: n.lead && fullName(n.lead) };
     if (n.task_id) return { kind: "Task", to: `/tasks/${n.task_id}`, name: n.task?.title };
+    if (n.bug_report_id) return { kind: "Bug report", to: `/bugs/${n.bug_report_id}`, name: n.bug?.title };
     return { kind: "Athlete", to: `/athletes/${n.athlete_id}`, name: n.athlete && fullName(n.athlete) };
   };
 

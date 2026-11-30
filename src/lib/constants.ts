@@ -19,6 +19,18 @@ export const TASK_STATUSES: Record<string, string> = {
 };
 export const TASK_TONES: Record<string, string> = { todo: "muted", in_progress: "yellow", done: "success" };
 
+// Must match the check constraint on bug_reports.status. Fixed and closed ones are done with; the person who
+// reported one sees "Waiting for reply" as "Waiting for you".
+export const BUG_STATUSES: Record<string, string> = {
+  new: "New",
+  in_progress: "In progress",
+  waiting: "Waiting for reply",
+  fixed: "Fixed",
+  closed: "Closed",
+};
+export const BUG_TONES: Record<string, string> = { new: "orange", in_progress: "yellow", waiting: "accent", fixed: "success", closed: "muted" };
+export const CLOSED_BUG_STATUSES = ["fixed", "closed"];
+
 // Must match the check constraint on meeting_proposals.status.
 export const MEETING_STATUSES: Record<string, string> = {
   proposed: "Waiting for an answer",
@@ -112,6 +124,7 @@ export type PageName =
   | "my-contacts"
   | "guide"
   | "whats-new"
+  | "bugs"
   | "status-colors";
 
 // A page with a heading sits under that heading inside its group (e.g. Admin > Email > Settings).
@@ -158,6 +171,8 @@ export const PAGES: Page[] = [
   { name: "guide", label: "User guide", roles: ["admin", "factory", "client"] },
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
   { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client"] },
+  // Problems with the app that anyone reports. Admins see every report; everyone else only their own.
+  { name: "bugs", label: "Bug reports", roles: ["admin", "factory", "client"] },
 ];
 
 export const visiblePages = (role: Role) => PAGES.filter((p) => p.roles.includes(role));

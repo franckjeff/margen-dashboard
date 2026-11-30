@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
 import { APP_VERSION, RELEASES } from "../features/whatsNew/releases";
+import { useRememberPage } from "../features/bugs/lastPage";
 import { useUnseenVersion } from "../features/whatsNew/seenVersion";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { MenuPageContext } from "./menuPage";
@@ -73,6 +74,7 @@ export function Layout() {
   // The menu item a page claims (see useMenuPage), or else the one its address starts with.
   const [menuPage, setMenuPage] = useState<string | null>(null);
   const page = menuPage ?? pathname.split("/")[1];
+  useRememberPage();
 
   // A notice is dropped on navigation, except the one that announced the navigation itself.
   useEffect(() => {

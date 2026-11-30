@@ -80,6 +80,13 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
   ),
   "whats-new": <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" />,
   guide: <path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2zM6 21h14v-3M8 7.5h8M8 11h5" />,
+  // A bug.
+  bugs: (
+    <>
+      <rect x="7.5" y="7.5" width="9" height="12" rx="4.5" />
+      <path d="M9.5 7.5a2.5 2.5 0 0 1 5 0M12 11v8.5M7.5 12H4M20 12h-3.5M7.5 16.5l-3 2M16.5 16.5l3 2M7.8 9.5 5 7M16.2 9.5 19 7" />
+    </>
+  ),
 };
 MENU_ICON_PATHS["my-contacts"] = MENU_ICON_PATHS.contacts;
 

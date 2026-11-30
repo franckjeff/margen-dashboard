@@ -157,6 +157,10 @@ The app emails people when something happens:
 - **Athlete note added:** the admins, except the one who added it.
 - **Note on an order:** from the order's factory, the admins; from an admin, the factory's default contact. Order notes
   are internal: only admins and the order's factory see them, never the client.
+- **Bug reports** (the Bug reports page, `bug_reports`): a new report, and a note from the person who reported it,
+  go to the admins (except whoever did it); an admin's note, and the report being fixed or closed (with the admin's
+  closing note, `resolution`), go to the person who reported it. Notes an admin marks "Admins only"
+  (`notes.admins_only`) email nobody and are hidden from the person who reported it.
 
 Factories and organizations each link to contacts, one of them the default, and the default contact's email
 address gets their emails, so people at a factory or club don't need an account. Admins link contacts on the
@@ -235,7 +239,9 @@ columns (`20261129153000_list_summaries.sql`), the order lists' sort and search 
 (`20261129190000_order_lists.sql`), the factory and client Dashboards' order counts
 (`20261129210000_my_order_counts.sql`), the faster order lists (`20261130090000_order_list_view.sql`), which the
 app reads, and factories needing the shipping details to ship (`20261130120000_factory_ships_with_details.sql`) go
-the other way round: revert that commit first, then run the rollback.
+the other way round: revert that commit first, then run the rollback. So do bug reports
+(`20261130170000_bug_reports.sql`): revert that commit and redeploy `send-emails` from the commit before it, then run
+the rollback.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

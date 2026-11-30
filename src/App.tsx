@@ -38,6 +38,7 @@ const StatusColorsPage = lazy(() =>
 );
 const UsersPage = lazy(() => import("./features/users/UsersPage").then((m) => ({ default: m.UsersPage })));
 const TasksPage = lazy(() => import("./features/tasks/TasksPage").then((m) => ({ default: m.TasksPage })));
+const BugsPage = lazy(() => import("./features/bugs/BugsPage").then((m) => ({ default: m.BugsPage })));
 const AvailabilityPage = lazy(() => import("./features/availability/AvailabilityPage").then((m) => ({ default: m.AvailabilityPage })));
 import { messageOf } from "./lib/supabase";
 
@@ -148,6 +149,7 @@ function AppRoutes() {
         {records("my-contacts", (id, editing) => <MyContactsPage id={id} editing={editing} />)}
         <Route path="guide" element={page("guide", <GuidePage />)} />
         <Route path="whats-new" element={page("whats-new", <WhatsNewPage />)} />
+        {records("bugs", (id) => <BugsPage id={id} />)}
         <Route path="status-colors" element={page("status-colors", <StatusColorsPage />)} />
         {/* Everyone's Change password page; it's not in the menu, but linked beside Sign out. */}
         <Route path="account" element={<AccountPage />} />

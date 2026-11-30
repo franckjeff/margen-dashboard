@@ -15,7 +15,11 @@ export type Kind =
   | "meeting_proposed"
   | "meeting_accepted"
   | "meeting_declined"
-  | "meeting_cancelled";
+  | "meeting_cancelled"
+  | "bug_reported"
+  | "bug_note_from_admin"
+  | "bug_note_from_reporter"
+  | "bug_closed";
 export type Details = Record<string, string | number | null>;
 
 // What a template needs to know about the email it writes.
@@ -115,6 +119,9 @@ const inviteFile = (d: Details, sender: string | undefined, cancel: boolean, now
   content: base64(meetingInvite(d, sender, cancel, now)),
   content_type: `text/calendar; charset=utf-8; method=${cancel ? "CANCEL" : "REQUEST"}`,
 });
+
+// Must match src/lib/constants.ts.
+const ROLES: Record<string, string> = { admin: "Admin", factory: "Factory", client: "Client" };
 
 const isLink = (value: unknown) => typeof value === "string" && /^https?:\/\//i.test(value);
 
@@ -357,6 +364,74 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
           ),
           ...(email.sample || !d.was_accepted ? {} : { attachments: [inviteFile(d, sender, true, today)] }),
         };
+      // To the admins, except one who reported it themselves.
+      case "bug_reported":
+        return {
+          subject: `Bug reported: ${d.bug_title}`,
+          ...layout(
+            `Bug reported: ${d.bug_title}`,
+            [hello, `${d.reporter_name || "Someone"} reported a problem with the MARGEN Dashboard.`],
+            [
+              ["Bug", d.bug_title],
+              ["Reported by", [d.reporter_name, ROLES[String(d.reporter_role)]].filter(Boolean).join(" · ")],
+              ["Where", d.page],
+              ["What happened", d.description],
+            ],
+            { label: "Open the bug report", url: open(`bugs/${d.bug_report_id}`) },
+          ),
+        };
+      // To the person who reported it: MARGEN has a question or an update.
+      case "bug_note_from_admin":
+        return {
+          subject: `About your bug report: ${d.bug_title}`,
+          ...layout(
+            `About your bug report`,
+            [hello, `${d.written_by || "MARGEN"} added a note to your bug report. You can answer with a note on the report in the Dashboard.`],
+            [
+              ["Bug", d.bug_title],
+              ["Note", d.body],
+              ["Written by", d.written_by],
+            ],
+            { label: "Open your bug report", url: open(`bugs/${d.bug_report_id}`) },
+          ),
+        };
+      // To the admins: the person who reported it answered, or reopened it.
+      case "bug_note_from_reporter":
+        return {
+          subject: `${d.written_by || "Someone"} added a note to the bug "${d.bug_title}"`,
+          ...layout(
+            `Note on the bug report "${d.bug_title}"`,
+            [hello, `${d.written_by || "The person who reported it"} added a note to their bug report.`],
+            [
+              ["Bug", d.bug_title],
+              ["Note", d.body],
+              ["Written by", d.written_by],
+            ],
+            { label: "Open the bug report", url: open(`bugs/${d.bug_report_id}`) },
+          ),
+        };
+      // To the person who reported it, with the admin's closing note.
+      case "bug_closed": {
+        const fixed = d.bug_status === "fixed";
+        return {
+          subject: fixed ? `Fixed: ${d.bug_title}` : `Your bug report is closed: ${d.bug_title}`,
+          ...layout(
+            fixed ? `Your bug report is fixed` : `Your bug report is closed`,
+            [
+              hello,
+              fixed
+                ? "Thank you for reporting this. It is fixed. If you still see the problem, reopen the report in the Dashboard."
+                : "Thank you for reporting this. MARGEN closed the report, and says why below. If you think it still needs a fix, reopen it in the Dashboard.",
+            ],
+            [
+              ["Bug", d.bug_title],
+              [fixed ? "What was fixed" : "Why it's closed", d.resolution],
+              ["Fixed in version", d.fixed_in],
+            ],
+            { label: "Open your bug report", url: open(`bugs/${d.bug_report_id}`) },
+          ),
+        };
+      }
     }
   })();
   return email.sample ? { ...message, subject: `[Sample] ${message.subject}` } : message;
@@ -403,5 +478,14 @@ export function sampleDetails(today = new Date()): Details {
     invitee_email: "sam@example.com",
     with_name: "Alex Sample",
     cancelled_by: "Alex Sample",
+    bug_report_id: null,
+    bug_title: "The Save button does nothing",
+    bug_status: "fixed",
+    description: "This is a sample email. No bug was reported.",
+    page: "Custom Orders › New",
+    reporter_name: "Alex Sample",
+    reporter_role: "client",
+    resolution: "This is a sample email. Nothing was fixed.",
+    fixed_in: "1.2.0",
   };
 }

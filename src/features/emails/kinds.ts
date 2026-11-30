@@ -13,4 +13,8 @@ export const KIND_LABELS: Record<string, string> = {
   meeting_accepted: "Meeting confirmed, with a calendar invite (to both admins)",
   meeting_declined: "Meeting declined (to the admin who proposed it)",
   meeting_cancelled: "Meeting cancelled (to the other admin, or both once it was confirmed)",
+  bug_reported: "Bug reported (to admins)",
+  bug_note_from_admin: "Bug report note from MARGEN (to the person who reported it)",
+  bug_note_from_reporter: "Bug report note from the person who reported it (to admins)",
+  bug_closed: "Bug report fixed or closed (to the person who reported it)",
 };

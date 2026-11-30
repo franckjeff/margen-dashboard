@@ -53,6 +53,9 @@ export const keys = {
   tasks: ["tasks"] as const,
   availability: ["availability"] as const,
   meetings: ["meetings"] as const,
+  bugReports: ["bugReports"] as const,
+  // Under the reports key, so a change to a report refreshes them too.
+  bugErrors: (bugId: string) => ["bugReports", bugId, "errors"] as const,
 };
 
 // disabled: an admin disabled the account; it keeps its profile but has no access.
@@ -91,7 +94,7 @@ export type OrderEvent = Pick<Tables<"order_events">, "id" | "order_id" | "actio
 };
 export type Note = Pick<
   Tables<"notes">,
-  "id" | "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "body" | "created_at" | "created_by" | "author_name" | "from_factory"
+  "id" | "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "bug_report_id" | "body" | "created_at" | "created_by" | "author_name" | "from_factory" | "admins_only"
 > & {
   author: { email: string | null } | null;
   // The name of what the note is about, so the Dashboard needn't load every contact, athlete, organization and factory.
@@ -102,9 +105,10 @@ export type Note = Pick<
   order: { margen_order_id: string } | null;
   lead: { first_name: string; last_name: string } | null;
   task: { title: string } | null;
+  bug: { title: string } | null;
 };
 // The columns that say what a note is about; a note has exactly one of them.
-export type NoteSubject = "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id";
+export type NoteSubject = "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "bug_report_id";
 export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
@@ -443,6 +447,37 @@ export type Task = Tables<"tasks"> & {
   order: { margen_order_id: string } | null;
 };
 
+// Bug reports, newest first: every one for admins, their own for everyone else.
+export type BugReport = Tables<"bug_reports">;
+export function useBugReports() {
+  return useQuery({
+    queryKey: keys.bugReports,
+    queryFn: async (): Promise<BugReport[]> => unwrap(await supabase.from("bug_reports").select("*").order("created_at", { ascending: false })),
+  });
+}
+
+// The app errors the person who reported a bug ran into in the day before they reported it, and the hour after. Admins only.
+export type BugError = Pick<Tables<"app_errors">, "id" | "kind" | "message" | "page" | "count" | "last_seen_at">;
+export function useBugErrors(bug: BugReport) {
+  return useQuery({
+    queryKey: keys.bugErrors(bug.id),
+    enabled: Boolean(bug.reported_by),
+    queryFn: async (): Promise<BugError[]> => {
+      const reported = new Date(bug.created_at).getTime();
+      return unwrap(
+        await supabase
+          .from("app_errors")
+          .select("id, kind, message, page, count, last_seen_at")
+          .eq("user_id", bug.reported_by!)
+          .gte("last_seen_at", new Date(reported - 24 * 60 * 60 * 1000).toISOString())
+          .lte("created_at", new Date(reported + 60 * 60 * 1000).toISOString())
+          .order("last_seen_at", { ascending: false })
+          .limit(20),
+      );
+    },
+  });
+}
+
 // Every task this user can see, those due soonest first.
 export function useTasks() {
   return useQuery({
@@ -509,6 +544,11 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
   "shipped-orders": orderListCount("shipped-orders"),
   "archived-orders": orderListCount("archived-orders"),
   leads: { key: keys.leads, count: () => supabase.from("leads").select("id", { count: "exact", head: true }) },
+  // Reports not fixed or closed yet: every one for admins, their own for everyone else.
+  bugs: {
+    key: keys.bugReports,
+    count: () => supabase.from("bug_reports").select("id", { count: "exact", head: true }).not("status", "in", "(fixed,closed)"),
+  },
   contacts: { key: keys.contacts, count: () => supabase.from("contacts").select("id", { count: "exact", head: true }) },
   // Factory and client users' Contacts page lists their own factory's or organization's contacts.
   "my-contacts": {
@@ -632,7 +672,7 @@ export function useItemLines(itemId: string) {
 // Newest notes first, with who wrote them. The foreign key is named because notes also
 // reach profiles through note_dismissals, which makes a bare "profiles" ambiguous.
 const NOTE_COLUMNS =
-  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, body, created_at, created_by, author_name, from_factory, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(first_name, last_name), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title)";
+  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(first_name, last_name), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title), bug:bug_reports(title)";
 
 // The Dashboard's notes: the newest 50 this user hasn't hidden, and how many that leaves in all. A note's
 // dismissals are only this user's own (the access rules show no others), so "none" means they haven't hidden it.

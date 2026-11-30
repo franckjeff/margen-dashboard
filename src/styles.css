@@ -753,6 +753,11 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .note-meta time { font: 500 0.68rem var(--heading); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text); }
 .note-meta .icon-btn { margin-left: auto; width: 26px; height: 26px; font-size: 1.1rem; }
 .note-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Bug reports: the app errors around a report, and the closing note. */
+.bug-errors { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.bug-errors li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.bug-resolution { border-left: 4px solid var(--success, currentColor); }
 .audit-event { border-left-color: var(--muted); }
 .audit-changes { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
 /* The Dashboard, arranged by each user: sections take the full width, or half of it side by side. The grid's gap

@@ -35,7 +35,8 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   order_events: [keys.orderEvents],
   items: [keys.items, keys.orderItems, keys.orderRequests],
   factories: [keys.factories, keys.orders, keys.notes],
-  notes: [keys.notes, keys.emails],
+  // A note on a bug report can move the report on (waiting for an answer, back in progress).
+  notes: [keys.notes, keys.emails, keys.bugReports],
   tasks: [keys.tasks, keys.notes, keys.emails],
   availability_blocks: [keys.availability],
   meeting_proposals: [keys.meetings, keys.emails],
@@ -45,6 +46,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   order_request_lines: [keys.orderRequests],
   profiles: [keys.users, ["profile"], keys.organizations, keys.tasks],
   app_errors: [keys.appErrors],
+  bug_reports: [keys.bugReports, keys.notes, keys.emails],
   email_outbox: [keys.emails],
   email_settings: [keys.emailSettings],
   status_colors: [keys.statusColors],
@@ -61,7 +63,7 @@ export function expectRows(rows: unknown[], message: string) {
 }
 
 // Tables edited through a record's own form, and the menu page each one lives under.
-export type RecordTable = "organizations" | "contacts" | "athletes" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks";
+export type RecordTable = "organizations" | "contacts" | "athletes" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks" | "bug_reports";
 const ROUTES: Record<RecordTable, string> = {
   organizations: "organizations",
   contacts: "contacts",
@@ -72,6 +74,7 @@ const ROUTES: Record<RecordTable, string> = {
   factories: "factories",
   order_requests: "order-requests",
   tasks: "tasks",
+  bug_reports: "bugs",
 };
 export const routeFor = (table: RecordTable) => `/${ROUTES[table]}`;
 

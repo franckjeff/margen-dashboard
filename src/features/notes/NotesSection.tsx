@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, DateTime } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
@@ -13,7 +13,8 @@ type Subject =
   | { organization_id: string }
   | { order_id: string }
   | { lead_id: string }
-  | { task_id: string };
+  | { task_id: string }
+  | { bug_report_id: string };
 
 export function useDeleteNote() {
   return useDbAction({
@@ -33,14 +34,26 @@ export function NoteMeta({ note, before, after }: { note: Note; before?: ReactNo
       <DateTime value={note.created_at} />
       {(note.author_name ?? note.author?.email) && <span className="note-author">{note.author_name ?? note.author?.email}</span>}
       {note.from_factory && <span className="status tone-accent">Factory</span>}
+      {note.admins_only && <span className="status tone-muted">Admins only</span>}
       {after}
     </div>
   );
 }
 
-// Notes timeline for a contact, organization, athlete, factory, order, lead or task, newest first, with a box to add one.
-// Admins delete any note; anyone else (a factory, on its orders and tasks) only their own.
-export function NotesSection({ subject, placeholder, hint }: { subject: Subject; placeholder?: string; hint?: string }) {
+// Notes timeline for a contact, organization, athlete, factory, order, lead, task or bug report, newest first, with a
+// box to add one. Admins delete any note; anyone else (a factory on its orders and tasks, anyone on their bug reports)
+// only their own. adminsOnly offers admins an "Admins only" tick box, for notes the other side never sees (bug reports).
+export function NotesSection({
+  subject,
+  placeholder,
+  hint,
+  adminsOnly = false,
+}: {
+  subject: Subject;
+  placeholder?: string;
+  hint?: string;
+  adminsOnly?: boolean;
+}) {
   const ask = useConfirm();
   const { role, userId } = useSignedIn();
   const canDelete = (n: Note) => role === "admin" || n.created_by === userId;
@@ -48,11 +61,14 @@ export function NotesSection({ subject, placeholder, hint }: { subject: Subject;
   const [column, subjectId] = Object.entries(subject)[0] as [NoteSubject, string];
   const notes = useNotesAbout(column, subjectId);
   const own = notes.data ?? [];
+  const [privateNote, setPrivateNote] = useState(false);
+  const offerPrivate = adminsOnly && role === "admin";
 
   // The database stamps the time and author.
   const add = useDbAction({
     tables: ["notes"],
-    run: async (body: string) => unwrap(await supabase.from("notes").insert({ ...subject, body })),
+    run: async (body: string) =>
+      unwrap(await supabase.from("notes").insert({ ...subject, body, ...(offerPrivate && privateNote ? { admins_only: true } : {}) })),
     success: () => {
       if (input.current) input.current.value = "";
       return null;
@@ -92,6 +108,12 @@ export function NotesSection({ subject, placeholder, hint }: { subject: Subject;
             event.currentTarget.form?.requestSubmit();
           }}
         />
+        {offerPrivate && (
+          <label className="check">
+            <input type="checkbox" checked={privateNote} onChange={(e) => setPrivateNote(e.target.checked)} disabled={add.isPending} />
+            Admins only: not shown to them, and no email
+          </label>
+        )}
         <p className="muted small">
           {hint && `${hint} `}Press Enter to save. Shift+Enter starts a new line.
         </p>

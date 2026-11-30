@@ -449,6 +449,14 @@ export function AdminEmailsSection() {
               <td>The factory adds a note to an order, a client sends an order, someone asks for a quote, an admin adds an athlete note</td>
               <td>The admins who chose to get that kind</td>
             </tr>
+            <tr>
+              <td>Someone reports a bug, or adds a note to their bug report</td>
+              <td>The admins who chose to get that kind, except whoever did it</td>
+            </tr>
+            <tr>
+              <td>An admin adds a note to a bug report (not admins only), or marks it fixed or closed</td>
+              <td>The person who reported it</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -479,6 +487,14 @@ export function AdminMoreSection() {
       </li>
       <li>
         <Link to="/status-colors">Status colors</Link> sets the colour of each status badge, for everyone.
+      </li>
+      <li>
+        <Link to="/bugs">Bug reports</Link> lists the problems anyone reports with the app; each person sees only their own.
+        On a report you see where they were, the app&apos;s version, their browser and screen, and the app errors logged for
+        them around then. Ask a question with a note: they get an email, and the report waits for their answer (tick{" "}
+        <Ui>Admins only</Ui> for a note between admins, which they never see and which emails nobody). Their answer emails
+        you and puts it back in progress. <Ui>Mark fixed</Ui> or <Ui>Close</Ui> asks for a closing note, emailed to them; they
+        can reopen it if it isn&apos;t right.
       </li>
     </ul>
   );

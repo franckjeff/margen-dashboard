@@ -932,6 +932,63 @@ select pg_temp.check('order counts: a client counts only their organization''s o
 select pg_temp.check('order counts: a client of another organization counts none', 'client_b', $q$select public.my_order_counts()->>'orders'$q$, '0');
 select pg_temp.check('order counts: visitors can''t', 'anon', $q$select public.my_order_counts()$q$, 'denied');
 
+-- Bug reports. The client reported A and C (C is already fixed), client_b reported B. A has a note from the
+-- admin for the client, and an admins-only note. Added here, after the admin-only tables' checks, as the
+-- client sees their own report's notes.
+insert into public.bug_reports (id, title, description, reported_by) values
+  ('0000ace5-0000-4000-8000-0000000b1001', 'Access test bug A', 'Broken', pg_temp.user_id('client')),
+  ('0000ace5-0000-4000-8000-0000000b1002', 'Access test bug B', 'Broken', pg_temp.user_id('client_b')),
+  ('0000ace5-0000-4000-8000-0000000b1003', 'Access test bug C', 'Broken', pg_temp.user_id('client'));
+update public.bug_reports set status = 'fixed', resolution = 'Fixed' where id = '0000ace5-0000-4000-8000-0000000b1003';
+insert into public.notes (bug_report_id, body, created_by, admins_only) values
+  ('0000ace5-0000-4000-8000-0000000b1001', 'Which page?', pg_temp.user_id('admin'), false),
+  ('0000ace5-0000-4000-8000-0000000b1001', 'Between admins', pg_temp.user_id('admin'), true);
+
+-- How many emails of a kind are waiting for a report (the outbox is for admins only).
+create function pg_temp.bug_emails(bug uuid, kind text) returns int language sql security definer as $f$
+  select count(*)::int from public.email_outbox o where o.bug_report_id = bug and o.kind = bug_emails.kind and o.status = 'pending';
+$f$;
+create function pg_temp.bug_status(bug uuid) returns text language sql security definer as $f$
+  select status from public.bug_reports where id = bug;
+$f$;
+-- The client answers on A (waiting for them since the admin's note): the admins are emailed, and it's back in progress.
+create function pg_temp.bug_reply() returns int language plpgsql as $f$
+begin
+  insert into public.notes (bug_report_id, body) values ('0000ace5-0000-4000-8000-0000000b1001', 'The order page');
+  return (pg_temp.bug_emails('0000ace5-0000-4000-8000-0000000b1001', 'bug_note_from_reporter') > 0
+          and pg_temp.bug_status('0000ace5-0000-4000-8000-0000000b1001') = 'in_progress')::int;
+end $f$;
+-- The admin marks B fixed: client_b is emailed.
+create function pg_temp.bug_fix() returns int language plpgsql as $f$
+begin
+  update public.bug_reports set status = 'fixed', resolution = 'Fixed it', fixed_in = '9.9.9' where id = '0000ace5-0000-4000-8000-0000000b1002';
+  return pg_temp.bug_emails('0000ace5-0000-4000-8000-0000000b1002', 'bug_closed');
+end $f$;
+
+select pg_temp.check('bug_reports: admin sees every report', 'admin', $q$select count(*) from public.bug_reports where id::text like '0000ace5-%'$q$, '3');
+select pg_temp.check('bug_reports: sees only their own', 'client', $q$select count(*) from public.bug_reports$q$, '2');
+select pg_temp.check('bug_reports: sees only their own', 'client_b', $q$select count(*) from public.bug_reports$q$, '1');
+select pg_temp.check('bug_reports: sees none', 'factory', $q$select count(*) from public.bug_reports$q$, '0');
+select pg_temp.check('bug_reports: visitors can''t', 'anon', $q$select count(*) from public.bug_reports$q$, 'denied');
+select pg_temp.check('bug_reports: anyone signed in reports one, in their own name', 'factory', $q$with x as (insert into public.bug_reports (title, description, reported_by) values ('x', 'y', '0000ace5-0000-4000-8000-000000000001') returning reported_by, status) select count(*) from x where reported_by = '0000ace5-0000-4000-8000-000000000002' and status = 'new'$q$, '1');
+select pg_temp.check('bug_reports: visitors can''t report', 'anon', $q$insert into public.bug_reports (title, description) values ('x', 'y')$q$, 'denied');
+select pg_temp.check('bug_reports: a new report emails the admins', 'admin', $q$select (pg_temp.bug_emails('0000ace5-0000-4000-8000-0000000b1002', 'bug_reported') > 0)::int$q$, '1');
+select pg_temp.check('bug_reports: can''t mark their own fixed', 'client', $q$update public.bug_reports set status = 'fixed', resolution = 'x' where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, 'denied');
+select pg_temp.check('bug_reports: can''t change someone else''s', 'client', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1002' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('bug_reports: reopens their fixed report', 'client', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1003' returning resolution) select count(*) from x where resolution is null$q$, '1');
+select pg_temp.check('bug_reports: can''t edit it while reopening', 'client', $q$update public.bug_reports set status = 'in_progress', title = 'x' where id = '0000ace5-0000-4000-8000-0000000b1003'$q$, 'denied');
+select pg_temp.check('bug_reports: can''t delete their own', 'client', $q$with x as (delete from public.bug_reports returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('bug_reports: closing needs a note', 'admin', $q$update public.bug_reports set status = 'closed' where id = '0000ace5-0000-4000-8000-0000000b1002'$q$, 'error');
+select pg_temp.check('bug_reports: marking it fixed emails the person who reported it', 'admin', $q$select pg_temp.bug_fix()$q$, '1');
+select pg_temp.check('bug_reports: an admin''s note made it wait for them', 'client', $q$select (status = 'waiting')::int from public.bug_reports where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, '1');
+select pg_temp.check('bug_reports: their answer emails the admins and moves it on', 'client', $q$select pg_temp.bug_reply()$q$, '1');
+select pg_temp.check('notes: reads their report''s notes, but not admins-only ones', 'client', $q$select count(*) from public.notes where bug_report_id = '0000ace5-0000-4000-8000-0000000b1001'$q$, '1');
+select pg_temp.check('notes: admin reads every note on a report', 'admin', $q$select count(*) from public.notes where bug_report_id = '0000ace5-0000-4000-8000-0000000b1001'$q$, '2');
+select pg_temp.check('notes: can''t read notes on someone else''s report', 'client_b', $q$select count(*) from public.notes where bug_report_id is not null$q$, '0');
+select pg_temp.check('notes: can''t write admins-only notes', 'client', $q$insert into public.notes (bug_report_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b1001', 'x', true)$q$, 'denied');
+select pg_temp.check('notes: can''t add to someone else''s report', 'client', $q$insert into public.notes (bug_report_id, body) values ('0000ace5-0000-4000-8000-0000000b1002', 'x')$q$, 'denied');
+select pg_temp.check('notes: admins-only notes are for bug reports alone', 'admin', $q$insert into public.notes (lead_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b0004', 'x', true)$q$, 'error');
+
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no
 -- later check uses the factory user.

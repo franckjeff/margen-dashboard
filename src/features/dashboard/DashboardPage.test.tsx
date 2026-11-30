@@ -104,7 +104,7 @@ describe("Dashboard layout", () => {
           id: "counts",
           hidden: false,
           half: false,
-          tiles: ["orders", "new_order_requests", "open_leads", "athletes", "organizations", "contacts", "links", "contacts_without_organization"],
+          tiles: ["orders", "new_order_requests", "open_leads", "athletes", "organizations", "contacts", "links", "contacts_without_organization", "open_bugs"],
         },
         { id: "notes", hidden: false, half: false },
         { id: "errors", hidden: true, half: false },

@@ -58,8 +58,9 @@ export const ADMIN_TILES: CountTile[] = [
   listed("leads", "All leads", "leads"),
   listed("factories", "Factories", "factories"),
   listed("users", "Users", "users"),
+  listed("open_bugs", "Open bug reports", "bugs"),
 ];
-export const ADMIN_USUAL = ADMIN_TILES.slice(0, 8).map((t) => t.id);
+export const ADMIN_USUAL = [...ADMIN_TILES.slice(0, 8).map((t) => t.id), "open_bugs"];
 
 const OWN_ORDERS = [
   // Archived orders aren't open, whatever their status, and order_statuses leaves them out.

@@ -118,6 +118,74 @@ export type Database = {
           },
         ]
       }
+      bug_reports: {
+        Row: {
+          app_version: string | null
+          closed_at: string | null
+          created_at: string
+          description: string
+          expected: string | null
+          fixed_in: string | null
+          id: string
+          page: string | null
+          reported_by: string | null
+          reporter_name: string | null
+          reporter_role: string | null
+          resolution: string | null
+          screen: string | null
+          status: string
+          title: string
+          updated_at: string
+          user_agent: string | null
+        }
+        Insert: {
+          app_version?: string | null
+          closed_at?: string | null
+          created_at?: string
+          description: string
+          expected?: string | null
+          fixed_in?: string | null
+          id?: string
+          page?: string | null
+          reported_by?: string | null
+          reporter_name?: string | null
+          reporter_role?: string | null
+          resolution?: string | null
+          screen?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          user_agent?: string | null
+        }
+        Update: {
+          app_version?: string | null
+          closed_at?: string | null
+          created_at?: string
+          description?: string
+          expected?: string | null
+          fixed_in?: string | null
+          id?: string
+          page?: string | null
+          reported_by?: string | null
+          reporter_name?: string | null
+          reporter_role?: string | null
+          resolution?: string | null
+          screen?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bug_reports_reported_by_fkey"
+            columns: ["reported_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           address_line1: string | null
@@ -190,6 +258,7 @@ export type Database = {
       email_outbox: {
         Row: {
           attempts: number
+          bug_report_id: string | null
           claimed_at: string | null
           contact_id: string | null
           created_at: string
@@ -213,6 +282,7 @@ export type Database = {
         }
         Insert: {
           attempts?: number
+          bug_report_id?: string | null
           claimed_at?: string | null
           contact_id?: string | null
           created_at?: string
@@ -236,6 +306,7 @@ export type Database = {
         }
         Update: {
           attempts?: number
+          bug_report_id?: string | null
           claimed_at?: string | null
           contact_id?: string | null
           created_at?: string
@@ -258,6 +329,13 @@ export type Database = {
           task_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "email_outbox_bug_report_id_fkey"
+            columns: ["bug_report_id"]
+            isOneToOne: false
+            referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "email_outbox_contact_id_fkey"
             columns: ["contact_id"]
@@ -587,9 +665,11 @@ export type Database = {
       }
       notes: {
         Row: {
+          admins_only: boolean
           athlete_id: string | null
           author_name: string | null
           body: string
+          bug_report_id: string | null
           contact_id: string | null
           created_at: string
           created_by: string | null
@@ -602,9 +682,11 @@ export type Database = {
           task_id: string | null
         }
         Insert: {
+          admins_only?: boolean
           athlete_id?: string | null
           author_name?: string | null
           body: string
+          bug_report_id?: string | null
           contact_id?: string | null
           created_at?: string
           created_by?: string | null
@@ -617,9 +699,11 @@ export type Database = {
           task_id?: string | null
         }
         Update: {
+          admins_only?: boolean
           athlete_id?: string | null
           author_name?: string | null
           body?: string
+          bug_report_id?: string | null
           contact_id?: string | null
           created_at?: string
           created_by?: string | null
@@ -637,6 +721,13 @@ export type Database = {
             columns: ["athlete_id"]
             isOneToOne: false
             referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_bug_report_id_fkey"
+            columns: ["bug_report_id"]
+            isOneToOne: false
+            referencedRelation: "bug_reports"
             referencedColumns: ["id"]
           },
           {

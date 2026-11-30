@@ -217,7 +217,9 @@ function AccountSection({ factory }: { factory: boolean }) {
       <p>
         Your menu has <Ui>Dashboard</Ui>, your home page;{factory && <> <Ui>Tasks</Ui>, what MARGEN asked you to do;</>} <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
         <Ui>Cancelled &amp; Archived</Ui>, under <em>Custom Orders</em>;{" "}
-        <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}; and this <Ui>User guide</Ui>. Click{" "}
+        <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}; this <Ui>User guide</Ui>;{" "}
+        <Ui>What&apos;s new</Ui>, what changed in each version; and <Ui>Bug reports</Ui>, to tell MARGEN when something in the
+        app doesn&apos;t work. Click{" "}
         <em>Custom Orders</em> to open or close its group. At the bottom you'll find your email, your access level (
         <em>{factory ? "Factory" : "Client"}</em>), a button that switches between light and dark mode, and the links{" "}
         <Ui>Change password</Ui> and <Ui>Sign out</Ui>.
@@ -763,7 +765,17 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
       "A page shows “Something went wrong on this page”.",
       <>
         Click <Ui>Reload</Ui>, or open another page from the menu. The problem is reported to MARGEN automatically. If it keeps
-        happening, let them know what you were doing.
+        happening, report it on <Ui>Bug reports</Ui>, saying what you were doing.
+      </>,
+    ],
+    [
+      "Something in the app doesn't work.",
+      <>
+        Open <Ui>Bug reports</Ui> in the menu and click <Ui>Report a bug</Ui>. Give it a title and say what happened; the page
+        you were on, the app&apos;s version and your browser are added for you. MARGEN gets an email. If they have a question,
+        you get an email and the report shows <em>Waiting for you</em>: answer with a note on the report. When it&apos;s fixed,
+        you get an email saying what was done. If it still isn&apos;t right, click <Ui>Reopen</Ui> and say what&apos;s still
+        wrong. Only you and MARGEN see your reports.
       </>,
     ],
     ["Can I use it on my phone?", "Yes. Open the same address in your phone's browser. The menu opens from the Menu button at the top, and each list shows its rows as cards."],
