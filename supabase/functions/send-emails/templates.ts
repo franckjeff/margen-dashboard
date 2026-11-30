@@ -121,7 +121,7 @@ const inviteFile = (d: Details, sender: string | undefined, cancel: boolean, now
 });
 
 // Must match src/lib/constants.ts.
-const ROLES: Record<string, string> = { admin: "Admin", factory: "Factory", client: "Client" };
+const ROLES: Record<string, string> = { admin: "Admin", factory: "Factory", client: "Client", dealer: "Dealer", athlete: "Athlete", marketing: "Marketing", designer: "Designer" };
 
 const isLink = (value: unknown) => typeof value === "string" && /^https?:\/\//i.test(value);
 

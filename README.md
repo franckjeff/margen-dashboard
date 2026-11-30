@@ -101,7 +101,7 @@ includes a made-up password for the admin to pass on.
 The function checks who is calling itself, so it's deployed with "Verify JWT" turned off
 (`npx supabase functions deploy create-user --no-verify-jwt`). Deploy it to MARGEN TEST first, then MARGEN PROD.
 
-The Users page also disables, enables and deletes Factory and Client accounts through the `manage-user`
+The Users page also disables, enables and deletes every account but admins' through the `manage-user`
 function (`supabase/functions/manage-user`), deployed the same way. Disabling bans the account in Supabase Auth,
 so it can't sign in, and sets `profiles.disabled_at`, which `private.my_factory()` and `private.my_organization()`
 check, so an open session loses its access straight away. Only the function sets `disabled_at`. Deleting removes
@@ -241,7 +241,9 @@ columns (`20261129153000_list_summaries.sql`), the order lists' sort and search 
 app reads, and factories needing the shipping details to ship (`20261130120000_factory_ships_with_details.sql`) go
 the other way round: revert that commit first, then run the rollback. So do bug reports
 (`20261130170000_bug_reports.sql`): revert that commit and redeploy `send-emails` from the commit before it, then run
-the rollback.
+the rollback. So do the Dealer, Athlete, Marketing and Designer access levels
+(`20261130180000_new_account_roles.sql`): revert that commit and redeploy `create-user` and `manage-user` from the
+commit before it, then run the rollback, which stops while any account still has one of those levels.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

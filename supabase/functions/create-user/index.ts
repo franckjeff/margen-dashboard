@@ -12,7 +12,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { welcomeEmail } from "./welcome.ts";
 
-const ROLES = ["admin", "factory", "client"];
+const ROLES = ["admin", "factory", "client", "dealer", "athlete", "marketing", "designer"];
 const MIN_PASSWORD = 8;
 
 const cors = {

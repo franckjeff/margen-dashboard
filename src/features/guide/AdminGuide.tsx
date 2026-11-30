@@ -407,14 +407,21 @@ export function AdminUsersSection() {
               <td className="strong">Client</td>
               <td>Its organization's orders, read only, without factory details. Sends orders, manages its own contacts.</td>
             </tr>
+            <tr>
+              <td className="strong">Dealer, Athlete, Marketing, Designer</td>
+              <td>
+                Nothing yet beyond the Dashboard, the User guide and their own bug reports, until MARGEN decides what each one
+                sees. They need no link to a factory or organization.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
       <p>You can change a user's access level and link on the Users page at any time.</p>
       <h3>Disabling or deleting an account</h3>
       <p>
-        The <Ui>Status</Ui> column shows whether each account is Active or Disabled. Tick the box in front of one or more Factory
-        or Client users, then use the buttons beside <Ui>Add</Ui>:
+        The <Ui>Status</Ui> column shows whether each account is Active or Disabled. Tick the box in front of one or more users who
+        aren't admins, then use the buttons beside <Ui>Add</Ui>:
       </p>
       <ul>
         <li>

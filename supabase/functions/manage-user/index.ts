@@ -1,4 +1,4 @@
-// Disables, enables or deletes a Factory or Client account from the app's Users page. Only admins may call it.
+// Disables, enables or deletes an account other than an Admin's from the app's Users page. Only admins may call it.
 //
 // It needs the project's secret key, which must never reach the browser, so it runs here on Supabase's servers.
 //   disable  bans the account in Supabase Auth, so it can't sign in or renew its session, and marks the profile
@@ -49,8 +49,8 @@ Deno.serve(async (req) => {
 
   const { data: target } = await admin.from("profiles").select("id, email, role, disabled_at").eq("id", userId).maybeSingle();
   if (!target) return reply(404, { error: "That user doesn't exist any more." });
-  if (target.role !== "factory" && target.role !== "client") {
-    return reply(400, { error: "Only Factory and Client accounts can be disabled or deleted. Change the access level first." });
+  if (target.role === "admin") {
+    return reply(400, { error: "Admin accounts can't be disabled or deleted. Change the access level first." });
   }
 
   if (action === "delete") {

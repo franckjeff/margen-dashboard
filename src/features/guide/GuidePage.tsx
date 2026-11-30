@@ -4,7 +4,8 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { OrderBadge, ProductionBadge } from "../../components/ui";
 import { ORDER_LISTS, ORDER_STATUSES, PAGES, PRODUCTION_STATUSES, orderListOf, type OrderList } from "../../lib/constants";
 import { useUiState } from "../../lib/uiState";
-import { ORDER_STATUS_MEANINGS, type Audience } from "./guideText";
+import { ORDER_STATUS_MEANINGS, audienceOf, type Audience } from "./guideText";
+import { newRolesGuideSections } from "./NewRolesGuide";
 import { StatusFlow } from "./StatusFlow";
 import {
   AdminAccountSection,
@@ -22,13 +23,21 @@ import {
 } from "./AdminGuide";
 import { Ui, type Section } from "./GuideUi";
 
-// The User guide: how the app works for the signed-in account. Factory and client users each see only
-// what their own account can do and see; admins read their own guide, or choose either of the other two.
-const AUDIENCE_LABELS: Record<Audience, string> = { admin: "Admin users", factory: "Factory users", client: "Client users" };
-const SUBTITLES: Record<Audience, string> = {
+// The User guide: how the app works for the signed-in account. Each kind of user sees only what their own
+// account can do and see; admins read their own guide, or choose any of the others. Dealer, Athlete, Marketing and Designer
+// accounts share one short guide ("new") until MARGEN decides what they see.
+type GuideFor = Audience | "new";
+const AUDIENCE_LABELS: Record<GuideFor, string> = {
+  admin: "Admin users",
+  factory: "Factory users",
+  client: "Client users",
+  new: "Dealer, Athlete, Marketing and Designer users",
+};
+const SUBTITLES: Record<GuideFor, string> = {
   admin: "How to run MARGEN's side of the Dashboard: orders, factories, clients, users and emails.",
   factory: "How to follow your MARGEN orders and keep their production and shipping up to date.",
   client: "How to follow your organization's MARGEN orders, from confirmation to delivery.",
+  new: "How to get around the Dashboard while MARGEN sets up what your account shows.",
 };
 
 // What each order page holds, in plain words.
@@ -43,9 +52,10 @@ const pageLabel = (name: string) => PAGES.find((p) => p.name === name)?.label;
 
 export function GuidePage() {
   const { role } = useSignedIn();
-  const [chosen, setChosen] = useUiState<Audience>("guideAudience", "admin");
-  const audience: Audience = role === "admin" ? chosen : role;
-  const sections = audience === "admin" ? adminGuideSections() : guideSections(audience);
+  const [chosen, setChosen] = useUiState<GuideFor>("guideAudience", "admin");
+  const audience: GuideFor = role === "admin" ? chosen : (audienceOf(role) ?? "new");
+  const sections =
+    audience === "admin" ? adminGuideSections() : audience === "new" ? newRolesGuideSections(<SignInSection />) : guideSections(audience);
 
   const jump = (id: string) => document.getElementById(`guide-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -59,8 +69,8 @@ export function GuidePage() {
         {role === "admin" && (
           <label className="inline-select">
             Guide for
-            <select value={chosen} onChange={(e) => setChosen(e.target.value as Audience)}>
-              {(Object.keys(AUDIENCE_LABELS) as Audience[]).map((a) => (
+            <select value={chosen} onChange={(e) => setChosen(e.target.value as GuideFor)}>
+              {(Object.keys(AUDIENCE_LABELS) as GuideFor[]).map((a) => (
                 <option key={a} value={a}>
                   {AUDIENCE_LABELS[a]}
                 </option>

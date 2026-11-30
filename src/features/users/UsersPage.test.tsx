@@ -82,7 +82,7 @@ describe("Users page", () => {
     expect(within(row("boss@example.com")).queryByText(/:42/)).not.toBeInTheDocument();
   });
 
-  it("only lets Factory and Client users be ticked", () => {
+  it("lets every user but admins be ticked", () => {
     renderPage();
     expect(screen.getByLabelText("Select boss@example.com")).toBeDisabled();
     expect(screen.getByLabelText("Select me@example.com")).toBeDisabled();
@@ -94,7 +94,7 @@ describe("Users page", () => {
     const user = userEvent.setup();
     const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
-    await user.click(screen.getByLabelText("Select all Factory and Client users shown"));
+    await user.click(screen.getByLabelText("Select all users shown who aren't admins"));
     expect(screen.getByText("2 selected")).toBeInTheDocument();
     // Only the active one can be disabled, only the disabled one enabled.
     await user.click(screen.getByRole("button", { name: "Disable" }));

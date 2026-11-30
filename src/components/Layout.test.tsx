@@ -106,6 +106,19 @@ describe("the menu counts", () => {
   });
 });
 
+describe("the Dealer, Athlete, Marketing and Designer menu", () => {
+  it.each(["dealer", "athlete", "marketing", "designer"])("gives %s users only the Dashboard, the User guide and Bug reports", (r) => {
+    role = r;
+    renderLayout("/dashboard");
+    const links = within(screen.getByRole("navigation", { name: "Main menu" }))
+      .getAllByRole("link")
+      .map((a) => a.textContent);
+    expect(links).toEqual(["Dashboard", "User guide", "Bug reports"]);
+    // No release notes are written for them, so nothing is marked New.
+    expect(document.querySelector(".new-marker")).not.toBeInTheDocument();
+  });
+});
+
 describe("the admin menu", () => {
   it("lists Email settings and Email logs in Admin, and Items in Entities", () => {
     role = "admin";

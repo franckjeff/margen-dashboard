@@ -79,7 +79,7 @@ function SortHeader({ label, column, sort, onSort, className }: { label: string;
 type AccountAction = "disable" | "enable" | "delete";
 
 // Disabling, enabling and deleting accounts needs the secret key too, so the manage-user function does it
-// (supabase/functions/manage-user). It refuses anyone who isn't an admin, and works only on Factory and Client accounts.
+// (supabase/functions/manage-user). It refuses anyone who isn't an admin, and never works on Admin accounts.
 async function manageUser({ user, action }: { user: User; action: AccountAction }) {
   const { error } = await supabase.functions.invoke("manage-user", { body: { user_id: user.id, action } });
   if (!error) return;
@@ -100,8 +100,8 @@ const ACTION_VERB: Record<AccountAction, string> = { disable: "disabled", enable
 const who = (users: User[]) => (users.length === 1 ? (users[0].email ?? "1 user") : `${users.length} users`);
 const listOf = (users: User[]) => users.map((u) => `  ${u.email}`).join("\n");
 
-// Only Factory and Client accounts can be disabled or deleted, and never your own.
-const canManage = (u: User, me: string) => u.id !== me && (u.role === "factory" || u.role === "client");
+// Every account but an Admin's can be disabled or deleted, and never your own.
+const canManage = (u: User, me: string) => u.id !== me && u.role !== "admin";
 
 function AddUserForm({ onDone }: { onDone: () => void }) {
   const factories = useFactories();
@@ -286,7 +286,7 @@ export function UsersPage() {
   });
   const organizationName = (id: string | null) => organizations.data?.find((o) => o.id === id)?.name ?? "";
 
-  // Factory and Client accounts ticked in the table, for Disable, Enable and Delete beside Add.
+  // Accounts other than admins' ticked in the table, for Disable, Enable and Delete beside Add.
   const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const manage = useDbAction({
@@ -329,7 +329,7 @@ export function UsersPage() {
   const searchText = (u: User) => `${u.email} ${u.first_name ?? ""} ${u.last_name ?? ""} ${ROLE_LABELS[u.role]} ${linkedName(u)}`.toLowerCase();
   const visible = all.filter((u) => (!roleFilter || u.role === roleFilter) && matches(searchText(u)));
   const countOf = (role: Role) => all.filter((u) => u.role === role).length;
-  // The header checkbox ticks every Factory and Client account the filter and search show.
+  // The header checkbox ticks every account but admins' that the filter and search show.
   const selectable = visible.filter((u) => canManage(u, userId));
   const allTicked = selectable.length > 0 && selectable.every((u) => selectedIds.has(u.id));
   const someTicked = selectable.some((u) => selectedIds.has(u.id));
@@ -376,7 +376,7 @@ export function UsersPage() {
                   <th className="check-cell">
                     <input
                       type="checkbox"
-                      aria-label="Select all Factory and Client users shown"
+                      aria-label="Select all users shown who aren't admins"
                       checked={allTicked}
                       ref={(box) => {
                         if (box) box.indeterminate = someTicked && !allTicked;

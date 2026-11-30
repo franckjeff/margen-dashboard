@@ -1,5 +1,10 @@
+import type { Role } from "../../lib/constants";
+
 // The audiences of the User guide. Admins read their own guide, or either of the others.
 export type Audience = "admin" | "factory" | "client";
+
+// A role's audience, or null for the roles with no guide or release notes of their own yet (Dealer, Athlete, Marketing, Designer).
+export const audienceOf = (role: Role): Audience | null => (role === "admin" || role === "factory" || role === "client" ? role : null);
 
 // What each order status means for each audience. Every status in ORDER_STATUSES needs all three.
 export const ORDER_STATUS_MEANINGS: Record<Audience, Record<string, string>> = {

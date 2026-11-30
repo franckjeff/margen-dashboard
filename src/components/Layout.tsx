@@ -10,6 +10,7 @@ import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
 import { APP_VERSION, RELEASES } from "../features/whatsNew/releases";
 import { useRememberPage } from "../features/bugs/lastPage";
+import { audienceOf } from "../features/guide/guideText";
 import { useUnseenVersion } from "../features/whatsNew/seenVersion";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { MenuPageContext } from "./menuPage";
@@ -27,7 +28,8 @@ type MenuEntry = Page | { group: string; pages: Page[] };
 function NewMarker() {
   const { role } = useSignedIn();
   const unseen = useUnseenVersion();
-  if (!unseen || RELEASES[0].notes[role].length === 0) return null;
+  const audience = audienceOf(role);
+  if (!unseen || !audience || RELEASES[0].notes[audience].length === 0) return null;
   return <span className="new-marker">New</span>;
 }
 

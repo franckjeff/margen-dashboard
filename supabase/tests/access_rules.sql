@@ -26,6 +26,10 @@ create function pg_temp.user_id(who text) returns uuid language sql immutable as
     when 'client' then '0000ace5-0000-4000-8000-000000000004'
     when 'client_b' then '0000ace5-0000-4000-8000-000000000006'
     when 'admin_b' then '0000ace5-0000-4000-8000-000000000007'
+    when 'dealer' then '0000ace5-0000-4000-8000-000000000008'
+    when 'athlete' then '0000ace5-0000-4000-8000-000000000009'
+    when 'marketing' then '0000ace5-0000-4000-8000-00000000000a'
+    when 'designer' then '0000ace5-0000-4000-8000-00000000000b'
   end::uuid
 $$;
 
@@ -68,7 +72,7 @@ $$;
 -- Test data. 0000ace5-… ids can't clash with real records.
 insert into auth.users (id, email, aud, role)
 select pg_temp.user_id(w), w || '@access-test.invalid', 'authenticated', 'authenticated'
-from unnest(array['admin', 'factory', 'factory_b', 'client', 'client_b']) w;
+from unnest(array['admin', 'factory', 'factory_b', 'client', 'client_b', 'dealer', 'athlete', 'marketing', 'designer']) w;
 
 insert into public.factories (id, name) values
   ('0000ace5-0000-4000-8000-0000000f0001', 'Access test factory A'),
@@ -85,6 +89,13 @@ insert into public.items (id, item_code, name) values
 insert into public.organizations (id, name) values ('0000ace5-0000-4000-8000-0000000b0001', 'Access test organization');
 -- The client user is linked to this organization; client_b isn't linked to any.
 update public.profiles set role = 'client', organization_id = '0000ace5-0000-4000-8000-0000000b0001' where id = pg_temp.user_id('client');
+-- Dealer, Athlete, Marketing and Designer accounts get nothing yet. The dealer is even linked to the test factory and organization,
+-- which must not open anything: only Factory and Client accounts use those links.
+update public.profiles set role = 'dealer', factory_id = '0000ace5-0000-4000-8000-0000000f0001',
+  organization_id = '0000ace5-0000-4000-8000-0000000b0001' where id = pg_temp.user_id('dealer');
+update public.profiles set role = 'athlete' where id = pg_temp.user_id('athlete');
+update public.profiles set role = 'marketing' where id = pg_temp.user_id('marketing');
+update public.profiles set role = 'designer' where id = pg_temp.user_id('designer');
 insert into public.contacts (id, first_name, last_name, email) values ('0000ace5-0000-4000-8000-0000000b0002', 'Access', 'Test', 'org-contact@access-test.invalid');
 -- The organization's only contact, so it becomes its default contact.
 insert into public.organization_contacts (organization_id, contact_id) values ('0000ace5-0000-4000-8000-0000000b0001', '0000ace5-0000-4000-8000-0000000b0002');
@@ -988,6 +999,30 @@ select pg_temp.check('notes: can''t read notes on someone else''s report', 'clie
 select pg_temp.check('notes: can''t write admins-only notes', 'client', $q$insert into public.notes (bug_report_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b1001', 'x', true)$q$, 'denied');
 select pg_temp.check('notes: can''t add to someone else''s report', 'client', $q$insert into public.notes (bug_report_id, body) values ('0000ace5-0000-4000-8000-0000000b1002', 'x')$q$, 'denied');
 select pg_temp.check('notes: admins-only notes are for bug reports alone', 'admin', $q$insert into public.notes (lead_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b0004', 'x', true)$q$, 'error');
+
+-- Dealer, Athlete, Marketing and Designer accounts: nothing beyond their own profile and bug reports until MARGEN decides
+-- what each sees. After the bug reports above, so there are reports by other people they mustn't see.
+do $$
+declare
+  t text;
+  who text;
+begin
+  foreach who in array array['dealer', 'athlete', 'marketing', 'designer'] loop
+    foreach t in array array['app_errors', 'athletes', 'availability_blocks', 'bug_reports', 'contacts', 'email_outbox',
+                             'factories', 'factory_contacts', 'items', 'leads', 'meeting_proposals', 'notes', 'order_events',
+                             'order_items', 'order_request_lines', 'order_requests', 'orders', 'organization_contacts',
+                             'organizations', 'tasks'] loop
+      perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
+    end loop;
+    perform pg_temp.check('profiles: new roles see only their own', who, 'select count(*) from public.profiles', '1');
+    perform pg_temp.check('profiles: new roles can''t make themselves admin', who,
+      format($q$with x as (update public.profiles set role = 'admin' where id = %L returning 1) select count(*) from x$q$, pg_temp.user_id(who)), '0');
+    perform pg_temp.check('orders: new roles can''t add', who, $q$insert into public.orders (margen_order_id) values ('ACCESS-NEW-ROLE')$q$, 'denied');
+    perform pg_temp.check('contacts: new roles can''t add', who, $q$insert into public.contacts (first_name, last_name) values ('A', 'B')$q$, 'denied');
+    perform pg_temp.check('bug_reports: new roles report one in their own name', who,
+      format($q$with x as (insert into public.bug_reports (title, description) values ('x', 'y') returning reported_by) select count(*) from x where reported_by = %L$q$, pg_temp.user_id(who)), '1');
+  end loop;
+end $$;
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

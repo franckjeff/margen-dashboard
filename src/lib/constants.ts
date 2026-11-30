@@ -1,6 +1,18 @@
 // Must match the check constraint on profiles.role.
-export type Role = "admin" | "factory" | "client";
-export const ROLE_LABELS: Record<Role, string> = { admin: "Admin", factory: "Factory", client: "Client" };
+export type Role = "admin" | "factory" | "client" | "dealer" | "athlete" | "marketing" | "designer";
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: "Admin",
+  factory: "Factory",
+  client: "Client",
+  dealer: "Dealer",
+  athlete: "Athlete",
+  marketing: "Marketing",
+  designer: "Designer",
+};
+// Roles whose access is still to be decided. Until then they see only the Dashboard, the User guide and their own
+// bug reports, and the database gives them nothing else.
+export const NEW_ROLES: Role[] = ["dealer", "athlete", "marketing", "designer"];
+const EVERYONE: Role[] = ["admin", "factory", "client", ...NEW_ROLES];
 
 // Must match the check constraint on leads.status.
 export const LEAD_STATUSES: Record<string, string> = {
@@ -132,7 +144,7 @@ export type Page = { name: PageName; label: string; roles: Role[]; group?: strin
 // Menu order, and which roles see each page. The first visible page is the home page.
 // Hiding a page here is only cosmetic: the database's access rules are what protect the data.
 export const PAGES: Page[] = [
-  { name: "dashboard", label: "Dashboard", roles: ["admin", "factory", "client"] },
+  { name: "dashboard", label: "Dashboard", roles: EVERYONE },
   // Consecutive pages with the same group sit under that heading in the menu.
   // Factory users see only the orders assigned to their factory; client users only their organization's.
   // Orders are listed by order status: new ones (received or accepted), those in production, and shipped
@@ -167,11 +179,11 @@ export const PAGES: Page[] = [
   // The colour of each status badge, for everyone.
   { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Admin" },
   // How the app works: a guide for admins, one for factory users and one for client users; admins can read all three.
-  { name: "guide", label: "User guide", roles: ["admin", "factory", "client"], group: "About this app" },
+  { name: "guide", label: "User guide", roles: EVERYONE, group: "About this app" },
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
   { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client"], group: "About this app" },
   // Problems with the app that anyone reports. Admins see every report; everyone else only their own.
-  { name: "bugs", label: "Bug reports", roles: ["admin", "factory", "client"], group: "About this app" },
+  { name: "bugs", label: "Bug reports", roles: EVERYONE, group: "About this app" },
 ];
 
 export const visiblePages = (role: Role) => PAGES.filter((p) => p.roles.includes(role));

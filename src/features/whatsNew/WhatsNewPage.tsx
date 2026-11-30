@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useUiState } from "../../lib/uiState";
-import type { Audience } from "../guide/guideText";
+import { audienceOf, type Audience } from "../guide/guideText";
 import { releasesFor } from "./releases";
 import { markVersionSeen } from "./seenVersion";
 
@@ -14,11 +14,21 @@ const longDate = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString
 export function WhatsNewPage() {
   const { role } = useSignedIn();
   const [chosen, setChosen] = useUiState<Audience>("whatsNewAudience", "admin");
-  const audience: Audience = role === "admin" ? chosen : role;
-  const releases = releasesFor(audience);
+  // Dealer, Athlete, Marketing and Designer accounts have no notes yet (and no What's new in their menu).
+  const audience: Audience | null = role === "admin" ? chosen : audienceOf(role);
 
   // Opening the page reads the newest notes, so the menu stops marking it.
   useEffect(markVersionSeen, []);
+
+  if (!audience) {
+    return (
+      <div className="whats-new">
+        <h1>What's new</h1>
+        <p className="empty">There are no release notes for your account yet.</p>
+      </div>
+    );
+  }
+  const releases = releasesFor(audience);
 
   return (
     <div className="whats-new">
