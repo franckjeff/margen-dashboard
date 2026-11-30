@@ -49,7 +49,7 @@ export function AdminAccountSection() {
         again to reverse the order. On Organizations, Factories, Contacts, Athletes, Leads and Items, tick the box in front of
         one or more rows and click <Ui>Delete</Ui> beside <Ui>Add</Ui>; the box in the header ticks every row shown. A box
         that's greyed out can't be ticked: point at it to see why. Before anything is deleted, a window asks you to confirm
-        and says what goes with it.
+        and says what goes with it. On a phone each row shows as a card, and sorting by column isn't available.
       </p>
       <p className="guide-tip">
         <strong>The database has the last word.</strong> Who sees what, and how statuses may change, is enforced by the database

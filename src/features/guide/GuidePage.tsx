@@ -224,7 +224,8 @@ function AccountSection({ factory }: { factory: boolean }) {
       </p>
       <p>
         On a computer, double-click the menu's background to fold it into a thin strip and give the page more room. Click the
-        strip to open it again. The Dashboard works in any modern web browser, on a computer, tablet or phone; there's nothing
+        strip to open it again. On a phone, your email and those buttons are at the top, and the menu opens from the{" "}
+        <Ui>Menu</Ui> button. The Dashboard works in any modern web browser, on a computer, tablet or phone; there's nothing
         to install.
       </p>
     </>
@@ -355,7 +356,7 @@ function OrdersSection({ factory }: { factory: boolean }) {
         </li>
         <li>
           <strong>Columns</strong>: Margen order ID, {factory ? "factory order ID, " : ""}order status, production status,
-          estimated shipping date and pieces. On narrow screens a few less important columns are hidden.
+          estimated shipping date and pieces. On a phone each order shows as a card, with these as its lines.
         </li>
         {factory && (
           <>
@@ -765,10 +766,10 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
         happening, let them know what you were doing.
       </>,
     ],
-    ["Can I use it on my phone?", "Yes. Open the same address in your phone's browser. On narrow screens a few less important columns are hidden."],
+    ["Can I use it on my phone?", "Yes. Open the same address in your phone's browser. The menu opens from the Menu button at the top, and each list shows its rows as cards."],
     [
       "The screen is too bright or too dark.",
-      `Click the sun or moon button next to ${factory ? "Factory" : "Client"} at the bottom of the menu to switch between light and dark mode.`,
+      `Click the sun or moon button next to ${factory ? "Factory" : "Client"} at the bottom of the menu (at the top on a phone) to switch between light and dark mode.`,
     ],
   ];
   return (
