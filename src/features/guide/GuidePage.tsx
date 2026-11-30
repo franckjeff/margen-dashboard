@@ -4,7 +4,8 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { OrderBadge, ProductionBadge } from "../../components/ui";
 import { ORDER_LISTS, ORDER_STATUSES, PAGES, PRODUCTION_STATUSES, orderListOf, type OrderList } from "../../lib/constants";
 import { useUiState } from "../../lib/uiState";
-import { ORDER_STATUS_MEANINGS, audienceOf, type Audience } from "./guideText";
+import { ROLES, type GuideFor } from "../../lib/roles";
+import { ORDER_STATUS_MEANINGS, type Audience } from "./guideText";
 import { newRolesGuideSections } from "./NewRolesGuide";
 import { StatusFlow } from "./StatusFlow";
 import {
@@ -24,9 +25,9 @@ import {
 import { Ui, type Section } from "./GuideUi";
 
 // The User guide: how the app works for the signed-in account. Each kind of user sees only what their own
-// account can do and see; admins read their own guide, or choose any of the others. Dealer, Athlete, Marketing and Designer
-// accounts share one short guide ("new") until MARGEN decides what they see; Marketing's adds the Athletes page.
-type GuideFor = Audience | "marketing" | "new";
+// account can do and see; admins read their own guide, or choose any of the others. Which guide each role reads is
+// set in src/lib/roles.ts: Dealer, Athlete and Designer share one short guide ("new") until MARGEN decides what they
+// see, and Marketing's adds the Athletes page.
 const AUDIENCE_LABELS: Record<GuideFor, string> = {
   admin: "Admin users",
   factory: "Factory users",
@@ -55,7 +56,7 @@ const pageLabel = (name: string) => PAGES.find((p) => p.name === name)?.label;
 export function GuidePage() {
   const { role } = useSignedIn();
   const [chosen, setChosen] = useUiState<GuideFor>("guideAudience", "admin");
-  const audience: GuideFor = role === "admin" ? chosen : (audienceOf(role) ?? (role === "marketing" ? "marketing" : "new"));
+  const audience: GuideFor = role === "admin" ? chosen : ROLES[role].guide;
   const sections =
     audience === "admin" ? adminGuideSections() : audience === "new" || audience === "marketing" ? newRolesGuideSections(<SignInSection />, audience === "marketing") : guideSections(audience);
 

@@ -7,7 +7,7 @@ import { useNotice } from "../../components/Notice";
 import { Count, Dash, EmailInput, OrDash, Optional, loadingState } from "../../components/ui";
 import { expectRows, invalidate, useDbAction } from "../../data/mutations";
 import { useFactories, useOrganizations, useUsers, type User } from "../../data/queries";
-import { ROLE_LABELS, type Role } from "../../lib/constants";
+import { ROLE_LABELS, roleLink, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
@@ -127,8 +127,8 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
               first_name: v.first_name,
               last_name: v.last_name,
               role,
-              factory_id: role === "factory" ? v.factory_id || null : null,
-              organization_id: role === "client" ? v.organization_id || null : null,
+              factory_id: roleLink(role) === "factory" ? v.factory_id || null : null,
+              organization_id: roleLink(role) === "organization" ? v.organization_id || null : null,
               password: v.password,
             },
             {
@@ -171,7 +171,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
               ))}
             </select>
           </label>
-          {role === "client" && (
+          {roleLink(role) === "organization" && (
             <label>
               Organization
               {/* Required: a Client account is always added with its organization. */}
@@ -187,7 +187,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
               </select>
             </label>
           )}
-          {role === "factory" && (
+          {roleLink(role) === "factory" && (
             <label>
               Factory
               {/* Required: a Factory account is always added with its factory. */}
@@ -325,7 +325,8 @@ export function UsersPage() {
     });
 
   // The factory or organization the account is linked to, for the roles that have one.
-  const linkedName = (u: User) => (u.role === "factory" ? factoryName(u.factory_id) : u.role === "client" ? organizationName(u.organization_id) : "");
+  const linkedName = (u: User) =>
+    roleLink(u.role) === "factory" ? factoryName(u.factory_id) : roleLink(u.role) === "organization" ? organizationName(u.organization_id) : "";
   const searchText = (u: User) => `${u.email} ${u.first_name ?? ""} ${u.last_name ?? ""} ${ROLE_LABELS[u.role]} ${linkedName(u)}`.toLowerCase();
   const visible = all.filter((u) => (!roleFilter || u.role === roleFilter) && matches(searchText(u)));
   const countOf = (role: Role) => all.filter((u) => u.role === role).length;
@@ -470,7 +471,7 @@ export function UsersPage() {
                       </select>
                     </td>
                     <td className="link-cell">
-                      {u.role === "factory" ? (
+                      {roleLink(u.role) === "factory" ? (
                         <select
                           aria-label={`Factory for ${u.email}`}
                           value={u.factory_id ?? ""}
@@ -484,7 +485,7 @@ export function UsersPage() {
                             </option>
                           ))}
                         </select>
-                      ) : u.role === "client" ? (
+                      ) : roleLink(u.role) === "organization" ? (
                         <select
                           aria-label={`Organization for ${u.email}`}
                           value={u.organization_id ?? ""}

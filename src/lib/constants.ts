@@ -1,18 +1,8 @@
-// Must match the check constraint on profiles.role.
-export type Role = "admin" | "factory" | "client" | "dealer" | "athlete" | "marketing" | "designer";
-export const ROLE_LABELS: Record<Role, string> = {
-  admin: "Admin",
-  factory: "Factory",
-  client: "Client",
-  dealer: "Dealer",
-  athlete: "Athlete",
-  marketing: "Marketing",
-  designer: "Designer",
-};
-// Roles whose access is still to be decided. Until then they see only the Dashboard, the User guide and their own
-// bug reports, and the database gives them nothing else.
-export const NEW_ROLES: Role[] = ["dealer", "athlete", "marketing", "designer"];
-const EVERYONE: Role[] = ["admin", "factory", "client", ...NEW_ROLES];
+import { ALL_ROLES, type Role } from "./roles";
+
+// The roles and their labels live in roles.ts.
+export { ROLE_LABELS, type Role } from "./roles";
+const EVERYONE: Role[] = ALL_ROLES;
 
 // Must match the check constraint on leads.status.
 export const LEAD_STATUSES: Record<string, string> = {
