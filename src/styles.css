@@ -142,6 +142,8 @@ button.small, .button.small { padding: 5px 12px; font-size: 0.7rem; }
 
 input, select, textarea {
   font: inherit;
+  /* Typed values and choices in regular weight, not the label's semi-bold. */
+  font-weight: 400;
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--border);
@@ -1051,7 +1053,7 @@ th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { 
 .task-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
 .task-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
 .task-row:hover { background: var(--surface-2); }
-.task-title { flex: 1; min-width: 0; color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-title { flex: 1; min-width: 0; color: var(--text); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-row.done .task-title, .task-done-title { color: var(--muted); text-decoration: line-through; font-weight: 400; }
 .task-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; font-size: 0.85rem; }
 .due.overdue { color: var(--danger); font-weight: 600; }
@@ -1141,3 +1143,4 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .group-name-form input { flex: 1 1 200px; max-width: 320px; }
 .task-group-mine > .muted.small { margin: 0 0 4px; padding: 6px 4px; }
 .group-select { font-size: 0.85rem; padding: 3px 6px; max-width: 160px; }
+.task-title-link { color: var(--text); }

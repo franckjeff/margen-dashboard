@@ -490,7 +490,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
               <DoneTick task={t} toggle={toggle} />
             </td>
             <td>
-              <Link to={`/tasks/${t.id}`} className={t.status === "done" ? "strong task-done-title" : "strong"}>
+              <Link to={`/tasks/${t.id}`} className={t.status === "done" ? "task-title-link task-done-title" : "task-title-link"}>
                 {t.title}
               </Link>
             </td>

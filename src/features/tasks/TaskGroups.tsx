@@ -3,7 +3,7 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { expectRows, useDbAction } from "../../data/mutations";
 import type { TaskGroup } from "../../data/queries";
-import { DbError, isDuplicate, messageOf, supabase, unwrap } from "../../lib/supabase";
+import { DbError, isDuplicate, supabase, unwrap } from "../../lib/supabase";
 
 // Task groups: each admin and factory user sorts the tasks they see into groups of their own ("Factory",
 // "Products"…). Nobody else sees someone's groups. A task is in at most one of each person's groups.
@@ -27,7 +27,9 @@ export async function addGroup(name: string) {
   return unwrap<{ id: string }>(await supabase.from("task_groups").insert({ name: name.trim() }).select("id").single()).id;
 }
 
-const groupError = (error: unknown) => (isDuplicate(error) ? "You already have a group with that name." : messageOf(error));
+// A duplicate name, said plainly; it keeps its database code, so it isn't logged as an app error.
+const groupError = (error: unknown) =>
+  isDuplicate(error) ? new DbError({ message: "You already have a group with that name.", code: "23505" }) : error;
 
 // The name box for a new group, or a new name for one.
 function GroupNameForm({ initial = "", label, busy, onSave, onCancel }: { initial?: string; label: string; busy: boolean; onSave: (name: string) => void; onCancel?: () => void }) {
@@ -69,7 +71,7 @@ export function GroupSelect({ taskId, title, groups, current }: { taskId: string
   const place = useDbAction({
     tables: ["task_group_tasks"],
     run: async ({ groupId, newName }: { groupId: string | null; newName?: string }) =>
-      placeTask(userId, taskId, newName ? await addGroup(newName).catch((e: unknown) => Promise.reject(new Error(groupError(e)))) : groupId),
+      placeTask(userId, taskId, newName ? await addGroup(newName).catch((e: unknown) => Promise.reject(groupError(e))) : groupId),
     success: ({ groupId, newName }) => {
       setAdding(false);
       const name = newName ?? groups.find((g) => g.id === groupId)?.name;
@@ -131,7 +133,7 @@ export function NewTaskGroupField({ groups }: { groups: TaskGroup[] }) {
 
 // Saves the group picked in the Add task form for the new task.
 export async function saveNewTaskGroup(userId: string, taskId: string, values: Record<string, string>) {
-  const groupId = values.group_id === NEW ? await addGroup(values.new_group).catch((e: unknown) => Promise.reject(new Error(groupError(e)))) : values.group_id;
+  const groupId = values.group_id === NEW ? await addGroup(values.new_group).catch((e: unknown) => Promise.reject(groupError(e))) : values.group_id;
   if (groupId) await placeTask(userId, taskId, groupId);
 }
 
@@ -140,7 +142,7 @@ export function AddGroup() {
   const [open, setOpen] = useState(false);
   const add = useDbAction({
     tables: ["task_groups"],
-    run: (name: string) => addGroup(name).catch((e: unknown) => Promise.reject(new Error(groupError(e)))),
+    run: (name: string) => addGroup(name).catch((e: unknown) => Promise.reject(groupError(e))),
     success: (name) => {
       setOpen(false);
       return `Added the group ${name}.`;
@@ -191,7 +193,7 @@ export function RenameGroup({ group, onDone }: { group: TaskGroup; onDone: () =>
     tables: ["task_groups"],
     run: async (name: string) => {
       const result = await supabase.from("task_groups").update({ name }).eq("id", group.id).select("id");
-      if (result.error) throw new Error(groupError(new DbError(result.error)));
+      if (result.error) throw groupError(new DbError(result.error));
       expectRows(result.data, `The group ${group.name} wasn't renamed.`);
     },
     success: (name) => {
