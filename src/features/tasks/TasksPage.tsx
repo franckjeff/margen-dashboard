@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
@@ -7,7 +7,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { countNotes, useFactories, useNotesAbout, useOpenOrders, useTasks, useUsers, type OrderChoice, type Task } from "../../data/queries";
+import { countNotes, useFactories, useNotesAbout, useOpenOrders, useTaskGroups, useTasks, useUsers, type OrderChoice, type Task, type TaskGroup } from "../../data/queries";
 import { TASK_STATUSES, TASK_TONES } from "../../lib/constants";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
 import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
@@ -15,6 +15,7 @@ import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
+import { AddGroup, GroupActions, GroupSelect, NewTaskGroupField, RenameGroup, groupOfTasks, saveNewTaskGroup } from "./TaskGroups";
 import { DUE_GROUPS, groupTasks, personName } from "./tasks";
 
 // Tasks, Asana style: admins give tasks to each other and to factory users. My tasks lists the signed-in
@@ -32,6 +33,7 @@ function TaskForm({ task }: { task?: Task }) {
   const users = useUsers();
   const factories = useFactories();
   const orders = useOpenOrders();
+  const groups = useTaskGroups();
   const back = task ? `/tasks/${task.id}` : "/tasks";
 
   // Admins and factory users with an active account; the one it's given to now stays in the list.
@@ -65,7 +67,7 @@ function TaskForm({ task }: { task?: Task }) {
             order_id: orNull(v.order_id),
             ...(task ? { status: v.status } : {}),
           };
-          save.mutate({ row, id: task?.id, label: `"${v.title}"` });
+          save.mutate({ row, id: task?.id, label: `"${v.title}"`, after: task ? undefined : (id) => saveNewTaskGroup(userId, id, v) });
         }}
       >
         <label>
@@ -132,6 +134,7 @@ function TaskForm({ task }: { task?: Task }) {
           <Optional>Description</Optional>
           <textarea name="description" rows={4} defaultValue={task?.description ?? ""} placeholder="Details, links, what done looks like…" />
         </label>
+        {!task && <NewTaskGroupField groups={groups.data ?? []} />}
         <p className="muted small">The person you give it to gets an email, unless it's you.</p>
         <FormButtons label={task ? "Save changes" : "Add task"} cancel={back} busy={save.isPending} />
       </form>
@@ -171,9 +174,10 @@ export function TasksPage({ id, editing = false }: { id?: string; editing?: bool
   );
 }
 
-type View = "mine" | "all";
+type View = "mine" | "given" | "all";
+const VIEWS: Record<View, string> = { mine: "My tasks", given: "Given by me", all: "All tasks" };
 
-// My tasks and, for admins, All tasks.
+// My tasks and, for admins, the tasks they gave to others, and All tasks.
 function TaskLists() {
   const { role } = useSignedIn();
   const [chosen, setView] = useUiState<View>("tasksView", "mine");
@@ -181,25 +185,126 @@ function TaskLists() {
   const switcher =
     role === "admin" ? (
       <div className="view-switch" role="group" aria-label="Show">
-        {(["mine", "all"] as const).map((v) => (
+        {(Object.keys(VIEWS) as View[]).map((v) => (
           <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-            {v === "mine" ? "My tasks" : "All tasks"}
+            {VIEWS[v]}
           </button>
         ))}
       </div>
     ) : null;
+  if (view === "given") return <GivenTasks switcher={switcher} />;
   return view === "mine" ? <MyTasks switcher={switcher} /> : <AllTasks switcher={switcher} />;
 }
 
-// The signed-in user's tasks, grouped by when they're due. Completed ones are folded away.
+// The tasks the signed-in admin gave to someone else, by who has them; the ones done folded away under Completed.
+function GivenTasks({ switcher }: { switcher: ReactNode }) {
+  const { userId } = useSignedIn();
+  const tasks = useTasks();
+  const toggle = useToggleDone();
+  const [showDone, setShowDone] = useUiState("tasksGivenShowDone", false);
+  const given = (tasks.data ?? []).filter((t) => t.created_by === userId && t.assignee_id !== userId);
+  const open = given.filter((t) => t.status !== "done");
+  const done = given.filter((t) => t.status === "done");
+  // One section per person, A to Z, then the tasks given to nobody yet.
+  const people = [...new Map(open.map((t) => [t.assignee_id ?? "", t.assignee_id ? personName(t.assignee) : "Nobody yet"])).entries()].sort(
+    ([a, x], [b, y]) => (a === "" ? 1 : b === "" ? -1 : x.localeCompare(y)),
+  );
+  const row = (t: Task) => (
+    <li key={t.id} className={t.status === "done" ? "task-row done" : "task-row"}>
+      <DoneTick task={t} toggle={toggle} />
+      <Link to={`/tasks/${t.id}`} className="task-title">
+        {t.title}
+      </Link>
+      <span className="task-meta">
+        {t.status !== "todo" && <TaskBadge status={t.status} />}
+        {t.order && <span className="muted">{t.order.margen_order_id}</span>}
+        {t.status === "done" && <span className="muted">{personName(t.assignee)}</span>}
+        {t.due_date && <DueDate task={t} />}
+      </span>
+    </li>
+  );
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>
+          Tasks <Count n={open.length} />
+        </h1>
+        {switcher}
+        <Link to="/tasks/new" className="button primary">
+          Add
+        </Link>
+      </div>
+      {loadingState([tasks]) ?? (
+        <section className="card section my-tasks">
+          {given.length === 0 && <p className="empty">You haven&apos;t given anyone a task yet.</p>}
+          {people.map(([id, name]) => {
+            const theirs = open.filter((t) => (t.assignee_id ?? "") === id);
+            return (
+              <div key={id || "nobody"} className="task-group">
+                <h2>
+                  {name} <Count n={theirs.length} />
+                </h2>
+                <ul className="task-list">{theirs.map(row)}</ul>
+              </div>
+            );
+          })}
+          {done.length > 0 && (
+            <div className="task-group task-group-done">
+              <CompletedHeading n={done.length} folded={!showDone} toggle={() => setShowDone(!showDone)} />
+              {showDone && <ul className="task-list">{done.map(row)}</ul>}
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+type Arrange = "due" | "groups";
+
+// One of the user's own tasks in My tasks; in the My groups view, with the group it's in, to move it.
+function TaskRow({ task: t, groups }: { task: Task; groups?: { all: TaskGroup[]; current?: TaskGroup } }) {
+  const { userId } = useSignedIn();
+  const toggle = useToggleDone();
+  return (
+    <li className={t.status === "done" ? "task-row done" : "task-row"}>
+      <DoneTick task={t} toggle={toggle} />
+      <Link to={`/tasks/${t.id}`} className="task-title">
+        {t.title}
+      </Link>
+      <span className="task-meta">
+        {t.status === "in_progress" && <TaskBadge status={t.status} />}
+        {t.order && <span className="muted">{t.order.margen_order_id}</span>}
+        {t.created_by !== userId && t.created_by_name && <span className="muted">from {t.created_by_name}</span>}
+        {t.due_date && <DueDate task={t} />}
+        {groups && <GroupSelect taskId={t.id} title={t.title} groups={groups.all} current={groups.current} />}
+      </span>
+    </li>
+  );
+}
+
+// The Completed heading, which folds the done tasks away.
+function CompletedHeading({ n, folded, toggle }: { n: number; folded: boolean; toggle: () => void }) {
+  return (
+    <h2>
+      <button type="button" className="link-button" aria-expanded={!folded} onClick={toggle}>
+        {DUE_GROUPS.done} <Count n={n} />
+      </button>
+    </h2>
+  );
+}
+
+// The signed-in user's tasks, grouped by when they're due, or by their own groups. Completed ones are folded away.
 function MyTasks({ switcher }: { switcher: ReactNode }) {
   const { role, userId } = useSignedIn();
   const tasks = useTasks();
-  const toggle = useToggleDone();
+  const groups = useTaskGroups();
+  const [arrange, setArrange] = useUiState<Arrange>("tasksArrange", "due");
   const [showDone, setShowDone] = useUiState("tasksShowDone", false);
   const mine = (tasks.data ?? []).filter((t) => t.assignee_id === userId);
   const open = mine.filter((t) => t.status !== "done").length;
-  const waiting = loadingState([tasks]);
+  const waiting = loadingState(arrange === "groups" ? [tasks, groups] : [tasks]);
 
   return (
     <>
@@ -208,6 +313,13 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
           Tasks <Count n={open} />
         </h1>
         {switcher}
+        <div className="view-switch" role="group" aria-label="Group by">
+          {(["due", "groups"] as const).map((a) => (
+            <button key={a} type="button" aria-pressed={arrange === a} onClick={() => setArrange(a)}>
+              {a === "due" ? "Due date" : "My groups"}
+            </button>
+          ))}
+        </div>
         {role === "admin" && (
           <Link to="/tasks/new" className="button primary">
             Add
@@ -219,44 +331,85 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
           {mine.length === 0 && (
             <p className="empty">{role === "admin" ? "No tasks for you. Add one, or give one to someone else." : "No tasks for you yet."}</p>
           )}
-          {groupTasks(mine).map(({ group, tasks: inGroup }) => {
-            if (!inGroup.length) return null;
-            const folded = group === "done" && !showDone;
-            return (
-              <div key={group} className={`task-group task-group-${group}`}>
-                <h2>
+          {arrange === "groups" ? (
+            <ByGroup tasks={mine} groups={groups.data ?? []} showDone={showDone} toggleDone={() => setShowDone(!showDone)} />
+          ) : (
+            groupTasks(mine).map(({ group, tasks: inGroup }) => {
+              if (!inGroup.length) return null;
+              const folded = group === "done" && !showDone;
+              return (
+                <div key={group} className={`task-group task-group-${group}`}>
                   {group === "done" ? (
-                    <button type="button" className="link-button" aria-expanded={!folded} onClick={() => setShowDone(!showDone)}>
-                      {DUE_GROUPS[group]} <Count n={inGroup.length} />
-                    </button>
+                    <CompletedHeading n={inGroup.length} folded={folded} toggle={() => setShowDone(!showDone)} />
                   ) : (
-                    <>
+                    <h2>
                       {DUE_GROUPS[group]} <Count n={inGroup.length} />
-                    </>
+                    </h2>
                   )}
-                </h2>
-                {!folded && (
-                  <ul className="task-list">
-                    {inGroup.map((t) => (
-                      <li key={t.id} className={t.status === "done" ? "task-row done" : "task-row"}>
-                        <DoneTick task={t} toggle={toggle} />
-                        <Link to={`/tasks/${t.id}`} className="task-title">
-                          {t.title}
-                        </Link>
-                        <span className="task-meta">
-                          {t.status === "in_progress" && <TaskBadge status={t.status} />}
-                          {t.order && <span className="muted">{t.order.margen_order_id}</span>}
-                          {t.created_by !== userId && t.created_by_name && <span className="muted">from {t.created_by_name}</span>}
-                          {t.due_date && <DueDate task={t} />}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
+                  {!folded && (
+                    <ul className="task-list">
+                      {inGroup.map((t) => (
+                        <TaskRow key={t.id} task={t} />
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })
+          )}
         </section>
+      )}
+    </>
+  );
+}
+
+// My tasks by the user's own groups, A to Z, then the tasks in none; the ones done under Completed, folded away.
+// Each group can be renamed or deleted, and each task moved to another group.
+function ByGroup({ tasks, groups, showDone, toggleDone }: { tasks: Task[]; groups: TaskGroup[]; showDone: boolean; toggleDone: () => void }) {
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const groupOf = groupOfTasks(groups);
+  const open = tasks.filter((t) => t.status !== "done");
+  const done = tasks.filter((t) => t.status === "done");
+  const ungrouped = open.filter((t) => !groupOf.has(t.id));
+  const row = (t: Task) => <TaskRow key={t.id} task={t} groups={{ all: groups, current: groupOf.get(t.id) }} />;
+
+  return (
+    <>
+      <div className="task-groups-head">
+        <p className="muted small">Your groups are yours alone: nobody else sees them, or which group you put a task in.</p>
+        <AddGroup />
+      </div>
+      {groups.map((g) => {
+        const inGroup = open.filter((t) => groupOf.get(t.id)?.id === g.id);
+        return (
+          <div key={g.id} className="task-group task-group-mine">
+            {renaming === g.id ? (
+              <RenameGroup group={g} onDone={() => setRenaming(null)} />
+            ) : (
+              <div className="task-group-title">
+                <h2>
+                  {g.name} <Count n={inGroup.length} />
+                </h2>
+                <GroupActions group={g} onRename={(on) => setRenaming(on ? g.id : null)} />
+              </div>
+            )}
+            {inGroup.length ? <ul className="task-list">{inGroup.map(row)}</ul> : <p className="muted small">No tasks to do in this group.</p>}
+          </div>
+        );
+      })}
+      {ungrouped.length > 0 && (
+        <div className="task-group task-group-ungrouped">
+          <h2>
+            {groups.length ? "Not in a group" : "Your tasks"} <Count n={ungrouped.length} />
+          </h2>
+          <ul className="task-list">{ungrouped.map(row)}</ul>
+        </div>
+      )}
+      {done.length > 0 && (
+        <div className="task-group task-group-done">
+          <CompletedHeading n={done.length} folded={!showDone} toggle={toggleDone} />
+          {showDone && <ul className="task-list">{done.map(row)}</ul>}
+        </div>
       )}
     </>
   );
@@ -365,6 +518,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   const remove = useDeleteRecord("tasks");
   const toggle = useToggleDone();
   const notes = useNotesAbout("task_id", task.id);
+  const groups = useTaskGroups();
   const noteCount = notes.data?.length ?? 0;
   const label = `"${task.title}"`;
   const setStatus = useDbAction({
@@ -447,6 +601,10 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
                 {detail("Created by", task.created_by === userId ? "You" : (task.created_by_name ?? <Dash />))}
                 {detail("Created", formatDate(task.created_at))}
                 {task.completed_at && detail("Completed", formatDateTime(task.completed_at))}
+                {detail(
+                  "My group",
+                  groups.data ? <GroupSelect taskId={task.id} title={task.title} groups={groups.data} current={groupOfTasks(groups.data).get(task.id)} /> : <Dash />,
+                )}
                 {detail("Description", task.description ? <p className="notes">{task.description}</p> : <Dash />, true)}
               </dl>
             </>

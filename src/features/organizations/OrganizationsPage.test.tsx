@@ -18,6 +18,9 @@ const org = (id: string, name: string, counts: Partial<Organization> = {}): Orga
   order_count: 0,
   open_order_count: 0,
   account_count: 0,
+  organization_order_count: null,
+  organization_open_order_count: null,
+  organization_account_count: null,
   ...counts,
 });
 

@@ -55,6 +55,7 @@ export const keys = {
   statusColors: ["statusColors"] as const,
   dashboardCounts: ["dashboardCounts"] as const,
   tasks: ["tasks"] as const,
+  taskGroups: ["taskGroups"] as const,
   availability: ["availability"] as const,
   meetings: ["meetings"] as const,
   bugReports: ["bugReports"] as const,
@@ -502,6 +503,17 @@ export function useTasks() {
           .order("due_date", { ascending: true, nullsFirst: false })
           .order("created_at", { ascending: false }),
       ),
+  });
+}
+
+// The signed-in user's own task groups, A to Z, with the tasks they put in each. The database shows each person only
+// their own.
+export type TaskGroup = Pick<Tables<"task_groups">, "id" | "name"> & { tasks: { task_id: string }[] };
+export function useTaskGroups() {
+  return useQuery({
+    queryKey: keys.taskGroups,
+    queryFn: async (): Promise<TaskGroup[]> =>
+      unwrap(await supabase.from("task_groups").select("id, name, tasks:task_group_tasks(task_id)").order("name")),
   });
 }
 

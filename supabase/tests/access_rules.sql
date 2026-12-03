@@ -834,6 +834,35 @@ select pg_temp.check('notes: factory can''t add to someone else''s task', 'facto
 select pg_temp.check('notes: other factory doesn''t see the task''s notes', 'factory_b', $q$select count(*) from public.notes where task_id is not null$q$, '0');
 select pg_temp.check('notes: other factory can''t add to the task', 'factory_b', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a0001', 'x')$q$, 'denied');
 
+-- Task groups: each admin and factory user's own, private. The admin's group holds task 2, the factory user's task 1.
+insert into public.task_groups (id, user_id, name) values
+  ('0000ace5-0000-4000-8000-0000000a2001', pg_temp.user_id('admin'), 'Access test admin group'),
+  ('0000ace5-0000-4000-8000-0000000a2002', pg_temp.user_id('factory'), 'Access test factory group');
+insert into public.task_group_tasks (user_id, task_id, group_id) values
+  (pg_temp.user_id('admin'), '0000ace5-0000-4000-8000-0000000a0002', '0000ace5-0000-4000-8000-0000000a2001'),
+  (pg_temp.user_id('factory'), '0000ace5-0000-4000-8000-0000000a0001', '0000ace5-0000-4000-8000-0000000a2002');
+select pg_temp.check('task_groups: admin sees only their own', 'admin', $q$select count(*) from public.task_groups$q$, '1');
+select pg_temp.check('task_groups: factory sees only their own', 'factory', $q$select count(*) from public.task_groups$q$, '1');
+select pg_temp.check('task_groups: another admin sees none of them', 'admin_b', $q$select count(*) from public.task_groups$q$, '0');
+select pg_temp.check('task_group_tasks: admin sees only their own grouping', 'admin', $q$select count(*) from public.task_group_tasks$q$, '1');
+select pg_temp.check('task_group_tasks: another admin sees none of it', 'admin_b', $q$select count(*) from public.task_group_tasks$q$, '0');
+select pg_temp.check('task_groups: admin adds one, as themselves', 'admin', $q$with x as (insert into public.task_groups (name) values ('x') returning user_id) select count(*) from x where user_id = auth.uid()$q$, '1');
+select pg_temp.check('task_groups: factory adds one', 'factory', $q$insert into public.task_groups (name) values ('x')$q$, 'ok');
+select pg_temp.check('task_groups: not for someone else', 'admin', format($q$insert into public.task_groups (user_id, name) values (%L, 'x')$q$, pg_temp.user_id('factory')), 'denied');
+select pg_temp.check('task_groups: no two with the same name', 'admin', $q$insert into public.task_groups (name) values (' access TEST admin group ')$q$, 'error');
+select pg_temp.check('task_groups: client can''t add', 'client', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
+select pg_temp.check('task_groups: dealer can''t add', 'dealer', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
+select pg_temp.check('task_groups: another admin can''t rename it', 'admin_b', $q$with x as (update public.task_groups set name = 'x' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('task_groups: another admin can''t delete it', 'admin_b', $q$with x as (delete from public.task_groups returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('task_groups: admin renames theirs', 'admin', $q$with x as (update public.task_groups set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000a2001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('task_group_tasks: admin groups any task', 'admin', $q$insert into public.task_group_tasks (task_id, group_id) values ('0000ace5-0000-4000-8000-0000000a0001', '0000ace5-0000-4000-8000-0000000a2001')$q$, 'ok');
+select pg_temp.check('task_group_tasks: factory can''t group a task they don''t see', 'factory', $q$insert into public.task_group_tasks (task_id, group_id) values ('0000ace5-0000-4000-8000-0000000a0002', '0000ace5-0000-4000-8000-0000000a2002')$q$, 'denied');
+select pg_temp.check('task_group_tasks: not into someone else''s group', 'admin_b', $q$insert into public.task_group_tasks (task_id, group_id) values ('0000ace5-0000-4000-8000-0000000a0001', '0000ace5-0000-4000-8000-0000000a2001')$q$, 'error');
+select pg_temp.check('task_group_tasks: a task is in one of their groups at most', 'admin', $q$insert into public.task_group_tasks (task_id, group_id) values ('0000ace5-0000-4000-8000-0000000a0002', '0000ace5-0000-4000-8000-0000000a2001')$q$, 'error');
+select pg_temp.check('task_group_tasks: factory ungroups their task', 'factory', $q$with x as (delete from public.task_group_tasks returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('task_group_tasks: another admin can''t ungroup it', 'admin_b', $q$with x as (delete from public.task_group_tasks returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('task_groups: deleting one leaves its tasks', 'admin', $q$with x as (delete from public.task_groups where id = '0000ace5-0000-4000-8000-0000000a2001' returning 1) select count(*) from x, public.tasks t where t.id = '0000ace5-0000-4000-8000-0000000a0002'$q$, '1');
+
 -- Availability. The admin is free on a day in 2030; the second block stands for someone else's free time.
 insert into public.availability_blocks (user_id, starts_at, ends_at) values
   (pg_temp.user_id('admin'), '2030-01-07 09:00Z', '2030-01-07 11:00Z'),
@@ -1017,7 +1046,7 @@ begin
     foreach t in array array['app_errors', 'athlete_events', 'athletes', 'availability_blocks', 'bug_reports', 'contacts', 'email_outbox',
                              'factories', 'factory_contacts', 'items', 'leads', 'meeting_proposals', 'notes', 'order_events',
                              'order_items', 'order_request_lines', 'order_requests', 'orders', 'organization_contacts',
-                             'organizations', 'tasks'] loop
+                             'organizations', 'task_group_tasks', 'task_groups', 'tasks'] loop
       continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes');
       perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
     end loop;

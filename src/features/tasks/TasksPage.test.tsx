@@ -9,12 +9,17 @@ import { TasksPage } from "./TasksPage";
 
 const signedIn = vi.hoisted(() => ({ userId: "me", role: "admin" }));
 const update = vi.hoisted(() => vi.fn());
+const upsert = vi.hoisted(() => vi.fn());
 
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => signedIn }));
 vi.mock("../../lib/supabase", async (original) => ({
   ...(await original<typeof import("../../lib/supabase")>()),
   supabase: {
     from: () => ({
+      upsert: async (row: object) => {
+        upsert(row);
+        return { data: null, error: null };
+      },
       update: (row: object) => ({
         eq: (_: string, id: string) => ({
           select: async () => {
@@ -56,6 +61,16 @@ const tasks = [
     assignee_id: "other",
     assignee: { first_name: "Ana", last_name: "Lopes", email: null },
   },
+  {
+    ...base,
+    id: "t5",
+    title: "Check the samples",
+    status: "todo",
+    due_date: null,
+    created_by: "me",
+    assignee_id: "other",
+    assignee: { first_name: "Ana", last_name: "Lopes", email: null },
+  },
 ];
 
 vi.mock("../../data/queries", async (original) => ({
@@ -64,6 +79,7 @@ vi.mock("../../data/queries", async (original) => ({
   useUsers: () => ({ data: [], isPending: false, isError: false }),
   useFactories: () => ({ data: [], isPending: false, isError: false }),
   useOpenOrders: () => ({ data: [], isPending: false, isError: false }),
+  useTaskGroups: () => ({ data: [{ id: "g1", name: "Factory", tasks: [{ task_id: "t2" }] }, { id: "g2", name: "Products", tasks: [] }], isPending: false, isError: false }),
 }));
 
 const renderPage = (path = "/tasks", id?: string) =>
@@ -84,6 +100,7 @@ const renderPage = (path = "/tasks", id?: string) =>
 beforeEach(() => {
   resetUiState();
   update.mockReset();
+  upsert.mockReset();
   signedIn.role = "admin";
 });
 
@@ -115,15 +132,64 @@ describe("My tasks", () => {
     expect(within(row).getByText("Ana Lopes")).toBeInTheDocument();
   });
 
+  it("shows admins the tasks they gave to others, by who has them", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Given by me" }));
+    const ana = screen.getByRole("heading", { name: /Ana Lopes/ }).closest(".task-group")! as HTMLElement;
+    expect(within(ana).getByRole("link", { name: "Check the samples" })).toBeInTheDocument();
+    // Someone else gave Ana that one, and the admin's own tasks aren't given to anyone else.
+    expect(screen.queryByRole("link", { name: "Someone else's" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Send size chart" })).not.toBeInTheDocument();
+  });
+
   it("gives factory users only their own tasks, with no Add or All tasks", () => {
     signedIn.role = "factory";
     renderPage();
     expect(screen.queryByRole("button", { name: "All tasks" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Given by me" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
   });
 });
 
+describe("My groups", () => {
+  it("shows my tasks in my own groups, then those in none", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "My groups" }));
+    const factory = screen.getByRole("heading", { name: /Factory/ }).closest(".task-group")! as HTMLElement;
+    expect(within(factory).getByRole("link", { name: "Call the factory" })).toBeInTheDocument();
+    const products = screen.getByRole("heading", { name: /Products/ }).closest(".task-group")! as HTMLElement;
+    expect(within(products).getByText("No tasks to do in this group.")).toBeInTheDocument();
+    const none = screen.getByRole("heading", { name: /Not in a group/ }).closest(".task-group")! as HTMLElement;
+    expect(within(none).getByRole("link", { name: "Send size chart" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Someone else's" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add group" })).toBeInTheDocument();
+  });
+
+  it("moves a task into one of my groups", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "My groups" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Group of Send size chart" }), "Products");
+    expect(upsert).toHaveBeenCalledWith({ user_id: "me", task_id: "t1", group_id: "g2" });
+  });
+
+  it("offers a new group's name box from the group menu", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "My groups" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Group of Send size chart" }), "New group…");
+    expect(screen.getByRole("textbox", { name: "Group name" })).toBeInTheDocument();
+  });
+});
+
 describe("A task's page", () => {
+  it("shows which of my groups it's in", () => {
+    renderPage("/tasks/t2", "t2");
+    expect(screen.getByRole("combobox", { name: "Group of Call the factory" })).toHaveValue("g1");
+  });
+
   it("lets a factory user change the status but not edit or delete", () => {
     signedIn.role = "factory";
     renderPage("/tasks/t1", "t1");

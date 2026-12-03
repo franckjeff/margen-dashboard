@@ -1131,3 +1131,13 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .inline-add select { flex: 1 1 220px; max-width: 360px; }
 .nowrap { white-space: nowrap; }
 .going { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+/* ---------- task groups (features/tasks/TaskGroups) ---------- */
+.task-groups-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.task-groups-head p { margin: 0; }
+.task-group-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.task-group-title h2 { margin-right: auto; }
+.group-actions { display: inline-flex; gap: 4px; }
+.group-name-form input { flex: 1 1 200px; max-width: 320px; }
+.task-group-mine > .muted.small { margin: 0 0 4px; padding: 6px 4px; }
+.group-select { font-size: 0.85rem; padding: 3px 6px; max-width: 160px; }

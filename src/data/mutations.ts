@@ -40,7 +40,9 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   factories: [keys.factories, keys.orders, keys.notes],
   // A note on a bug report can move the report on (waiting for an answer, back in progress).
   notes: [keys.notes, keys.emails, keys.bugReports],
-  tasks: [keys.tasks, keys.notes, keys.emails],
+  tasks: [keys.tasks, keys.notes, keys.emails, keys.taskGroups],
+  task_groups: [keys.taskGroups],
+  task_group_tasks: [keys.taskGroups],
   availability_blocks: [keys.availability],
   meeting_proposals: [keys.meetings, keys.emails],
   note_dismissals: [keys.dashboardNotes],
@@ -114,7 +116,12 @@ export function useSaveRecord(name: RecordTable) {
   const navigate = useNavigate();
   const { notify } = useNotice();
   return useMutation({
-    mutationFn: ({ row, id }: { row: object; id?: string; label: string }) => saveRow(name, row, id),
+    // after: anything else to save once the row is (e.g. a new task's group), given its id.
+    mutationFn: async ({ row, id, after }: { row: object; id?: string; label: string; after?: (savedId: string) => Promise<unknown> }) => {
+      const savedId = await saveRow(name, row, id);
+      await after?.(savedId);
+      return savedId;
+    },
     onSuccess: async (savedId, { id, label }) => {
       await invalidate(queryClient, name);
       notify("success", id ? `Saved ${label}.` : `Added ${label}.`, { keep: true });
