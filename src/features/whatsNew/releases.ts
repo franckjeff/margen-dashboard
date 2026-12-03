@@ -15,6 +15,23 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.5.0",
+    date: "2026-12-03",
+    summary: "Sort your tasks into groups of your own, and see at a glance the tasks you gave other people.",
+    notes: {
+      admin: [
+        { title: "Your own task groups", text: "On My tasks, switch to My groups to sort your tasks into groups you make, such as Factory or Products. Only you see your groups; rename or delete them there, and deleting a group keeps its tasks." },
+        { title: "Choose a task's group", text: "Pick the group from the task's menu in My groups, under My group on the task's page, or when you add the task, where New group… makes one on the spot." },
+        { title: "Tasks you gave others", text: "The new Given by me view lists the tasks you gave other people, by person, so you can see what each one still has to do." },
+      ],
+      factory: [
+        { title: "Your own task groups", text: "On My tasks, switch to My groups to sort your tasks into groups you make. Only you see them; rename or delete them there, and deleting a group keeps its tasks." },
+        { title: "Choose a task's group", text: "Pick the group from the task's menu in My groups, or under My group on the task's page." },
+      ],
+      client: [],
+    },
+  },
+  {
     version: "1.4.0",
     date: "2026-11-30",
     summary: "Athletes get a full profile and their own page, and a new Events page keeps track of the races they go to.",
