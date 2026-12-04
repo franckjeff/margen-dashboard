@@ -1,7 +1,7 @@
 import type { Factory, Order, OrderMatch, Organization, ReportOrder } from "../../data/queries";
 import { orderOrganizationName } from "../../lib/format";
 import { ORDER_STATUSES, PRODUCTION_STATUSES, productionLabel } from "../../lib/constants";
-import { sortBySize } from "../orders/lines";
+import { byCustomName, bySize } from "../orders/lines";
 
 // What the filters offer to choose from.
 export type ReportOptions = { organizations: Organization[]; factories: Factory[] };
@@ -115,17 +115,17 @@ const orderDetailReport: Report<DetailRow> = {
   id: "order_detail",
   title: "Order detail report",
   description:
-    "Orders with all their details and every item ordered: one row per item and size. Search for an order ID, or leave it empty for every order.",
+    "Orders with all their details and every item ordered: one row per item, size and custom name. Search for an order ID, or leave it empty for every order.",
   noun: ["order", "orders"],
   fileName: "margen-order-detail",
   filters: () => [{ name: "order", label: "Order ID", type: "order_id", placeholder: "Margen or factory order ID" }],
   // Matches any part of the Margen or factory order ID, ignoring case.
   match: (f) => ({ order_id_contains: f.order?.trim() || undefined }),
   withLines: true,
-  // One spreadsheet row per order line, by item name then size; an order without items still gets a row.
+  // One spreadsheet row per order line, by item name, size, then custom name; an order without items still gets a row.
   rows: (orders) =>
     orders.flatMap((order): DetailRow[] => {
-      const lines = sortBySize(order.lines).sort((a, b) => a.item.name.localeCompare(b.item.name));
+      const lines = [...order.lines].sort((a, b) => a.item.name.localeCompare(b.item.name) || bySize(a, b) || byCustomName(a, b));
       return lines.length ? lines.map((line) => ({ order, line })) : [{ order, line: null }];
     }),
   columns: [
@@ -141,6 +141,7 @@ const orderDetailReport: Report<DetailRow> = {
     ["Item", ({ line }) => line?.item.name ?? "", 26],
     ["Size", ({ line }) => line?.size ?? "", 8],
     ["Quantity", ({ line }) => line?.quantity ?? "", 10],
+    ["Custom name", ({ line }) => line?.custom_name ?? "", 20],
   ],
 };
 

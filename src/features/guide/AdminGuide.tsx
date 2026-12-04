@@ -189,9 +189,10 @@ export function AdminOrderSection() {
       </p>
       <h3>Items</h3>
       <p>
-        Click <Ui>Edit</Ui> on an order to change its details and items. Under <em>Items</em>, choose an item and a size, enter
-        the quantity and click <Ui>Add an item</Ui>; adding the same item and size again adds to its quantity. Item changes
-        are saved as you make them.
+        Click <Ui>Edit</Ui> on an order to change its details and items. Under <em>Items</em>, choose an item and a size, type
+        a custom name if one is printed on the jersey, enter the quantity and click <Ui>Add</Ui>. Adding the same item, size
+        and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
+        Item changes are saved as you make them, and the order's history records them.
       </p>
       <h3>Shipping, cancelling and archiving</h3>
       <ul>

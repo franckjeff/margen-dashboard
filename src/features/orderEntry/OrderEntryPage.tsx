@@ -5,9 +5,10 @@ import { EmailInput, Optional, SizeOptions } from "../../components/ui";
 import { useOrganizations } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
 import { formValues } from "../../lib/forms";
-import { downloadSheet, readFirstSheet } from "../../lib/spreadsheet";
+import { downloadSheets, readSheets } from "../../lib/spreadsheet";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
-import { linesFromSheet, mergeLines, MAX_QUANTITY, TEMPLATE_COLUMNS, templateRows, type EntryItem, type EntryLine } from "./orderTemplate";
+import { byCustomName, CUSTOM_NAME_MAX, cleanCustomName } from "../orders/lines";
+import { linesFromWorkbook, mergeLines, MAX_QUANTITY, NAMES_COLUMNS, TEMPLATE_COLUMNS, templateRows, type EntryItem, type EntryLine } from "./orderTemplate";
 
 // The Order Entry page (#/order): signed-in clubs (and admins) send an order request with
 // items, sizes and quantities. It reads only item names and sends the request through one
@@ -64,24 +65,31 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
   const [itemId, setItemId] = useState("");
   const [size, setSize] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [customName, setCustomName] = useState("");
 
   const nameOf = (id: string) => items.find((i) => i.id === id)?.name ?? "Unknown item";
-  const sorted = [...lines].sort((a, b) => nameOf(a.item_id).localeCompare(nameOf(b.item_id)) || SIZES.indexOf(a.size) - SIZES.indexOf(b.size));
+  const sorted = [...lines].sort(
+    (a, b) => nameOf(a.item_id).localeCompare(nameOf(b.item_id)) || SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || byCustomName(a, b),
+  );
   const pieces = lines.reduce((sum, l) => sum + l.quantity, 0);
 
   function addLine() {
     const n = Number(quantity);
     if (!itemId || !size) return setError("Choose an item and a size.");
     if (!Number.isInteger(n) || n < 1 || n > MAX_QUANTITY) return setError(`Enter a quantity from 1 to ${MAX_QUANTITY}.`);
-    setLines((current) => mergeLines(current, [{ item_id: itemId, size, quantity: n }]));
+    setLines((current) => mergeLines(current, [{ item_id: itemId, size, custom_name: cleanCustomName(customName), quantity: n }]));
     setError(null);
     setQuantity("");
     setSize("");
+    setCustomName("");
   }
 
   async function downloadTemplate() {
     try {
-      await downloadSheet("margen-order-template.xlsx", "Order", TEMPLATE_COLUMNS, templateRows(items));
+      await downloadSheets("margen-order-template.xlsx", [
+        { name: "Order", columns: TEMPLATE_COLUMNS, rows: templateRows(items) },
+        { name: "Names", columns: NAMES_COLUMNS, rows: [] },
+      ]);
     } catch (problem) {
       setError(`Couldn't create the template: ${messageOf(problem)}`);
     }
@@ -89,7 +97,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
 
   async function readTemplate(file: File) {
     try {
-      const read = linesFromSheet(await readFirstSheet(file), items);
+      const read = linesFromWorkbook(await readSheets(file), items);
       setFileProblems(read.errors);
       if (read.lines.length) {
         setLines((current) => mergeLines(current, read.lines));
@@ -189,6 +197,21 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
               }
             }}
           />
+          <input
+            className="custom-name"
+            maxLength={CUSTOM_NAME_MAX}
+            placeholder="Custom name (optional)"
+            aria-label="Custom name"
+            autoComplete="off"
+            value={customName}
+            onChange={(e) => setCustomName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addLine();
+              }
+            }}
+          />
           <button type="button" onClick={addLine}>
             Add
           </button>
@@ -197,7 +220,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         <div className="public-upload">
           <p className="muted small">
             Ordering a lot? <button type="button" className="link-button" onClick={downloadTemplate}>Download the order template</button>, fill in
-            a quantity for each item and size, then upload it here.
+            a quantity for each item and size, and on its Names sheet one row for each name to print, with its quantity, then upload it here.
           </p>
           <label>
             <Optional>Upload the filled-in template</Optional>
@@ -231,20 +254,22 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
                   <th>Item</th>
                   <th>Size</th>
                   <th className="num">Qty</th>
+                  <th>Custom name</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
                 {sorted.map((l) => (
-                  <tr key={`${l.item_id}-${l.size}`}>
+                  <tr key={`${l.item_id}-${l.size}-${l.custom_name ?? ""}`}>
                     <td>{nameOf(l.item_id)}</td>
                     <td>{l.size}</td>
                     <td className="num">{l.quantity}</td>
+                    <td>{l.custom_name ?? ""}</td>
                     <td className="num">
                       <button
                         type="button"
                         className="ghost small"
-                        aria-label={`Remove ${nameOf(l.item_id)} size ${l.size}`}
+                        aria-label={`Remove ${nameOf(l.item_id)} size ${l.size}${l.custom_name ? ` ${l.custom_name}` : ""}`}
                         onClick={() => setLines((current) => current.filter((c) => c !== l))}
                       >
                         Remove
@@ -257,6 +282,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
                 <tr>
                   <td colSpan={2}>Total</td>
                   <td className="num">{pieces}</td>
+                  <td />
                   <td />
                 </tr>
               </tfoot>
@@ -271,7 +297,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         <h2>Anything else?</h2>
         <label>
           <Optional>Notes</Optional>
-          <textarea name="notes" rows={4} maxLength={5000} placeholder="Deadlines, colours, names and numbers to print…" />
+          <textarea name="notes" rows={4} maxLength={5000} placeholder="Deadlines, colours, numbers to print…" />
         </label>
       </section>
 

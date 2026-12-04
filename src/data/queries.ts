@@ -92,7 +92,7 @@ export type Item = Tables<"items"> & { order_count: number; pieces: number };
 export type Factory = Tables<"factories"> & { contacts: LinkedContact[]; order_count: number; open_order_count: number };
 // A factory or club user's own contacts (see the emails_to_default_contacts migration).
 export type MyContact = Omit<Tables<"contacts">, "created_at"> & { owner_id: string; is_default: boolean };
-export type OrderLine = Pick<Tables<"order_items">, "id" | "order_id" | "item_id" | "size" | "quantity">;
+export type OrderLine = Pick<Tables<"order_items">, "id" | "order_id" | "item_id" | "size" | "quantity" | "custom_name">;
 export type OrderEvent = Pick<Tables<"order_events">, "id" | "order_id" | "action" | "changed_at" | "changed_by_name"> & {
   changes: Record<string, { from?: unknown; to?: unknown }>;
   author: { email: string | null } | null;
@@ -340,7 +340,7 @@ export type OrderMatch = {
   order_id_contains?: string; // part of the Margen or factory order ID, in any case
 };
 // A report's order, with its lines when the report asks for them.
-export type ReportOrder = Order & { lines: { size: string; quantity: number; item: { item_code: string; name: string } }[] };
+export type ReportOrder = Order & { lines: { size: string; quantity: number; custom_name: string | null; item: { item_code: string; name: string } }[] };
 
 // A value for .or(), quoted so that commas and brackets in it are taken as they are.
 const quoted = (text: string) => `"${text.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
@@ -395,7 +395,7 @@ export function useReportCount(match: OrderMatch) {
 // skipping makes the database build every skipped order, so each page would cost more than the last.
 const REPORT_PAGE = 1000;
 export async function loadReportOrders(match: OrderMatch, withLines: boolean): Promise<ReportOrder[]> {
-  const columns = withLines ? `${ORDER_COLUMNS}, lines:order_items(size, quantity, item:items(item_code, name))` : ORDER_COLUMNS;
+  const columns = withLines ? `${ORDER_COLUMNS}, lines:order_items(size, quantity, custom_name, item:items(item_code, name))` : ORDER_COLUMNS;
   const orders: ReportOrder[] = [];
   for (;;) {
     const page = unwrap(
@@ -722,7 +722,7 @@ export function useMyContacts(role: Role) {
   });
 }
 
-const ORDER_LINE_COLUMNS = "id, order_id, item_id, size, quantity";
+const ORDER_LINE_COLUMNS = "id, order_id, item_id, size, quantity, custom_name";
 
 // One order's lines.
 export function useOrderLines(orderId: string) {
@@ -786,7 +786,7 @@ export async function countNotes(column: NoteSubject, ids: string[]) {
   return count ?? 0;
 }
 
-export type OrderRequestLine = Pick<Tables<"order_request_lines">, "id" | "item_id" | "size" | "quantity"> & { item: { name: string } | null };
+export type OrderRequestLine = Pick<Tables<"order_request_lines">, "id" | "item_id" | "size" | "quantity" | "custom_name"> & { item: { name: string } | null };
 export type OrderRequest = Tables<"order_requests"> & { lines: OrderRequestLine[] };
 
 // Order requests sent by clubs from the Order Entry page, newest first, with their lines. Admins only.
@@ -797,7 +797,7 @@ export function useOrderRequests() {
       unwrap(
         await supabase
           .from("order_requests")
-          .select("*, lines:order_request_lines(id, item_id, size, quantity, item:items(name))")
+          .select("*, lines:order_request_lines(id, item_id, size, quantity, custom_name, item:items(name))")
           .order("created_at", { ascending: false }),
       ),
   });

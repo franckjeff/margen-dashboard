@@ -256,7 +256,9 @@ groups (`20261203120000_task_groups.sql`) too: revert that commit, then run its 
 (`20261204120000_tasks_for_marketing_and_designers.sql`) too: revert that commit, then run its rollback; their tasks stay,
 for admins to give to someone else. Club accounts (`20261204150000_club_accounts.sql`, which renamed the Client role
 to Club) too: revert that commit and redeploy `create-user` from the commit before it, then run its rollback straight
-away, since the app and the database must say the same role.
+away, since the app and the database must say the same role. Custom names on order lines
+(`20261204170000_custom_names.sql`) too: revert that commit, then run its rollback; lines that differ only by name are
+merged back into one line per item and size, with the quantities added up, and the names are lost.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

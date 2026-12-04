@@ -4,13 +4,30 @@ import { useNotice } from "../../components/Notice";
 import { Count, SizeOptions } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useItems, useOrderLines, type Order } from "../../data/queries";
-import { supabase, unwrap } from "../../lib/supabase";
-import { orderLinesOf, parseQuantity, type LineWithItem } from "./lines";
+import { DbError, isDuplicate, supabase, unwrap } from "../../lib/supabase";
+import { CUSTOM_NAME_MAX, cleanCustomName, orderLinesOf, parseQuantity, type LineWithItem } from "./lines";
 import { useConfirm } from "../../components/Confirm";
 
 const QUANTITY_RULE = "The quantity must be a whole number of 1 or more.";
 
-// What the order is made of: one line per item and size, with its quantity.
+// The same item, size and custom name twice on one order, said plainly; it keeps its database code, so it isn't
+// logged as an app error.
+const sameLine = (error: unknown) =>
+  isDuplicate(error)
+    ? new DbError({ message: "The order already has this item in this size with this custom name. Change that line's quantity instead.", code: "23505" })
+    : error;
+const withName = (name: string | null) => (name ? ` "${name}"` : "");
+// Runs a change to the order's lines, with a duplicate line said plainly.
+async function saveLine(change: () => Promise<unknown>) {
+  try {
+    return await change();
+  } catch (error) {
+    throw sameLine(error);
+  }
+}
+
+// What the order is made of: one line per item, size and custom name (the name printed on the jersey, if any), with
+// its quantity.
 // Read-only unless the order is being edited (#/customs/<id>/edit). Factory and club users can't edit (canEdit false).
 export function OrderLines({ order, editing, canEdit = true }: { order: Order; editing: boolean; canEdit?: boolean }) {
   const items = useItems();
@@ -27,6 +44,7 @@ export function OrderLines({ order, editing, canEdit = true }: { order: Order; e
             <th>Item</th>
             <th>Size</th>
             <th className="num">Qty</th>
+            <th>Custom name</th>
             {editing && (
               <th>
                 <span className="sr-only">Remove</span>
@@ -48,7 +66,14 @@ export function OrderLines({ order, editing, canEdit = true }: { order: Order; e
                 )}
               </td>
               <td>{l.size}</td>
-              {editing ? <EditableLine line={l} /> : <td className="num">{l.quantity}</td>}
+              {editing ? (
+                <EditableLine line={l} />
+              ) : (
+                <>
+                  <td className="num">{l.quantity}</td>
+                  <td>{l.custom_name ?? ""}</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>
@@ -56,6 +81,7 @@ export function OrderLines({ order, editing, canEdit = true }: { order: Order; e
           <tr>
             <td colSpan={2}>Total</td>
             <td className="num">{total}</td>
+            <td />
             {editing && <td />}
           </tr>
         </tfoot>
@@ -89,7 +115,8 @@ function EditableLine({ line }: { line: LineWithItem }) {
   const ask = useConfirm();
   const { notify } = useNotice();
   const input = useRef<HTMLInputElement>(null);
-  const label = `${line.item.name}, size ${line.size}`;
+  const nameInput = useRef<HTMLInputElement>(null);
+  const label = `${line.item.name}, size ${line.size}${line.custom_name ? `, ${line.custom_name}` : ""}`;
   // A failed change puts the saved quantity back in the box.
   const restore = () => {
     if (input.current) input.current.value = String(line.quantity);
@@ -101,6 +128,13 @@ function EditableLine({ line }: { line: LineWithItem }) {
       unwrap(await supabase.from("order_items").update({ quantity }).eq("id", line.id)),
     success: ({ from, quantity }) => `Quantity changed from ${from} to ${quantity}.`,
     failure: () => "Couldn't change the quantity",
+  });
+  const setName = useDbAction({
+    tables: ["order_items"],
+    run: ({ name }: { name: string | null }) =>
+      saveLine(async () => unwrap(await supabase.from("order_items").update({ custom_name: name }).eq("id", line.id))),
+    success: ({ name }) => (name ? `Custom name changed to "${name}".` : "Custom name removed."),
+    failure: () => "Couldn't change the custom name",
   });
   const remove = useDbAction({
     tables: ["order_items"],
@@ -143,6 +177,35 @@ function EditableLine({ line }: { line: LineWithItem }) {
           }}
         />
       </td>
+      <td>
+        <input
+          ref={nameInput}
+          // Remounts with the saved name whenever it changes.
+          key={line.custom_name ?? ""}
+          className="custom-name"
+          maxLength={CUSTOM_NAME_MAX}
+          defaultValue={line.custom_name ?? ""}
+          placeholder="None"
+          disabled={setName.isPending}
+          aria-label={`Custom name of ${label}`}
+          // Saved when the box is left or Enter is pressed.
+          onBlur={(event) => {
+            const name = cleanCustomName(event.target.value);
+            if (name === line.custom_name) return;
+            setName.mutate(
+              { name },
+              {
+                onError: () => {
+                  if (nameInput.current) nameInput.current.value = line.custom_name ?? "";
+                },
+              },
+            );
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+        />
+      </td>
       <td className="num">
         <button
           type="button"
@@ -159,7 +222,8 @@ function EditableLine({ line }: { line: LineWithItem }) {
   );
 }
 
-// Adds an item in a size to the order; if the order already has that item and size, adds to its quantity.
+// Adds an item in a size, with a custom name or none, to the order; if the order already has that item, size and
+// name, adds to its quantity.
 function AddLineForm({ order }: { order: Order }) {
   const items = useItems();
   const orderLines = useOrderLines(order.id);
@@ -168,19 +232,21 @@ function AddLineForm({ order }: { order: Order }) {
   const itemSelect = useRef<HTMLSelectElement>(null);
 
   // existing: the order's line for the same item and size, as it was when the form was sent.
-  type NewLine = { item_id: string; name: string; size: string; quantity: number; existing?: { id: string; quantity: number } };
+  type NewLine = { item_id: string; name: string; size: string; custom_name: string | null; quantity: number; existing?: { id: string; quantity: number } };
   const add = useDbAction({
     tables: ["order_items"],
-    run: async ({ item_id, size, quantity, existing }: NewLine) =>
-      unwrap(
-        existing
-          ? await supabase.from("order_items").update({ quantity: existing.quantity + quantity }).eq("id", existing.id)
-          : await supabase.from("order_items").insert({ order_id: order.id, item_id, size, quantity }),
+    run: ({ item_id, size, custom_name, quantity, existing }: NewLine) =>
+      saveLine(async () =>
+        unwrap(
+          existing
+            ? await supabase.from("order_items").update({ quantity: existing.quantity + quantity }).eq("id", existing.id)
+            : await supabase.from("order_items").insert({ order_id: order.id, item_id, size, custom_name, quantity }),
+        ),
       ),
-    success: ({ name, size, quantity, existing }) =>
+    success: ({ name, size, custom_name, quantity, existing }) =>
       existing
-        ? `Added ${quantity} more ${name}, size ${size} (now ${existing.quantity + quantity}).`
-        : `Added ${quantity} × ${name}, size ${size}.`,
+        ? `Added ${quantity} more ${name}, size ${size}${withName(custom_name)} (now ${existing.quantity + quantity}).`
+        : `Added ${quantity} × ${name}, size ${size}${withName(custom_name)}.`,
     failure: ({ name }) => `Couldn't add ${name}`,
   });
 
@@ -209,10 +275,11 @@ function AddLineForm({ order }: { order: Order }) {
         if (quantity === null) return notify("error", QUANTITY_RULE);
         const item_id = String(values.get("item_id"));
         const size = String(values.get("size"));
+        const custom_name = cleanCustomName(String(values.get("custom_name") ?? ""));
         const name = items.data?.find((i) => i.id === item_id)?.name ?? "the item";
-        const existing = orderLines.data?.find((l) => l.item_id === item_id && l.size === size);
+        const existing = orderLines.data?.find((l) => l.item_id === item_id && l.size === size && l.custom_name === custom_name);
         add.mutate(
-          { item_id, name, size, quantity, existing },
+          { item_id, name, size, custom_name, quantity, existing },
           {
             // Ready for the next line.
             onSuccess: () => {
@@ -236,6 +303,7 @@ function AddLineForm({ order }: { order: Order }) {
         <SizeOptions />
       </select>
       <input type="number" name="quantity" min={1} step={1} required placeholder="Qty" aria-label="Quantity" className="qty" />
+      <input name="custom_name" maxLength={CUSTOM_NAME_MAX} placeholder="Custom name (optional)" aria-label="Custom name" className="custom-name" autoComplete="off" />
       <button type="submit" className="primary" disabled={add.isPending}>
         Add
       </button>

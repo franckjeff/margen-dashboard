@@ -469,8 +469,8 @@ function OrderPageSection({ factory }: { factory: boolean }) {
             <strong>Details</strong>: the order status, the production status and the shipping details below.
           </li>
           <li>
-            <strong>Items</strong>: each item with its size and quantity, and the total number of pieces. If something looks
-            wrong, contact MARGEN.
+            <strong>Items</strong>: each item with its size, the custom name printed on it if any, and its quantity, and the
+            total number of pieces. If something looks wrong, contact MARGEN.
           </li>
         </ul>
         <ShippingFieldsTable factory={false} />
@@ -496,8 +496,9 @@ function OrderPageSection({ factory }: { factory: boolean }) {
           together. All four are optional; leave a field empty if you don't know it yet.
         </li>
         <li>
-          <strong>Items</strong>: each item with its size and quantity, and the total number of pieces. This list is read only.
-          If something looks wrong, contact MARGEN.
+          <strong>Items</strong>: each item with its size and quantity, and the total number of pieces. A line with a{" "}
+          <em>Custom name</em> is printed with that name on each of its pieces. This list is read only. If something looks
+          wrong, contact MARGEN.
         </li>
       </ul>
       <ShippingFieldsTable factory />
@@ -666,10 +667,11 @@ function NewOrderSection() {
       <ol className="guide-steps">
         <li>Check your organization, name and email, which are filled in for you, and add a phone number if you like.</li>
         <li>
-          Add each item with its size and quantity. Ordering a lot? Click <Ui>Download the order template</Ui>, fill it in in
-          Excel and upload it instead.
+          Add each item with its size and quantity. To print a name on a jersey, type it as the <em>Custom name</em>: each name
+          gets its own line, so add one line per name. Ordering a lot? Click <Ui>Download the order template</Ui>, fill in the
+          quantities for each item and size, and one row per name on its <em>Names</em> sheet, with its quantity (a row without one isn't ordered), then upload it.
         </li>
-        <li>Add anything MARGEN should know: deadlines, colours, names and numbers to print…</li>
+        <li>Add anything MARGEN should know: deadlines, colours, numbers to print…</li>
         <li>
           Click <Ui>Send order</Ui>.
         </li>

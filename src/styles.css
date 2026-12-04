@@ -811,6 +811,10 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .line-form select[name="item_id"] { flex: 1 1 180px; min-width: 0; }
 .line-form select[name="size"] { width: auto; }
 input.qty { width: 76px; padding: 4px 8px; text-align: right; }
+/* The name printed on a line's jerseys (OrderLines, Submit an order). */
+input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
+.line-form input.custom-name { flex: 1 1 160px; width: auto; padding: 8px 10px; }
+.table-wrap td input.custom-name { margin: -4px 0; }
 .table-wrap td input.qty { margin: -4px 0; }
 .table-wrap thead th { padding: 8px 12px; }
 .table-wrap tfoot td { padding: 8px 12px; border-top: 1px solid var(--border); font-weight: 600; }

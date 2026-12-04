@@ -1005,6 +1005,7 @@ export type Database = {
       order_items: {
         Row: {
           created_at: string
+          custom_name: string | null
           id: string
           item_id: string
           order_id: string
@@ -1014,6 +1015,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          custom_name?: string | null
           id?: string
           item_id: string
           order_id: string
@@ -1022,6 +1024,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          custom_name?: string | null
           id?: string
           item_id?: string
           order_id?: string
@@ -1054,6 +1057,7 @@ export type Database = {
       }
       order_request_lines: {
         Row: {
+          custom_name: string | null
           id: string
           item_id: string
           quantity: number
@@ -1062,6 +1066,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          custom_name?: string | null
           id?: string
           item_id: string
           quantity: number
@@ -1069,6 +1074,7 @@ export type Database = {
           size: string
         }
         Update: {
+          custom_name?: string | null
           id?: string
           item_id?: string
           quantity?: number

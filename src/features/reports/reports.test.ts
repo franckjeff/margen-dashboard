@@ -30,9 +30,9 @@ const items: Item[] = [
   { id: "i2", item_code: "MEN-TANK", name: "Men's Tank", created_at: "", order_count: 0, pieces: 0, item_order_count: null, item_pieces: null },
 ];
 const lines: OrderLine[] = [
-  { id: "l1", order_id: "1", item_id: "i1", size: "XL", quantity: 3 },
-  { id: "l2", order_id: "1", item_id: "i1", size: "S", quantity: 2 },
-  { id: "l3", order_id: "1", item_id: "i2", size: "M", quantity: 5 },
+  { id: "l1", order_id: "1", item_id: "i1", size: "XL", quantity: 3, custom_name: null },
+  { id: "l2", order_id: "1", item_id: "i1", size: "S", quantity: 2, custom_name: "KEALOHA" },
+  { id: "l3", order_id: "1", item_id: "i2", size: "M", quantity: 5, custom_name: null },
 ];
 // As the database sends them for a report: newest first, each with its lines and pieces.
 const orders: ReportOrder[] = [
@@ -44,7 +44,7 @@ const orders: ReportOrder[] = [
     estimated_ship_date: "2026-12-01",
     tracking_number: "1Z999",
     pieces: 10,
-    lines: lines.map((l) => ({ size: l.size, quantity: l.quantity, item: items.find((i) => i.id === l.item_id)! })),
+    lines: lines.map((l) => ({ size: l.size, quantity: l.quantity, custom_name: l.custom_name, item: items.find((i) => i.id === l.item_id)! })),
   }),
   order("2", "2026_2_PUFF"),
 ];
@@ -114,13 +114,13 @@ describe("reports", () => {
     expect(first[10]).toBe(10);
   });
 
-  it("gives one detail row per line, by item then size, and one for an order without items", () => {
+  it("gives one detail row per line, by item then size, with its custom name, and one for an order without items", () => {
     const rows = reportCells(detailReport, orders);
-    expect(rows.map((r) => [r[0], r[12], r[13], r[14]])).toEqual([
-      ["2026_1_OUTRIGGER", "Men's Tank", "M", 5],
-      ["2026_1_OUTRIGGER", "Women's Racerback", "S", 2],
-      ["2026_1_OUTRIGGER", "Women's Racerback", "XL", 3],
-      ["2026_2_PUFF", "", "", ""],
+    expect(rows.map((r) => [r[0], r[12], r[13], r[14], r[15]])).toEqual([
+      ["2026_1_OUTRIGGER", "Men's Tank", "M", 5, ""],
+      ["2026_1_OUTRIGGER", "Women's Racerback", "S", 2, "KEALOHA"],
+      ["2026_1_OUTRIGGER", "Women's Racerback", "XL", 3, ""],
+      ["2026_2_PUFF", "", "", "", ""],
     ]);
   });
 });

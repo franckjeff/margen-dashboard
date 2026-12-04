@@ -10,6 +10,7 @@ import { formatDate, plural } from "../../lib/format";
 import { deleteMessage, formValues } from "../../lib/forms";
 import { DbError, isDuplicate, messageOf, supabase } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
+import { byCustomName } from "../orders/lines";
 
 const STATUS_LABELS: Record<string, string> = { new: "New", converted: "Turned into an order", rejected: "Rejected" };
 const STATUS_TONES: Record<string, string> = { new: "tone-accent", converted: "tone-success", rejected: "tone-muted" };
@@ -100,7 +101,7 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
     failure: () => `Couldn't change ${label}`,
   });
   const lines = [...request.lines].sort(
-    (a, b) => (a.item?.name ?? "").localeCompare(b.item?.name ?? "") || SIZES.indexOf(a.size) - SIZES.indexOf(b.size),
+    (a, b) => (a.item?.name ?? "").localeCompare(b.item?.name ?? "") || SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || byCustomName(a, b),
   );
 
   return (
@@ -184,6 +185,7 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
                   <th>Item</th>
                   <th>Size</th>
                   <th className="num">Qty</th>
+                  <th>Custom name</th>
                 </tr>
               </thead>
               <tbody>
@@ -192,6 +194,7 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
                     <td>{l.item?.name ?? "Unknown item"}</td>
                     <td>{l.size}</td>
                     <td className="num">{l.quantity}</td>
+                    <td>{l.custom_name ?? ""}</td>
                   </tr>
                 ))}
               </tbody>
@@ -199,6 +202,7 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
                 <tr>
                   <td colSpan={2}>Total</td>
                   <td className="num">{pieces(request)}</td>
+                  <td />
                 </tr>
               </tfoot>
             </table>

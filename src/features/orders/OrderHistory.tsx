@@ -43,30 +43,36 @@ const Arrow = () => <span className="muted">→</span>;
 
 type Diff<T = unknown> = { from?: T; to?: T };
 
-// Change lines for an item_added / item_changed / item_removed event.
+// Change lines for an item_added / item_changed / item_removed event. Events from before custom names have no
+// custom_name.
 function lineChanges(e: OrderEvent): ReactNode {
-  const { item, size, quantity } = e.changes as { item: Diff; size: Diff; quantity: Diff };
+  const { item, size, quantity, custom_name: name = {} } = e.changes as { item: Diff; size: Diff; quantity: Diff; custom_name?: Diff };
+  const named = (side: "from" | "to") => (name[side] ? `, "${String(name[side])}"` : "");
   if (e.action !== "item_changed") {
     const side = e.action === "item_added" ? "to" : "from";
     return (
       <li>
-        {String(item[side])}, size {String(size[side])} <span className="muted">×</span> {String(quantity[side])}
+        {String(item[side])}, size {String(size[side])}
+        {named(side)} <span className="muted">×</span> {String(quantity[side])}
       </li>
     );
   }
+  const shown = (value: unknown) => (value === null || value === undefined || value === "" ? "none" : String(value));
   const diff = (label: string, { from, to }: Diff) =>
-    from === to ? null : (
+    (from ?? null) === (to ?? null) ? null : (
       <li key={label}>
-        <span className="muted">{label}:</span> {String(from)} <Arrow /> {String(to)}
+        <span className="muted">{label}:</span> {shown(from)} <Arrow /> {shown(to)}
       </li>
     );
   return (
     <>
       <li>
         {String(item.from)}, size {String(size.from)}
+        {named("from")}
       </li>
       {diff("Item", item)}
       {diff("Size", size)}
+      {diff("Custom name", name)}
       {diff("Quantity", quantity)}
     </>
   );
