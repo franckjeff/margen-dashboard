@@ -15,6 +15,30 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.6.0",
+    date: "2026-12-04",
+    summary: "Tasks can now be given to Marketing and Designer users, and typed text is easier to read.",
+    notes: {
+      admin: [
+        { title: "Tasks for Marketing and Designers", text: "In a task's Assigned to menu, you can now pick Marketing and Designer users, listed under their own headings. Like factory users, they see only their own tasks." },
+        { title: "Easier-to-read text", text: "What you type in boxes, menus and date fields, and task titles in the lists, now show in regular weight instead of bold." },
+      ],
+      factory: [
+        { title: "Easier-to-read text", text: "What you type in boxes, menus and date fields, and task titles on My tasks, now show in regular weight instead of bold." },
+      ],
+      client: [
+        { title: "Easier-to-read text", text: "What you type in boxes, menus and date fields now shows in regular weight instead of bold." },
+      ],
+      marketing: [
+        { title: "Your own tasks", text: "MARGEN's admins can now give you tasks. My tasks and your Dashboard list them: change their status, add notes and sort them into groups of your own." },
+        { title: "Easier-to-read text", text: "What you type in boxes, menus and date fields now shows in regular weight instead of bold." },
+      ],
+      athlete: [
+        { title: "Easier-to-read text", text: "What you type in boxes, menus and date fields now shows in regular weight instead of bold." },
+      ],
+    },
+  },
+  {
     version: "1.5.0",
     date: "2026-12-03",
     summary: "Sort your tasks into groups of your own, and see at a glance the tasks you gave other people.",
