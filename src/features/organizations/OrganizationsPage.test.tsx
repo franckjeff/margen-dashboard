@@ -24,7 +24,7 @@ const org = (id: string, name: string, counts: Partial<Organization> = {}): Orga
   ...counts,
 });
 
-// "open" has an order still going; "done" only cancelled and archived ones; "users" a client account; "empty" nothing.
+// "open" has an order still going; "done" only cancelled and archived ones; "users" a club account; "empty" nothing.
 // "open" also has a default contact with an email, so it isn't missing anything.
 const ORGS = [
   org("done", "Done Club", { order_count: 2 }),
@@ -85,12 +85,12 @@ describe("Organizations page", () => {
     expect(dialog).toContainElement(screen.getByRole("button", { name: "Add organization" }));
   });
 
-  it("won't tick one with orders still going, or with client accounts linked", () => {
+  it("won't tick one with orders still going, or with club accounts linked", () => {
     renderPage();
     expect(screen.getByLabelText("Select Open Club")).toBeDisabled();
     expect(screen.getByLabelText("Select Open Club")).toHaveAttribute("title", expect.stringMatching(/1 order that isn't cancelled or archived/));
     expect(screen.getByLabelText("Select Users Club")).toBeDisabled();
-    expect(screen.getByLabelText("Select Users Club")).toHaveAttribute("title", expect.stringMatching(/1 client account linked/));
+    expect(screen.getByLabelText("Select Users Club")).toHaveAttribute("title", expect.stringMatching(/1 club account linked/));
     expect(screen.getByLabelText("Select Done Club")).toBeEnabled();
     expect(screen.getByLabelText("Select Empty Club")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();

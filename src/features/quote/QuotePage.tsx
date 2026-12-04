@@ -7,7 +7,7 @@ import { supabase } from "../../lib/supabase";
 
 // The public Request a quote page (#/quote): anyone can ask for a quote without signing in.
 // It's saved as a lead (Leads page) and every admin gets an email. Orders with items and sizes
-// are sent from inside the app, by signed-in clients.
+// are sent from inside the app, by signed-in clubs.
 export function QuotePage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
 
@@ -131,7 +131,7 @@ function QuoteForm({ onSent }: { onSent: (email: string) => void }) {
         {busy ? "Sending…" : "Send request"}
       </button>
       <p className="muted small">
-        Already a MARGEN client? <Link to="/">Sign in</Link> to send an order with items and sizes. Only signed-in clients can send orders.
+        Already a MARGEN club? <Link to="/">Sign in</Link> to send an order with items and sizes. Only signed-in clubs can send orders.
       </p>
     </form>
   );

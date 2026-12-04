@@ -17,7 +17,7 @@ import {
 } from "./garment";
 import "./designer.css";
 
-// DEMO kit designer (#/design): a public page where a client colours a garment, adds a logo, a name
+// DEMO kit designer (#/design): a public page where a club colours a garment, adds a logo, a name
 // and a number, and downloads the result. Nothing is saved. To remove the demo: delete this folder,
 // the "design" route in App.tsx and the "Try the kit designer" link in auth/PublicHome.tsx.
 

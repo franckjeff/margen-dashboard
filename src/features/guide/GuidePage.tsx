@@ -31,16 +31,16 @@ import { Ui, type Section } from "./GuideUi";
 const AUDIENCE_LABELS: Record<GuideFor, string> = {
   admin: "Admin users",
   factory: "Factory users",
-  client: "Client users",
+  club: "Club users",
   marketing: "Marketing users",
   athlete: "Athlete users",
   dealer: "Dealer users",
   new: "Designer users",
 };
 const SUBTITLES: Record<GuideFor, string> = {
-  admin: "How to run MARGEN's side of the Dashboard: orders, factories, clients, users and emails.",
+  admin: "How to run MARGEN's side of the Dashboard: orders, factories, clubs, users and emails.",
   factory: "How to follow your MARGEN orders and keep their production and shipping up to date.",
-  client: "How to follow your organization's MARGEN orders, from confirmation to delivery.",
+  club: "How to follow your organization's MARGEN orders, from confirmation to delivery.",
   marketing: "How to keep MARGEN's athletes and their notes up to date.",
   athlete: "How to keep your athlete page and your events up to date.",
   dealer: "How to find and add MARGEN's events.",
@@ -119,7 +119,7 @@ export function GuidePage() {
   );
 }
 
-// The admin guide: running MARGEN's side of the Dashboard. Factory and client users never see it.
+// The admin guide: running MARGEN's side of the Dashboard. Factory and club users never see it.
 function adminGuideSections(): Section[] {
   return [
     { id: "admin-account", title: "Your Admin account", body: <AdminAccountSection /> },
@@ -133,7 +133,7 @@ function adminGuideSections(): Section[] {
     { id: "admin-users", title: "Users and access", body: <AdminUsersSection /> },
     { id: "admin-emails", title: "Emails", body: <AdminEmailsSection /> },
     { id: "admin-more", title: "Items, reporting and status colors", body: <AdminMoreSection /> },
-    { id: "admin-other-guides", title: "The factory and client guides", body: <AdminOtherGuidesSection /> },
+    { id: "admin-other-guides", title: "The factory and club guides", body: <AdminOtherGuidesSection /> },
   ];
 }
 
@@ -141,7 +141,7 @@ function guideSections(audience: Audience): Section[] {
   const factory = audience === "factory";
   const yours = factory ? "your factory" : "your organization";
   const sections: (Section | false)[] = [
-    { id: "account", title: factory ? "Your Factory account" : "Your Client account", body: <AccountSection factory={factory} /> },
+    { id: "account", title: factory ? "Your Factory account" : "Your Club account", body: <AccountSection factory={factory} /> },
     { id: "sign-in", title: "Signing in and your password", body: <SignInSection /> },
     { id: "dashboard", title: "The Dashboard", body: <DashboardSection factory={factory} yours={yours} /> },
     { id: "orders", title: "Your orders", body: <OrdersSection factory={factory} /> },
@@ -161,7 +161,7 @@ function AccountSection({ factory }: { factory: boolean }) {
     <>
       <p>
         {factory
-          ? "The MARGEN Dashboard is where MARGEN shares custom orders with its factories. With a Factory account you see the orders assigned to your factory and tell MARGEN, and the client, how each one is progressing."
+          ? "The MARGEN Dashboard is where MARGEN shares custom orders with its factories. With a Factory account you see the orders assigned to your factory and tell MARGEN, and the club, how each one is progressing."
           : "The MARGEN Dashboard is where you follow your organization's custom orders with MARGEN: their status, how production is going, when they ship and what's in them."}
       </p>
       <div className="guide-columns">
@@ -204,7 +204,7 @@ function AccountSection({ factory }: { factory: boolean }) {
             <li>Archiving orders.</li>
             {factory ? (
               <>
-                <li>Client names and details, which you don't see.</li>
+                <li>Club names and details, which you don't see.</li>
                 <li>Orders of other factories, which you don't see.</li>
               </>
             ) : (
@@ -219,8 +219,8 @@ function AccountSection({ factory }: { factory: boolean }) {
       <p className="guide-tip">
         {factory ? (
           <>
-            <strong>Your updates are visible.</strong> MARGEN sees your changes straight away, and so does the client who placed
-            the order: clients follow their orders' production status and shipping details in this Dashboard. Keep them accurate
+            <strong>Your updates are visible.</strong> MARGEN sees your changes straight away, and so does the club that placed
+            the order: clubs follow their orders' production status and shipping details in this Dashboard. Keep them accurate
             and current.
           </>
         ) : (
@@ -238,7 +238,7 @@ function AccountSection({ factory }: { factory: boolean }) {
         this <Ui>User guide</Ui>, <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bug reports</Ui>, to tell
         MARGEN when something in the app doesn&apos;t work. Click <em>Custom Orders</em> or <em>About this app</em> to open or
         close its group. At the bottom you'll find your email, your access level (
-        <em>{factory ? "Factory" : "Client"}</em>), a button that switches between light and dark mode, and the links{" "}
+        <em>{factory ? "Factory" : "Club"}</em>), a button that switches between light and dark mode, and the links{" "}
         <Ui>Change password</Ui> and <Ui>Sign out</Ui>.
       </p>
       <p>
@@ -511,7 +511,7 @@ function ShippingFieldsTable({ factory }: { factory: boolean }) {
         ["Estimated shipping date", "The date you expect the order to leave the factory. Set it as soon as you know it and update it if it moves."],
         ["Actual shipping date", "The date the order actually left the factory."],
         ["Shipping method", "The carrier or way of shipping, for example DHL Express or sea freight."],
-        ["Tracker", "The tracking number, or better, the full tracking link (starting with https://). A link becomes clickable for MARGEN and the client."],
+        ["Tracker", "The tracking number, or better, the full tracking link (starting with https://). A link becomes clickable for MARGEN and the club."],
       ]
     : [
         ["Estimated shipping date", "When the factory expects the order to leave. It can move while the order is being made."],
@@ -660,8 +660,8 @@ function NewOrderSection() {
   return (
     <>
       <p>
-        To order more, open <Link to="/order">Submit an order</Link> in the menu. Only signed-in clients can send orders, so
-        anyone at your organization who orders needs their own client account; ask MARGEN for one.
+        To order more, open <Link to="/order">Submit an order</Link> in the menu. Only signed-in clubs can send orders, so
+        anyone at your organization who orders needs their own club account; ask MARGEN for one.
       </p>
       <ol className="guide-steps">
         <li>Check your organization, name and email, which are filled in for you, and add a phone number if you like.</li>
@@ -712,7 +712,7 @@ function HabitsSection() {
         <strong>As work moves on</strong>, update the production status at each stage, the same day if possible.
       </li>
       <li>
-        <strong>If the date slips</strong>, change the estimated shipping date straight away, so MARGEN and the client aren't
+        <strong>If the date slips</strong>, change the estimated shipping date straight away, so MARGEN and the club aren't
         surprised.
       </li>
       <li>
@@ -798,7 +798,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     ["Can I use it on my phone?", "Yes. Open the same address in your phone's browser. The menu opens from the Menu button at the top, and each list shows its rows as cards."],
     [
       "The screen is too bright or too dark.",
-      `Click the sun or moon button next to ${factory ? "Factory" : "Client"} at the bottom of the menu (at the top on a phone) to switch between light and dark mode.`,
+      `Click the sun or moon button next to ${factory ? "Factory" : "Club"} at the bottom of the menu (at the top on a phone) to switch between light and dark mode.`,
     ],
   ];
   return (

@@ -3,7 +3,7 @@ import { Dash, Optional } from "../../components/ui";
 import { addressLines } from "../../lib/format";
 import { billingOf, type ContactDetails } from "./details";
 
-// The phone and address fields and views, shared by the admins' Contacts page and the factory and client
+// The phone and address fields and views, shared by the admins' Contacts page and the factory and club
 // users' own Contacts page.
 
 function AddressInputs({ prefix = "", values }: { prefix?: "" | "billing_"; values: Partial<Record<string, string | null>> }) {

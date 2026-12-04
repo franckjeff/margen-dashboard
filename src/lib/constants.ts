@@ -147,16 +147,16 @@ export type Page = { name: PageName; label: string; roles: Role[]; group?: strin
 export const PAGES: Page[] = [
   { name: "dashboard", label: "Dashboard", roles: EVERYONE },
   // Consecutive pages with the same group sit under that heading in the menu.
-  // Factory users see only the orders assigned to their factory; client users only their organization's.
+  // Factory users see only the orders assigned to their factory; club users only their organization's.
   // Orders are listed by order status: new ones (received or accepted), those in production, and shipped
   // ones. Each order opens at #/customs/<id>.
-  { name: "customs", label: "New", roles: ["admin", "factory", "client"], group: "Custom Orders" },
-  { name: "production-orders", label: "In Production", roles: ["admin", "factory", "client"], group: "Custom Orders" },
-  { name: "shipped-orders", label: "Shipped", roles: ["admin", "factory", "client"], group: "Custom Orders" },
+  { name: "customs", label: "New", roles: ["admin", "factory", "club"], group: "Custom Orders" },
+  { name: "production-orders", label: "In Production", roles: ["admin", "factory", "club"], group: "Custom Orders" },
+  { name: "shipped-orders", label: "Shipped", roles: ["admin", "factory", "club"], group: "Custom Orders" },
   // Cancelled orders, and orders an admin has archived whatever their status; they leave the other pages.
-  { name: "archived-orders", label: "Cancelled & Archived", roles: ["admin", "factory", "client"], group: "Custom Orders" },
-  // Signed-in clients send orders with items and sizes here; admins can send one for a client.
-  { name: "order", label: "Submit an order", roles: ["admin", "client"], group: "Custom Orders" },
+  { name: "archived-orders", label: "Cancelled & Archived", roles: ["admin", "factory", "club"], group: "Custom Orders" },
+  // Signed-in clubs send orders with items and sizes here; admins can send one for a club.
+  { name: "order", label: "Submit an order", roles: ["admin", "club"], group: "Custom Orders" },
   // Orders sent from the Order Entry page (#/order), waiting to be turned into orders.
   { name: "order-requests", label: "Order requests", roles: ["admin"], group: "Custom Orders" },
   { name: "leads", label: "Leads", roles: ["admin"] },
@@ -164,8 +164,8 @@ export const PAGES: Page[] = [
   { name: "tasks", label: "My tasks", roles: [...TASK_ROLES] },
   // When each admin is free this week and the two after, and the times that suit two of them.
   { name: "availability", label: "Availability", roles: ["admin"] },
-  // Factory and client users' own contacts; the default one gets the app's emails.
-  { name: "my-contacts", label: "Contacts", roles: ["factory", "client"] },
+  // Factory and club users' own contacts; the default one gets the app's emails.
+  { name: "my-contacts", label: "Contacts", roles: ["factory", "club"] },
   // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
   { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
   // Races: admins, Marketing, Athlete and Dealer accounts all see and add them.
@@ -184,10 +184,10 @@ export const PAGES: Page[] = [
   { name: "emails", label: "Email logs", roles: ["admin"], group: "Admin" },
   // The colour of each status badge, for everyone.
   { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Admin" },
-  // How the app works: a guide for admins, one for factory users and one for client users; admins can read all three.
+  // How the app works: a guide for admins, one for factory users and one for club users; admins can read all three.
   { name: "guide", label: "User guide", roles: EVERYONE, group: "About this app" },
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
-  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "client", "marketing", "athlete"], group: "About this app" },
+  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "club", "marketing", "athlete"], group: "About this app" },
   // Problems with the app that anyone reports. Admins see every report; everyone else only their own.
   { name: "bugs", label: "Bug reports", roles: EVERYONE, group: "About this app" },
 ];

@@ -347,7 +347,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 }
 .tab:hover { color: var(--on-olive); background: var(--on-olive-12); text-decoration: none; }
 .tab.active { color: var(--on-olive); background: var(--on-olive-12); border-left-color: var(--on-olive); }
-/* A collapsible menu heading (e.g. Clients) with its pages indented underneath. */
+/* A collapsible menu heading (e.g. Clubs) with its pages indented underneath. */
 .tab-group-label {
   display: flex;
   align-items: center;
@@ -835,7 +835,7 @@ input.qty { width: 76px; padding: 4px 8px; text-align: right; }
 .release-notes { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
 /* The version, the menu's last line: plain text, starting where the pages' icons do. */
 .tab.menu-version, .tab.menu-version:hover { min-height: 39px; background: none; color: #7cf74e; font-size: 0.7rem; cursor: default; }
-/* The logo's fluo green on the menu: the page icons and the role chip (Admin, Factory, Client). */
+/* The logo's fluo green on the menu: the page icons and the role chip (Admin, Factory, Club). */
 .sidebar .menu-icon { color: #7cf74e; opacity: 1; }
 .sidebar .role { background: #7cf74e; }
 .sidebar.collapsed .tab.menu-version { display: none; }

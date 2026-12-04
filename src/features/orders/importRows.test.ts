@@ -28,7 +28,7 @@ describe("sheetToRows", () => {
   it("matches headings loosely and skips empty lines", () => {
     const rows = sheetToRows(
       [
-        ["Margen ID", "Factory Order-ID", "Client", "Status", "Production"],
+        ["Margen ID", "Factory Order-ID", "Club", "Status", "Production"],
         ["A1", "F1", "Outrigger", "in production", "Sewing"],
         ["", "", "", "", ""],
       ],

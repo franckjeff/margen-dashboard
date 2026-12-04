@@ -9,7 +9,7 @@ export type OrderChange = Partial<Pick<Order, "factory_order_id" | "organization
 export const IMPORT_COLUMNS: Record<ImportField, string[]> = {
   margen_order_id: ["margenorderid", "margenid", "margenorder"],
   factory_order_id: ["factoryorderid", "factoryid", "factoryorder"],
-  organization: ["organization", "organisation", "org", "client"],
+  organization: ["organization", "organisation", "org", "club", "client"],
   order_status: ["orderstatus", "status"],
   production_status: ["productionstatus", "production"],
 };

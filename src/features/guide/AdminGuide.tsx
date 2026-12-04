@@ -5,7 +5,7 @@ import { Ui } from "./GuideUi";
 import { ORDER_STATUS_MEANINGS } from "./guideText";
 import { StatusFlow } from "./StatusFlow";
 
-// The admin guide's sections: running MARGEN's side of the Dashboard. Factory and client users never see
+// The admin guide's sections: running MARGEN's side of the Dashboard. Factory and club users never see
 // them. GuidePage lists them, in this order.
 
 export function AdminAccountSection() {
@@ -13,7 +13,7 @@ export function AdminAccountSection() {
     <>
       <p>
         As an admin you run MARGEN's side of the Dashboard: you create and accept orders, assign them to factories, and manage
-        the organizations, factories, contacts and users around them. You see everything; factory and client users see only
+        the organizations, factories, contacts and users around them. You see everything; factory and club users see only
         their own factory's or organization's orders.
       </p>
       <h3>The menu</h3>
@@ -151,14 +151,14 @@ export function AdminNewOrdersSection() {
       </ol>
       <h3>From an order request</h3>
       <p>
-        Clients send orders with items, sizes and quantities from <Ui>Submit an order</Ui>; they arrive on{" "}
+        Clubs send orders with items, sizes and quantities from <Ui>Submit an order</Ui>; they arrive on{" "}
         <Link to="/order-requests">Order requests</Link> and every admin who chose to gets an email. Open a request, check it,
         then use <Ui>Turn into an order</Ui>: give it a Margen order ID and the organization (picked for you when the name
         matches). The order is created with the request's items and opens.
       </p>
-      <h3>For a client</h3>
+      <h3>For a club</h3>
       <p>
-        You can also fill in <Link to="/order">Submit an order</Link> yourself on a client's behalf, typing the items or
+        You can also fill in <Link to="/order">Submit an order</Link> yourself on a club's behalf, typing the items or
         uploading the order template. It becomes an order request like any other.
       </p>
       <h3>From a spreadsheet</h3>
@@ -210,7 +210,7 @@ export function AdminOrderSection() {
       </ul>
       <h3>Notes and history</h3>
       <p>
-        Each order has notes shared between MARGEN and the order's factory; clients never see them. A note you add emails the
+        Each order has notes shared between MARGEN and the order's factory; clubs never see them. A note you add emails the
         factory's default contact, and a note from the factory emails the admins. The order's history lists every change, who
         made it and when.
       </p>
@@ -223,8 +223,8 @@ export function AdminPeopleSection() {
     <>
       <ul>
         <li>
-          <Link to="/organizations">Organizations</Link> are MARGEN's clients: clubs, crews and teams. Each order belongs to one.
-          Add one with <Ui>Add</Ui>. An organization can't be deleted while it has orders that aren't cancelled or archived, or client accounts linked to
+          <Link to="/organizations">Organizations</Link> are MARGEN's clubs, crews and teams. Each order belongs to one.
+          Add one with <Ui>Add</Ui>. An organization can't be deleted while it has orders that aren't cancelled or archived, or club accounts linked to
           it. Its cancelled and archived orders are kept with its name, marked <em>(deleted)</em>, and can still be searched
           by it. Its contact links and notes are removed.
         </li>
@@ -247,7 +247,7 @@ export function AdminPeopleSection() {
       <p className="guide-tip">
         <strong>The default contact gets the emails.</strong> Each organization and factory has one default contact: the one
         the Dashboard emails about its orders. Without one, or without an email address, the email is skipped and the log says
-        why. Factory and client users can manage their own contacts and choose their default too.
+        why. Factory and club users can manage their own contacts and choose their default too.
       </p>
       <p>
         Organizations, factories, contacts and athletes each have notes. A new note shows on the admins' Dashboards until each
@@ -377,7 +377,7 @@ export function AdminUsersSection() {
         </li>
         <li>Enter their email, first and last name, and access level.</li>
         <li>
-          For a Factory account, link it to its factory; for a Client account, to its organization. This is required: the
+          For a Factory account, link it to its factory; for a Club account, to its organization. This is required: the
           account can't be added without it.
         </li>
         <li>
@@ -405,12 +405,12 @@ export function AdminUsersSection() {
             <tr>
               <td className="strong">Factory</td>
               <td>
-                Its factory's orders, without client details. Updates production and shipping details, adds order notes, manages
+                Its factory's orders, without club details. Updates production and shipping details, adds order notes, manages
                 its own contacts.
               </td>
             </tr>
             <tr>
-              <td className="strong">Client</td>
+              <td className="strong">Club</td>
               <td>Its organization's orders, read only, without factory details. Sends orders, manages its own contacts.</td>
             </tr>
             <tr>
@@ -492,7 +492,7 @@ export function AdminEmailsSection() {
               <td>The factory's default contact</td>
             </tr>
             <tr>
-              <td>The factory adds a note to an order, a client sends an order, someone asks for a quote, an admin adds an athlete note</td>
+              <td>The factory adds a note to an order, a club sends an order, someone asks for a quote, an admin adds an athlete note</td>
               <td>The admins who chose to get that kind</td>
             </tr>
             <tr>
@@ -549,8 +549,8 @@ export function AdminMoreSection() {
 export function AdminOtherGuidesSection() {
   return (
     <p>
-      Factory and client users each have their own guide and can't switch. To see exactly what they read, choose{" "}
-      <Ui>Factory users</Ui> or <Ui>Client users</Ui> in the <Ui>Guide for</Ui> menu at the top of this page. It's a good way to
+      Factory and club users each have their own guide and can't switch. To see exactly what they read, choose{" "}
+      <Ui>Factory users</Ui> or <Ui>Club users</Ui> in the <Ui>Guide for</Ui> menu at the top of this page. It's a good way to
       answer their questions.
     </p>
   );

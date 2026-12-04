@@ -7,7 +7,7 @@ const details = {
   description: "I clicked Save",
   page: "Custom Orders › New (#/customs)",
   reporter_name: "Alex Sample",
-  reporter_role: "client",
+  reporter_role: "club",
   resolution: "The button works again.",
   fixed_in: "1.2.0",
   body: "Which order was it?",
@@ -27,7 +27,7 @@ describe("bug report emails", () => {
   it("tells the admins about a new report, with who reported it and where", () => {
     const m = write(email("bug_reported"), "https://app.example");
     expect(m.subject).toBe("Bug reported: Save does <nothing>");
-    expect(m.text).toContain("Reported by: Alex Sample · Client");
+    expect(m.text).toContain("Reported by: Alex Sample · Club");
     expect(m.text).toContain("Where: Custom Orders › New (#/customs)");
     expect(m.text).toContain("https://app.example/#/bugs/b1");
     // What people type is escaped in the HTML.

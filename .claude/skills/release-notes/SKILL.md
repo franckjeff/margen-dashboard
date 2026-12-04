@@ -1,6 +1,6 @@
 ---
 name: release-notes
-description: Make a new MARGEN Dashboard version - draft plain-words release notes for admins, factory users and client users from the commits since the last version, add them to the What's new page, bump the version, and (after the user approves) commit, tag and push. Use when the user types /release-notes, optionally with a version or "patch", "minor" or "major", or asks for release notes or a new version.
+description: Make a new MARGEN Dashboard version - draft plain-words release notes for admins, factory users and club users from the commits since the last version, add them to the What's new page, bump the version, and (after the user approves) commit, tag and push. Use when the user types /release-notes, optionally with a version or "patch", "minor" or "major", or asks for release notes or a new version.
 ---
 
 # Release notes and a new version
@@ -17,7 +17,7 @@ each version's notes for the signed-in user's kind of account. Admins can read a
   No table, function, file or library names, no "refactor", no "bug in X component".
 - **Each audience gets only what changes for them.** Read who sees each page in `PAGES` (`src/lib/constants.ts`), and
   the User guide (`src/features/guide/`) for how each kind of user works. A factory user never reads about leads,
-  emails settings or other admin pages. A client never reads about factories. Leave an audience's list empty when
+  emails settings or other admin pages. A club never reads about factories. Leave an audience's list empty when
   nothing changed for them: the release then doesn't show for them.
 - Leave out changes nobody notices (tests, tooling, skills, the load test, docs), and fixes to something that never
   went live.
@@ -40,7 +40,7 @@ each version's notes for the signed-in user's kind of account. Admins can read a
    - **major** (1.x to 2.0.0): only when the user asks, e.g. a redesign or a change in how people work.
    Say which you chose and why.
 
-3. **Draft the notes** for admin, factory and client users, and a one-line summary for everyone. Show them to the
+3. **Draft the notes** for admin, factory and club users, and a one-line summary for everyone. Show them to the
    user as they'll read in the app: one heading per audience, then each note's title and sentence. Say which commits
    you left out and why. Ask for changes, and redraft until the user approves.
 

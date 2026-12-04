@@ -81,7 +81,7 @@ function ContactForm({ contact }: { contact?: MyContact }) {
   );
 }
 
-// Factory and client users: the people at their own factory or organization. The default contact
+// Factory and club users: the people at their own factory or organization. The default contact
 // gets the app's emails about their orders. Admins manage contacts from the Contacts page instead.
 export function MyContactsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();

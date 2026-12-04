@@ -10,7 +10,7 @@ it, following the README's "Database changes" steps. Stop at the first step that
 
 ## Rules
 
-- **TEST first, always.** MARGEN TEST is `qutuktsinfzkvvvatgwj`. MARGEN PROD (live, client data) is
+- **TEST first, always.** MARGEN TEST is `qutuktsinfzkvvvatgwj`. MARGEN PROD (live, real data) is
   `bndicnojuvuknmmpgjgw`. PROD is the one with the `OnLeadCreated` trigger: check for it before writing to either.
 - **Nothing reaches PROD, git or GitHub without the user's yes** in this conversation, given after they've seen the
   TEST results (step 7). A yes to an earlier ship doesn't count.

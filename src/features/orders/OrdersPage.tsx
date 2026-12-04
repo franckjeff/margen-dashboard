@@ -220,8 +220,8 @@ function OrderForm({ order }: { order?: Order }) {
 // "orders" table. `list` picks which orders are listed: New (#/customs, the default), In Production,
 // Shipped, or Cancelled & Archived: cancelled orders, and the shipped ones an admin has archived (older
 // orders may have been archived at another status).
-// Factory users see the same pages without client details, and change only production and shipping;
-// client users see them read only, without factory details. The database only returns each one's own orders.
+// Factory users see the same pages without club details, and change only production and shipping;
+// club users see them read only, without factory details. The database only returns each one's own orders.
 // Adding an order happens in a window over the list (#/customs/new); it opens the new one's page.
 function AddOrder() {
   const navigate = useNavigate();
@@ -249,7 +249,7 @@ function OrderRecord({ id, editing }: { id: string; editing: boolean }) {
       {() => {
         if (!order.data) return <Missing back="/customs" backLabel="New" what="order" />;
         if (role === "admin") return <OrderPage order={order.data} editing={editing} />;
-        return role === "factory" ? <FactoryOrderPage order={order.data} /> : <ClientOrderPage order={order.data} />;
+        return role === "factory" ? <FactoryOrderPage order={order.data} /> : <ClubOrderPage order={order.data} />;
       }}
     </QueryGate>
   );
@@ -311,7 +311,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
         head={
           <>
             <SortHeader column="id">Margen order ID</SortHeader>
-            {role !== "client" && (
+            {role !== "club" && (
               <SortHeader column="factory_order" className={factoryView ? undefined : "hide-sm"}>
                 Factory order ID
               </SortHeader>
@@ -356,7 +356,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
               {factoryView ? (
                 <FactoryOrderIdCell order={o} />
               ) : (
-                role !== "client" && (
+                role !== "club" && (
                   <td className="mono hide-sm">
                     <OrDash>{o.factory_order_id}</OrDash>
                   </td>
@@ -698,13 +698,13 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
   );
 }
 
-// Internal notes on an order, shared between the admins and the order's factory. Clients never see them.
+// Internal notes on an order, shared between the admins and the order's factory. Clubs never see them.
 function OrderNotes({ order }: { order: Order }) {
   return (
     <NotesSection
       subject={{ order_id: order.id }}
       placeholder="Add a note about this order…"
-      hint="Shared between MARGEN and the factory, never the client. A note emails the other side."
+      hint="Shared between MARGEN and the factory, never the club. A note emails the other side."
     />
   );
 }
@@ -749,7 +749,7 @@ function ShippingForm({ order }: { order: Order }) {
   );
 }
 
-// What a factory user sees: the order's details and items, with no client details. They can change
+// What a factory user sees: the order's details and items, with no club details. They can change
 // the production status and the shipping details, and nothing else; the database enforces that too.
 function FactoryOrderPage({ order }: { order: Order }) {
   const setField = useSetOrderField(order);
@@ -793,8 +793,8 @@ function FactoryOrderPage({ order }: { order: Order }) {
   );
 }
 
-// What a client user sees: their order's status, shipping and items, read only, with no factory details.
-function ClientOrderPage({ order }: { order: Order }) {
+// What a club user sees: their order's status, shipping and items, read only, with no factory details.
+function ClubOrderPage({ order }: { order: Order }) {
   return (
     <>
       <OrdersBackLink order={order} />

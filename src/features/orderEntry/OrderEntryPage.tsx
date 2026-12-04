@@ -9,7 +9,7 @@ import { downloadSheet, readFirstSheet } from "../../lib/spreadsheet";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { linesFromSheet, mergeLines, MAX_QUANTITY, TEMPLATE_COLUMNS, templateRows, type EntryItem, type EntryLine } from "./orderTemplate";
 
-// The Order Entry page (#/order): signed-in clients (and admins) send an order request with
+// The Order Entry page (#/order): signed-in clubs (and admins) send an order request with
 // items, sizes and quantities. It reads only item names and sends the request through one
 // database function; admins see the requests on the Order requests page. People without an
 // account ask for a quote instead (#/quote), which becomes a lead.
@@ -52,9 +52,9 @@ export function OrderEntryPage() {
 
 function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: { organization: string; email: string }) => void }) {
   const { role, email, firstName } = useSignedIn();
-  // A client sees only their own organization, so its name fills in the form.
+  // A club sees only their own organization, so its name fills in the form.
   const organizations = useOrganizations();
-  const ownOrganization = role === "client" ? organizations.data?.[0]?.name ?? "" : "";
+  const ownOrganization = role === "club" ? organizations.data?.[0]?.name ?? "" : "";
   const [lines, setLines] = useState<EntryLine[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileProblems, setFileProblems] = useState<string[]>([]);
@@ -138,11 +138,11 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         <div className="field-row">
           <label>
             Your name
-            <input name="contact_name" defaultValue={role === "client" ? (firstName ?? "") : ""} required maxLength={200} autoComplete="name" />
+            <input name="contact_name" defaultValue={role === "club" ? (firstName ?? "") : ""} required maxLength={200} autoComplete="name" />
           </label>
           <label>
             Email
-            <EmailInput name="email" defaultValue={role === "client" ? email : ""} required autoComplete="email" />
+            <EmailInput name="email" defaultValue={role === "club" ? email : ""} required autoComplete="email" />
           </label>
         </div>
         <label>

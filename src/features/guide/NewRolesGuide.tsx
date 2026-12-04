@@ -25,7 +25,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
   return (
     <>
       <p>
-        The MARGEN Dashboard is where MARGEN works on custom orders with its clients and factories. Your account is new: MARGEN
+        The MARGEN Dashboard is where MARGEN works on custom orders with its clubs and factories. Your account is new: MARGEN
         is still setting up what it shows you, and more pages will appear in your menu as they do.
       </p>
       <h3>The menu</h3>

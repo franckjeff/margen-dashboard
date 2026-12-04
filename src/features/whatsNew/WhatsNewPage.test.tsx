@@ -34,11 +34,11 @@ describe("What's new", () => {
     expect(screen.queryByLabelText("Notes for")).not.toBeInTheDocument();
   });
 
-  it("lets admins read the notes client users see", async () => {
+  it("lets admins read the notes club users see", async () => {
     show("admin");
     expect(titles()).toEqual(RELEASES[0].notes.admin.map((n) => n.title));
-    await userEvent.selectOptions(screen.getByLabelText("Notes for"), "client");
-    expect(titles()).toEqual(releasesFor("client")[0].notes.client.map((n) => n.title));
+    await userEvent.selectOptions(screen.getByLabelText("Notes for"), "club");
+    expect(titles()).toEqual(releasesFor("club")[0].notes.club.map((n) => n.title));
     await userEvent.selectOptions(screen.getByLabelText("Notes for"), "marketing");
     expect(titles()).toEqual(releasesFor("marketing")[0].notes.marketing!.map((n) => n.title));
   });
@@ -56,13 +56,13 @@ describe("What's new", () => {
   });
 
   it("lists every version with notes for the reader, newest first", () => {
-    show("client");
-    const versions = RELEASES.filter((r) => r.notes.client.length).map((r) => r.version);
+    show("club");
+    const versions = RELEASES.filter((r) => r.notes.club.length).map((r) => r.version);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.match(/Version (\S+)/)?.[1])).toEqual(versions);
   });
 
   it("remembers in this browser that the newest notes were read", () => {
-    show("client");
+    show("club");
     expect(localStorage.getItem("whats-new-seen")).toBe(APP_VERSION);
   });
 });

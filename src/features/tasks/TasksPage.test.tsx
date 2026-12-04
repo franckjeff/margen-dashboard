@@ -86,7 +86,7 @@ const people = [
   person("me", "Me", "admin"),
   person("mk", "Mia", "marketing"),
   person("ds", "Dan", "designer"),
-  person("cl", "Cleo", "client"),
+  person("cl", "Cleo", "club"),
   person("old", "Olga", "marketing", "2026-11-01T00:00:00Z"),
 ];
 
@@ -202,7 +202,7 @@ describe("My groups", () => {
 });
 
 describe("Adding a task", () => {
-  it("offers admins, Marketing and Designer users, but not clients or disabled accounts", () => {
+  it("offers admins, Marketing and Designer users, but not clubs or disabled accounts", () => {
     renderPage("/tasks/new", "new");
     const menu = screen.getByRole("combobox", { name: "Assigned to" });
     const heading = (label: string) => menu.querySelector(`optgroup[label="${label}"]`) as HTMLElement;

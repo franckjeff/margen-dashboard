@@ -7,8 +7,8 @@
 //   - ROLES in supabase/functions/create-user/index.ts (the levels an admin may give a new account);
 //   - ROLES in supabase/functions/send-emails/templates.ts (the labels in bug report emails).
 
-// The release notes and guides written for factory and client users, besides admins' own.
-export type Audience = "admin" | "factory" | "client";
+// The release notes and guides written for factory and club users, besides admins' own.
+export type Audience = "admin" | "factory" | "club";
 // The release notes written for each kind of account: the audiences, and Marketing's.
 export type NotesFor = Audience | "marketing" | "athlete";
 // The User guide each role reads: one of the audiences, Marketing's, Athletes', or the short one for roles still being set up.
@@ -30,7 +30,7 @@ type RoleSettings = {
 export const ROLES = {
   admin: { label: "Admin", link: null, guide: "admin", releaseNotes: "admin" },
   factory: { label: "Factory", link: "factory", guide: "factory", releaseNotes: "factory" },
-  client: { label: "Client", link: "organization", guide: "client", releaseNotes: "client" },
+  club: { label: "Club", link: "organization", guide: "club", releaseNotes: "club" },
   dealer: { label: "Dealer", link: null, guide: "dealer", releaseNotes: null },
   athlete: { label: "Athlete", link: "athlete", guide: "athlete", releaseNotes: "athlete" },
   marketing: { label: "Marketing", link: null, guide: "marketing", releaseNotes: "marketing" },

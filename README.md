@@ -60,17 +60,17 @@ Open http://localhost:5173 and sign in with a Supabase account. Saved code chang
 
 ## Access levels
 
-Each account has a role in `public.profiles`: **admin**, **factory** or **client**.
-New accounts start as client. The database's row level security enforces what each role can do,
+Each account has a role in `public.profiles`: **admin**, **factory** or **club**.
+New accounts start as club. The database's row level security enforces what each role can do,
 not just the app's menus.
 
 - **Admin:** sees and changes everything.
 - **Factory:** sees only the orders assigned to its factory, with their items, and can change only
-  their production status and shipping details. It never sees the client organizations.
-- **Client:** sees only its organization's orders, with their status, shipping details and items,
+  their production status and shipping details. It never sees the club organizations.
+- **Club:** sees only its organization's orders, with their status, shipping details and items,
   and can't change anything. It never sees factories or the order history.
 
-Admins change roles on the Users page, and link each factory account to its factory and each client account to its organization there.
+Admins change roles on the Users page, and link each factory account to its factory and each club account to its organization there.
 
 Orders are listed by order status on pages under Custom Orders: **New** (Received and Accepted),
 **In Production** and **Shipped**. **Cancelled & Archived** lists cancelled orders, and
@@ -115,11 +115,11 @@ values), and tick boxes with Delete (`deletion`; a row's `blocker` says why it c
 the app's own window (`useConfirm`, `src/components/Confirm.tsx`), not the browser's.
 
 Organizations are deleted from the Organizations page (tick them, then Delete). The `organizations_check_delete`
-trigger refuses while an organization has orders that are neither cancelled nor archived, or client accounts
+trigger refuses while an organization has orders that are neither cancelled nor archived, or club accounts
 linked to it. Its cancelled and archived orders stay, unlinked, with its name saved in `orders.organization_name`,
 which the order pages show (marked deleted), search and report. Its contact links and notes go with it.
 
-Clients send orders without signing in from the public **Order Entry** page, `#/order`: they pick
+Clubs send orders without signing in from the public **Order Entry** page, `#/order`: they pick
 items and sizes, or upload the order template the page offers. Requests land on the admins' Order requests page,
 where each one is turned into an order or rejected. The page can only read item names and send a request
 through the `submit_order_request` database function, which limits how many requests arrive per hour.
@@ -130,7 +130,7 @@ Each person sees only their own; not even admins can read anyone else's.
 ## Versions and release notes
 
 The app's version (major.minor.patch) shows as the menu's last line, below **About this app**, whose **What's new** page (`#/whats-new`)
-lists each version's changes for admins, factory users and client users, in plain words. The menu marks What's
+lists each version's changes for admins, factory users and club users, in plain words. The menu marks What's
 new (or About this app, while it's closed) as "New" until the newest notes have been opened in that browser. The notes are in
 `src/features/whatsNew/releases.ts`, newest first; its first version must match `"version"` in `package.json`.
 Each released version is tagged `v<version>` in git. With Claude Code, `/release-notes` drafts the next version's
@@ -157,7 +157,7 @@ The app emails people when something happens:
 - **New quote request** from the public Request a quote page: the admins.
 - **Athlete note added:** the admins, except the one who added it.
 - **Note on an order:** from the order's factory, the admins; from an admin, the factory's default contact. Order notes
-  are internal: only admins and the order's factory see them, never the client.
+  are internal: only admins and the order's factory see them, never the club.
 - **Bug reports** (the Bug reports page, `bug_reports`): a new report, and a note from the person who reported it,
   go to the admins (except whoever did it); an admin's note, and the report being fixed or closed (with the admin's
   closing note, `resolution`), go to the person who reported it. Notes an admin marks "Admins only"
@@ -165,7 +165,7 @@ The app emails people when something happens:
 
 Factories and organizations each link to contacts, one of them the default, and the default contact's email
 address gets their emails, so people at a factory or club don't need an account. Admins link contacts on the
-Factory, Organization and Contacts pages. Factory and client users manage their own on their Contacts page:
+Factory, Organization and Contacts pages. Factory and club users manage their own on their Contacts page:
 they add contacts (`add_my_contact()`), edit them, choose the default and remove them, and see no one else's.
 Each contact has an optional phone number (marked when it's on WhatsApp, with a link to open a chat), a delivery
 address and a billing address, which is the delivery address unless `billing_same_as_delivery` is turned off.
@@ -237,7 +237,7 @@ The production steps on Orders by status (`20261128180000_dashboard_production_s
 rollback, then revert that commit. So does letting factories set the factory order ID
 (`20261128153516_factory_sets_factory_order_id.sql`): run its rollback, then revert that commit. The lists' summary
 columns (`20261129153000_list_summaries.sql`), the order lists' sort and search columns
-(`20261129190000_order_lists.sql`), the factory and client Dashboards' order counts
+(`20261129190000_order_lists.sql`), the factory and club Dashboards' order counts
 (`20261129210000_my_order_counts.sql`), the faster order lists (`20261130090000_order_list_view.sql`), which the
 app reads, and factories needing the shipping details to ship (`20261130120000_factory_ships_with_details.sql`) go
 the other way round: revert that commit first, then run the rollback. So do bug reports
@@ -254,7 +254,9 @@ history (`20261130220000_athlete_history.sql`) too: revert that commit, then run
 groups (`20261203120000_task_groups.sql`) too: revert that commit, then run its rollback, which loses everyone's groups
 (roll back tasks for Marketing and Designer users first). Tasks for Marketing and Designer users
 (`20261204120000_tasks_for_marketing_and_designers.sql`) too: revert that commit, then run its rollback; their tasks stay,
-for admins to give to someone else.
+for admins to give to someone else. Club accounts (`20261204150000_club_accounts.sql`, which renamed the Client role
+to Club) too: revert that commit and redeploy `create-user` from the commit before it, then run its rollback straight
+away, since the app and the database must say the same role.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.
@@ -266,8 +268,8 @@ argument as required. Give an optional argument a `default null` so it becomes o
 ## Test database
 
 **MARGEN TEST** (project `qutuktsinfzkvvvatgwj`, free) is a copy of the live database's structure,
-built from the files in `supabase/migrations/` and recorded under the same versions. It holds no client
-data. Use it to try database changes and to run the access tests, so mistakes never reach client data.
+built from the files in `supabase/migrations/` and recorded under the same versions. It holds no real
+data. Use it to try database changes and to run the access tests, so mistakes never reach real data.
 Keep it in step: every migration goes to MARGEN TEST before MARGEN PROD.
 
 On the Free plan, Supabase pauses a project after a week with no activity. If MARGEN TEST is paused,
@@ -289,7 +291,7 @@ calling it itself. Deploy to MARGEN TEST, try it, then PROD. TEST deploys use th
 ## Test accounts
 
 MARGEN TEST has one sign-in account per access level, all with the password `TEST_ACCOUNTS_PASSWORD` from
-`.env.local`: `test-factory@margen-test.invalid` (linked to the first factory), `test-client@…` (the first
+`.env.local`: `test-factory@margen-test.invalid` (linked to the first factory), `test-club@…` (the first
 organization), `test-dealer@…`, `test-athlete@…`, `test-marketing@…` and `test-designer@…`. Use them to try
 every change signed in as the person it's for. To sign in as one while staying signed in as yourself, open the dev
 app at `http://[::1]:5173` instead of `http://localhost:5173`: the browser keeps their sign-ins apart.
@@ -301,7 +303,7 @@ MARGEN TEST only. If `.env.local` has no `TEST_ACCOUNTS_PASSWORD`, it makes one 
 ## Access tests
 
 `supabase/tests/access_rules.sql` checks the access rules above automatically: what admins, factories,
-clients, the Dealer, Athlete, Marketing and Designer accounts and visitors who aren't signed in can see and change,
+clubs, the Dealer, Athlete, Marketing and Designer accounts and visitors who aren't signed in can see and change,
 table by table, plus the public and admin-only database functions and which emails are queued for whom. Run the
 whole file before every database change goes live:
 

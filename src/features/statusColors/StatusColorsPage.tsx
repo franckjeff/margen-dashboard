@@ -44,7 +44,7 @@ export function StatusColorsPage() {
       <div className="page-head">
         <div className="title-block">
           <h1>Status colors</h1>
-          <p className="muted">The color of each status badge. Changes apply to every user, admins, factories and clients alike.</p>
+          <p className="muted">The color of each status badge. Changes apply to every user, admins, factories and clubs alike.</p>
         </div>
       </div>
       <QueryGate queries={[colors]}>{() => <ColorsForm saved={colors.data!} />}</QueryGate>

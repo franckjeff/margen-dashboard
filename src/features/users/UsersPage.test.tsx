@@ -23,10 +23,10 @@ const person = (id: string, role: User["role"], extra: Partial<User> = {}): User
   ...extra,
 });
 
-// "me" is the signed-in admin; "boss" another admin; "fab" an active factory user; "club" a disabled client.
+// "me" is the signed-in admin; "boss" another admin; "fab" an active factory user; "club" a disabled club.
 const USERS = [
   person("boss", "admin"),
-  person("club", "client", { disabled_at: "2026-11-24T10:00:00Z", last_sign_in_at: "2026-11-22T08:00:00Z", created_at: "2026-10-01T09:00:00Z" }),
+  person("club", "club", { disabled_at: "2026-11-24T10:00:00Z", last_sign_in_at: "2026-11-22T08:00:00Z", created_at: "2026-10-01T09:00:00Z" }),
   person("fab", "factory", { last_sign_in_at: null }),
   person("me", "admin"),
 ];
@@ -152,7 +152,7 @@ describe("Users page", () => {
     await user.selectOptions(within(dialog).getByLabelText("Organization"), "Rowing Club");
     await user.click(within(dialog).getByRole("button", { name: "Add user" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(calls).toEqual([{ name: "create-user", body: expect.objectContaining({ email: "new@example.com", role: "client", organization_id: "org1" }) }]);
+    expect(calls).toEqual([{ name: "create-user", body: expect.objectContaining({ email: "new@example.com", role: "club", organization_id: "org1" }) }]);
     expect(screen.getByText(/emailed them a welcome with their temporary password/)).toBeInTheDocument();
   });
 
@@ -185,7 +185,7 @@ describe("Users page", () => {
     expect(calls).toEqual([]);
   });
 
-  it("won't add a Client or Factory account without its organization or factory", async () => {
+  it("won't add a Club or Factory account without its organization or factory", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Add" }));

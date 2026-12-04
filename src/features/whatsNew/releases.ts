@@ -26,7 +26,7 @@ export const RELEASES: Release[] = [
       factory: [
         { title: "Easier-to-read text", text: "What you type in boxes, menus and date fields, and task titles on My tasks, now show in regular weight instead of bold." },
       ],
-      client: [
+      club: [
         { title: "Easier-to-read text", text: "What you type in boxes, menus and date fields now shows in regular weight instead of bold." },
       ],
       marketing: [
@@ -52,7 +52,7 @@ export const RELEASES: Release[] = [
         { title: "Your own task groups", text: "On My tasks, switch to My groups to sort your tasks into groups you make. Only you see them; rename or delete them there, and deleting a group keeps its tasks." },
         { title: "Choose a task's group", text: "Pick the group from the task's menu in My groups, or under My group on the task's page." },
       ],
-      client: [],
+      club: [],
     },
   },
   {
@@ -69,7 +69,7 @@ export const RELEASES: Release[] = [
         { title: "Smaller improvements", text: "Active shows in fluo green and Disabled in red on the Users and Athletes lists. Athlete and Dealer users have a User guide of their own, and Athlete users now get What's new." },
       ],
       factory: [],
-      client: [],
+      club: [],
       marketing: [
         { title: "Events for races", text: "A new Events page lists the races, upcoming ones first. Add races, edit any of them, and add athletes to a race on its page, or races on an athlete's page." },
         { title: "Everything about an athlete", text: "Athletes now have a date of birth, contact details, a delivery address, sizes, a name and colors for their jersey, clubs, sponsors, disciplines, and an Active or Former status." },
@@ -94,7 +94,7 @@ export const RELEASES: Release[] = [
         { title: "User guide for each level", text: "Your guide's access-level table covers the new levels, and Marketing users have a guide of their own with an Athletes section." },
       ],
       factory: [],
-      client: [],
+      club: [],
       marketing: [
         { title: "Athletes is yours", text: "Under Entities, Athletes lists every athlete. Add and edit them, and add notes about them, which MARGEN's admins get by email." },
         { title: "What's new", text: "This page, under About this app, now lists what changes for you in each version of the Dashboard." },
@@ -121,7 +121,7 @@ export const RELEASES: Release[] = [
         { title: "MARGEN Customs look", text: "The menu and sign-in page show the MARGEN Customs logo, and the menu's icons and version line are fluo green." },
         { title: "Back to marinegeneration.com", text: "A slim bar at the top of every page opens marinegeneration.com in a new tab." },
       ],
-      client: [
+      club: [
         { title: "Report a bug", text: "If something in the app doesn't work, report it from Bug reports, under About this app. MARGEN may ask you questions there, and you get an email when it's fixed." },
         { title: "A tidier menu", text: "Custom Orders now comes right after Dashboard, and the User guide, What's new and Bug reports are under About this app." },
         { title: "Made for phones", text: "On a phone, every page fits the screen with no sideways scrolling, and the menu opens from the Menu button. Each order in a list shows as a card." },
@@ -147,7 +147,7 @@ export const RELEASES: Release[] = [
         { title: "Clearer Dashboard", text: "In Orders by status, In production and Shipped now take half the width each." },
         { title: "New look for the menu", text: "The menu is a darker green, with yellow icons, and the version shows at the bottom of the menu." },
       ],
-      client: [
+      club: [
         { title: "New look for the menu", text: "The menu is a darker green, with yellow icons, and the version shows at the bottom of the menu." },
       ],
     },
@@ -160,7 +160,7 @@ export const RELEASES: Release[] = [
       admin: [
         { title: "Orders from start to finish", text: "Add or import orders, accept them, assign a factory and follow production to shipping, with every change kept in the order's history." },
         { title: "Faster order lists", text: "Sorting, searching and Show more on the order lists now answer straight away, however many orders there are. Report downloads are about four times faster." },
-        { title: "Clients, factories and people", text: "Keep organizations, factories, contacts, athletes and leads, with notes on each. Quote requests from the website arrive as leads." },
+        { title: "Clubs, factories and people", text: "Keep organizations, factories, contacts, athletes and leads, with notes on each. Quote requests from the website arrive as leads." },
         { title: "Team work", text: "Give tasks to each other and to factories, see when everyone is free on Availability, and follow it all on your Dashboard." },
         { title: "Emails and reports", text: "Choose which emails the app sends and see each one it sent. Download reports of orders and their items." },
       ],
@@ -169,7 +169,7 @@ export const RELEASES: Release[] = [
         { title: "Faster order lists", text: "Sorting, searching and Show more on the order lists now answer straight away, however many orders there are." },
         { title: "Notes and tasks", text: "Write notes on an order for MARGEN, and find the tasks MARGEN gives you under Tasks." },
       ],
-      client: [
+      club: [
         { title: "Follow your orders", text: "See every order for your organization, from confirmation to delivery, with how far production has got." },
         { title: "Submit an order", text: "Send a new order with its items and sizes from Submit an order in the menu." },
         { title: "Faster order lists", text: "Sorting, searching and Show more on the order lists now answer straight away." },

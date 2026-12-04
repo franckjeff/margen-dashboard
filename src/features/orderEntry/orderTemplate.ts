@@ -6,12 +6,12 @@ export type EntryLine = { item_id: string; size: string; quantity: number };
 
 export const MAX_QUANTITY = 99999;
 
-// The client order template: one row per item, one column per size, quantities in the cells.
+// The club order template: one row per item, one column per size, quantities in the cells.
 export const TEMPLATE_COLUMNS: [string, number][] = [["Item", 28], ...SIZES.map((s): [string, number] => [s, 6])];
 export const templateRows = (items: EntryItem[]) => items.map((i) => [i.name, ...SIZES.map(() => null)]);
 
 const squash = (text: unknown) => String(text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-// Size headings as clients may write them: "xl", "XXL" for 2XL, "Size 10".
+// Size headings as clubs may write them: "xl", "XXL" for 2XL, "Size 10".
 const SIZE_ALIASES: Record<string, string> = { xxl: "2XL", xxxl: "3XL" };
 const sizeOf = (heading: string) => {
   const key = squash(heading).replace(/^size/, "");
@@ -19,7 +19,7 @@ const sizeOf = (heading: string) => {
 };
 
 // Reads a filled-in template (rows of cell text, as readFirstSheet returns them) into order lines.
-// Problems are listed per row, so the client can fix the file; a file that isn't the template throws.
+// Problems are listed per row, so the club can fix the file; a file that isn't the template throws.
 export function linesFromSheet(table: string[][], items: EntryItem[]): { lines: EntryLine[]; errors: string[] } {
   const headingRow = table.findIndex((row) => row.some((cell) => squash(cell) === "item"));
   const headings = table[headingRow] ?? [];

@@ -23,7 +23,7 @@ create function pg_temp.user_id(who text) returns uuid language sql immutable as
     when 'admin' then '0000ace5-0000-4000-8000-000000000001'
     when 'factory' then '0000ace5-0000-4000-8000-000000000002'
     when 'factory_b' then '0000ace5-0000-4000-8000-000000000003'
-    when 'client' then '0000ace5-0000-4000-8000-000000000004'
+    when 'club' then '0000ace5-0000-4000-8000-000000000004'
     when 'client_b' then '0000ace5-0000-4000-8000-000000000006'
     when 'admin_b' then '0000ace5-0000-4000-8000-000000000007'
     when 'dealer' then '0000ace5-0000-4000-8000-000000000008'
@@ -76,7 +76,7 @@ update public.email_settings set disabled_kinds = '{}', paused = false;
 -- Test data. 0000ace5-… ids can't clash with real records.
 insert into auth.users (id, email, aud, role)
 select pg_temp.user_id(w), w || '@access-test.invalid', 'authenticated', 'authenticated'
-from unnest(array['admin', 'factory', 'factory_b', 'client', 'client_b', 'dealer', 'athlete', 'marketing', 'designer']) w;
+from unnest(array['admin', 'factory', 'factory_b', 'club', 'client_b', 'dealer', 'athlete', 'marketing', 'designer']) w;
 
 insert into public.factories (id, name) values
   ('0000ace5-0000-4000-8000-0000000f0001', 'Access test factory A'),
@@ -85,16 +85,16 @@ insert into public.factories (id, name) values
 update public.profiles set role = 'admin' where id = pg_temp.user_id('admin');
 update public.profiles set role = 'factory', factory_id = '0000ace5-0000-4000-8000-0000000f0001' where id = pg_temp.user_id('factory');
 update public.profiles set role = 'factory', factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = pg_temp.user_id('factory_b');
-update public.profiles set role = 'client' where id = pg_temp.user_id('client_b');
+update public.profiles set role = 'club' where id = pg_temp.user_id('client_b');
 
 insert into public.items (id, item_code, name) values
   ('0000ace5-0000-4000-8000-0000000e0001', 'ACCESS-TEST-X', 'Access test item X'),
   ('0000ace5-0000-4000-8000-0000000e0002', 'ACCESS-TEST-Y', 'Access test item Y');
 insert into public.organizations (id, name) values ('0000ace5-0000-4000-8000-0000000b0001', 'Access test organization');
--- The client user is linked to this organization; client_b isn't linked to any.
-update public.profiles set role = 'client', organization_id = '0000ace5-0000-4000-8000-0000000b0001' where id = pg_temp.user_id('client');
+-- The club user is linked to this organization; client_b isn't linked to any.
+update public.profiles set role = 'club', organization_id = '0000ace5-0000-4000-8000-0000000b0001' where id = pg_temp.user_id('club');
 -- Dealer, Athlete, Marketing and Designer accounts get nothing yet. The dealer is even linked to the test factory and organization,
--- which must not open anything: only Factory and Client accounts use those links.
+-- which must not open anything: only Factory and Club accounts use those links.
 update public.profiles set role = 'dealer', factory_id = '0000ace5-0000-4000-8000-0000000f0001',
   organization_id = '0000ace5-0000-4000-8000-0000000b0001' where id = pg_temp.user_id('dealer');
 update public.profiles set role = 'athlete' where id = pg_temp.user_id('athlete');
@@ -128,8 +128,8 @@ insert into public.order_requests (id, organization_name, contact_name, email) v
 insert into public.order_request_lines (request_id, item_id, size, quantity) values
   ('0000ace5-0000-4000-8000-0000000b0006', '0000ace5-0000-4000-8000-0000000e0001', 'L', 3);
 insert into public.scrapbooks (user_id, body) values
-  (pg_temp.user_id('client'), 'Client ideas'),
-  (pg_temp.user_id('client_b'), 'Other client ideas');
+  (pg_temp.user_id('club'), 'Club ideas'),
+  (pg_temp.user_id('client_b'), 'Other club ideas');
 insert into public.app_errors (kind, message) values ('background', 'Access test error');
 -- Order A ships, so its organization's default contact has an email waiting. Factory A's default contact
 -- has one for order A; order B's is skipped (factory B's contact has no email); the admin has one for
@@ -424,7 +424,7 @@ begin
 end $f$;
 
 -- Admin-only tables: everyone but admins sees nothing and can't add, change or delete.
--- (The linked client also sees its own organization: checked further down.)
+-- (The linked club also sees its own organization: checked further down.)
 do $$
 declare
   t text;
@@ -433,11 +433,11 @@ begin
   foreach t in array array['organizations', 'contacts', 'organization_contacts', 'athletes', 'leads', 'notes',
                            'order_requests', 'order_request_lines', 'order_events', 'athlete_events', 'app_errors'] loop
     perform pg_temp.check(t || ': admin sees them', 'admin', format('select (count(*) > 0)::int from public.%I', t), '1');
-    foreach who in array array['anon', 'client', 'client_b', 'factory'] loop
-      continue when t = 'organizations' and who = 'client';
-      -- Factory and client users see their own contacts: checked further down.
-      continue when t = 'contacts' and who in ('client', 'factory');
-      continue when t = 'organization_contacts' and who = 'client';
+    foreach who in array array['anon', 'club', 'client_b', 'factory'] loop
+      continue when t = 'organizations' and who = 'club';
+      -- Factory and club users see their own contacts: checked further down.
+      continue when t = 'contacts' and who in ('club', 'factory');
+      continue when t = 'organization_contacts' and who = 'club';
       perform pg_temp.check(t || ': sees nothing', who, format('select count(*) from public.%I', t), '0');
       perform pg_temp.check(t || ': can''t delete', who, format('with x as (delete from public.%I returning 1) select count(*) from x', t), '0');
     end loop;
@@ -446,24 +446,24 @@ end $$;
 
 -- Adding to admin-only tables.
 select pg_temp.check('organizations: admin can add', 'admin', $q$insert into public.organizations (name) values ('New')$q$, 'ok');
-select pg_temp.check('organizations: can''t add', 'client', $q$insert into public.organizations (name) values ('New')$q$, 'denied');
+select pg_temp.check('organizations: can''t add', 'club', $q$insert into public.organizations (name) values ('New')$q$, 'denied');
 select pg_temp.check('organizations: can''t add', 'anon', $q$insert into public.organizations (name) values ('New')$q$, 'denied');
 select pg_temp.check('contacts: can''t add', 'client_b', $q$insert into public.contacts (first_name, last_name) values ('A', 'B')$q$, 'denied');
 select pg_temp.check('athletes: can''t add', 'factory', $q$insert into public.athletes (first_name, last_name) values ('A', 'B')$q$, 'denied');
 select pg_temp.check('leads: can''t add', 'anon', $q$insert into public.leads (first_name, last_name) values ('A', 'B')$q$, 'denied');
-select pg_temp.check('leads: can''t change', 'client', $q$with x as (update public.leads set status = 'lost' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('leads: can''t change', 'club', $q$with x as (update public.leads set status = 'lost' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('leads: admin can change', 'admin', $q$with x as (update public.leads set status = 'lost' where id = '0000ace5-0000-4000-8000-0000000b0004' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('notes: can''t add', 'factory', $q$insert into public.notes (factory_id, body) values ('0000ace5-0000-4000-8000-0000000f0001', 'x')$q$, 'denied');
 -- Lead notes are for admins only, like leads.
-select pg_temp.check('notes: can''t add to a lead', 'client', $q$insert into public.notes (lead_id, body) values ('0000ace5-0000-4000-8000-0000000b0004', 'x')$q$, 'denied');
-select pg_temp.check('notes: lead notes hidden', 'client', $q$select count(*) from public.notes where lead_id is not null$q$, '0');
+select pg_temp.check('notes: can''t add to a lead', 'club', $q$insert into public.notes (lead_id, body) values ('0000ace5-0000-4000-8000-0000000b0004', 'x')$q$, 'denied');
+select pg_temp.check('notes: lead notes hidden', 'club', $q$select count(*) from public.notes where lead_id is not null$q$, '0');
 select pg_temp.check('notes: lead notes hidden', 'factory', $q$select count(*) from public.notes where lead_id is not null$q$, '0');
 select pg_temp.check('notes: admin sees lead notes', 'admin', $q$select count(*) from public.notes where lead_id = '0000ace5-0000-4000-8000-0000000b0004'$q$, '1');
 select pg_temp.check('order_requests: can''t add directly', 'anon', $q$insert into public.order_requests (organization_name, contact_name, email) values ('A', 'B', 'a@b.co')$q$, 'denied');
 select pg_temp.check('order_events: can''t add', 'admin', $q$insert into public.order_events (order_id, margen_order_id, action) values ('0000ace5-0000-4000-8000-0000000d0001', 'X', 'updated')$q$, 'denied');
 select pg_temp.check('order_events: admin can''t change the history', 'admin', $q$with x as (update public.order_events set action = 'x' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('order_events: admin can''t delete the history', 'admin', $q$with x as (delete from public.order_events returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('app_errors: can''t add directly', 'client', $q$insert into public.app_errors (kind, message) values ('crash', 'x')$q$, 'denied');
+select pg_temp.check('app_errors: can''t add directly', 'club', $q$insert into public.app_errors (kind, message) values ('crash', 'x')$q$, 'denied');
 select pg_temp.check('app_errors: admin can clear', 'admin', $q$with x as (delete from public.app_errors where message = 'Access test error' returning 1) select count(*) from x$q$, '1');
 
 -- Orders: admins see all; a factory sees and updates only its own, and only some fields.
@@ -471,7 +471,7 @@ select pg_temp.check('orders: admin sees both test orders', 'admin', $q$select c
 select pg_temp.check('orders: factory sees only its own', 'factory', $q$select count(*) from public.orders where factory_id is distinct from '0000ace5-0000-4000-8000-0000000f0001'$q$, '0');
 select pg_temp.check('orders: factory sees its order', 'factory', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '1');
 select pg_temp.check('orders: other factory doesn''t see it', 'factory_b', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '0');
-select pg_temp.check('orders: unlinked client sees nothing', 'client_b', $q$select count(*) from public.orders$q$, '0');
+select pg_temp.check('orders: unlinked club sees nothing', 'client_b', $q$select count(*) from public.orders$q$, '0');
 select pg_temp.check('orders: sees nothing', 'anon', $q$select count(*) from public.orders$q$, '0');
 select pg_temp.check('orders: factory updates production status', 'factory', $q$with x as (update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: factory updates shipping details', 'factory', $q$with x as (update public.orders set tracking_number = 'T1', shipping_method = 'Air', estimated_ship_date = current_date, actual_ship_date = current_date where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
@@ -483,8 +483,8 @@ select pg_temp.check('orders: factory can''t change the organization', 'factory'
 select pg_temp.check('orders: factory can''t hand the order to another factory', 'factory', $q$update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
 select pg_temp.check('orders: factory can''t add', 'factory', $q$insert into public.orders (margen_order_id, factory_id) values ('ACCESS_TEST_NEW', '0000ace5-0000-4000-8000-0000000f0001')$q$, 'denied');
 select pg_temp.check('orders: factory can''t delete', 'factory', $q$with x as (delete from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('orders: can''t add', 'client', $q$insert into public.orders (margen_order_id) values ('ACCESS_TEST_NEW')$q$, 'denied');
-select pg_temp.check('orders: can''t change', 'client', $q$with x as (update public.orders set order_status = 'shipped' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('orders: can''t add', 'club', $q$insert into public.orders (margen_order_id) values ('ACCESS_TEST_NEW')$q$, 'denied');
+select pg_temp.check('orders: can''t change', 'club', $q$with x as (update public.orders set order_status = 'shipped' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('orders: admin can cancel an order in production', 'admin', $q$with x as (update public.orders set order_status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000d0002' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: Done is no longer an order status', 'admin', $q$update public.orders set order_status = 'done' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 select pg_temp.check('orders: On hold is no longer an order status', 'admin', $q$update public.orders set order_status = 'on_hold' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
@@ -512,7 +512,7 @@ select pg_temp.check('orders: only shipped orders can be archived', 'admin', $q$
 select pg_temp.check('orders: an archived order''s production can''t change', 'admin', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 select pg_temp.check('orders: admin can unarchive, then change it', 'admin', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set archived_at = null where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'ok');
 select pg_temp.check('orders: factory can''t archive', 'factory', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
-select pg_temp.check('orders: client can''t archive', 'client', $q$with x as (update public.orders set archived_at = now() returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('orders: club can''t archive', 'club', $q$with x as (update public.orders set archived_at = now() returning 1) select count(*) from x$q$, '0');
 
 -- Order lines: a factory sees its own orders' lines, read only.
 select pg_temp.check('order_items: factory sees only its orders'' lines', 'factory', $q$select count(*) from public.order_items where id in ('0000ace5-0000-4000-8000-0000000c0001', '0000ace5-0000-4000-8000-0000000c0002')$q$, '1');
@@ -520,7 +520,7 @@ select pg_temp.check('order_items: factory sees no other lines', 'factory', $q$s
 select pg_temp.check('order_items: factory can''t change quantities', 'factory', $q$with x as (update public.order_items set quantity = 99 returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('order_items: factory can''t add lines', 'factory', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0001', 'S', 1)$q$, 'denied');
 select pg_temp.check('order_items: factory can''t remove lines', 'factory', $q$with x as (delete from public.order_items returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('order_items: unlinked client sees nothing', 'client_b', $q$select count(*) from public.order_items$q$, '0');
+select pg_temp.check('order_items: unlinked club sees nothing', 'client_b', $q$select count(*) from public.order_items$q$, '0');
 select pg_temp.check('order_items: sees nothing', 'anon', $q$select count(*) from public.order_items$q$, '0');
 select pg_temp.check('order_items: admin can add lines', 'admin', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0001', 'S', 1)$q$, 'ok');
 
@@ -528,54 +528,54 @@ select pg_temp.check('order_items: admin can add lines', 'admin', $q$insert into
 select pg_temp.check('items: factory sees items on its orders', 'factory', $q$select count(*) from public.items where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '1');
 select pg_temp.check('items: factory doesn''t see other items', 'factory', $q$select count(*) from public.items where id = '0000ace5-0000-4000-8000-0000000e0002'$q$, '0');
 select pg_temp.check('items: factory can''t change', 'factory', $q$with x as (update public.items set name = 'x' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('items: unlinked client sees nothing', 'client_b', $q$select count(*) from public.items$q$, '0');
+select pg_temp.check('items: unlinked club sees nothing', 'client_b', $q$select count(*) from public.items$q$, '0');
 select pg_temp.check('items: sees nothing', 'anon', $q$select count(*) from public.items$q$, '0');
-select pg_temp.check('items: can''t add', 'client', $q$insert into public.items (item_code, name) values ('X', 'X')$q$, 'denied');
+select pg_temp.check('items: can''t add', 'club', $q$insert into public.items (item_code, name) values ('X', 'X')$q$, 'denied');
 select pg_temp.check('items: admin can rename', 'admin', $q$with x as (update public.items set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000e0001' returning 1) select count(*) from x$q$, '1');
 
--- Clients: a client user sees its organization and that organization's orders, lines and items, read only.
-select pg_temp.check('organizations: client sees only its own', 'client', $q$select count(*) from public.organizations$q$, '1');
-select pg_temp.check('organizations: client can''t rename its own', 'client', $q$with x as (update public.organizations set name = 'x' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('orders: client sees only its organization''s', 'client', $q$select count(*) from public.orders where organization_id is distinct from '0000ace5-0000-4000-8000-0000000b0001'$q$, '0');
-select pg_temp.check('orders: client sees its order', 'client', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '1');
-select pg_temp.check('orders: client can''t change its order', 'client', $q$with x as (update public.orders set order_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('orders: client can''t delete its order', 'client', $q$with x as (delete from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('order_items: client sees only its orders'' lines', 'client', $q$select count(*) from public.order_items where id in ('0000ace5-0000-4000-8000-0000000c0001', '0000ace5-0000-4000-8000-0000000c0002')$q$, '1');
-select pg_temp.check('order_items: client can''t change quantities', 'client', $q$with x as (update public.order_items set quantity = 99 returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('order_items: client can''t add lines', 'client', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0001', 'S', 1)$q$, 'denied');
-select pg_temp.check('items: client sees items on its orders', 'client', $q$select count(*) from public.items where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '1');
-select pg_temp.check('items: client doesn''t see other items', 'client', $q$select count(*) from public.items where id = '0000ace5-0000-4000-8000-0000000e0002'$q$, '0');
-select pg_temp.check('order_events: client sees no order history', 'client', $q$select count(*) from public.order_events$q$, '0');
+-- Clubs: a club user sees its organization and that organization's orders, lines and items, read only.
+select pg_temp.check('organizations: club sees only its own', 'club', $q$select count(*) from public.organizations$q$, '1');
+select pg_temp.check('organizations: club can''t rename its own', 'club', $q$with x as (update public.organizations set name = 'x' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('orders: club sees only its organization''s', 'club', $q$select count(*) from public.orders where organization_id is distinct from '0000ace5-0000-4000-8000-0000000b0001'$q$, '0');
+select pg_temp.check('orders: club sees its order', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '1');
+select pg_temp.check('orders: club can''t change its order', 'club', $q$with x as (update public.orders set order_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('orders: club can''t delete its order', 'club', $q$with x as (delete from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('order_items: club sees only its orders'' lines', 'club', $q$select count(*) from public.order_items where id in ('0000ace5-0000-4000-8000-0000000c0001', '0000ace5-0000-4000-8000-0000000c0002')$q$, '1');
+select pg_temp.check('order_items: club can''t change quantities', 'club', $q$with x as (update public.order_items set quantity = 99 returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('order_items: club can''t add lines', 'club', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0001', 'S', 1)$q$, 'denied');
+select pg_temp.check('items: club sees items on its orders', 'club', $q$select count(*) from public.items where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '1');
+select pg_temp.check('items: club doesn''t see other items', 'club', $q$select count(*) from public.items where id = '0000ace5-0000-4000-8000-0000000e0002'$q$, '0');
+select pg_temp.check('order_events: club sees no order history', 'club', $q$select count(*) from public.order_events$q$, '0');
 
 -- Factories: a factory user sees only their own factory, read only.
 select pg_temp.check('factories: factory sees only its own', 'factory', $q$select count(*) from public.factories$q$, '1');
 select pg_temp.check('factories: factory can''t change its details', 'factory', $q$with x as (update public.factories set name = 'x' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('factories: sees nothing', 'client', $q$select count(*) from public.factories$q$, '0');
+select pg_temp.check('factories: sees nothing', 'club', $q$select count(*) from public.factories$q$, '0');
 select pg_temp.check('factories: sees nothing', 'anon', $q$select count(*) from public.factories$q$, '0');
 select pg_temp.check('factories: can''t add', 'factory', $q$insert into public.factories (name) values ('x')$q$, 'denied');
 
 -- Profiles: users see their own; only admins see everyone and change roles, factories and first names.
-select pg_temp.check('profiles: sees only their own', 'client', $q$select count(*) from public.profiles$q$, '1');
+select pg_temp.check('profiles: sees only their own', 'club', $q$select count(*) from public.profiles$q$, '1');
 select pg_temp.check('profiles: sees only their own', 'factory', $q$select count(*) from public.profiles$q$, '1');
 select pg_temp.check('profiles: sees nothing', 'anon', $q$select count(*) from public.profiles$q$, '0');
 select pg_temp.check('profiles: admin sees the test users', 'admin', $q$select count(*) from public.profiles where email like '%@access-test.invalid'$q$, '9');
-select pg_temp.check('profiles: can''t make themselves admin', 'client', $q$with x as (update public.profiles set role = 'admin' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('profiles: can''t make themselves admin', 'club', $q$with x as (update public.profiles set role = 'admin' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('profiles: factory can''t switch to another factory', 'factory', $q$with x as (update public.profiles set factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('profiles: client can''t switch to another organization', 'client', $q$with x as (update public.profiles set organization_id = null where id = auth.uid() returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('profiles: can''t change their first name', 'client', $q$with x as (update public.profiles set first_name = 'X' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('profiles: can''t change their last name', 'client', $q$with x as (update public.profiles set last_name = 'X' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('profiles: club can''t switch to another organization', 'club', $q$with x as (update public.profiles set organization_id = null where id = auth.uid() returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('profiles: can''t change their first name', 'club', $q$with x as (update public.profiles set first_name = 'X' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('profiles: can''t change their last name', 'club', $q$with x as (update public.profiles set last_name = 'X' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('profiles: can''t change their email', 'admin', $q$update public.profiles set email = 'x@y.co' where id = auth.uid()$q$, 'denied');
-select pg_temp.check('profiles: can''t add', 'client', $q$insert into public.profiles (id, email) values (gen_random_uuid(), 'x@y.co')$q$, 'denied');
+select pg_temp.check('profiles: can''t add', 'club', $q$insert into public.profiles (id, email) values (gen_random_uuid(), 'x@y.co')$q$, 'denied');
 select pg_temp.check('profiles: admin can change a role', 'admin', $q$with x as (update public.profiles set role = 'factory' where id = '0000ace5-0000-4000-8000-000000000004' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('profiles: admin can set a first name', 'admin', $q$with x as (update public.profiles set first_name = 'Test' where id = '0000ace5-0000-4000-8000-000000000004' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('profiles: admin can set a last name', 'admin', $q$with x as (update public.profiles set last_name = 'Test' where id = '0000ace5-0000-4000-8000-000000000004' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('profiles: an unknown level is refused', 'admin', $q$update public.profiles set role = 'superuser' where id = '0000ace5-0000-4000-8000-000000000004'$q$, 'error');
 
 -- Scrapbooks: each user sees and changes only their own.
-select pg_temp.check('scrapbooks: sees only their own', 'client', $q$select count(*) from public.scrapbooks$q$, '1');
+select pg_temp.check('scrapbooks: sees only their own', 'club', $q$select count(*) from public.scrapbooks$q$, '1');
 select pg_temp.check('scrapbooks: sees only their own', 'client_b', $q$select count(*) from public.scrapbooks$q$, '1');
 select pg_temp.check('scrapbooks: admin sees only their own too', 'admin', $q$select count(*) from public.scrapbooks where user_id <> auth.uid()$q$, '0');
-select pg_temp.check('scrapbooks: can''t change someone else''s', 'client', $q$with x as (update public.scrapbooks set body = 'x' where user_id = '0000ace5-0000-4000-8000-000000000006' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('scrapbooks: can''t change someone else''s', 'club', $q$with x as (update public.scrapbooks set body = 'x' where user_id = '0000ace5-0000-4000-8000-000000000006' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('scrapbooks: can''t write in someone else''s name', 'admin', $q$insert into public.scrapbooks (user_id, body) values ('0000ace5-0000-4000-8000-000000000004', 'x')$q$, 'denied');
 select pg_temp.check('scrapbooks: can write their own', 'factory', $q$insert into public.scrapbooks (user_id, body) values (auth.uid(), 'x')$q$, 'ok');
 select pg_temp.check('scrapbooks: sees nothing', 'anon', $q$select count(*) from public.scrapbooks$q$, '0');
@@ -585,9 +585,9 @@ select pg_temp.check('note_dismissals: can hide a note for themselves', 'admin',
 select pg_temp.check('note_dismissals: can''t hide a note for someone else', 'admin', $q$insert into public.note_dismissals (note_id, user_id) values ('0000ace5-0000-4000-8000-0000000b0005', '0000ace5-0000-4000-8000-000000000004')$q$, 'denied');
 
 -- Functions.
-select pg_temp.check('order_entry_items: a client can list items', 'client', $q$select (count(*) > 0)::int from public.order_entry_items()$q$, '1');
+select pg_temp.check('order_entry_items: a club can list items', 'club', $q$select (count(*) > 0)::int from public.order_entry_items()$q$, '1');
 select pg_temp.check('order_entry_items: the public can''t list items', 'anon', $q$select count(*) from public.order_entry_items()$q$, 'denied');
-select pg_temp.check('submit_order_request: a client can send', 'client',
+select pg_temp.check('submit_order_request: a club can send', 'club',
   $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '')$q$, 'ok');
 select pg_temp.check('submit_order_request: an admin can send', 'admin',
   $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '')$q$, 'ok');
@@ -595,7 +595,7 @@ select pg_temp.check('submit_order_request: the public can''t send', 'anon',
   $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '')$q$, 'denied');
 select pg_temp.check('submit_order_request: factories are refused', 'factory',
   $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '')$q$, 'denied');
-select pg_temp.check('submit_order_request: refuses unknown items', 'client',
+select pg_temp.check('submit_order_request: refuses unknown items', 'club',
   $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-000000000000", "size": "M", "quantity": 2}]', '')$q$, 'error');
 select pg_temp.check('submit_quote_request: the public can send one, a lead that emails admins', 'anon', $q$select pg_temp.quote_makes_lead('')$q$, '11');
 select pg_temp.check('submit_quote_request: signed-in users can send one too', 'client_b', $q$select pg_temp.quote_makes_lead('')$q$, '11');
@@ -603,10 +603,10 @@ select pg_temp.check('submit_quote_request: bots make no lead', 'anon', $q$selec
 select pg_temp.check('submit_quote_request: refuses a request without a message', 'anon', $q$select public.submit_quote_request('Jane', 'Doe', '', 'jane@example.invalid', '', '', ' ', '')$q$, 'error');
 select pg_temp.check('submit_quote_request: refuses a bad email', 'anon', $q$select public.submit_quote_request('Jane', 'Doe', '', 'not-an-email', '', '', 'Hi', '')$q$, 'error');
 select pg_temp.check('convert_order_request: the public can''t call it', 'anon', $q$select public.convert_order_request('0000ace5-0000-4000-8000-0000000b0006', 'ACCESS_TEST_C')$q$, 'denied');
-select pg_temp.check('convert_order_request: non-admins are refused', 'client', $q$select public.convert_order_request('0000ace5-0000-4000-8000-0000000b0006', 'ACCESS_TEST_C')$q$, 'error');
+select pg_temp.check('convert_order_request: non-admins are refused', 'club', $q$select public.convert_order_request('0000ace5-0000-4000-8000-0000000b0006', 'ACCESS_TEST_C')$q$, 'error');
 select pg_temp.check('convert_order_request: factories are refused', 'factory', $q$select public.convert_order_request('0000ace5-0000-4000-8000-0000000b0006', 'ACCESS_TEST_C')$q$, 'error');
 select pg_temp.check('convert_order_request: admin can convert', 'admin', $q$select public.convert_order_request('0000ace5-0000-4000-8000-0000000b0006', 'ACCESS_TEST_C')$q$, 'ok');
-select pg_temp.check('user_last_sign_ins: non-admins get nothing', 'client', $q$select count(*) from public.user_last_sign_ins()$q$, '0');
+select pg_temp.check('user_last_sign_ins: non-admins get nothing', 'club', $q$select count(*) from public.user_last_sign_ins()$q$, '0');
 select pg_temp.check('user_last_sign_ins: the public can''t call it', 'anon', $q$select count(*) from public.user_last_sign_ins()$q$, 'denied');
 select pg_temp.check('user_last_sign_ins: admin sees users', 'admin', $q$select (count(*) > 0)::int from public.user_last_sign_ins()$q$, '1');
 select pg_temp.check('log_app_error: the public can log an error', 'anon', $q$select public.log_app_error('crash', 'x', '', '#/order', '')$q$, 'ok');
@@ -626,7 +626,7 @@ select pg_temp.check('email_outbox: undoing shipped cancels the waiting email', 
 select pg_temp.check('email_outbox: reassigning swaps the factory email', 'admin', $q$select pg_temp.reassign_order()$q$, '2');
 select pg_temp.check('email_outbox: admin can''t send a skipped email', 'admin', $q$update public.email_outbox set status = 'pending' where status = 'skipped'$q$, 'error');
 select pg_temp.check('email_outbox: factory sees nothing', 'factory', $q$select count(*) from public.email_outbox$q$, '0');
-select pg_temp.check('email_outbox: client sees nothing', 'client', $q$select count(*) from public.email_outbox$q$, '0');
+select pg_temp.check('email_outbox: club sees nothing', 'club', $q$select count(*) from public.email_outbox$q$, '0');
 select pg_temp.check('email_outbox: sees nothing', 'client_b', $q$select count(*) from public.email_outbox$q$, '0');
 select pg_temp.check('email_outbox: sees nothing', 'anon', $q$select count(*) from public.email_outbox$q$, '0');
 select pg_temp.check('email_outbox: admin can''t add directly', 'admin', $q$insert into public.email_outbox (kind, recipient_email) values ('order_request', 'x@y.co')$q$, 'denied');
@@ -636,32 +636,32 @@ select pg_temp.check('email_outbox: admin can''t delete', 'admin', $q$delete fro
 select pg_temp.check('email_outbox: admin can cancel', 'admin', $q$with x as (update public.email_outbox set status = 'cancelled' where contact_id = '0000ace5-0000-4000-8000-0000000f0011' returning 1) select (count(*) > 0)::int from x$q$, '1');
 select pg_temp.check('email_outbox: factory can''t cancel', 'factory', $q$with x as (update public.email_outbox set status = 'cancelled' returning 1) select count(*) from x$q$, '0');
 
--- Contacts: factory and client users see and manage the contacts of their own factory or organization.
+-- Contacts: factory and club users see and manage the contacts of their own factory or organization.
 select pg_temp.check('contacts: factory sees its factory''s contacts', 'factory', $q$select count(*) from public.contacts$q$, '2');
 select pg_temp.check('contacts: other factory sees only its own', 'factory_b', $q$select count(*) from public.contacts where id <> '0000ace5-0000-4000-8000-0000000f0012'$q$, '0');
-select pg_temp.check('contacts: client sees its organization''s contacts', 'client', $q$select count(*) from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0002'$q$, '1');
-select pg_temp.check('contacts: client sees only its own', 'client', $q$select count(*) from public.contacts$q$, '1');
-select pg_temp.check('contacts: unlinked client sees nothing', 'client_b', $q$select count(*) from public.contacts$q$, '0');
+select pg_temp.check('contacts: club sees its organization''s contacts', 'club', $q$select count(*) from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0002'$q$, '1');
+select pg_temp.check('contacts: club sees only its own', 'club', $q$select count(*) from public.contacts$q$, '1');
+select pg_temp.check('contacts: unlinked club sees nothing', 'client_b', $q$select count(*) from public.contacts$q$, '0');
 select pg_temp.check('contacts: factory changes its contact', 'factory', $q$with x as (update public.contacts set email = 'new@example.invalid' where id = '0000ace5-0000-4000-8000-0000000f0011' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('contacts: factory can''t change other contacts', 'factory', $q$with x as (update public.contacts set email = 'new@example.invalid' where id in ('0000ace5-0000-4000-8000-0000000b0002', '0000ace5-0000-4000-8000-0000000f0012') returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('contacts: client changes its contact', 'client', $q$with x as (update public.contacts set first_name = 'New' where id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('contacts: club changes its contact', 'club', $q$with x as (update public.contacts set first_name = 'New' where id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('contacts: factory can''t delete contacts', 'factory', $q$with x as (delete from public.contacts returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('contacts: factory can''t add directly', 'factory', $q$insert into public.contacts (first_name, last_name) values ('A', 'B')$q$, 'denied');
 select pg_temp.check('contacts: email must look like one', 'admin', $q$update public.contacts set email = 'not an email' where id = '0000ace5-0000-4000-8000-0000000b0002'$q$, 'error');
-select pg_temp.check('contacts: client sets its contact''s phone and billing address', 'client', $q$with x as (update public.contacts set phone = '+33 6 12 34 56 78', whatsapp = true, billing_same_as_delivery = false, billing_city = 'Paris' where id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('contacts: client can''t set other contacts'' phones', 'client', $q$with x as (update public.contacts set phone = '1' where id = '0000ace5-0000-4000-8000-0000000f0011' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('contacts: club sets its contact''s phone and billing address', 'club', $q$with x as (update public.contacts set phone = '+33 6 12 34 56 78', whatsapp = true, billing_same_as_delivery = false, billing_city = 'Paris' where id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('contacts: club can''t set other contacts'' phones', 'club', $q$with x as (update public.contacts set phone = '1' where id = '0000ace5-0000-4000-8000-0000000f0011' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('contacts: factory sets its contact''s billing address', 'factory', $q$with x as (update public.contacts set billing_same_as_delivery = false, billing_country = 'France' where id = '0000ace5-0000-4000-8000-0000000f0011' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('contacts: phone is at most 50 characters', 'admin', $q$update public.contacts set phone = repeat('1', 51) where id = '0000ace5-0000-4000-8000-0000000b0002'$q$, 'error');
 select pg_temp.check('add_my_contact: factory adds one to its factory', 'factory', $q$select pg_temp.add_contact()$q$, '1');
-select pg_temp.check('add_my_contact: client adds one to its organization', 'client', $q$select pg_temp.add_contact()$q$, '10');
-select pg_temp.check('add_my_contact: unlinked client is refused', 'client_b', $q$select public.add_my_contact('A', 'B')$q$, 'denied');
+select pg_temp.check('add_my_contact: club adds one to its organization', 'club', $q$select pg_temp.add_contact()$q$, '10');
+select pg_temp.check('add_my_contact: unlinked club is refused', 'client_b', $q$select public.add_my_contact('A', 'B')$q$, 'denied');
 select pg_temp.check('add_my_contact: admin is refused (uses Contacts)', 'admin', $q$select public.add_my_contact('A', 'B')$q$, 'denied');
 select pg_temp.check('add_my_contact: the public can''t call it', 'anon', $q$select public.add_my_contact('A', 'B')$q$, 'denied');
 select pg_temp.check('add_my_contact: needs a name', 'factory', $q$select public.add_my_contact('', 'B')$q$, 'error');
 select pg_temp.check('factory_contacts: admin sees them', 'admin', $q$select count(*) from public.factory_contacts where contact_id in ('0000ace5-0000-4000-8000-0000000f0011', '0000ace5-0000-4000-8000-0000000f0013', '0000ace5-0000-4000-8000-0000000f0012')$q$, '3');
 select pg_temp.check('factory_contacts: factory sees its own', 'factory', $q$select count(*) from public.factory_contacts$q$, '2');
 select pg_temp.check('factory_contacts: other factory sees only its own', 'factory_b', $q$select count(*) from public.factory_contacts where factory_id = '0000ace5-0000-4000-8000-0000000f0001'$q$, '0');
-select pg_temp.check('factory_contacts: sees nothing', 'client', $q$select count(*) from public.factory_contacts$q$, '0');
+select pg_temp.check('factory_contacts: sees nothing', 'club', $q$select count(*) from public.factory_contacts$q$, '0');
 select pg_temp.check('factory_contacts: sees nothing', 'client_b', $q$select count(*) from public.factory_contacts$q$, '0');
 select pg_temp.check('factory_contacts: sees nothing', 'anon', $q$select count(*) from public.factory_contacts$q$, '0');
 select pg_temp.check('factory_contacts: making a default replaces the old one', 'factory', $q$select pg_temp.switch_factory_default()$q$, '1');
@@ -670,24 +670,24 @@ select pg_temp.check('factory_contacts: factory can''t move a link', 'factory', 
 select pg_temp.check('factory_contacts: factory can''t link other contacts', 'factory', $q$insert into public.factory_contacts (factory_id, contact_id) values ('0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000b0002')$q$, 'denied');
 select pg_temp.check('factory_contacts: factory unlinks its contact', 'factory', $q$with x as (delete from public.factory_contacts where contact_id = '0000ace5-0000-4000-8000-0000000f0013' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('factory_contacts: other factory can''t unlink', 'factory_b', $q$with x as (delete from public.factory_contacts where factory_id = '0000ace5-0000-4000-8000-0000000f0001' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('factory_contacts: client can''t unlink', 'client', $q$with x as (delete from public.factory_contacts returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('factory_contacts: club can''t unlink', 'club', $q$with x as (delete from public.factory_contacts returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('factory_contacts: admin links a contact', 'admin', $q$insert into public.factory_contacts (factory_id, contact_id) values ('0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000b0002')$q$, 'ok');
-select pg_temp.check('organization_contacts: client sees its own', 'client', $q$select count(*) from public.organization_contacts$q$, '1');
-select pg_temp.check('organization_contacts: client chooses the default', 'client', $q$with x as (update public.organization_contacts set is_default = true where contact_id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('organization_contacts: client can''t link other contacts', 'client', $q$insert into public.organization_contacts (organization_id, contact_id) values ('0000ace5-0000-4000-8000-0000000b0001', '0000ace5-0000-4000-8000-0000000f0011')$q$, 'denied');
-select pg_temp.check('organization_contacts: client unlinks its contact', 'client', $q$with x as (delete from public.organization_contacts where contact_id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('organization_contacts: unlinked client can''t unlink', 'client_b', $q$with x as (delete from public.organization_contacts returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('organization_contacts: club sees its own', 'club', $q$select count(*) from public.organization_contacts$q$, '1');
+select pg_temp.check('organization_contacts: club chooses the default', 'club', $q$with x as (update public.organization_contacts set is_default = true where contact_id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('organization_contacts: club can''t link other contacts', 'club', $q$insert into public.organization_contacts (organization_id, contact_id) values ('0000ace5-0000-4000-8000-0000000b0001', '0000ace5-0000-4000-8000-0000000f0011')$q$, 'denied');
+select pg_temp.check('organization_contacts: club unlinks its contact', 'club', $q$with x as (delete from public.organization_contacts where contact_id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('organization_contacts: unlinked club can''t unlink', 'client_b', $q$with x as (delete from public.organization_contacts returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('email_settings: admin sees them', 'admin', $q$select count(*) from public.email_settings$q$, '1');
-select pg_temp.check('email_settings: sees nothing', 'client', $q$select count(*) from public.email_settings$q$, '0');
+select pg_temp.check('email_settings: sees nothing', 'club', $q$select count(*) from public.email_settings$q$, '0');
 select pg_temp.check('email_settings: admin can''t change them in the app', 'admin', $q$with x as (update public.email_settings set mode = 'live' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('set_email_sending_paused: admin pauses sending', 'admin', $q$select pg_temp.pause_sending()$q$, '1');
-select pg_temp.check('set_email_sending_paused: client can''t', 'client', $q$select public.set_email_sending_paused(true)$q$, 'denied');
+select pg_temp.check('set_email_sending_paused: club can''t', 'club', $q$select public.set_email_sending_paused(true)$q$, 'denied');
 select pg_temp.check('set_email_sending_paused: the public can''t', 'anon', $q$select public.set_email_sending_paused(true)$q$, 'denied');
 select pg_temp.check('set_email_kind_enabled: admin turns emails off and on', 'admin', $q$select pg_temp.turn_emails_off()$q$, '4');
 select pg_temp.check('set_email_kind_enabled: refuses an unknown kind', 'admin', $q$select public.set_email_kind_enabled('nonsense', false)$q$, 'error');
 select pg_temp.check('set_email_kind_enabled: factory can''t', 'factory', $q$select public.set_email_kind_enabled('order_request', false)$q$, 'denied');
 select pg_temp.check('send_sample_email: goes to the admin who asks', 'admin', $q$select (public.send_sample_email('order_shipped') = 'admin@access-test.invalid')::int$q$, '1');
-select pg_temp.check('send_sample_email: client can''t', 'client', $q$select public.send_sample_email('order_shipped')$q$, 'denied');
+select pg_temp.check('send_sample_email: club can''t', 'club', $q$select public.send_sample_email('order_shipped')$q$, 'denied');
 select pg_temp.check('set_admin_email: admin chooses who gets admin emails', 'admin', $q$select pg_temp.mute_admin_email()$q$, '5');
 select pg_temp.check('set_admin_email: only for admins', 'admin', $q$select public.set_admin_email('0000ace5-0000-4000-8000-000000000004', 'quote_request', false)$q$, 'error');
 select pg_temp.check('set_admin_email: refuses an email that isn''t for admins', 'admin', $q$select public.set_admin_email(auth.uid(), 'order_shipped', false)$q$, 'error');
@@ -696,15 +696,15 @@ select pg_temp.check('set_admin_email: the public can''t', 'anon', $q$select pub
 select pg_temp.check('set_email_sender: admin changes the sender and wait', 'admin', $q$select pg_temp.change_sender()$q$, '1');
 select pg_temp.check('set_email_sender: refuses a sender that isn''t an address', 'admin', $q$select public.set_email_sender('MARGEN', 5)$q$, 'error');
 select pg_temp.check('set_email_sender: refuses a wait over an hour', 'admin', $q$select public.set_email_sender('test@example.invalid', 61)$q$, 'error');
-select pg_temp.check('set_email_sender: client can''t', 'client', $q$select public.set_email_sender('test@example.invalid', 5)$q$, 'denied');
+select pg_temp.check('set_email_sender: club can''t', 'club', $q$select public.set_email_sender('test@example.invalid', 5)$q$, 'denied');
 select pg_temp.check('notes: admin sees every order''s notes', 'admin', $q$select pg_temp.order_notes_seen()$q$, '2');
 select pg_temp.check('notes: factory sees its order''s notes only', 'factory', $q$select pg_temp.order_notes_seen()$q$, '1');
 select pg_temp.check('notes: other factory sees its own order''s notes only', 'factory_b', $q$select pg_temp.order_notes_seen()$q$, '1');
-select pg_temp.check('notes: client sees no order notes', 'client', $q$select pg_temp.order_notes_seen()$q$, '0');
+select pg_temp.check('notes: club sees no order notes', 'club', $q$select pg_temp.order_notes_seen()$q$, '0');
 select pg_temp.check('notes: factory adds a note to its order', 'factory', $q$insert into public.notes (order_id, body) values ('0000ace5-0000-4000-8000-0000000d0001', 'Hi')$q$, 'ok');
 select pg_temp.check('notes: factory can''t add a note to another factory''s order', 'factory', $q$insert into public.notes (order_id, body) values ('0000ace5-0000-4000-8000-0000000d0002', 'Hi')$q$, 'denied');
 select pg_temp.check('notes: factory can''t add other notes', 'factory', $q$insert into public.notes (factory_id, body) values ('0000ace5-0000-4000-8000-0000000f0001', 'Hi')$q$, 'denied');
-select pg_temp.check('notes: client can''t add a note to its order', 'client', $q$insert into public.notes (order_id, body) values ('0000ace5-0000-4000-8000-0000000d0001', 'Hi')$q$, 'denied');
+select pg_temp.check('notes: club can''t add a note to its order', 'club', $q$insert into public.notes (order_id, body) values ('0000ace5-0000-4000-8000-0000000d0001', 'Hi')$q$, 'denied');
 select pg_temp.check('notes: written in the signed-in user''s name', 'factory', $q$with x as (insert into public.notes (order_id, body, created_by) values ('0000ace5-0000-4000-8000-0000000d0001', 'Hi', '0000ace5-0000-4000-8000-000000000001') returning created_by) select count(*) from x where created_by = auth.uid()$q$, '1');
 select pg_temp.check('notes: factory deletes only its own order notes', 'factory', $q$select pg_temp.factory_deletes_notes()$q$, '1');
 select pg_temp.check('email_outbox: a factory''s order note emails the admins', 'factory', $q$select pg_temp.factory_note_emails()$q$, '1');
@@ -717,21 +717,21 @@ select pg_temp.check('finish_email: signed-in users can''t call it', 'factory', 
 insert into public.status_colors (kind, status, background) values ('order', 'shipped', '#00aa00')
   on conflict (kind, status) do update set background = excluded.background;
 select pg_temp.check('status_colors: factory reads them', 'factory', $q$select (count(*) > 0)::int from public.status_colors$q$, '1');
-select pg_temp.check('status_colors: client reads them', 'client', $q$select (count(*) > 0)::int from public.status_colors$q$, '1');
+select pg_temp.check('status_colors: club reads them', 'club', $q$select (count(*) > 0)::int from public.status_colors$q$, '1');
 select pg_temp.check('status_colors: the public can''t read them', 'anon', $q$select count(*) from public.status_colors$q$, 'denied');
 select pg_temp.check('status_colors: admin can set one', 'admin', $q$insert into public.status_colors (kind, status, background) values ('order', 'received', '#123456') on conflict (kind, status) do update set background = excluded.background$q$, 'ok');
 select pg_temp.check('status_colors: admin can reset one', 'admin', $q$with x as (delete from public.status_colors where kind = 'order' and status = 'shipped' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('status_colors: only hex colours', 'admin', $q$update public.status_colors set background = 'red'$q$, 'error');
 select pg_temp.check('status_colors: only known statuses', 'admin', $q$insert into public.status_colors (kind, status, background) values ('order', 'closed', '#123456')$q$, 'error');
 select pg_temp.check('status_colors: factory can''t set one', 'factory', $q$insert into public.status_colors (kind, status, background) values ('order', 'cancelled', '#123456')$q$, 'denied');
-select pg_temp.check('status_colors: client can''t change them', 'client', $q$with x as (update public.status_colors set background = '#000000' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('status_colors: club can''t change them', 'club', $q$with x as (update public.status_colors set background = '#000000' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('status_colors: factory can''t reset them', 'factory', $q$with x as (delete from public.status_colors returning 1) select count(*) from x$q$, '0');
 
 -- dashboard_counts: the admin Dashboard's numbers. Admins only; it counts what the admin can see.
 select pg_temp.check('dashboard_counts: admin gets the counts', 'admin', $q$select ((public.dashboard_counts()->>'orders')::int = (select count(*) from public.orders) and (public.dashboard_counts()->>'contacts')::int = (select count(*) from public.contacts))::int$q$, '1');
 select pg_temp.check('dashboard_counts: production steps count the orders in production', 'admin', $q$select ((select coalesce(sum(v::int), 0) from jsonb_each_text(public.dashboard_counts()->'production_statuses') t(k, v)) = (select count(*) from public.orders where archived_at is null and order_status = 'in_production'))::int$q$, '1');
 select pg_temp.check('dashboard_counts: factory is refused', 'factory', $q$select public.dashboard_counts()$q$, 'denied');
-select pg_temp.check('dashboard_counts: client is refused', 'client', $q$select public.dashboard_counts()$q$, 'denied');
+select pg_temp.check('dashboard_counts: club is refused', 'club', $q$select public.dashboard_counts()$q$, 'denied');
 select pg_temp.check('dashboard_counts: the public is refused', 'anon', $q$select public.dashboard_counts()$q$, 'denied');
 
 -- Disabled accounts (profiles.disabled_at, set only by the manage-user function with the secret key).
@@ -739,41 +739,41 @@ select pg_temp.check('dashboard_counts: the public is refused', 'anon', $q$selec
 select pg_temp.check('profiles: admin can''t disable an account directly', 'admin', $q$update public.profiles set disabled_at = now() where id = '0000ace5-0000-4000-8000-000000000002'$q$, 'denied');
 select pg_temp.check('profiles: factory can''t enable itself', 'factory', $q$update public.profiles set disabled_at = null where id = '0000ace5-0000-4000-8000-000000000002'$q$, 'denied');
 
--- The factory and client accounts are now disabled (as the test's owner), with their sessions still open.
-update public.profiles set disabled_at = now() where id in (pg_temp.user_id('factory'), pg_temp.user_id('client'));
+-- The factory and club accounts are now disabled (as the test's owner), with their sessions still open.
+update public.profiles set disabled_at = now() where id in (pg_temp.user_id('factory'), pg_temp.user_id('club'));
 select pg_temp.check('disabled: factory sees no orders', 'factory', $q$select count(*) from public.orders$q$, '0');
 select pg_temp.check('disabled: factory can''t change its order', 'factory', $q$with x as (update public.orders set tracking_number = 'X' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('disabled: factory sees no factory', 'factory', $q$select count(*) from public.factories$q$, '0');
-select pg_temp.check('disabled: client sees no orders', 'client', $q$select count(*) from public.orders$q$, '0');
-select pg_temp.check('disabled: client sees no organization', 'client', $q$select count(*) from public.organizations$q$, '0');
-select pg_temp.check('disabled: client can''t send an order', 'client',
+select pg_temp.check('disabled: club sees no orders', 'club', $q$select count(*) from public.orders$q$, '0');
+select pg_temp.check('disabled: club sees no organization', 'club', $q$select count(*) from public.organizations$q$, '0');
+select pg_temp.check('disabled: club can''t send an order', 'club',
   $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '')$q$, 'denied');
-select pg_temp.check('disabled: still reads its own profile', 'client', $q$select count(*) from public.profiles where disabled_at is not null and id = '0000ace5-0000-4000-8000-000000000004'$q$, '1');
+select pg_temp.check('disabled: still reads its own profile', 'club', $q$select count(*) from public.profiles where disabled_at is not null and id = '0000ace5-0000-4000-8000-000000000004'$q$, '1');
 select pg_temp.check('disabled: admin still sees it', 'admin', $q$select count(*) from public.profiles where disabled_at is not null and id in ('0000ace5-0000-4000-8000-000000000002', '0000ace5-0000-4000-8000-000000000004')$q$, '2');
 select pg_temp.check('disabled: can''t be made an admin', 'admin', $q$update public.profiles set role = 'admin' where id = '0000ace5-0000-4000-8000-000000000004'$q$, 'error');
-update public.profiles set disabled_at = null where id in (pg_temp.user_id('factory'), pg_temp.user_id('client'));
+update public.profiles set disabled_at = null where id in (pg_temp.user_id('factory'), pg_temp.user_id('club'));
 select pg_temp.check('enabled again: factory sees its order', 'factory', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '1');
 
 -- must_change_password: set only by the create-user function; password_changed() clears the caller's own flag.
-update public.profiles set must_change_password = true where id in (pg_temp.user_id('client'), pg_temp.user_id('client_b'));
-select pg_temp.check('profiles: can''t clear the temporary-password flag directly', 'client', $q$update public.profiles set must_change_password = false where id = '0000ace5-0000-4000-8000-000000000004'$q$, 'denied');
+update public.profiles set must_change_password = true where id in (pg_temp.user_id('club'), pg_temp.user_id('client_b'));
+select pg_temp.check('profiles: can''t clear the temporary-password flag directly', 'club', $q$update public.profiles set must_change_password = false where id = '0000ace5-0000-4000-8000-000000000004'$q$, 'denied');
 select pg_temp.check('profiles: admin can''t set the temporary-password flag', 'admin', $q$update public.profiles set must_change_password = true where id = '0000ace5-0000-4000-8000-000000000002'$q$, 'denied');
--- The client calls password_changed(); then (as the admin) their flag is off and client_b's still on.
-select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('client'), 'role', 'authenticated')::text, true);
+-- The club calls password_changed(); then (as the admin) their flag is off and client_b's still on.
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('club'), 'role', 'authenticated')::text, true);
 set local role authenticated;
 select public.password_changed();
 reset role;
 select set_config('request.jwt.claims', '', true);
 select pg_temp.check('password_changed: clears only your own flag', 'admin', $q$select count(*) from public.profiles where id in ('0000ace5-0000-4000-8000-000000000004', '0000ace5-0000-4000-8000-000000000006') and must_change_password$q$, '1');
 select pg_temp.check('password_changed: the public can''t call it', 'anon', $q$select public.password_changed()$q$, 'denied');
-update public.profiles set must_change_password = false where id in (pg_temp.user_id('client'), pg_temp.user_id('client_b'));
+update public.profiles set must_change_password = false where id in (pg_temp.user_id('club'), pg_temp.user_id('client_b'));
 
 -- Email addresses must be full ones (name@domain.ending), as in the app's forms.
 select pg_temp.check('leads: email must be a full address', 'admin', $q$insert into public.leads (first_name, last_name, email) values ('Bad', 'Email', 'name@example')$q$, 'error');
 select pg_temp.check('leads: a full email is fine', 'admin', $q$with x as (insert into public.leads (first_name, last_name, email) values ('Good', 'Email', 'name@example.com') returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('contacts: email must be a full address', 'admin', $q$insert into public.contacts (first_name, last_name, email) values ('Bad', 'Email', 'name example.com')$q$, 'error');
 
--- Deleting an organization: refused while it has orders neither cancelled nor archived, or client accounts linked
+-- Deleting an organization: refused while it has orders neither cancelled nor archived, or club accounts linked
 -- to it. Its cancelled and archived orders stay, with its name (orders.organization_name).
 create function pg_temp.delete_organization_with(order_status text, archived boolean, linked_user text) returns int language plpgsql as $f$
 declare
@@ -801,11 +801,11 @@ begin
 end $f$;
 select pg_temp.check('organizations: can''t delete one with an order still going', 'admin', $q$select pg_temp.delete_organization_with('received', false, null)$q$, 'error');
 select pg_temp.check('organizations: can''t delete one with a shipped order not archived', 'admin', $q$select pg_temp.delete_organization_with('shipped', false, null)$q$, 'error');
-select pg_temp.check('organizations: can''t delete one with a client account linked', 'admin', $q$select pg_temp.delete_organization_with(null, false, 'client_b')$q$, 'error');
+select pg_temp.check('organizations: can''t delete one with a club account linked', 'admin', $q$select pg_temp.delete_organization_with(null, false, 'client_b')$q$, 'error');
 select pg_temp.check('organizations: deleting keeps a cancelled order, with the name', 'admin', $q$select pg_temp.delete_organization_with('cancelled', false, null)$q$, '1');
 select pg_temp.check('organizations: deleting keeps an archived order, with the name', 'admin', $q$select pg_temp.delete_organization_with('shipped', true, null)$q$, '1');
 select pg_temp.check('organizations: deleting one with nothing linked', 'admin', $q$select pg_temp.delete_organization_with(null, false, null)$q$, '0');
-select pg_temp.check('organizations: client can''t delete', 'client', $q$with x as (delete from public.organizations where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('organizations: club can''t delete', 'club', $q$with x as (delete from public.organizations where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from x$q$, '0');
 
 -- Tasks. Task 1 is for the factory user (with a note from the admin), task 2 for the admin. Added here, after the
 -- admin-only checks above, as the factory user can read their task's notes.
@@ -816,7 +816,7 @@ insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-000000
 select pg_temp.check('tasks: admin sees every task', 'admin', $q$select count(*) from public.tasks where id::text like '0000ace5-%'$q$, '2');
 select pg_temp.check('tasks: factory sees only its own', 'factory', $q$select count(*) from public.tasks$q$, '1');
 select pg_temp.check('tasks: other factory sees none', 'factory_b', $q$select count(*) from public.tasks$q$, '0');
-select pg_temp.check('tasks: client sees none', 'client', $q$select count(*) from public.tasks$q$, '0');
+select pg_temp.check('tasks: club sees none', 'club', $q$select count(*) from public.tasks$q$, '0');
 select pg_temp.check('tasks: factory changes the status', 'factory', $q$with x as (update public.tasks set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000a0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('tasks: done sets when it was completed', 'factory', $q$with x as (update public.tasks set status = 'done' where id = '0000ace5-0000-4000-8000-0000000a0001' returning completed_at) select count(*) from x where completed_at is not null$q$, '1');
 select pg_temp.check('tasks: factory can''t change the title', 'factory', $q$update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a0001'$q$, 'denied');
@@ -824,8 +824,8 @@ select pg_temp.check('tasks: factory can''t give it to someone else', 'factory',
 select pg_temp.check('tasks: factory can''t add', 'factory', $q$insert into public.tasks (title, assignee_id) values ('x', '0000ace5-0000-4000-8000-000000000002')$q$, 'denied');
 select pg_temp.check('tasks: factory can''t delete', 'factory', $q$with x as (delete from public.tasks returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('tasks: other factory can''t change it', 'factory_b', $q$with x as (update public.tasks set status = 'done' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('tasks: client can''t add', 'client', $q$insert into public.tasks (title) values ('x')$q$, 'denied');
-select pg_temp.check('tasks: admin can''t give one to a client', 'admin', $q$insert into public.tasks (title, assignee_id) values ('x', '0000ace5-0000-4000-8000-000000000004')$q$, 'error');
+select pg_temp.check('tasks: club can''t add', 'club', $q$insert into public.tasks (title) values ('x')$q$, 'denied');
+select pg_temp.check('tasks: admin can''t give one to a club', 'admin', $q$insert into public.tasks (title, assignee_id) values ('x', '0000ace5-0000-4000-8000-000000000004')$q$, 'error');
 select pg_temp.check('tasks: admin gives one to the other factory', 'admin', $q$insert into public.tasks (title, assignee_id) values ('x', '0000ace5-0000-4000-8000-000000000003')$q$, 'ok');
 select pg_temp.check('tasks: emails the person it''s for', 'admin', $q$select count(*) from public.email_outbox where task_id = '0000ace5-0000-4000-8000-0000000a0001' and kind = 'task_assigned' and recipient_id = '0000ace5-0000-4000-8000-000000000002'$q$, '1');
 select pg_temp.check('notes: factory sees its task''s notes', 'factory', $q$select count(*) from public.notes where task_id = '0000ace5-0000-4000-8000-0000000a0001'$q$, '1');
@@ -850,7 +850,7 @@ select pg_temp.check('task_groups: admin adds one, as themselves', 'admin', $q$w
 select pg_temp.check('task_groups: factory adds one', 'factory', $q$insert into public.task_groups (name) values ('x')$q$, 'ok');
 select pg_temp.check('task_groups: not for someone else', 'admin', format($q$insert into public.task_groups (user_id, name) values (%L, 'x')$q$, pg_temp.user_id('factory')), 'denied');
 select pg_temp.check('task_groups: no two with the same name', 'admin', $q$insert into public.task_groups (name) values (' access TEST admin group ')$q$, 'error');
-select pg_temp.check('task_groups: client can''t add', 'client', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
+select pg_temp.check('task_groups: club can''t add', 'club', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
 select pg_temp.check('task_groups: dealer can''t add', 'dealer', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
 select pg_temp.check('task_groups: another admin can''t rename it', 'admin_b', $q$with x as (update public.task_groups set name = 'x' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('task_groups: another admin can''t delete it', 'admin_b', $q$with x as (delete from public.task_groups returning 1) select count(*) from x$q$, '0');
@@ -869,7 +869,7 @@ insert into public.availability_blocks (user_id, starts_at, ends_at) values
   (pg_temp.user_id('factory'), '2030-01-07 10:00Z', '2030-01-07 12:00Z');
 select pg_temp.check('availability: admin sees everyone''s free times', 'admin', $q$select count(*) from public.availability_blocks where starts_at >= '2030-01-07' and starts_at < '2030-01-08'$q$, '2');
 select pg_temp.check('availability: factory sees none', 'factory', $q$select count(*) from public.availability_blocks$q$, '0');
-select pg_temp.check('availability: client sees none', 'client', $q$select count(*) from public.availability_blocks$q$, '0');
+select pg_temp.check('availability: club sees none', 'club', $q$select count(*) from public.availability_blocks$q$, '0');
 select pg_temp.check('availability: visitors see none', 'anon', $q$select count(*) from public.availability_blocks$q$, '0');
 -- Saving replaces the week's free times: these fail unless the count afterwards is right.
 select pg_temp.check('availability: admin saves their week', 'admin', $q$do $d$ begin
@@ -888,7 +888,7 @@ select pg_temp.check('availability: admin can''t change someone else''s', 'admin
 select pg_temp.check('availability: admin can''t remove someone else''s', 'admin', $q$with x as (delete from public.availability_blocks where user_id <> auth.uid() returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('availability: factory can''t save free times', 'factory', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]')$q$, 'denied');
 select pg_temp.check('availability: factory can''t add', 'factory', $q$insert into public.availability_blocks (starts_at, ends_at) values ('2030-01-08 09:00Z', '2030-01-08 10:00Z')$q$, 'denied');
-select pg_temp.check('availability: client can''t save free times', 'client', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]')$q$, 'denied');
+select pg_temp.check('availability: club can''t save free times', 'club', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]')$q$, 'denied');
 
 -- Meetings (Availability phase 2), between the admin and a second admin added here. Meeting 1 is proposed by the
 -- admin; meeting 2 was proposed by the admin and accepted. Both are in 2030.
@@ -902,7 +902,7 @@ update public.meeting_proposals set status = 'accepted' where id = '0000ace5-000
 select pg_temp.check('meetings: the proposer sees them', 'admin', $q$select count(*) from public.meeting_proposals where id::text like '0000ace5-%'$q$, '2');
 select pg_temp.check('meetings: the invited admin sees them', 'admin_b', $q$select count(*) from public.meeting_proposals$q$, '2');
 select pg_temp.check('meetings: factory sees none', 'factory', $q$select count(*) from public.meeting_proposals$q$, '0');
-select pg_temp.check('meetings: client sees none', 'client', $q$select count(*) from public.meeting_proposals$q$, '0');
+select pg_temp.check('meetings: club sees none', 'club', $q$select count(*) from public.meeting_proposals$q$, '0');
 select pg_temp.check('meetings: visitors see none', 'anon', $q$select count(*) from public.meeting_proposals$q$, '0');
 select pg_temp.check('meetings: the invited admin is emailed', 'admin', $q$select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_proposed' and recipient_id = '0000ace5-0000-4000-8000-000000000007'$q$, '1');
 select pg_temp.check('meetings: once accepted, both are emailed', 'admin', $q$select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1002' and kind = 'meeting_accepted'$q$, '2');
@@ -934,12 +934,12 @@ end $d$$q$, 'ok');
 select pg_temp.check('meetings: can''t be moved', 'admin', $q$update public.meeting_proposals set starts_at = starts_at + interval '1 hour' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'error');
 select pg_temp.check('meetings: factory can''t answer', 'factory', $q$with x as (update public.meeting_proposals set status = 'accepted' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('meetings: nobody deletes them', 'admin', $q$with x as (delete from public.meeting_proposals returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('time zone: anyone signed in saves theirs', 'client', $q$select public.set_my_time_zone('Europe/Paris')$q$, 'ok');
+select pg_temp.check('time zone: anyone signed in saves theirs', 'club', $q$select public.set_my_time_zone('Europe/Paris')$q$, 'ok');
 select pg_temp.check('time zone: only a real one', 'admin', $q$select public.set_my_time_zone('Mars/Olympus')$q$, 'error');
 select pg_temp.check('time zone: visitors can''t', 'anon', $q$select public.set_my_time_zone('Europe/Paris')$q$, 'denied');
 
 -- Dashboard layouts: everyone signed in arranges their own Dashboard; it's kept on their profile only.
-select pg_temp.check('dashboard layout: anyone signed in saves theirs', 'client', $q$do $d$ begin
+select pg_temp.check('dashboard layout: anyone signed in saves theirs', 'club', $q$do $d$ begin
   perform public.set_my_dashboard_layout('[{"id":"scrapbook"},{"id":"counts","half":true},{"id":"welcome","hidden":true}]');
   if (select dashboard_layout -> 1 ->> 'id' from public.profiles where id = auth.uid()) is distinct from 'counts' then raise exception 'not saved'; end if;
 end $d$$q$, 'ok');
@@ -958,32 +958,32 @@ select pg_temp.check('dashboard layout: visitors can''t', 'anon', $q$select publ
 
 -- The lists' summary columns (list_summaries) count with each user's own access, each digit one count. Order A has
 -- 1 piece of item X and has shipped: still open for its organization (neither cancelled nor archived), which also has
--- 1 client account and a default contact with an email, but no longer open for factory A.
+-- 1 club account and a default contact with an email, but no longer open for factory A.
 select pg_temp.check('list summaries: an order''s pieces, and whether it has a contact email', 'admin', $q$select format('%s%s', o.pieces, public.order_has_contact_email(o)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '11');
-select pg_temp.check('list summaries: a factory doesn''t learn about the client''s contacts', 'factory', $q$select format('%s%s', o.pieces, public.order_has_contact_email(o)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '10');
+select pg_temp.check('list summaries: a factory doesn''t learn about the club''s contacts', 'factory', $q$select format('%s%s', o.pieces, public.order_has_contact_email(o)::int) from public.orders o where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '10');
 select pg_temp.check('list summaries: a factory can''t set an order''s piece count', 'factory', $q$update public.orders set pieces = 5 where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
--- Its accounts are the client and the dealer linked to it (an account counts whatever its access level).
+-- Its accounts are the club and the dealer linked to it (an account counts whatever its access level).
 select pg_temp.check('list summaries: an organization''s orders, open orders and accounts', 'admin', $q$select format('%s%s%s', public.organization_order_count(o), public.organization_open_order_count(o), public.organization_account_count(o)) from public.organizations o where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, '112');
 select pg_temp.check('list summaries: a factory''s orders and open orders', 'admin', $q$select format('%s%s', public.factory_order_count(f), public.factory_open_order_count(f)) from public.factories f where id = '0000ace5-0000-4000-8000-0000000f0001'$q$, '10');
 select pg_temp.check('list summaries: an item''s orders and pieces', 'admin', $q$select format('%s%s', public.item_order_count(i), public.item_pieces(i)) from public.items i where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '11');
 select pg_temp.check('order lists: admins search an order by its organization and factory', 'admin', $q$select format('%s%s', (search_text like '%access test organization%')::int, (search_text like '%access test factory a%')::int) from public.order_list where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '11');
-select pg_temp.check('order lists: a factory can''t search or sort by the client''s organization', 'factory', $q$select format('%s%s', (search_text like '%access test organization%')::int, (sort_organization is null)::int) from public.order_list where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '01');
+select pg_temp.check('order lists: a factory can''t search or sort by the club''s organization', 'factory', $q$select format('%s%s', (search_text like '%access test organization%')::int, (sort_organization is null)::int) from public.order_list where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '01');
 select pg_temp.check('order lists: numbers in IDs sort by value', 'factory', $q$select ('ACCESS_2' collate public.natural_sort < 'access_10' collate public.natural_sort)::int$q$, '1');
 select pg_temp.check('order lists: a factory lists only its own orders', 'factory', $q$select count(*) from public.order_list$q$, '1');
-select pg_temp.check('order lists: a client of another organization lists none', 'client_b', $q$select count(*) from public.order_list$q$, '0');
+select pg_temp.check('order lists: a club of another organization lists none', 'client_b', $q$select count(*) from public.order_list$q$, '0');
 select pg_temp.check('order lists: visitors can''t', 'anon', $q$select count(*) from public.order_list$q$, 'denied');
 select pg_temp.check('order counts: a factory counts only its own orders', 'factory', $q$select public.my_order_counts()->>'orders'$q$, '1');
-select pg_temp.check('order counts: a client counts only their organization''s orders', 'client', $q$select public.my_order_counts()->>'orders'$q$, '1');
-select pg_temp.check('order counts: a client of another organization counts none', 'client_b', $q$select public.my_order_counts()->>'orders'$q$, '0');
+select pg_temp.check('order counts: a club counts only their organization''s orders', 'club', $q$select public.my_order_counts()->>'orders'$q$, '1');
+select pg_temp.check('order counts: a club of another organization counts none', 'client_b', $q$select public.my_order_counts()->>'orders'$q$, '0');
 select pg_temp.check('order counts: visitors can''t', 'anon', $q$select public.my_order_counts()$q$, 'denied');
 
--- Bug reports. The client reported A and C (C is already fixed), client_b reported B. A has a note from the
--- admin for the client, and an admins-only note. Added here, after the admin-only tables' checks, as the
--- client sees their own report's notes.
+-- Bug reports. The club reported A and C (C is already fixed), client_b reported B. A has a note from the
+-- admin for the club, and an admins-only note. Added here, after the admin-only tables' checks, as the
+-- club sees their own report's notes.
 insert into public.bug_reports (id, title, description, reported_by) values
-  ('0000ace5-0000-4000-8000-0000000b1001', 'Access test bug A', 'Broken', pg_temp.user_id('client')),
+  ('0000ace5-0000-4000-8000-0000000b1001', 'Access test bug A', 'Broken', pg_temp.user_id('club')),
   ('0000ace5-0000-4000-8000-0000000b1002', 'Access test bug B', 'Broken', pg_temp.user_id('client_b')),
-  ('0000ace5-0000-4000-8000-0000000b1003', 'Access test bug C', 'Broken', pg_temp.user_id('client'));
+  ('0000ace5-0000-4000-8000-0000000b1003', 'Access test bug C', 'Broken', pg_temp.user_id('club'));
 update public.bug_reports set status = 'fixed', resolution = 'Fixed' where id = '0000ace5-0000-4000-8000-0000000b1003';
 insert into public.notes (bug_report_id, body, created_by, admins_only) values
   ('0000ace5-0000-4000-8000-0000000b1001', 'Which page?', pg_temp.user_id('admin'), false),
@@ -996,7 +996,7 @@ $f$;
 create function pg_temp.bug_status(bug uuid) returns text language sql security definer as $f$
   select status from public.bug_reports where id = bug;
 $f$;
--- The client answers on A (waiting for them since the admin's note): the admins are emailed, and it's back in progress.
+-- The club answers on A (waiting for them since the admin's note): the admins are emailed, and it's back in progress.
 create function pg_temp.bug_reply() returns int language plpgsql as $f$
 begin
   insert into public.notes (bug_report_id, body) values ('0000ace5-0000-4000-8000-0000000b1001', 'The order page');
@@ -1011,27 +1011,27 @@ begin
 end $f$;
 
 select pg_temp.check('bug_reports: admin sees every report', 'admin', $q$select count(*) from public.bug_reports where id::text like '0000ace5-%'$q$, '3');
-select pg_temp.check('bug_reports: sees only their own', 'client', $q$select count(*) from public.bug_reports$q$, '2');
+select pg_temp.check('bug_reports: sees only their own', 'club', $q$select count(*) from public.bug_reports$q$, '2');
 select pg_temp.check('bug_reports: sees only their own', 'client_b', $q$select count(*) from public.bug_reports$q$, '1');
 select pg_temp.check('bug_reports: sees none', 'factory', $q$select count(*) from public.bug_reports$q$, '0');
 select pg_temp.check('bug_reports: visitors can''t', 'anon', $q$select count(*) from public.bug_reports$q$, 'denied');
 select pg_temp.check('bug_reports: anyone signed in reports one, in their own name', 'factory', $q$with x as (insert into public.bug_reports (title, description, reported_by) values ('x', 'y', '0000ace5-0000-4000-8000-000000000001') returning reported_by, status) select count(*) from x where reported_by = '0000ace5-0000-4000-8000-000000000002' and status = 'new'$q$, '1');
 select pg_temp.check('bug_reports: visitors can''t report', 'anon', $q$insert into public.bug_reports (title, description) values ('x', 'y')$q$, 'denied');
 select pg_temp.check('bug_reports: a new report emails the admins', 'admin', $q$select (pg_temp.bug_emails('0000ace5-0000-4000-8000-0000000b1002', 'bug_reported') > 0)::int$q$, '1');
-select pg_temp.check('bug_reports: can''t mark their own fixed', 'client', $q$update public.bug_reports set status = 'fixed', resolution = 'x' where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, 'denied');
-select pg_temp.check('bug_reports: can''t change someone else''s', 'client', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1002' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('bug_reports: reopens their fixed report', 'client', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1003' returning resolution) select count(*) from x where resolution is null$q$, '1');
-select pg_temp.check('bug_reports: can''t edit it while reopening', 'client', $q$update public.bug_reports set status = 'in_progress', title = 'x' where id = '0000ace5-0000-4000-8000-0000000b1003'$q$, 'denied');
-select pg_temp.check('bug_reports: can''t delete their own', 'client', $q$with x as (delete from public.bug_reports returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('bug_reports: can''t mark their own fixed', 'club', $q$update public.bug_reports set status = 'fixed', resolution = 'x' where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, 'denied');
+select pg_temp.check('bug_reports: can''t change someone else''s', 'club', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1002' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('bug_reports: reopens their fixed report', 'club', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1003' returning resolution) select count(*) from x where resolution is null$q$, '1');
+select pg_temp.check('bug_reports: can''t edit it while reopening', 'club', $q$update public.bug_reports set status = 'in_progress', title = 'x' where id = '0000ace5-0000-4000-8000-0000000b1003'$q$, 'denied');
+select pg_temp.check('bug_reports: can''t delete their own', 'club', $q$with x as (delete from public.bug_reports returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('bug_reports: closing needs a note', 'admin', $q$update public.bug_reports set status = 'closed' where id = '0000ace5-0000-4000-8000-0000000b1002'$q$, 'error');
 select pg_temp.check('bug_reports: marking it fixed emails the person who reported it', 'admin', $q$select pg_temp.bug_fix()$q$, '1');
-select pg_temp.check('bug_reports: an admin''s note made it wait for them', 'client', $q$select (status = 'waiting')::int from public.bug_reports where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, '1');
-select pg_temp.check('bug_reports: their answer emails the admins and moves it on', 'client', $q$select pg_temp.bug_reply()$q$, '1');
-select pg_temp.check('notes: reads their report''s notes, but not admins-only ones', 'client', $q$select count(*) from public.notes where bug_report_id = '0000ace5-0000-4000-8000-0000000b1001'$q$, '1');
+select pg_temp.check('bug_reports: an admin''s note made it wait for them', 'club', $q$select (status = 'waiting')::int from public.bug_reports where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, '1');
+select pg_temp.check('bug_reports: their answer emails the admins and moves it on', 'club', $q$select pg_temp.bug_reply()$q$, '1');
+select pg_temp.check('notes: reads their report''s notes, but not admins-only ones', 'club', $q$select count(*) from public.notes where bug_report_id = '0000ace5-0000-4000-8000-0000000b1001'$q$, '1');
 select pg_temp.check('notes: admin reads every note on a report', 'admin', $q$select count(*) from public.notes where bug_report_id = '0000ace5-0000-4000-8000-0000000b1001'$q$, '2');
 select pg_temp.check('notes: can''t read notes on someone else''s report', 'client_b', $q$select count(*) from public.notes where bug_report_id is not null$q$, '0');
-select pg_temp.check('notes: can''t write admins-only notes', 'client', $q$insert into public.notes (bug_report_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b1001', 'x', true)$q$, 'denied');
-select pg_temp.check('notes: can''t add to someone else''s report', 'client', $q$insert into public.notes (bug_report_id, body) values ('0000ace5-0000-4000-8000-0000000b1002', 'x')$q$, 'denied');
+select pg_temp.check('notes: can''t write admins-only notes', 'club', $q$insert into public.notes (bug_report_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b1001', 'x', true)$q$, 'denied');
+select pg_temp.check('notes: can''t add to someone else''s report', 'club', $q$insert into public.notes (bug_report_id, body) values ('0000ace5-0000-4000-8000-0000000b1002', 'x')$q$, 'denied');
 select pg_temp.check('notes: admins-only notes are for bug reports alone', 'admin', $q$insert into public.notes (lead_id, body, admins_only) values ('0000ace5-0000-4000-8000-0000000b0004', 'x', true)$q$, 'error');
 
 -- Dealer, Athlete, Marketing and Designer accounts: nothing beyond their own profile and bug reports until MARGEN decides
@@ -1134,7 +1134,7 @@ select pg_temp.check('notes: designers can''t add athlete notes', 'designer',
 
 -- Athlete accounts: the one athlete they're linked to, without notes, which they edit; no other athlete, no adding or
 -- deleting athletes, and they can't change their own link. The athlete user was unlinked until now, so the checks above
--- show an unlinked Athlete account sees nothing. A client linked to an athlete still sees none: the link counts only for
+-- show an unlinked Athlete account sees nothing. A club linked to an athlete still sees none: the link counts only for
 -- Athlete accounts.
 insert into public.athletes (id, first_name, last_name) values ('0000ace5-0000-4000-8000-0000000b0007', 'Other', 'Athlete');
 update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0003' where id = pg_temp.user_id('athlete');
@@ -1170,7 +1170,7 @@ select pg_temp.check('profiles: an athlete can''t change their own link', 'athle
 select pg_temp.check('profiles: admin links an athlete account', 'admin',
   format($q$with x as (update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0007' where id = %L returning 1) select count(*) from x$q$, pg_temp.user_id('athlete')), '1');
 select pg_temp.check('athletes: a disabled athlete sees none', 'athlete', 'select pg_temp.athletes_seen_when_athlete_disabled()', '0');
-select pg_temp.check('athletes: a client linked to an athlete still sees none', 'client_b', 'select count(*) from public.athletes', '0');
+select pg_temp.check('athletes: a club linked to an athlete still sees none', 'client_b', 'select count(*) from public.athletes', '0');
 select pg_temp.check('orders: a linked athlete still sees none', 'athlete', 'select count(*) from public.orders', '0');
 
 -- Athletes' details. Clubs, sponsors and status are MARGEN's to set.
@@ -1208,11 +1208,11 @@ begin
     perform pg_temp.check('events: ' || who || ' adds one', who,
       $q$with x as (insert into public.events (name, event_date) values ('New race', '2027-07-01') returning 1) select count(*) from x$q$, '1');
   end loop;
-  foreach who in array array['anon', 'client', 'factory', 'designer'] loop
+  foreach who in array array['anon', 'club', 'factory', 'designer'] loop
     perform pg_temp.check('events: ' || who || ' sees none', who, 'select count(*) from public.events', '0');
     perform pg_temp.check('event_athletes: ' || who || ' sees none', who, 'select count(*) from public.event_athletes', '0');
   end loop;
-  foreach who in array array['client', 'factory', 'designer'] loop
+  foreach who in array array['club', 'factory', 'designer'] loop
     perform pg_temp.check('events: ' || who || ' can''t add', who, $q$insert into public.events (name, event_date) values ('X', '2027-07-01')$q$, 'denied');
   end loop;
 end $$;

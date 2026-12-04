@@ -11,7 +11,7 @@ import { useConfirm } from "../../components/Confirm";
 const QUANTITY_RULE = "The quantity must be a whole number of 1 or more.";
 
 // What the order is made of: one line per item and size, with its quantity.
-// Read-only unless the order is being edited (#/customs/<id>/edit). Factory and client users can't edit (canEdit false).
+// Read-only unless the order is being edited (#/customs/<id>/edit). Factory and club users can't edit (canEdit false).
 export function OrderLines({ order, editing, canEdit = true }: { order: Order; editing: boolean; canEdit?: boolean }) {
   const items = useItems();
   const orderLines = useOrderLines(order.id);

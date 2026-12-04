@@ -19,8 +19,8 @@ describe("StatusFlow", () => {
     expect(within(flow).getByText("MARGEN assigns your factory")).toBeInTheDocument();
   });
 
-  it("speaks of the factory to client users", () => {
-    render(<StatusFlow audience="client" />);
+  it("speaks of the factory to club users", () => {
+    render(<StatusFlow audience="club" />);
     expect(screen.getByText("Set by the factory")).toBeInTheDocument();
     expect(screen.getByText("MARGEN assigns a factory")).toBeInTheDocument();
   });

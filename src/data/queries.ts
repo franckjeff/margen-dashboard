@@ -73,7 +73,7 @@ export type LinkedFactory = Pick<Tables<"factories">, "id" | "name" | "country">
 export type Organization = Tables<"organizations"> & {
   contacts: LinkedContact[];
   order_count: number;
-  // Orders neither cancelled nor archived, and linked client accounts: either one stops a delete.
+  // Orders neither cancelled nor archived, and linked club accounts: either one stops a delete.
   open_order_count: number;
   account_count: number;
 };
@@ -90,7 +90,7 @@ export type Order = Omit<Tables<"orders">, "created_at"> & {
 };
 export type Item = Tables<"items"> & { order_count: number; pieces: number };
 export type Factory = Tables<"factories"> & { contacts: LinkedContact[]; order_count: number; open_order_count: number };
-// A factory or client user's own contacts (see the emails_to_default_contacts migration).
+// A factory or club user's own contacts (see the emails_to_default_contacts migration).
 export type MyContact = Omit<Tables<"contacts">, "created_at"> & { owner_id: string; is_default: boolean };
 export type OrderLine = Pick<Tables<"order_items">, "id" | "order_id" | "item_id" | "size" | "quantity">;
 export type OrderEvent = Pick<Tables<"order_events">, "id" | "order_id" | "action" | "changed_at" | "changed_by_name"> & {
@@ -574,7 +574,7 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
     count: () => supabase.from("bug_reports").select("id", { count: "exact", head: true }).not("status", "in", "(fixed,closed)"),
   },
   contacts: { key: keys.contacts, count: () => supabase.from("contacts").select("id", { count: "exact", head: true }) },
-  // Factory and client users' Contacts page lists their own factory's or organization's contacts.
+  // Factory and club users' Contacts page lists their own factory's or organization's contacts.
   "my-contacts": {
     key: keys.myContacts,
     count: (role) =>
@@ -702,7 +702,7 @@ export function useFactories() {
   });
 }
 
-// The contacts of the signed-in factory user's factory, or client user's organization.
+// The contacts of the signed-in factory user's factory, or club user's organization.
 // The database only returns their own links.
 export function useMyContacts(role: Role) {
   return useQuery({
@@ -789,7 +789,7 @@ export async function countNotes(column: NoteSubject, ids: string[]) {
 export type OrderRequestLine = Pick<Tables<"order_request_lines">, "id" | "item_id" | "size" | "quantity"> & { item: { name: string } | null };
 export type OrderRequest = Tables<"order_requests"> & { lines: OrderRequestLine[] };
 
-// Order requests sent by clients from the Order Entry page, newest first, with their lines. Admins only.
+// Order requests sent by clubs from the Order Entry page, newest first, with their lines. Admins only.
 export function useOrderRequests() {
   return useQuery({
     queryKey: keys.orderRequests,
@@ -878,7 +878,7 @@ export function useDashboardCounts() {
   });
 }
 
-// A factory or client user's own orders, counted the same way by the database (see the my_order_counts migration).
+// A factory or club user's own orders, counted the same way by the database (see the my_order_counts migration).
 export type OrderCounts = Pick<DashboardCounts, "orders" | "order_statuses" | "production_statuses">;
 export function useMyOrderCounts() {
   return useQuery({

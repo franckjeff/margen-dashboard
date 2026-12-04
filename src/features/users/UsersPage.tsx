@@ -108,7 +108,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
   const organizations = useOrganizations();
   const athletes = useAthletes();
   const { notify } = useNotice();
-  const [role, setRole] = useState<Role>("client");
+  const [role, setRole] = useState<Role>("club");
   const add = useDbAction({
     tables: ["profiles"],
     run: createUser,
@@ -176,7 +176,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
           {roleLink(role) === "organization" && (
             <label>
               Organization
-              {/* Required: a Client account is always added with its organization. */}
+              {/* Required: a Club account is always added with its organization. */}
               <select name="organization_id" defaultValue="" required>
                 <option value="" disabled>
                   Choose an organization
@@ -292,7 +292,7 @@ export function UsersPage() {
   });
   const factoryName = (id: string | null) => factories.data?.find((f) => f.id === id)?.name ?? "";
 
-  // A client account sees only the orders of the organization it's linked to, read only.
+  // A club account sees only the orders of the organization it's linked to, read only.
   const setOrganization = useDbAction({
     tables: ["profiles"],
     run: async ({ user, organization_id }: { user: User; organization_id: string | null }) =>

@@ -25,7 +25,7 @@ const listed = (id: string, label: string, page: PageName): CountTile => ({
     return useMenuCount(page, role, userId).data;
   },
 });
-// A factory or client user's own orders, counted by the database in one request (my_order_counts).
+// A factory or club user's own orders, counted by the database in one request (my_order_counts).
 const ownOrders = (id: string, label: string, to: string, count: (counts: OrderCounts) => number): CountTile => ({
   id,
   label,
@@ -76,9 +76,9 @@ export const FACTORY_TILES: CountTile[] = [
   listed("my_tasks", "My open tasks", "tasks"),
   listed("my_contacts", "Contacts", "my-contacts"),
 ];
-export const CLIENT_TILES: CountTile[] = FACTORY_TILES.filter((t) => t.id !== "my_tasks");
+export const CLUB_TILES: CountTile[] = FACTORY_TILES.filter((t) => t.id !== "my_tasks");
 export const FACTORY_USUAL = OWN_USUAL;
-export const CLIENT_USUAL = OWN_USUAL;
+export const CLUB_USUAL = OWN_USUAL;
 
 export const tileLabels = (tiles: CountTile[]) => Object.fromEntries(tiles.map((t) => [t.id, t.label]));
 

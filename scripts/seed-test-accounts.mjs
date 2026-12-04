@@ -4,7 +4,7 @@
 //   npm run seed:test-accounts
 //
 //   test-factory@margen-test.invalid     Factory, linked to the first factory on TEST
-//   test-client@margen-test.invalid      Client, linked to the first organization on TEST
+//   test-club@margen-test.invalid        Club, linked to the first organization on TEST
 //   test-dealer@margen-test.invalid      Dealer
 //   test-athlete@margen-test.invalid     Athlete, linked to the first athlete on TEST
 //   test-marketing@margen-test.invalid   Marketing
@@ -23,7 +23,7 @@ const TEST_PROJECT = "qutuktsinfzkvvvatgwj";
 const ENV_FILE = new URL("../.env.local", import.meta.url);
 const ACCOUNTS = [
   ["factory", "Factory"],
-  ["client", "Client"],
+  ["club", "Club"],
   ["dealer", "Dealer"],
   ["athlete", "Athlete"],
   ["marketing", "Marketing"],
@@ -116,7 +116,7 @@ set role = w.role,
     first_name = 'Test',
     last_name = w.label,
     factory_id = case when w.role = 'factory' then (select id from public.factories order by created_at, name limit 1) end,
-    organization_id = case when w.role = 'client' then (select id from public.organizations order by created_at, name limit 1) end,
+    organization_id = case when w.role = 'club' then (select id from public.organizations order by created_at, name limit 1) end,
     athlete_id = case when w.role = 'athlete' then (select id from public.athletes order by created_at, last_name, first_name limit 1) end,
     disabled_at = null,
     must_change_password = false

@@ -39,9 +39,9 @@ export function OrderRequestsPage({ id }: { id?: string }) {
       count={all.length}
       placeholder="Search requests"
       loading={loadingState([requests])}
-      empty="No order requests yet. Signed-in clients send them from the Submit an order page."
+      empty="No order requests yet. Signed-in clubs send them from the Submit an order page."
       actions={
-        // The page signed-in clients use; admins can send an order for a client here too.
+        // The page signed-in clubs use; admins can send an order for a club here too.
         <Link to="/order" className="button">
           Submit an order
         </Link>
@@ -168,7 +168,7 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
           </dl>
           {request.notes && (
             <>
-              <h3>Notes from the client</h3>
+              <h3>Notes from the club</h3>
               <p className="notes">{request.notes}</p>
             </>
           )}
@@ -246,7 +246,7 @@ function ConvertForm({ request }: { request: OrderRequest }) {
     >
       <h2>Turn into an order</h2>
       <p className="muted small">
-        Creates an order with these items and marks this request as done. The client wrote "{request.organization_name}"
+        Creates an order with these items and marks this request as done. The club wrote "{request.organization_name}"
         {match ? ", which matches an existing organization." : ". No organization has that name: choose one, or add it first on the Organizations page."}
       </p>
       <div className="field-row">

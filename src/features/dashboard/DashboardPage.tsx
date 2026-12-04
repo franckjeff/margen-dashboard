@@ -12,7 +12,7 @@ import { NoteMeta } from "../notes/NotesSection";
 import { AppErrors } from "./AppErrors";
 import { FactoryOrderFlow, OrderFlow } from "./OrderFlow";
 import { ArrangedDashboard, type DashboardSection } from "./Arranged";
-import { ADMIN_TILES, ADMIN_USUAL, CLIENT_TILES, CLIENT_USUAL, CountTiles, FACTORY_TILES, FACTORY_USUAL, tileLabels, type CountTile } from "./Counts";
+import { ADMIN_TILES, ADMIN_USUAL, CLUB_TILES, CLUB_USUAL, CountTiles, FACTORY_TILES, FACTORY_USUAL, tileLabels, type CountTile } from "./Counts";
 import { Scrapbook } from "./Scrapbook";
 import { UpcomingMeetings, UpcomingTasks } from "./Upcoming";
 import { dailyLine, greeting, quoteOfTheDay } from "./welcome";
@@ -78,7 +78,7 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     counts("Orders", FACTORY_USUAL, FACTORY_TILES, FactoryStats),
     scrapbook,
   ],
-  client: [welcome, quote, counts("Orders", CLIENT_USUAL, CLIENT_TILES, ClientStats), scrapbook],
+  club: [welcome, quote, counts("Orders", CLUB_USUAL, CLUB_TILES, ClubStats), scrapbook],
   marketing: [welcome, quote, tasks, scrapbook],
   designer: [welcome, quote, tasks, scrapbook],
 };
@@ -111,8 +111,8 @@ function FactoryStats({ tiles }: { tiles: string[] }) {
   );
 }
 
-// A client user's own organization and the counts they chose; the database returns nothing else to them.
-function ClientStats({ tiles }: { tiles: string[] }) {
+// A club user's own organization and the counts they chose; the database returns nothing else to them.
+function ClubStats({ tiles }: { tiles: string[] }) {
   const organizations = useOrganizations();
   const waiting = loadingState([organizations]);
   if (waiting) return waiting;
@@ -123,7 +123,7 @@ function ClientStats({ tiles }: { tiles: string[] }) {
   return (
     <>
       <p className="muted">Orders for {organization.name}.</p>
-      <CountTiles tiles={tiles} choices={CLIENT_TILES} />
+      <CountTiles tiles={tiles} choices={CLUB_TILES} />
     </>
   );
 }

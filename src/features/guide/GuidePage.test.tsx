@@ -39,8 +39,8 @@ describe("User guide", () => {
     expect(screen.queryByLabelText("Guide for")).not.toBeInTheDocument();
   });
 
-  it("shows client users only the client guide", () => {
-    renderGuide("client");
+  it("shows club users only the club guide", () => {
+    renderGuide("club");
     expect(contents()).toContain("Placing a new order");
     expect(contents()).not.toContain("Good habits");
     expect(screen.getByText("Production status: updated by the factory")).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe("User guide", () => {
     renderGuide("admin");
     await userEvent.selectOptions(screen.getByLabelText("Guide for"), "factory");
     expect(contents()).toContain("Good habits");
-    await userEvent.selectOptions(screen.getByLabelText("Guide for"), "client");
+    await userEvent.selectOptions(screen.getByLabelText("Guide for"), "club");
     expect(contents()).toContain("Placing a new order");
     expect(contents()).not.toContain("Good habits");
   });

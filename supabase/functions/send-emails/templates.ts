@@ -121,7 +121,7 @@ const inviteFile = (d: Details, sender: string | undefined, cancel: boolean, now
 });
 
 // Must match src/lib/constants.ts.
-const ROLES: Record<string, string> = { admin: "Admin", factory: "Factory", client: "Client", dealer: "Dealer", athlete: "Athlete", marketing: "Marketing", designer: "Designer" };
+const ROLES: Record<string, string> = { admin: "Admin", factory: "Factory", club: "Club", dealer: "Dealer", athlete: "Athlete", marketing: "Marketing", designer: "Designer" };
 
 const isLink = (value: unknown) => typeof value === "string" && /^https?:\/\//i.test(value);
 
@@ -164,7 +164,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
   const order = open(`customs/${email.order_id}`);
   const message = (() => {
     switch (email.kind) {
-      // To the factory's default contact. Factories don't see client details, so none are included.
+      // To the factory's default contact. Factories don't see club details, so none are included.
       case "order_assigned":
         return {
           subject: `New MARGEN order ${d.margen_order_id} for ${d.factory_name}`,
@@ -181,7 +181,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the order", url: order },
           ),
         };
-      // To the organization's default contact. Clients don't see factory details, so none are included.
+      // To the organization's default contact. Clubs don't see factory details, so none are included.
       case "order_shipped":
         return {
           subject: `Your MARGEN order ${d.margen_order_id} has shipped`,
@@ -204,7 +204,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
           subject: `New order request from ${d.organization_name}`,
           ...layout(
             `New order request from ${d.organization_name}`,
-            [hello, "A client sent an order request from the Order Entry page."],
+            [hello, "A club sent an order request from the Order Entry page."],
             [
               ["Organization", d.organization_name],
               ["Contact", d.contact_name],
@@ -266,7 +266,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the order", url: open(`customs/${d.order_id}`) },
           ),
         };
-      // To the factory's default contact: MARGEN added a note to one of the factory's orders. No client details.
+      // To the factory's default contact: MARGEN added a note to one of the factory's orders. No club details.
       case "order_note_from_admin":
         return {
           subject: `MARGEN added a note to order ${d.margen_order_id}`,
@@ -282,7 +282,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the order", url: open(`customs/${d.order_id}`) },
           ),
         };
-      // To the admin or factory user a task was given to. Only the order's MARGEN ID: no client details.
+      // To the admin or factory user a task was given to. Only the order's MARGEN ID: no club details.
       case "task_assigned":
         return {
           subject: `New task for you: ${d.task_title}`,
@@ -484,7 +484,7 @@ export function sampleDetails(today = new Date()): Details {
     description: "This is a sample email. No bug was reported.",
     page: "Custom Orders › New",
     reporter_name: "Alex Sample",
-    reporter_role: "client",
+    reporter_role: "club",
     resolution: "This is a sample email. Nothing was fixed.",
     fixed_in: "1.2.0",
   };

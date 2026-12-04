@@ -7,11 +7,11 @@ import { notesFor, releasesFor } from "./releases";
 import { markVersionSeen } from "./seenVersion";
 
 // What's new: each version's changes, newest first, for the signed-in user's kind of account. Like the User guide,
-// admins read their own notes, or choose those factory, client, Marketing or Athlete users see.
+// admins read their own notes, or choose those factory, club, Marketing or Athlete users see.
 const AUDIENCE_LABELS: Record<NotesFor, string> = {
   admin: "Admin users",
   factory: "Factory users",
-  client: "Client users",
+  club: "Club users",
   marketing: "Marketing users",
   athlete: "Athlete users",
 };

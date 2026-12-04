@@ -12,7 +12,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { welcomeEmail } from "./welcome.ts";
 
-const ROLES = ["admin", "factory", "client", "dealer", "athlete", "marketing", "designer"];
+const ROLES = ["admin", "factory", "club", "dealer", "athlete", "marketing", "designer"];
 const MIN_PASSWORD = 8;
 
 const cors = {
@@ -95,17 +95,17 @@ Deno.serve(async (req) => {
   }
   const email = (body.email ?? "").trim().toLowerCase();
   const typed = body.password ?? "";
-  const role = body.role ?? "client";
+  const role = body.role ?? "club";
   const firstName = body.first_name?.trim() ?? "";
   const lastName = body.last_name?.trim() ?? "";
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply(400, { error: "Enter a valid email address." });
   if (!firstName || !lastName) return reply(400, { error: "Enter a first and last name." });
   if (firstName.length > 100 || lastName.length > 100) return reply(400, { error: "The name is too long." });
   if (!ROLES.includes(role)) return reply(400, { error: "Choose an access level." });
-  // A Factory account is always added with its factory, a Client account with its organization, an Athlete account
+  // A Factory account is always added with its factory, a Club account with its organization, an Athlete account
   // with its athlete.
   if (role === "factory" && !body.factory_id) return reply(400, { error: "Choose the factory this account belongs to." });
-  if (role === "client" && !body.organization_id) return reply(400, { error: "Choose the organization this account belongs to." });
+  if (role === "club" && !body.organization_id) return reply(400, { error: "Choose the organization this account belongs to." });
   if (role === "athlete" && !body.athlete_id) return reply(400, { error: "Choose the athlete this account belongs to." });
   if (typed && typed.length < MIN_PASSWORD) return reply(400, { error: `The password needs at least ${MIN_PASSWORD} characters.` });
   const password = typed || makePassword();
@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
       first_name: firstName,
       last_name: lastName,
       factory_id: role === "factory" ? body.factory_id : null,
-      organization_id: role === "client" ? body.organization_id : null,
+      organization_id: role === "club" ? body.organization_id : null,
       athlete_id: role === "athlete" ? body.athlete_id : null,
       must_change_password: true,
     })

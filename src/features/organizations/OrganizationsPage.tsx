@@ -73,12 +73,12 @@ function AddOrganization() {
 }
 
 // Why an organization can't be deleted, or null when it can. The database checks the same (organizations_check_delete):
-// no orders that are neither cancelled nor archived, and no client accounts linked to it.
+// no orders that are neither cancelled nor archived, and no club accounts linked to it.
 function deleteBlocker(org: Organization) {
   const open = org.open_order_count;
   if (open) return `${org.name} has ${plural(open, "order")} that ${open === 1 ? "isn't" : "aren't"} cancelled or archived, so it can't be deleted.`;
   const accounts = org.account_count;
-  if (accounts) return `${org.name} has ${plural(accounts, "client account")} linked to it. Link ${accounts === 1 ? "it" : "them"} to another organization, or delete ${accounts === 1 ? "it" : "them"}, first.`;
+  if (accounts) return `${org.name} has ${plural(accounts, "club account")} linked to it. Link ${accounts === 1 ? "it" : "them"} to another organization, or delete ${accounts === 1 ? "it" : "them"}, first.`;
   return null;
 }
 

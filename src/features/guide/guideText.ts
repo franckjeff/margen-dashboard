@@ -22,7 +22,7 @@ export const ORDER_STATUS_MEANINGS: Record<Audience, Record<string, string>> = {
     shipped: "The order has shipped. Set automatically when you set production to Shipped.",
     cancelled: "The order won't go ahead. Stop any work on it.",
   },
-  client: {
+  club: {
     received: "MARGEN has received your order and is checking it.",
     accepted: "MARGEN has confirmed your order. Production starts soon.",
     in_production: "Your order is being made. Its production status shows how far along it is.",
