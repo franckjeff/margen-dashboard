@@ -604,7 +604,6 @@ td .cell-input { width: auto; min-width: 0; padding: 4px 8px; font-size: 0.85rem
 .detail-grid.stacked form.stack { max-width: 760px; }
 .details.across { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px 28px; }
 .details .wide { grid-column: 1 / -1; }
-.details dd p.notes { font-weight: 400; }
 @media (max-width: 600px) { .details.across { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
 .shipping-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
 /* IDs keep their exact spelling: no caps or tracking. */
@@ -614,8 +613,9 @@ h1.mono { font-size: 1.4rem; font-weight: 500; }
 .section > h2 { margin-bottom: 16px; }
 .section .panel-head { margin-bottom: 16px; }
 .details { display: grid; gap: 14px; margin: 0; }
-.details dt { font: 500 0.68rem var(--heading); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-.details dd { margin: 3px 0 0; font-weight: 600; }
+/* The labels in bold, the values in regular weight and a little gray. */
+.details dt { font: 700 0.68rem var(--heading); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text); }
+.details dd { margin: 3px 0 0; font-weight: 400; color: var(--muted); }
 .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; margin-bottom: 14px; }
 .table-wrap td { padding: 8px 12px; vertical-align: middle; }
 .section .empty { padding: 0 0 14px; }
@@ -1144,3 +1144,26 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .task-group-mine > .muted.small { margin: 0 0 4px; padding: 6px 4px; }
 .group-select { font-size: 0.85rem; padding: 3px 6px; max-width: 160px; }
 .task-title-link { color: var(--text); }
+
+/* ---------- formatted text (task descriptions) ---------- */
+
+.field-label { font-weight: 600; font-size: 0.875rem; }
+.rich-field { display: grid; gap: 4px; }
+.rich-box { border: 1px solid var(--border); background: var(--surface); }
+.rich-box:focus-within { border-color: var(--text); }
+.rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.rich-toolbar button.rich-tool { padding: 4px 9px; min-width: 32px; font: 400 0.85rem/1.4 var(--body); text-transform: none; letter-spacing: 0; border-color: transparent; background: transparent; }
+.rich-toolbar button.rich-tool:hover { background: var(--surface-dim); }
+.rich-toolbar button.rich-tool.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.rich-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
+.rich-link { display: flex; gap: 4px; align-items: center; flex: 1 1 220px; }
+.rich-link input { padding: 4px 8px; }
+.rich-input { min-height: 96px; padding: 8px 10px; font-weight: 400; outline: none; overflow-wrap: anywhere; }
+.rich-input p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted); }
+.rich-input > :first-child, .rich-text > :first-child { margin-top: 0; }
+.rich-input > :last-child, .rich-text > :last-child { margin-bottom: 0; }
+.rich-input p, .rich-text p { margin: 0 0 0.5em; }
+.rich-input ul, .rich-input ol, .rich-text ul, .rich-text ol { margin: 0 0 0.5em; padding-left: 1.5em; }
+.rich-input li > p, .rich-text li > p { margin: 0; }
+.rich-text { font-weight: 400; overflow-wrap: anywhere; }
+.rich-text a, .rich-input a { text-decoration: underline; }

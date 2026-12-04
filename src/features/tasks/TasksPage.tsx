@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
@@ -15,6 +15,7 @@ import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
+import { RichText } from "../../components/RichText";
 import { NotesSection } from "../notes/NotesSection";
 import { AddGroup, GroupActions, GroupSelect, NewTaskGroupField, RenameGroup, groupOfTasks, saveNewTaskGroup } from "./TaskGroups";
 import { DUE_GROUPS, groupTasks, personName } from "./tasks";
@@ -22,6 +23,9 @@ import { DUE_GROUPS, groupTasks, personName } from "./tasks";
 // Tasks, Asana style: admins give tasks to each other and to factory, Marketing and Designer users. My tasks lists
 // the signed-in user's own, grouped by when they're due; admins also have All tasks. Anyone else only sees and works
 // on their own: they change the status and add notes, nothing else (the database enforces it).
+
+// The description's formatting toolbar, loaded when the form opens.
+const RichTextEditor = lazy(() => import("../../components/RichTextEditor"));
 
 export const TaskBadge = ({ status }: { status: string }) => (
   <span className={`status tone-${TASK_TONES[status]}`}>{TASK_STATUSES[status]}</span>
@@ -135,10 +139,9 @@ function TaskForm({ task }: { task?: Task }) {
             </label>
           )}
         </div>
-        <label>
-          <Optional>Description</Optional>
-          <textarea name="description" rows={4} defaultValue={task?.description ?? ""} placeholder="Details, links, what done looks like…" />
-        </label>
+        <Suspense fallback={<p className="muted small">Loading the description…</p>}>
+          <RichTextEditor name="description" label={<Optional>Description</Optional>} initial={task?.description} placeholder="Details, links, what done looks like…" />
+        </Suspense>
         {!task && <NewTaskGroupField groups={groups.data ?? []} />}
         <p className="muted small">The person you give it to gets an email, unless it's you.</p>
         <FormButtons label={task ? "Save changes" : "Add task"} cancel={back} busy={save.isPending} />
@@ -537,8 +540,8 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
     failure: () => `Couldn't change ${label}`,
   });
 
-  const detail = (term: string, value: ReactNode, wide = false) => (
-    <div className={wide ? "wide" : undefined}>
+  const detail = (term: string, value: ReactNode) => (
+    <div>
       <dt>{term}</dt>
       <dd>{value}</dd>
     </div>
@@ -610,11 +613,17 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
                   "My group",
                   groups.data ? <GroupSelect taskId={task.id} title={task.title} groups={groups.data} current={groupOfTasks(groups.data).get(task.id)} /> : <Dash />,
                 )}
-                {detail("Description", task.description ? <p className="notes">{task.description}</p> : <Dash />, true)}
               </dl>
             </>
           )}
         </section>
+        {/* The description in a section of its own; the form above has it while editing. */}
+        {!editing && (
+          <section className="card section">
+            <h2>Description</h2>
+            {task.description ? <RichText value={task.description} /> : <Dash />}
+          </section>
+        )}
         <section className="card section">
           <NotesSection subject={{ task_id: task.id }} placeholder="Add a note: an update, a question, what's left to do…" />
         </section>
