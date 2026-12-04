@@ -8,7 +8,8 @@ import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useFactories, useNotesAbout, useOpenOrders, useTaskGroups, useTasks, useUsers, type OrderChoice, type Task, type TaskGroup } from "../../data/queries";
-import { TASK_STATUSES, TASK_TONES } from "../../lib/constants";
+import { TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES } from "../../lib/constants";
+import { ROLE_LABELS, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
 import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
@@ -18,8 +19,8 @@ import { NotesSection } from "../notes/NotesSection";
 import { AddGroup, GroupActions, GroupSelect, NewTaskGroupField, RenameGroup, groupOfTasks, saveNewTaskGroup } from "./TaskGroups";
 import { DUE_GROUPS, groupTasks, personName } from "./tasks";
 
-// Tasks, Asana style: admins give tasks to each other and to factory users. My tasks lists the signed-in
-// user's own, grouped by when they're due; admins also have All tasks. A factory user only sees and works
+// Tasks, Asana style: admins give tasks to each other and to factory, Marketing and Designer users. My tasks lists
+// the signed-in user's own, grouped by when they're due; admins also have All tasks. Anyone else only sees and works
 // on their own: they change the status and add notes, nothing else (the database enforces it).
 
 export const TaskBadge = ({ status }: { status: string }) => (
@@ -36,15 +37,16 @@ function TaskForm({ task }: { task?: Task }) {
   const groups = useTaskGroups();
   const back = task ? `/tasks/${task.id}` : "/tasks";
 
-  // Admins and factory users with an active account; the one it's given to now stays in the list.
+  // Admins, factory, Marketing and Designer users with an active account; the one it's given to now stays in the list.
   const people = (users.data ?? []).filter(
-    (u) => (u.role === "admin" || u.role === "factory") && (!u.disabled_at || u.id === task?.assignee_id),
+    (u) => (TASK_ROLES as readonly string[]).includes(u.role) && (!u.disabled_at || u.id === task?.assignee_id),
   );
   const factoryName = (id: string | null) => factories.data?.find((f) => f.id === id)?.name;
   const label = (u: (typeof people)[number]) =>
-    `${personName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "admin" ? "Admin" : (factoryName(u.factory_id) ?? "Factory")}`;
+    `${personName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "factory" ? (factoryName(u.factory_id) ?? "Factory") : ROLE_LABELS[u.role as Role]}`;
   const admins = people.filter((u) => u.role === "admin");
-  const factoryUsers = people.filter((u) => u.role === "factory");
+  // The other kinds of account, each under its own heading when it has someone.
+  const others = TASK_ROLES.filter((r) => r !== "admin").map((r) => ({ role: r, people: people.filter((u) => u.role === r) }));
   // Orders not shipped, cancelled or archived yet, and the one the task is about, wherever it is now.
   const open = orders.data ?? [];
   const current: OrderChoice[] =
@@ -92,14 +94,17 @@ function TaskForm({ task }: { task?: Task }) {
                   </option>
                 ))}
               </optgroup>
-              {factoryUsers.length > 0 && (
-                <optgroup label="Factory users">
-                  {factoryUsers.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {label(u)}
-                    </option>
-                  ))}
-                </optgroup>
+              {others.map(
+                (group) =>
+                  group.people.length > 0 && (
+                    <optgroup key={group.role} label={TASK_ROLE_HEADINGS[group.role]}>
+                      {group.people.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {label(u)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ),
               )}
             </select>
           </label>

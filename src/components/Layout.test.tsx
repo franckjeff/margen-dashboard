@@ -110,7 +110,7 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
   it.each([
     ["dealer", ["Events"], []],
     ["athlete", ["My athlete page", "Events"], ["What's new"]],
-    ["designer", [], []],
+    ["designer", ["My tasks"], []],
   ])("gives %s users the Dashboard, %j, the User guide, %j and Bug reports", (r, pages, about) => {
     role = r;
     renderLayout("/dashboard");
@@ -122,13 +122,13 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     expect(document.querySelector(".new-marker")).toBeNull();
   });
 
-  it("gives marketing users Athletes and What's new", () => {
+  it("gives marketing users My tasks, Athletes and What's new", () => {
     role = "marketing";
     renderLayout("/dashboard");
     const links = within(screen.getByRole("navigation", { name: "Main menu" }))
       .getAllByRole("link")
       .map((a) => a.textContent);
-    expect(links).toEqual(["Dashboard", "Events", "Athletes", "User guide", "What's new", "Bug reports"]);
+    expect(links).toEqual(["Dashboard", "My tasks", "Events", "Athletes", "User guide", "What's new", "Bug reports"]);
   });
 });
 

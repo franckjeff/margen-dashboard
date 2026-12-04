@@ -1267,6 +1267,42 @@ select pg_temp.check('athlete_events: marketing can''t add', 'marketing',
 select pg_temp.check('athlete_events: admin can''t change the history', 'admin', $q$with x as (update public.athlete_events set action = 'x' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('athlete_events: marketing can''t delete the history', 'marketing', $q$with x as (delete from public.athlete_events returning 1) select count(*) from x$q$, '0');
 
+-- Tasks for Marketing and Designer users: task 3 is for the marketing user, task 4 for the designer, each with a
+-- note from the admin. Each sees, works on and groups only their own, like a factory user.
+insert into public.tasks (id, title, assignee_id) values
+  ('0000ace5-0000-4000-8000-0000000a0003', 'Access test task for marketing', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000000a0004', 'Access test task for the designer', pg_temp.user_id('designer'));
+insert into public.notes (task_id, body) values
+  ('0000ace5-0000-4000-8000-0000000a0003', 'Access test marketing task note'),
+  ('0000ace5-0000-4000-8000-0000000a0004', 'Access test designer task note');
+select pg_temp.check('tasks: admin gives one to marketing', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('marketing')), 'ok');
+select pg_temp.check('tasks: admin gives one to a designer', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('designer')), 'ok');
+select pg_temp.check('tasks: admin still can''t give one to a dealer', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('dealer')), 'error');
+select pg_temp.check('tasks: admin still can''t give one to an athlete', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('athlete')), 'error');
+select pg_temp.check('tasks: marketing sees only their own', 'marketing', $q$select count(*) from public.tasks where id::text like '0000ace5-%'$q$, '1');
+select pg_temp.check('tasks: designer sees only their own', 'designer', $q$select count(*) from public.tasks where id::text like '0000ace5-%'$q$, '1');
+select pg_temp.check('tasks: dealer still sees none', 'dealer', $q$select count(*) from public.tasks$q$, '0');
+select pg_temp.check('tasks: marketing changes the status', 'marketing', $q$with x as (update public.tasks set status = 'done' where id = '0000ace5-0000-4000-8000-0000000a0003' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('tasks: designer changes the status', 'designer', $q$with x as (update public.tasks set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000a0004' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('tasks: marketing can''t change the title', 'marketing', $q$update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a0003'$q$, 'denied');
+select pg_temp.check('tasks: designer can''t give it to someone else', 'designer', format($q$update public.tasks set assignee_id = %L where id = '0000ace5-0000-4000-8000-0000000a0004'$q$, pg_temp.user_id('marketing')), 'denied');
+select pg_temp.check('tasks: marketing can''t add', 'marketing', $q$insert into public.tasks (title) values ('x')$q$, 'denied');
+select pg_temp.check('tasks: designer can''t delete', 'designer', $q$with x as (delete from public.tasks returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('tasks: designer can''t change marketing''s', 'designer', $q$with x as (update public.tasks set status = 'done' where id = '0000ace5-0000-4000-8000-0000000a0003' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('tasks: emails the marketing user it''s for', 'admin', format($q$select count(*) from public.email_outbox where task_id = '0000ace5-0000-4000-8000-0000000a0003' and kind = 'task_assigned' and recipient_id = %L$q$, pg_temp.user_id('marketing')), '1');
+select pg_temp.check('notes: marketing sees their task''s notes', 'marketing', $q$select count(*) from public.notes where task_id = '0000ace5-0000-4000-8000-0000000a0003'$q$, '1');
+select pg_temp.check('notes: marketing sees no other task''s notes', 'marketing', $q$select count(*) from public.notes where task_id is not null and task_id <> '0000ace5-0000-4000-8000-0000000a0003'$q$, '0');
+select pg_temp.check('notes: designer adds a note to their task', 'designer', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a0004', 'x')$q$, 'ok');
+select pg_temp.check('notes: designer can''t add to marketing''s task', 'designer', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a0003', 'x')$q$, 'denied');
+select pg_temp.check('notes: designer sees only their own task''s notes', 'designer', $q$select count(*) from public.notes where task_id is not null$q$, '1');
+select pg_temp.check('notes: designer can''t delete the admin''s note on their task', 'designer', $q$with x as (delete from public.notes where task_id = '0000ace5-0000-4000-8000-0000000a0004' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('task_groups: marketing adds one', 'marketing', $q$insert into public.task_groups (name) values ('x')$q$, 'ok');
+select pg_temp.check('task_group_tasks: designer groups their task', 'designer',
+  $q$with g as (insert into public.task_groups (name) values ('Mine') returning id) insert into public.task_group_tasks (task_id, group_id) select '0000ace5-0000-4000-8000-0000000a0004', id from g$q$, 'ok');
+select pg_temp.check('task_group_tasks: marketing can''t group a task they don''t see', 'marketing',
+  $q$with g as (insert into public.task_groups (name) values ('Other') returning id) insert into public.task_group_tasks (task_id, group_id) select '0000ace5-0000-4000-8000-0000000a0004', id from g$q$, 'denied');
+select pg_temp.check('task_groups: athlete still can''t add', 'athlete', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
+
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no
 -- later check uses the factory user.

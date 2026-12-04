@@ -79,6 +79,8 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     scrapbook,
   ],
   client: [welcome, quote, counts("Orders", CLIENT_USUAL, CLIENT_TILES, ClientStats), scrapbook],
+  marketing: [welcome, quote, tasks, scrapbook],
+  designer: [welcome, quote, tasks, scrapbook],
 };
 
 export function DashboardPage() {

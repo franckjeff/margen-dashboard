@@ -73,10 +73,27 @@ const tasks = [
   },
 ];
 
+const person = (id: string, first_name: string, role: string, disabled_at: string | null = null) => ({
+  id,
+  first_name,
+  last_name: "Test",
+  email: null,
+  role,
+  factory_id: null,
+  disabled_at,
+});
+const people = [
+  person("me", "Me", "admin"),
+  person("mk", "Mia", "marketing"),
+  person("ds", "Dan", "designer"),
+  person("cl", "Cleo", "client"),
+  person("old", "Olga", "marketing", "2026-11-01T00:00:00Z"),
+];
+
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useTasks: () => ({ data: tasks, isPending: false, isError: false }),
-  useUsers: () => ({ data: [], isPending: false, isError: false }),
+  useUsers: () => ({ data: people, isPending: false, isError: false }),
   useFactories: () => ({ data: [], isPending: false, isError: false }),
   useOpenOrders: () => ({ data: [], isPending: false, isError: false }),
   useTaskGroups: () => ({ data: [{ id: "g1", name: "Factory", tasks: [{ task_id: "t2" }] }, { id: "g2", name: "Products", tasks: [] }], isPending: false, isError: false }),
@@ -181,6 +198,18 @@ describe("My groups", () => {
     await user.click(screen.getByRole("button", { name: "My groups" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Group of Send size chart" }), "New group…");
     expect(screen.getByRole("textbox", { name: "Group name" })).toBeInTheDocument();
+  });
+});
+
+describe("Adding a task", () => {
+  it("offers admins, Marketing and Designer users, but not clients or disabled accounts", () => {
+    renderPage("/tasks/new", "new");
+    const menu = screen.getByRole("combobox", { name: "Assigned to" });
+    const heading = (label: string) => menu.querySelector(`optgroup[label="${label}"]`) as HTMLElement;
+    expect(within(heading("Marketing")).getByRole("option", { name: "Mia Test · Marketing" })).toBeInTheDocument();
+    expect(within(heading("Designers")).getByRole("option", { name: "Dan Test · Designer" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("option", { name: /Cleo/ })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole("option", { name: /Olga/ })).not.toBeInTheDocument();
   });
 });
 

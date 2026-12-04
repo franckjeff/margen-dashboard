@@ -20,6 +20,15 @@ export const TASK_STATUSES: Record<string, string> = {
   done: "Done",
 };
 export const TASK_TONES: Record<string, string> = { todo: "muted", in_progress: "yellow", done: "success" };
+// Who a task can be given to, and so who has My tasks (the database's check_task() holds the same list).
+export const TASK_ROLES = ["admin", "factory", "marketing", "designer"] as const satisfies readonly Role[];
+// Their headings in the Assigned to menu.
+export const TASK_ROLE_HEADINGS: Record<(typeof TASK_ROLES)[number], string> = {
+  admin: "Admins",
+  factory: "Factory users",
+  marketing: "Marketing",
+  designer: "Designers",
+};
 
 // Must match the check constraint on bug_reports.status. Fixed and closed ones are done with; the person who
 // reported one sees "Waiting for reply" as "Waiting for you".
@@ -151,8 +160,8 @@ export const PAGES: Page[] = [
   // Orders sent from the Order Entry page (#/order), waiting to be turned into orders.
   { name: "order-requests", label: "Order requests", roles: ["admin"], group: "Custom Orders" },
   { name: "leads", label: "Leads", roles: ["admin"] },
-  // To-dos admins give each other and factory users. Factory users see only theirs.
-  { name: "tasks", label: "My tasks", roles: ["admin", "factory"] },
+  // To-dos admins give each other and factory, Marketing and Designer users, who see only theirs.
+  { name: "tasks", label: "My tasks", roles: [...TASK_ROLES] },
   // When each admin is free this week and the two after, and the times that suit two of them.
   { name: "availability", label: "Availability", roles: ["admin"] },
   // Factory and client users' own contacts; the default one gets the app's emails.

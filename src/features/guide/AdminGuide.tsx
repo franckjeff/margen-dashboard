@@ -35,7 +35,7 @@ export function AdminAccountSection() {
           <Ui>Leads</Ui>.
         </li>
         <li>
-          <Ui>My tasks</Ui>: your to-dos, and the ones you give other admins and factory users. The number beside it is how many of
+          <Ui>My tasks</Ui>: your to-dos, and the ones you give other people. The number beside it is how many of
           yours aren't done yet.
         </li>
         <li>
@@ -284,8 +284,8 @@ export function AdminTasksSection() {
   return (
     <>
       <p>
-        <Link to="/tasks">Tasks</Link> are to-dos for one person: you, another admin, or a factory user (someone with a Factory
-        account; a factory contact without an account can't get tasks). Click <Ui>Add</Ui>, give the task a title, choose who
+        <Link to="/tasks">Tasks</Link> are to-dos for one person: you, another admin, or a factory, Marketing or Designer user
+        (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add</Ui>, give the task a title, choose who
         it's for, and if you like a due date, the order it's about and a description. The person you give it to gets an
         email, unless it's you.
       </p>
@@ -304,7 +304,7 @@ export function AdminTasksSection() {
         </li>
       </ul>
       <p>
-        A factory user sees only the tasks given to them. They can change the status and add notes, but not change or delete
+        A factory, Marketing or Designer user sees only the tasks given to them. They can change the status and add notes, but not change or delete
         the task.
       </p>
     </>

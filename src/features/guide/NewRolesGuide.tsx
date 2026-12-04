@@ -3,7 +3,7 @@ import { Ui, type Section } from "./GuideUi";
 
 // The guide for Dealer, Athlete, Marketing and Designer accounts: the menu, the Dashboard, signing in and reporting
 // problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, Athlete
-// accounts their own athlete page, and all but Designers have Events.
+// accounts their own athlete page, all but Designers have Events, and Marketing and Designers have My tasks.
 export type NewRolesGuide = "new" | "marketing" | "athlete" | "dealer";
 export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "new"): Section[] {
   const marketing = kind === "marketing";
@@ -14,6 +14,7 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
     ...(kind !== "new" ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
+    ...(marketing || kind === "new" ? [{ id: "tasks", title: "My tasks", body: <TasksSection /> }] : []),
     { id: "questions", title: "Questions and problems", body: <QuestionsSection /> },
   ];
 }
@@ -43,6 +44,11 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
         {kind !== "new" && (
           <>
             <Ui>Events</Ui>, the races,{" "}
+          </>
+        )}
+        {(marketing || kind === "new") && (
+          <>
+            <Ui>My tasks</Ui>, the tasks MARGEN gives you,{" "}
           </>
         )}
         and, under <em>About this app</em>, this <Ui>User guide</Ui>,{" "}
@@ -153,6 +159,28 @@ function EventsSection({ kind }: { kind: NewRolesGuide }) {
           to take it off. MARGEN sees which events you&apos;re going to; other athletes don&apos;t.
         </p>
       )}
+    </>
+  );
+}
+
+function TasksSection() {
+  return (
+    <>
+      <p>
+        A MARGEN admin can give you a task, a to-do with a title, often a due date and some details. You get an email when they
+        do. <Ui>My tasks</Ui> lists yours by when they&apos;re due: <em>Overdue</em>, <em>Today</em>, then later ones, with the
+        ones you finished folded away under <em>Completed</em>. Your next ones are also on your Dashboard, under{" "}
+        <em>Upcoming tasks</em>.
+      </p>
+      <p>
+        Click the round tick beside a task to mark it done, or open it to set its status to <em>To do</em>,{" "}
+        <em>In progress</em> or <em>Done</em>. On a task&apos;s page you can add a note, for example a question or an update,
+        which the admin who gave it reads. Only an admin can change a task&apos;s title, date or details, or delete it.
+      </p>
+      <p>
+        To sort your tasks, switch to <Ui>My groups</Ui> and click <Ui>Add group</Ui>, then pick each task&apos;s group from
+        its menu. Only you see your groups.
+      </p>
     </>
   );
 }
