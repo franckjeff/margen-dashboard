@@ -127,6 +127,7 @@ export type PageName =
   | "factories"
   | "athletes"
   | "events"
+  | "calls"
   | "leads"
   | "organizations"
   | "contacts"
@@ -171,6 +172,8 @@ export const PAGES: Page[] = [
   { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
   // Races: admins, Marketing, Athlete and Dealer accounts all see and add them.
   { name: "events", label: "Events", roles: ["admin", "marketing", "athlete", "dealer"] },
+  // Calls with people (contacts, athletes included): scheduled ones, and past ones with a summary and transcript.
+  { name: "calls", label: "Calls", roles: ["admin", "marketing"] },
   // The people and companies MARGEN works with.
   { name: "factories", label: "Factories", roles: ["admin"], group: "Entities" },
   { name: "organizations", label: "Organizations", roles: ["admin"], group: "Entities" },

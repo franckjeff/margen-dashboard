@@ -1473,6 +1473,88 @@ select pg_temp.check('athlete_events: marketing can''t add', 'marketing',
 select pg_temp.check('athlete_events: admin can''t change the history', 'admin', $q$with x as (update public.athlete_events set action = 'x' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('athlete_events: marketing can''t delete the history', 'marketing', $q$with x as (delete from public.athlete_events returning 1) select count(*) from x$q$, '0');
 
+-- Calls: only Admins and Marketing users see and change them and who's on them, find contacts with the contact
+-- directory, and add new people (as contacts linked to a club or factory). Call 1 has the test athlete on it.
+insert into public.calls (id, title, scheduled_at) values ('0000ace5-0000-4000-8000-0000000c0001', 'Access test call', now() + interval '1 day');
+insert into public.call_contacts (call_id, contact_id) values ('0000ace5-0000-4000-8000-0000000c0001', '0000ace5-0000-4000-8000-0000000b0013');
+-- The signed-in user adds a new person to call 1, linked to the test organization: 1 when they're a contact, on the
+-- call and linked (not as the default contact, which the organization already has).
+create function pg_temp.is_plain_org_link(c uuid) returns bigint language sql security definer as $f$
+  select count(*) from public.organization_contacts where contact_id = c and organization_id = '0000ace5-0000-4000-8000-0000000b0001' and not is_default;
+$f$;
+create function pg_temp.add_new_call_person() returns int language plpgsql as $f$
+declare
+  c uuid;
+begin
+  c := public.add_call_contact('0000ace5-0000-4000-8000-0000000c0001', '{"first_name":"New","last_name":"Caller","email":"New@Access-Test.invalid"}',
+                               'organization', '0000ace5-0000-4000-8000-0000000b0001');
+  return (select count(*) from public.call_contacts where call_id = '0000ace5-0000-4000-8000-0000000c0001' and contact_id = c)
+       * pg_temp.is_plain_org_link(c)
+       * (select count(*) from public.contact_directory() d where d.id = c and d.email = 'new@access-test.invalid');
+end $f$;
+create function pg_temp.calls_seen_when_marketing_disabled() returns int language plpgsql as $f$
+begin
+  perform pg_temp.disable_marketing();
+  return (select count(*) from public.calls);
+end $f$;
+do $$
+declare
+  who text;
+begin
+  foreach who in array array['admin', 'marketing'] loop
+    perform pg_temp.check('calls: admins and marketing see them', who, $q$select count(*) from public.calls where id = '0000ace5-0000-4000-8000-0000000c0001'$q$, '1');
+    perform pg_temp.check('calls: admins and marketing add one', who,
+      $q$with x as (insert into public.calls (title, scheduled_at) values ('New call', now()) returning 1) select count(*) from x$q$, '1');
+    perform pg_temp.check('calls: admins and marketing change one', who,
+      $q$with x as (update public.calls set status = 'done', transcript = 'Hello' where id = '0000ace5-0000-4000-8000-0000000c0001' returning 1) select count(*) from x$q$, '1');
+    perform pg_temp.check('calls: admins and marketing delete one', who,
+      $q$with x as (delete from public.calls where id = '0000ace5-0000-4000-8000-0000000c0001' returning 1) select count(*) from x$q$, '1');
+    perform pg_temp.check('call_contacts: admins and marketing see who''s on a call', who,
+      $q$select count(*) from public.call_contacts where call_id = '0000ace5-0000-4000-8000-0000000c0001'$q$, '1');
+    perform pg_temp.check('call_contacts: admins and marketing put a club contact on a call', who,
+      $q$with x as (insert into public.call_contacts (call_id, contact_id) values ('0000ace5-0000-4000-8000-0000000c0001', '0000ace5-0000-4000-8000-0000000b0002') returning 1) select count(*) from x$q$, '1');
+    perform pg_temp.check('call_contacts: admins and marketing take someone off', who,
+      $q$with x as (delete from public.call_contacts where call_id = '0000ace5-0000-4000-8000-0000000c0001' returning 1) select count(*) from x$q$, '1');
+    perform pg_temp.check('contacts: admins and marketing find any contact in the directory', who,
+      $q$select count(*) from public.contact_directory() where id in ('0000ace5-0000-4000-8000-0000000b0002', '0000ace5-0000-4000-8000-0000000f0011', '0000ace5-0000-4000-8000-0000000b0013')$q$, '3');
+    perform pg_temp.check('contacts: the directory says what each is linked to', who,
+      $q$select count(*) from public.contact_directory() where id = '0000ace5-0000-4000-8000-0000000b0013' and linked = '{Athlete}'$q$, '1');
+    perform pg_temp.check('calls: admins and marketing list clubs and factories to link to', who,
+      $q$select count(*) from public.call_link_owners() where id in ('0000ace5-0000-4000-8000-0000000b0001', '0000ace5-0000-4000-8000-0000000f0001')$q$, '2');
+    perform pg_temp.check('calls: admins and marketing add someone new, linked to a club', who, 'select pg_temp.add_new_call_person()', '1');
+  end loop;
+  foreach who in array array['anon', 'club', 'factory_b', 'dealer', 'athlete', 'designer'] loop
+    -- Visitors who aren't signed in are refused the tables outright.
+    perform pg_temp.check('calls: others see none', who, 'select count(*) from public.calls', case when who = 'anon' then 'denied' else '0' end);
+    perform pg_temp.check('calls: others can''t add one', who, $q$insert into public.calls (title, scheduled_at) values ('x', now())$q$, 'denied');
+    perform pg_temp.check('calls: others can''t change one', who, $q$with x as (update public.calls set title = 'x' returning 1) select count(*) from x$q$, case when who = 'anon' then 'denied' else '0' end);
+    perform pg_temp.check('calls: others can''t delete one', who, $q$with x as (delete from public.calls returning 1) select count(*) from x$q$, case when who = 'anon' then 'denied' else '0' end);
+    perform pg_temp.check('call_contacts: others see none', who, 'select count(*) from public.call_contacts', case when who = 'anon' then 'denied' else '0' end);
+    perform pg_temp.check('call_contacts: others can''t put anyone on a call', who,
+      $q$insert into public.call_contacts (call_id, contact_id) values ('0000ace5-0000-4000-8000-0000000c0001', '0000ace5-0000-4000-8000-0000000b0002')$q$, 'denied');
+    perform pg_temp.check('contacts: others can''t use the directory', who, 'select count(*) from public.contact_directory()', 'denied');
+    perform pg_temp.check('calls: others can''t list clubs and factories', who, 'select count(*) from public.call_link_owners()', 'denied');
+    perform pg_temp.check('calls: others can''t add people', who,
+      $q$select public.add_call_contact('0000ace5-0000-4000-8000-0000000c0001', '{"first_name":"A","last_name":"B"}')$q$, 'denied');
+  end loop;
+end $$;
+select pg_temp.check('contacts: marketing still can''t read club contacts directly', 'marketing',
+  $q$select count(*) from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0002'$q$, '0');
+select pg_temp.check('contacts: marketing still can''t change contacts', 'marketing',
+  $q$with x as (update public.contacts set first_name = 'x' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('calls: adding someone needs a name', 'marketing',
+  $q$select public.add_call_contact('0000ace5-0000-4000-8000-0000000c0001', '{"first_name":" ","last_name":"B"}')$q$, 'error');
+select pg_temp.check('calls: a call needs a title', 'admin', $q$insert into public.calls (title, scheduled_at) values (' ', now())$q$, 'error');
+select pg_temp.check('calls: an unknown status is refused', 'admin',
+  $q$update public.calls set status = 'maybe' where id = '0000ace5-0000-4000-8000-0000000c0001'$q$, 'error');
+select pg_temp.check('calls: a disabled marketing user sees none', 'marketing', 'select pg_temp.calls_seen_when_marketing_disabled()', '0');
+select pg_temp.check('calls: a new call records the marketing user who created it', 'marketing',
+  $q$with x as (insert into public.calls (title, scheduled_at, created_by, created_by_name) values ('Mine', now(), '0000ace5-0000-4000-8000-000000000001', 'Someone else') returning created_by, created_by_name)
+     select count(*) from x where created_by = '0000ace5-0000-4000-8000-00000000000a' and created_by_name = (select coalesce(nullif(btrim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), ''), p.email) from public.profiles p where p.id = '0000ace5-0000-4000-8000-00000000000a')$q$, '1');
+select pg_temp.check('calls: who created a call can''t be changed', 'admin',
+  $q$with x as (update public.calls set created_by = '0000ace5-0000-4000-8000-00000000000a', created_by_name = 'Changed' where id = '0000ace5-0000-4000-8000-0000000c0001' returning created_by_name)
+     select count(*) from x where created_by_name is distinct from 'Changed'$q$, '1');
+
 -- Tasks for Marketing and Designer users: task 3 is for the marketing user, task 4 for the designer, each with a
 -- note from the admin. Each sees, works on and groups only their own, like a factory user.
 insert into public.tasks (id, title, assignee_id) values

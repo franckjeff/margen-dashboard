@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import type { PostgrestError } from "@supabase/supabase-js";
 import { CONTACT_DETAIL_COLUMNS, OPEN_ORDER_STATUSES, ORDER_LISTS, type OrderList, type PageName, type Role } from "../lib/constants";
 import type { PriceList } from "../features/prices/pricing";
-import type { Json, Tables } from "../lib/database.types";
+import type { Database, Json, Tables } from "../lib/database.types";
 import { byName, byPerson } from "../lib/format";
 import { DbError, supabase, unwrap } from "../lib/supabase";
 
@@ -35,6 +35,10 @@ export const keys = {
   orderHistory: (orderId: string) => ["orderEvents", orderId] as const,
   athleteEvents: ["athleteEvents"] as const,
   events: ["events"] as const,
+  calls: ["calls"] as const,
+  // Under the calls' key, so adding someone to a call refreshes who can be found too.
+  contactDirectory: ["calls", "directory"] as const,
+  callLinkOwners: ["calls", "owners"] as const,
   eventAthletes: ["events", "athletes"] as const,
   athleteHistory: (athleteId: string) => ["athleteEvents", athleteId] as const,
   items: ["items"] as const,
@@ -667,6 +671,38 @@ export function useOrderHistory(orderId: string) {
           .eq("order_id", orderId)
           .order("changed_at", { ascending: false }),
       ) as unknown as OrderEvent[],
+  });
+}
+
+// A call, with the contacts on it (see the calls migration). Admins and Marketing users only.
+export type Call = Tables<"calls"> & { contact_ids: string[] };
+// Anyone who can be put on a call: every contact, with what they're linked to ("Athlete", clubs, factories).
+export type DirectoryContact = Database["public"]["Functions"]["contact_directory"]["Returns"][number];
+export type CallLinkOwner = Database["public"]["Functions"]["call_link_owners"]["Returns"][number];
+
+// Every call, newest first.
+export function useCalls() {
+  return useQuery({
+    queryKey: keys.calls,
+    queryFn: async (): Promise<Call[]> =>
+      unwrap(await supabase.from("calls").select("*, call_contacts(contact_id)").order("scheduled_at", { ascending: false })).map(
+        ({ call_contacts, ...c }) => ({ ...c, contact_ids: call_contacts.map((l) => l.contact_id) }),
+      ),
+  });
+}
+
+export function useContactDirectory() {
+  return useQuery({
+    queryKey: keys.contactDirectory,
+    queryFn: async (): Promise<DirectoryContact[]> => unwrap(await supabase.rpc("contact_directory")),
+  });
+}
+
+// The clubs and factories a contact added from a call can be linked to.
+export function useCallLinkOwners() {
+  return useQuery({
+    queryKey: keys.callLinkOwners,
+    queryFn: async (): Promise<CallLinkOwner[]> => unwrap(await supabase.rpc("call_link_owners")),
   });
 }
 

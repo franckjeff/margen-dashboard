@@ -64,6 +64,10 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
       <path d="M5 4h13l-2.5 4.5L18 13H5" />
     </>
   ),
+  // A phone handset.
+  calls: (
+    <path d="M8.6 3.5H5.8A2.3 2.3 0 0 0 3.5 5.9 15.6 15.6 0 0 0 18.1 20.5a2.3 2.3 0 0 0 2.4-2.3v-2.8l-4.2-1.7-2.1 2.1a11 11 0 0 1-5.9-5.9l2.1-2.1z" />
+  ),
   tasks: (
     <>
       <circle cx="12" cy="12" r="8.5" />

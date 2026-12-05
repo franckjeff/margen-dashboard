@@ -261,6 +261,88 @@ export type Database = {
           },
         ]
       }
+      call_contacts: {
+        Row: {
+          call_id: string
+          contact_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          call_id: string
+          contact_id: string
+          created_at?: string
+        }
+        Update: {
+          call_id?: string
+          contact_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_contacts_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_contacts_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calls: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          id: string
+          scheduled_at: string
+          status: string
+          summary: string | null
+          title: string
+          topic: string | null
+          transcript: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          id?: string
+          scheduled_at: string
+          status?: string
+          summary?: string | null
+          title: string
+          topic?: string | null
+          transcript?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          id?: string
+          scheduled_at?: string
+          status?: string
+          summary?: string | null
+          title?: string
+          topic?: string | null
+          transcript?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calls_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           address_line1: string | null
@@ -1842,13 +1924,41 @@ export type Database = {
       }
     }
     Functions: {
+      add_call_contact: {
+        Args: {
+          call_id: string
+          owner_id?: string
+          owner_kind?: string
+          person: Json
+        }
+        Returns: string
+      }
       add_my_contact: {
         Args: { email?: string; first_name: string; last_name: string }
         Returns: string
       }
+      call_link_owners: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          kind: string
+          name: string
+        }[]
+      }
       claim_due_emails: {
         Args: { batch?: number; secret: string }
         Returns: Json
+      }
+      contact_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          first_name: string
+          id: string
+          last_name: string
+          linked: string[]
+          phone: string
+        }[]
       }
       convert_order_request: {
         Args: {

@@ -122,14 +122,14 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     expect(document.querySelector(".new-marker")).toBeNull();
   });
 
-  it("gives marketing users My tasks, Athletes and What's new", () => {
+  it("gives marketing users My tasks, Events, Calls, Athletes and What's new", () => {
     role = "marketing";
     markVersionSeen();
     renderLayout("/dashboard");
     const links = within(screen.getByRole("navigation", { name: "Main menu" }))
       .getAllByRole("link")
       .map((a) => a.textContent);
-    expect(links).toEqual(["Dashboard", "My tasks", "Events", "Athletes", "User guide", "What's new", "Bug reports"]);
+    expect(links).toEqual(["Dashboard", "My tasks", "Events", "Calls", "Athletes", "User guide", "What's new", "Bug reports"]);
   });
 });
 

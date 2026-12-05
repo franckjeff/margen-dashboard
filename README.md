@@ -41,7 +41,7 @@ Open http://localhost:5173 and sign in with a Supabase account. Saved code chang
 | `src/main.tsx`, `src/App.tsx` | Start-up and the page routes (hash URLs such as `#/customs/<id>`) |
 | `src/auth/` | Sign-in, the signed-in user and their role |
 | `src/data/` | Every Supabase read (`queries.ts`) and write (`mutations.ts`), with what each write refreshes |
-| `src/features/<area>/` | One folder per page: dashboard, orders, order requests, order entry (public), items, factories, organizations, contacts, athletes, leads, reports, users, emails, notes, status colors, the user guide |
+| `src/features/<area>/` | One folder per page: dashboard, orders, order requests, order entry (public), items, factories, organizations, contacts, athletes, calls, leads, reports, users, emails, notes, status colors, the user guide |
 | `src/components/` | Shared pieces: layout and menu, list pages, notices, badges, icons |
 | `src/lib/` | Supabase client and database types, constants, formatting, theme, spreadsheets |
 | `src/styles.css` | Styles following the MARGEN branding guidelines (navy, storm blue, green; Exo 2 and Open Sans), including dark mode |
@@ -270,7 +270,8 @@ one, the same way: revert that commit, then run its rollback. The styles' order 
 is rolled back before the design fee, the same way. The optional design (`20261205160000_design_optional.sql`) is rolled back before
 the styles' order, the same way. Athletes as contacts (`20261205170000_athletes_as_contacts.sql`) too: revert that
 commit, then run its rollback, which puts each athlete's name, email, phone and address back on the athlete (city and
-postal code into the one-text address; WhatsApp is lost).
+postal code into the one-text address; WhatsApp is lost). Calls (`20261205180000_calls.sql`) too: revert that commit,
+then run its rollback, which deletes every call; contacts added from calls stay.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

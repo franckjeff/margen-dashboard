@@ -12,6 +12,7 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
     { id: "sign-in", title: "Signing in and your password", body: signIn },
     { id: "dashboard", title: "The Dashboard", body: <DashboardSection /> },
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
+    ...(marketing ? [{ id: "calls", title: "Calls", body: <CallsSection /> }] : []),
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
     ...(kind !== "new" ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
     ...(marketing || kind === "new" ? [{ id: "tasks", title: "My tasks", body: <TasksSection /> }] : []),
@@ -33,7 +34,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
         For now your menu has <Ui>Dashboard</Ui>, your home page,{" "}
         {marketing && (
           <>
-            <Ui>Athletes</Ui> under <em>Entities</em>,{" "}
+            <Ui>Calls</Ui>, your calls with people, <Ui>Athletes</Ui> under <em>Entities</em>,{" "}
           </>
         )}
         {athlete && (
@@ -82,6 +83,25 @@ function DashboardSection() {
         To arrange it your way, click <Ui>Customize</Ui> at the top: drag each section by its bar, hide the ones you don&apos;t
         need, or set any to <Ui>Half width</Ui>. Click <Ui>Done</Ui> to keep it. <Ui>Reset to usual</Ui> brings back the
         usual layout.
+      </p>
+    </>
+  );
+}
+
+function CallsSection() {
+  return (
+    <>
+      <p>
+        <Ui>Calls</Ui> lists the calls MARGEN schedules or has had, upcoming ones first. Click <Ui>Add</Ui> to add one with its
+        title, date and time, and optionally its topic, a summary and the transcript (paste it in, with bold, lists and
+        links if you like). The list shows who created each call. Open a call to see everything about it, and click{" "}
+        <Ui>Edit</Ui> to change it, for example to mark it done and paste the transcript.
+      </p>
+      <p>
+        On a call&apos;s page, add the people on it: type a name in <Ui>Find a contact</Ui>, choose them, and click{" "}
+        <Ui>Add to call</Ui>. Athletes are there too. If they&apos;re not in contacts yet, click <Ui>Someone new…</Ui> and
+        choose their club or factory, so MARGEN&apos;s contacts stay tidy. Nothing is sent to the people on a call. Only
+        MARGEN admins and Marketing users see calls, and they all see every call, whoever created it.
       </p>
     </>
   );

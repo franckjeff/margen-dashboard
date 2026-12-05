@@ -15,12 +15,15 @@ type TableName = keyof Database["public"]["Tables"];
 const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   organizations: [keys.organizations, keys.contacts, keys.orders, keys.notes, keys.dashboardCounts],
   // A contact can be an athlete's, whose name and details the athlete pages show.
-  contacts: [keys.contacts, keys.organizations, keys.factories, keys.orders, keys.myContacts, keys.notes, keys.dashboardCounts, keys.athletes, keys.athleteEvents],
-  organization_contacts: [keys.organizations, keys.contacts, keys.orders, keys.myContacts, keys.dashboardCounts],
-  factory_contacts: [keys.factories, keys.contacts, keys.myContacts],
-  athletes: [keys.athletes, keys.athleteEvents, keys.contacts, keys.notes, keys.emails, keys.dashboardCounts],
+  contacts: [keys.contacts, keys.organizations, keys.factories, keys.orders, keys.myContacts, keys.notes, keys.dashboardCounts, keys.athletes, keys.athleteEvents, keys.calls],
+  organization_contacts: [keys.organizations, keys.contacts, keys.orders, keys.myContacts, keys.dashboardCounts, keys.calls],
+  factory_contacts: [keys.factories, keys.contacts, keys.myContacts, keys.calls],
+  athletes: [keys.athletes, keys.athleteEvents, keys.contacts, keys.notes, keys.emails, keys.dashboardCounts, keys.calls],
   athlete_events: [keys.athleteEvents],
   events: [keys.events],
+  // A call's people come from the contact directory, under the calls' key; adding one makes a contact.
+  calls: [keys.calls],
+  call_contacts: [keys.calls, keys.contacts, keys.organizations, keys.factories, keys.dashboardCounts],
   event_athletes: [keys.events],
   leads: [keys.leads, keys.notes, keys.dashboardCounts],
   orders: [
@@ -74,12 +77,13 @@ export function expectRows(rows: unknown[], message: string) {
 }
 
 // Tables edited through a record's own form, and the menu page each one lives under.
-export type RecordTable = "organizations" | "contacts" | "athletes" | "events" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks" | "bug_reports";
+export type RecordTable = "organizations" | "contacts" | "athletes" | "events" | "calls" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks" | "bug_reports";
 const ROUTES: Record<RecordTable, string> = {
   organizations: "organizations",
   contacts: "contacts",
   athletes: "athletes",
   events: "events",
+  calls: "calls",
   leads: "leads",
   orders: "customs",
   items: "items",

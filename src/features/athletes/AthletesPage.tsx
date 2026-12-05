@@ -11,6 +11,7 @@ import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
 import { AthleteHistory } from "./AthleteHistory";
 import { AthleteRaces } from "../events/AthleteRaces";
+import { ContactCalls } from "../calls/CallsPage";
 import { useConfirm } from "../../components/Confirm";
 import { AthleteDetails, AthleteInputs, HomeFlag, STATUS_LABELS, ageOn, athleteRow, homeOf } from "./athleteFields";
 
@@ -210,6 +211,9 @@ function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean 
         </section>
         <section className="card section">
           <AthleteRaces athleteId={athlete.id} />
+        </section>
+        <section className="card section">
+          <ContactCalls contactId={athlete.contact_id} />
         </section>
         <section className="card section">
           <NotesSection subject={{ athlete_id: athlete.id }} />

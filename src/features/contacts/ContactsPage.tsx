@@ -11,6 +11,7 @@ import { countNotes, useContacts, useFactories, useNotesAbout, useOrganizations,
 import { addressLines, contactLocation, formatDate, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
+import { ContactCalls } from "../calls/CallsPage";
 import { BillingAddress, ContactDetailsFields, DeliveryAddress, Phone } from "./ContactDetails";
 import { contactDetailsRow } from "./details";
 import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/links";
@@ -257,6 +258,9 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
         </section>
         <section className="card section">
           <ContactOwners contact={contact} owner="factory" editing={editing} />
+        </section>
+        <section className="card section">
+          <ContactCalls contactId={contact.id} />
         </section>
         <section className="card section">
           <NotesSection subject={{ contact_id: contact.id }} />

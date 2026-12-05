@@ -279,6 +279,14 @@ export function AdminLeadsSection() {
         events; whoever added one can edit it, and only admins delete them. Add athletes to an event on its page, or events on an
         athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Dealers see the events but not who goes.
       </p>
+      <p>
+        <Link to="/calls">Calls</Link> keeps the calls MARGEN schedules or has had: its topic, when, whether it&apos;s
+        scheduled, done or cancelled, who created it, who was on it, a summary and the transcript (paste it in with{" "}
+        <Ui>Edit</Ui>; it can have bold, lists and links). Add the
+        people on a call on its page: find someone already in contacts (athletes included), or add someone new, who becomes
+        a contact, best linked to their club or factory. Nothing is sent to them. Only admins and Marketing users see calls;
+        a contact&apos;s and an athlete&apos;s page list the calls they were on.
+      </p>
     </>
   );
 }
@@ -420,7 +428,8 @@ export function AdminUsersSection() {
               <td className="strong">Marketing</td>
               <td>
                 Athletes: sees them all, adds and edits them, and reads and adds their notes. Events: adds and edits any, and
-                sets who goes. Can&apos;t delete athletes or events.
+                sets who goes. Calls: sees, adds, edits and deletes them, finds any contact for them and adds new ones, but
+                doesn&apos;t get the Contacts page. Can&apos;t delete athletes or events.
               </td>
             </tr>
             <tr>
