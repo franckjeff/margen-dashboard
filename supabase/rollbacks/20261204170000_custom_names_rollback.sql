@@ -173,3 +173,5 @@ begin
   return null;
 end;
 $$;
+
+delete from supabase_migrations.schema_migrations where version = '20261204170000';

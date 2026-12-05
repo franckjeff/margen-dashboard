@@ -2,20 +2,25 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { invalidate } from "./mutations";
-import { countNotes, loadReportOrders, useDashboardNotes, useItemLines, useOrderIdSuggestions, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersNamed, useOrdersOf } from "./queries";
+import { countNotes, loadReportOrders, useDashboardNotes, useItemLines, useOrderIdSuggestions, useOrganizations, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersNamed, useOrdersOf } from "./queries";
 
 // Records each request's table and filters. Each request answers with the next of `pages`, or with no rows.
 const requests = vi.hoisted(() => [] as { table: string; filters: string[] }[]);
 const pages = vi.hoisted(() => [] as unknown[][]);
 // How many rows each request says match: the next of `counts`, or 3.
 const counts = vi.hoisted(() => [] as number[]);
+// The columns each request selected, in order.
+const selects = vi.hoisted(() => [] as string[]);
 vi.mock("../lib/supabase", async (original) => {
   const request = (table: string) => {
     const answer = { data: pages.shift() ?? [], error: null, count: counts.shift() ?? 3 };
     const entry = { table, filters: [] as string[] };
     requests.push(entry);
     const query = {
-      select: () => query,
+      select: (columns?: string) => {
+        selects.push(columns ?? "");
+        return query;
+      },
       order: (column: string, options?: { ascending?: boolean }) => {
         entry.filters.push(`order ${column}${options?.ascending === false ? " desc" : ""}`);
         return query;
@@ -62,7 +67,12 @@ vi.mock("../lib/supabase", async (original) => {
     };
     return query;
   };
-  return { ...(await original<typeof import("../lib/supabase")>()), supabase: { from: request } };
+  // A database function: answers with the next of `pages`, like a table.
+  const rpc = (name: string) => {
+    requests.push({ table: `rpc ${name}`, filters: [] });
+    return Promise.resolve({ data: pages.shift() ?? [], error: null });
+  };
+  return { ...(await original<typeof import("../lib/supabase")>()), supabase: { from: request, rpc } };
 });
 
 let client: QueryClient;
@@ -80,6 +90,7 @@ beforeEach(() => {
   requests.length = 0;
   pages.length = 0;
   counts.length = 0;
+  selects.length = 0;
   client = new QueryClient();
 });
 
@@ -225,6 +236,13 @@ describe("reports ask the database for their orders", () => {
   // 1,000 orders, the last added at noon with ID "o999".
   const fullPage = () => Array.from({ length: 1000 }, (_, i) => ({ id: `o${i}`, created_at: "2026-11-29T12:00:00+00:00" }));
 
+  it("leaves out whether the organization has a contact email, which no report shows and which is slow to work out", async () => {
+    await loadReportOrders({}, true);
+    expect(selects[0]).toContain("pieces");
+    expect(selects[0]).toContain("lines:order_items(");
+    expect(selects[0]).not.toContain("has_contact_email");
+  });
+
   it("asks for each next page after the last order received, not by skipping", async () => {
     pages.push(fullPage());
     expect(await loadReportOrders({ order_status: "shipped" }, false)).toHaveLength(1000);
@@ -260,5 +278,25 @@ describe("countNotes", () => {
   it("counts the notes about the records being deleted, without loading them", async () => {
     expect(await countNotes("athlete_id", ["a1", "a2"])).toBe(3);
     expect(requests).toEqual([{ table: "notes", filters: ["athlete_id in a1,a2"] }]);
+  });
+});
+
+describe("the organizations", () => {
+  it("get every organization's counts in one request, with 0 for those with nothing to count", async () => {
+    pages.push(
+      [
+        { id: "g1", name: "Outrigger", organization_contacts: [] },
+        { id: "g2", name: "Sunset", organization_contacts: [] },
+      ],
+      [{ organization_id: "g1", order_count: 12, open_order_count: 3, account_count: 2 }],
+    );
+    const { result } = renderHook(useOrganizations, { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(requests.map((r) => r.table)).toEqual(["organizations", "rpc organization_counts"]);
+    expect(selects[0]).not.toContain("organization_order_count");
+    expect(result.current.data?.map((o) => [o.name, o.order_count, o.open_order_count, o.account_count])).toEqual([
+      ["Outrigger", 12, 3, 2],
+      ["Sunset", 0, 0, 0],
+    ]);
   });
 });

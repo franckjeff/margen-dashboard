@@ -29,6 +29,7 @@ const OrderRequestsPage = lazy(() =>
 const WhatsNewPage = lazy(() => import("./features/whatsNew/WhatsNewPage").then((m) => ({ default: m.WhatsNewPage })));
 const GuidePage = lazy(() => import("./features/guide/GuidePage").then((m) => ({ default: m.GuidePage })));
 const ItemsPage = lazy(() => import("./features/items/ItemsPage").then((m) => ({ default: m.ItemsPage })));
+const PricesPage = lazy(() => import("./features/prices/PricesPage").then((m) => ({ default: m.PricesPage })));
 const LeadsPage = lazy(() => import("./features/leads/LeadsPage").then((m) => ({ default: m.LeadsPage })));
 const OrdersPage = lazy(() => import("./features/orders/OrdersPage").then((m) => ({ default: m.OrdersPage })));
 const OrganizationsPage = lazy(() =>
@@ -138,6 +139,7 @@ function AppRoutes() {
         <Route path="shipped-orders" element={page("shipped-orders", <OrdersPage list="shipped-orders" />)} />
         <Route path="archived-orders" element={page("archived-orders", <OrdersPage list="archived-orders" />)} />
         {records("items", (id, editing) => <ItemsPage id={id} editing={editing} />)}
+        <Route path="prices" element={page("prices", <PricesPage />)} />
         {records("factories", (id, editing) => <FactoriesPage id={id} editing={editing} />)}
         {records("order-requests", (id) => <OrderRequestsPage id={id} />)}
         {records("athletes", (id, editing) => <AthletesPage id={id} editing={editing} />)}

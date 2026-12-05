@@ -1,4 +1,4 @@
-import type { Factory, Order, OrderMatch, Organization, ReportOrder } from "../../data/queries";
+import type { Factory, OrderMatch, Organization, ReportOrder } from "../../data/queries";
 import { orderOrganizationName } from "../../lib/format";
 import { ORDER_STATUSES, PRODUCTION_STATUSES, productionLabel } from "../../lib/constants";
 import { byCustomName, bySize } from "../orders/lines";
@@ -42,7 +42,7 @@ export function dayStart(day: string, after = 0) {
 // A "YYYY-MM-DD" day as a spreadsheet date on that same day, or an empty cell.
 const sheetDay = (day: string | null) => (day ? new Date(`${day}T00:00:00`) : "");
 
-const shippingColumns = <R>(orderOf: (row: R) => Order): Column<R>[] => [
+const shippingColumns = <R>(orderOf: (row: R) => ReportOrder): Column<R>[] => [
   ["Estimated shipping date", (r) => sheetDay(orderOf(r).estimated_ship_date), 14],
   ["Actual shipping date", (r) => sheetDay(orderOf(r).actual_ship_date), 14],
   ["Shipping method", (r) => orderOf(r).shipping_method ?? "", 20],
@@ -52,7 +52,7 @@ const shippingColumns = <R>(orderOf: (row: R) => Order): Column<R>[] => [
 // "none" picks the orders without one.
 const pickedOrNone = (value?: string) => (!value ? undefined : value === "none" ? null : value);
 
-const orderReport: Report<Order> = {
+const orderReport: Report<ReportOrder> = {
   id: "orders",
   title: "Order report",
   description: "Every order with its IDs, organization, factory, statuses, shipping details and date added.",
@@ -103,8 +103,12 @@ const orderReport: Report<Order> = {
     ["Factory", (o) => o.factory?.name ?? "", 24],
     ["Order status", (o) => ORDER_STATUSES[o.order_status], 14],
     ["Production status", (o) => productionLabel(o.production_status), 20],
-    ...shippingColumns<Order>((o) => o),
+    ...shippingColumns<ReportOrder>((o) => o),
     ["Pieces", (o) => o.pieces, 10],
+    // In US dollars, as saved on the order; empty when it hasn't been priced, or the shipping isn't known yet.
+    ["Price before shipping", (o) => o.price?.subtotal ?? "", 14],
+    ["Shipping", (o) => o.price?.shipping_cost ?? "", 12],
+    ["Total", (o) => (o.price?.subtotal != null && o.price.shipping_cost != null ? Math.round((o.price.subtotal + o.price.shipping_cost) * 100) / 100 : ""), 12],
     ["Added", (o) => new Date(o.created_at), 14],
   ],
 };

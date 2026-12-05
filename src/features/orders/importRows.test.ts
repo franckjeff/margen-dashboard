@@ -11,6 +11,8 @@ const order = (o: Partial<Order> & Pick<Order, "id" | "margen_order_id">): Order
   organization_name: null,
   organization: null,
   pieces: 0,
+  hi_vis: false,
+  heavyweight: false,
   has_contact_email: false,
   factory_id: null,
   factory: null,

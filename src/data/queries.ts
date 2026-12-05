@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { CONTACT_DETAIL_COLUMNS, OPEN_ORDER_STATUSES, ORDER_LISTS, type OrderList, type PageName, type Role } from "../lib/constants";
+import type { PriceList } from "../features/prices/pricing";
 import type { Json, Tables } from "../lib/database.types";
 import { byName, byPerson } from "../lib/format";
 import { DbError, supabase, unwrap } from "../lib/supabase";
@@ -37,6 +38,11 @@ export const keys = {
   eventAthletes: ["events", "athletes"] as const,
   athleteHistory: (athleteId: string) => ["athleteEvents", athleteId] as const,
   items: ["items"] as const,
+  // Under the items' key, so changing an item's style refreshes the order form too.
+  orderEntryItems: ["items", "orderEntry"] as const,
+  prices: ["prices"] as const,
+  // Under prices, so every price change refreshes it.
+  priceHistory: ["prices", "history"] as const,
   factories: ["factories"] as const,
   orderItems: ["orderItems"] as const,
   orderLines: (orderId: string) => ["orderItems", orderId] as const,
@@ -47,6 +53,8 @@ export const keys = {
   dashboardNotes: ["notes", "dashboard"] as const,
   scrapbook: ["scrapbook"] as const,
   orderRequests: ["orderRequests"] as const,
+  orderPrices: ["orderPrices"] as const,
+  orderPrice: (orderId: string) => ["orderPrices", orderId] as const,
   appErrors: ["appErrors"] as const,
   emails: ["emails"] as const,
   emailSettings: ["emailSettings"] as const,
@@ -69,7 +77,8 @@ export type Profile = { role: Role | null; firstName: string | null; disabled: b
 export type LinkedContact = Pick<Tables<"contacts">, "id" | "first_name" | "last_name" | "email" | "phone" | "whatsapp" | "city" | "country"> & { is_default: boolean };
 export type LinkedOrganization = Pick<Tables<"organizations">, "id" | "name" | "state" | "country"> & { is_default: boolean };
 export type LinkedFactory = Pick<Tables<"factories">, "id" | "name" | "country"> & { is_default: boolean };
-// The counts after each record's own columns are worked out by the database (see the list_summaries migration).
+// The counts after each record's own columns are worked out by the database (see the list_summaries migration;
+// organizations' counts come from organization_counts).
 export type Organization = Tables<"organizations"> & {
   contacts: LinkedContact[];
   order_count: number;
@@ -88,7 +97,7 @@ export type Order = Omit<Tables<"orders">, "created_at"> & {
   // Whether the organization's default contact has an email, so they're told when the order ships.
   has_contact_email: boolean;
 };
-export type Item = Tables<"items"> & { order_count: number; pieces: number };
+export type Item = Tables<"items"> & { order_count: number; pieces: number; price_group: { id: string; name: string } | null };
 export type Factory = Tables<"factories"> & { contacts: LinkedContact[]; order_count: number; open_order_count: number };
 // A factory or club user's own contacts (see the emails_to_default_contacts migration).
 export type MyContact = Omit<Tables<"contacts">, "created_at"> & { owner_id: string; is_default: boolean };
@@ -101,6 +110,10 @@ export type OrderEvent = Pick<Tables<"order_events">, "id" | "order_id" | "actio
 export type RaceEvent = Tables<"events"> & { attending: number };
 export type EventAthlete = { event_id: string; athlete_id: string; athlete: Pick<Athlete, "id" | "first_name" | "last_name" | "state" | "country"> | null };
 export type AthleteRace = { event_id: string; event: Pick<RaceEvent, "id" | "name" | "event_date" | "state" | "country"> | null };
+export type PriceEvent = Pick<Tables<"price_events">, "id" | "kind" | "subject" | "action" | "changed_at" | "changed_by_name"> & {
+  changes: Record<string, { from?: unknown; to?: unknown }>;
+  author: { email: string | null } | null;
+};
 export type AthleteEvent = Pick<Tables<"athlete_events">, "id" | "athlete_id" | "action" | "changed_at" | "changed_by_name"> & {
   changes: Record<string, { from?: unknown; to?: unknown }>;
   author: { email: string | null } | null;
@@ -167,17 +180,27 @@ export function useOrganizations() {
   return useQuery({
     queryKey: keys.organizations,
     queryFn: async (): Promise<Organization[]> => {
-      const rows = unwrap(
-        await supabase
+      // The organizations, and every organization's counts in one request: counting them one organization at a time
+      // grows slow as orders are added (see the organization_counts migration).
+      const [rows, counts] = await Promise.all([
+        supabase
           .from("organizations")
-          .select(
-            `id, name, state, country, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT})), order_count:organization_order_count, open_order_count:organization_open_order_count, account_count:organization_account_count`,
-          )
+          .select(`id, name, state, country, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT}))`)
           .order("name")
-          // The client's types don't know the database's computed columns, so the rows are typed here.
-          .overrideTypes<(Omit<Organization, "contacts"> & { organization_contacts: ContactLinks })[], { merge: false }>(),
-      );
-      return rows.map(({ organization_contacts: links, ...o }) => ({ ...o, contacts: flattenContacts(links) }));
+          .then(unwrap),
+        supabase.rpc("organization_counts").then(unwrap),
+      ]);
+      const countsOf = new Map(counts.map((c) => [c.organization_id, c]));
+      return rows.map(({ organization_contacts: links, ...o }) => {
+        const c = countsOf.get(o.id);
+        return {
+          ...o,
+          contacts: flattenContacts(links as ContactLinks),
+          order_count: c?.order_count ?? 0,
+          open_order_count: c?.open_order_count ?? 0,
+          account_count: c?.account_count ?? 0,
+        } as Organization;
+      });
     },
   });
 }
@@ -239,8 +262,10 @@ export function useLeads() {
 // An order's columns, with the linked organization's and factory's names, from orders or the order_list view (where
 // order_has_contact_email is a column). The client's types don't know the database's computed column
 // (has_contact_email on orders), so the orders queries type their rows themselves.
-const ORDER_COLUMNS =
-  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name), pieces, has_contact_email:order_has_contact_email";
+// An order's columns without has_contact_email, which the database works out one order at a time: reports leave it out.
+const ORDER_REPORT_COLUMNS =
+  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name), pieces, hi_vis, heavyweight";
+const ORDER_COLUMNS = `${ORDER_REPORT_COLUMNS}, has_contact_email:order_has_contact_email`;
 
 // One order, for its page; null when it doesn't exist or the user can't see it.
 export function useOrder(id: string) {
@@ -339,8 +364,13 @@ export type OrderMatch = {
   added_before?: string; // added before this time
   order_id_contains?: string; // part of the Margen or factory order ID, in any case
 };
-// A report's order, with its lines when the report asks for them.
-export type ReportOrder = Order & { lines: { size: string; quantity: number; custom_name: string | null; item: { item_code: string; name: string } }[] };
+// A report's order, with its lines when the report asks for them. It leaves out has_contact_email, which no report
+// shows and which the database works out one order at a time (most of a download's time).
+export type ReportOrder = Omit<Order, "has_contact_email"> & {
+  lines: { size: string; quantity: number; custom_name: string | null; item: { item_code: string; name: string } }[];
+  // The saved price, for admins; null when the order hasn't been priced (and always for anyone else).
+  price?: { subtotal: number | null; shipping_cost: number | null } | null;
+};
 
 // A value for .or(), quoted so that commas and brackets in it are taken as they are.
 const quoted = (text: string) => `"${text.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
@@ -395,7 +425,9 @@ export function useReportCount(match: OrderMatch) {
 // skipping makes the database build every skipped order, so each page would cost more than the last.
 const REPORT_PAGE = 1000;
 export async function loadReportOrders(match: OrderMatch, withLines: boolean): Promise<ReportOrder[]> {
-  const columns = withLines ? `${ORDER_COLUMNS}, lines:order_items(size, quantity, custom_name, item:items(item_code, name))` : ORDER_COLUMNS;
+  const columns = withLines
+    ? `${ORDER_REPORT_COLUMNS}, lines:order_items(size, quantity, custom_name, item:items(item_code, name))`
+    : `${ORDER_REPORT_COLUMNS}, price:order_prices(subtotal, shipping_cost)`;
   const orders: ReportOrder[] = [];
   for (;;) {
     const page = unwrap(
@@ -403,7 +435,7 @@ export async function loadReportOrders(match: OrderMatch, withLines: boolean): P
         .order("created_at", { ascending: false })
         .order("id")
         .limit(REPORT_PAGE)
-        .overrideTypes<(Order & { lines?: ReportOrder["lines"] })[], { merge: false }>(),
+        .overrideTypes<(Omit<Order, "has_contact_email"> & { lines?: ReportOrder["lines"]; price?: ReportOrder["price"] })[], { merge: false }>(),
     );
     orders.push(...page.map((o) => ({ ...o, lines: o.lines ?? [] })));
     if (page.length < REPORT_PAGE) return orders;
@@ -679,7 +711,7 @@ export function useItems() {
       unwrap(
         await supabase
           .from("items")
-          .select("id, item_code, name, created_at, order_count:item_order_count, pieces:item_pieces")
+          .select("id, item_code, name, created_at, price_group_id, price_group:price_groups(id, name), order_count:item_order_count, pieces:item_pieces")
           .order("name")
           .overrideTypes<Item[], { merge: false }>(),
       ),
@@ -786,7 +818,9 @@ export async function countNotes(column: NoteSubject, ids: string[]) {
   return count ?? 0;
 }
 
-export type OrderRequestLine = Pick<Tables<"order_request_lines">, "id" | "item_id" | "size" | "quantity" | "custom_name"> & { item: { name: string } | null };
+export type OrderRequestLine = Pick<Tables<"order_request_lines">, "id" | "item_id" | "size" | "quantity" | "custom_name"> & {
+  item: { name: string; price_group_id: string | null } | null;
+};
 export type OrderRequest = Tables<"order_requests"> & { lines: OrderRequestLine[] };
 
 // Order requests sent by clubs from the Order Entry page, newest first, with their lines. Admins only.
@@ -797,7 +831,7 @@ export function useOrderRequests() {
       unwrap(
         await supabase
           .from("order_requests")
-          .select("*, lines:order_request_lines(id, item_id, size, quantity, custom_name, item:items(name))")
+          .select("*, lines:order_request_lines(id, item_id, size, quantity, custom_name, item:items(name, price_group_id))")
           .order("created_at", { ascending: false }),
       ),
   });
@@ -932,5 +966,47 @@ export function useUsers() {
       const lastSignIn = new Map(unwrap(signIns).map((s) => [s.id, s.last_sign_in_at]));
       return unwrap(users).map((u) => ({ ...u, role: u.role as Role, last_sign_in_at: lastSignIn.get(u.id) ?? null }));
     },
+  });
+}
+
+// The price table: every style with its tiers, and the extras (see the prices migration). Admins and clubs can read
+// it; for anyone else it's empty.
+export function usePrices() {
+  return useQuery({
+    queryKey: keys.prices,
+    queryFn: async (): Promise<PriceList> => {
+      const [groups, tiers, extras] = await Promise.all([
+        supabase.from("price_groups").select("id, name, min_quantity, position").order("position").order("name").then(unwrap),
+        supabase.from("price_tiers").select("id, price_group_id, min_quantity, unit_price").order("min_quantity").then(unwrap),
+        supabase.from("price_extras").select("code, label, unit_price, per_order").order("unit_price").then(unwrap),
+      ]);
+      return { groups, tiers, extras: extras as PriceList["extras"] };
+    },
+  });
+}
+
+// The latest changes to the prices, styles, extras and items' styles, newest first, with who made them. Admins only.
+export const PRICE_HISTORY_LIMIT = 500;
+export function usePriceHistory() {
+  return useQuery({
+    queryKey: keys.priceHistory,
+    queryFn: async (): Promise<PriceEvent[]> =>
+      unwrap(
+        await supabase
+          .from("price_events")
+          .select("id, kind, subject, action, changes, changed_at, changed_by_name, author:profiles(email)")
+          .order("changed_at", { ascending: false })
+          .limit(PRICE_HISTORY_LIMIT),
+      ) as unknown as PriceEvent[],
+  });
+}
+
+// An order's saved price and shipping cost (see the order_prices migration): admins and the order's club read it;
+// null when it has none yet, and for factories.
+export type OrderPrice = Tables<"order_prices">;
+export function useOrderPrice(orderId: string) {
+  return useQuery({
+    queryKey: keys.orderPrice(orderId),
+    queryFn: async (): Promise<OrderPrice | null> => unwrap(await supabase.from("order_prices").select("*").eq("order_id", orderId).maybeSingle()),
   });
 }

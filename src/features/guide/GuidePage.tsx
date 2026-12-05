@@ -466,11 +466,15 @@ function OrderPageSection({ factory }: { factory: boolean }) {
         </p>
         <ul>
           <li>
-            <strong>Details</strong>: the order status, the production status and the shipping details below.
+            <strong>Details</strong>: the order status, the production status, the options (Hi-Vis, Heavyweight) and the shipping details below.
           </li>
           <li>
             <strong>Items</strong>: each item with its size, the custom name printed on it if any, and its quantity, and the
             total number of pieces. If something looks wrong, contact MARGEN.
+          </li>
+          <li>
+            <strong>Order amount</strong>: what your order costs, style by style, with the extras, before shipping, and the shipping
+            cost and total once MARGEN adds it.
           </li>
         </ul>
         <ShippingFieldsTable factory={false} />
@@ -670,6 +674,11 @@ function NewOrderSection() {
           Add each item with its size and quantity. To print a name on a jersey, type it as the <em>Custom name</em>: each name
           gets its own line, so add one line per name. Ordering a lot? Click <Ui>Download the order template</Ui>, fill in the
           quantities for each item and size, and one row per name on its <em>Names</em> sheet, with its quantity (a row without one isn't ordered), then upload it.
+        </li>
+        <li>
+          Under <em>Options and price</em>, tick <em>Hi-Vis</em> or <em>Heavyweight</em> if you want them: they apply to the whole
+          order. The price updates as you go. The price per piece depends on the number of pieces in the whole order, a
+          personalized name adds to each piece that has one. Shipping is added later, once it's known.
         </li>
         <li>Add anything MARGEN should know: deadlines, colours, numbers to print…</li>
         <li>

@@ -2,12 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { EmailInput, Optional, SizeOptions } from "../../components/ui";
-import { useOrganizations } from "../../data/queries";
+import { keys, useOrganizations, usePrices } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
 import { formValues } from "../../lib/forms";
 import { downloadSheets, readSheets } from "../../lib/spreadsheet";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { byCustomName, CUSTOM_NAME_MAX, cleanCustomName } from "../orders/lines";
+import { QuoteSummary } from "../prices/QuoteSummary";
+import { formatMoney } from "../prices/pricing";
 import { linesFromWorkbook, mergeLines, MAX_QUANTITY, NAMES_COLUMNS, TEMPLATE_COLUMNS, templateRows, type EntryItem, type EntryLine } from "./orderTemplate";
 
 // The Order Entry page (#/order): signed-in clubs (and admins) send an order request with
@@ -16,7 +18,7 @@ import { linesFromWorkbook, mergeLines, MAX_QUANTITY, NAMES_COLUMNS, TEMPLATE_CO
 // account ask for a quote instead (#/quote), which becomes a lead.
 export function OrderEntryPage() {
   const items = useQuery({
-    queryKey: ["orderEntryItems"],
+    queryKey: keys.orderEntryItems,
     queryFn: async (): Promise<EntryItem[]> => {
       const { data, error } = await supabase.rpc("order_entry_items");
       if (error) throw new DbError(error);
@@ -66,6 +68,14 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
   const [size, setSize] = useState("");
   const [quantity, setQuantity] = useState("");
   const [customName, setCustomName] = useState("");
+  // Chosen for the whole order; each adds to the price of every piece.
+  const [hiVis, setHiVis] = useState(false);
+  const [heavyweight, setHeavyweight] = useState(false);
+  const prices = usePrices();
+  const extraPrice = (code: string) => {
+    const extra = prices.data?.extras.find((e) => e.code === code);
+    return extra ? ` (+${formatMoney(extra.unit_price)} a piece)` : "";
+  };
 
   const nameOf = (id: string) => items.find((i) => i.id === id)?.name ?? "Unknown item";
   const sorted = [...lines].sort(
@@ -124,6 +134,8 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
       file_name: fileName ?? "",
       lines,
       website: v.website ?? "",
+      hi_vis: hiVis,
+      heavyweight,
     });
     setBusy(false);
     if (failed) return setError(`Your order wasn't sent: ${failed.message}`);
@@ -290,6 +302,33 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
           </div>
         ) : (
           <p className="empty">No items yet.</p>
+        )}
+      </section>
+
+      <section className="card section stack">
+        <h2>Options and price</h2>
+        <div className="field-row">
+          <label className="check">
+            <input type="checkbox" checked={hiVis} onChange={(e) => setHiVis(e.target.checked)} />
+            Hi-Vis colour (Fluro){extraPrice("hi_vis")}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={heavyweight} onChange={(e) => setHeavyweight(e.target.checked)} />
+            Heavyweight fabric, thicker and warmer{extraPrice("heavyweight")}
+          </label>
+        </div>
+        {prices.isPending ? (
+          <p className="empty">Loading prices…</p>
+        ) : prices.isError ? (
+          <p className="muted">The prices couldn't load. We'll confirm the price with your order.</p>
+        ) : (
+          <QuoteSummary
+            lines={lines}
+            styleOf={(id) => items.find((i) => i.id === id)?.price_group_id ?? null}
+            prices={prices.data}
+            options={{ hi_vis: hiVis, heavyweight }}
+            nameOf={nameOf}
+          />
         )}
       </section>
 

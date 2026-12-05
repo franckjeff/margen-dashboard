@@ -665,6 +665,7 @@ export type Database = {
           id: string
           item_code: string
           name: string
+          price_group_id: string | null
           item_order_count: number | null
           item_pieces: number | null
         }
@@ -674,14 +675,24 @@ export type Database = {
           id?: string
           item_code: string
           name: string
+          price_group_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           item_code?: string
           name?: string
+          price_group_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "items_price_group_id_fkey"
+            columns: ["price_group_id"]
+            isOneToOne: false
+            referencedRelation: "price_groups"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       leads: {
         Row: {
@@ -1055,6 +1066,52 @@ export type Database = {
           },
         ]
       }
+      order_prices: {
+        Row: {
+          design_fee: number | null
+          order_id: string
+          priced_at: string | null
+          quote: Json | null
+          shipping_cost: number | null
+          subtotal: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          design_fee?: number | null
+          order_id: string
+          priced_at?: string | null
+          quote?: Json | null
+          shipping_cost?: number | null
+          subtotal?: number | null
+          updated_at?: string
+        }
+        Update: {
+          design_fee?: number | null
+          order_id?: string
+          priced_at?: string | null
+          quote?: Json | null
+          shipping_cost?: number | null
+          subtotal?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_prices_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_prices_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_request_lines: {
         Row: {
           custom_name: string | null
@@ -1104,11 +1161,14 @@ export type Database = {
           created_at: string
           email: string
           file_name: string | null
+          heavyweight: boolean
+          hi_vis: boolean
           id: string
           notes: string | null
           order_id: string | null
           organization_name: string
           phone: string | null
+          quote: Json | null
           status: string
         }
         ComputedFields: never
@@ -1117,11 +1177,14 @@ export type Database = {
           created_at?: string
           email: string
           file_name?: string | null
+          heavyweight?: boolean
+          hi_vis?: boolean
           id?: string
           notes?: string | null
           order_id?: string | null
           organization_name: string
           phone?: string | null
+          quote?: Json | null
           status?: string
         }
         Update: {
@@ -1129,11 +1192,14 @@ export type Database = {
           created_at?: string
           email?: string
           file_name?: string | null
+          heavyweight?: boolean
+          hi_vis?: boolean
           id?: string
           notes?: string | null
           order_id?: string | null
           organization_name?: string
           phone?: string | null
+          quote?: Json | null
           status?: string
         }
         Relationships: [
@@ -1161,6 +1227,8 @@ export type Database = {
           estimated_ship_date: string | null
           factory_id: string | null
           factory_order_id: string | null
+          heavyweight: boolean
+          hi_vis: boolean
           id: string
           margen_order_id: string
           order_status: string
@@ -1180,6 +1248,8 @@ export type Database = {
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
+          heavyweight?: boolean
+          hi_vis?: boolean
           id?: string
           margen_order_id: string
           order_status?: string
@@ -1197,6 +1267,8 @@ export type Database = {
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
+          heavyweight?: boolean
+          hi_vis?: boolean
           id?: string
           margen_order_id?: string
           order_status?: string
@@ -1291,6 +1363,125 @@ export type Database = {
           state?: string | null
         }
         Relationships: []
+      }
+      price_events: {
+        Row: {
+          action: string
+          changed_at: string
+          changed_by: string | null
+          changed_by_name: string | null
+          changes: NonNullable<Json>
+          id: string
+          kind: string
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_name?: string | null
+          changes?: NonNullable<Json>
+          id?: string
+          kind: string
+          subject: string
+        }
+        Update: {
+          action?: string
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_name?: string | null
+          changes?: NonNullable<Json>
+          id?: string
+          kind?: string
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "price_events_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      price_extras: {
+        Row: {
+          code: string
+          label: string
+          per_order: boolean
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          label: string
+          per_order?: boolean
+          unit_price: number
+        }
+        Update: {
+          code?: string
+          label?: string
+          per_order?: boolean
+          unit_price?: number
+        }
+        Relationships: []
+      }
+      price_groups: {
+        Row: {
+          created_at: string
+          id: string
+          min_quantity: number
+          name: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          min_quantity?: number
+          name: string
+          position?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          min_quantity?: number
+          name?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      price_tiers: {
+        Row: {
+          id: string
+          min_quantity: number
+          price_group_id: string
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          min_quantity: number
+          price_group_id: string
+          unit_price: number
+        }
+        Update: {
+          id?: string
+          min_quantity?: number
+          price_group_id?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "price_tiers_price_group_id_fkey"
+            columns: ["price_group_id"]
+            isOneToOne: false
+            referencedRelation: "price_groups"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -1567,6 +1758,8 @@ export type Database = {
           estimated_ship_date: string | null
           factory_id: string | null
           factory_order_id: string | null
+          heavyweight: boolean | null
+          hi_vis: boolean | null
           id: string | null
           margen_order_id: string | null
           order_has_contact_email: boolean | null
@@ -1593,6 +1786,8 @@ export type Database = {
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
+          heavyweight?: boolean | null
+          hi_vis?: boolean | null
           id?: string | null
           margen_order_id?: string | null
           order_has_contact_email?: never
@@ -1618,6 +1813,8 @@ export type Database = {
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
+          heavyweight?: boolean | null
+          hi_vis?: boolean | null
           id?: string | null
           margen_order_id?: string | null
           order_has_contact_email?: never
@@ -1734,6 +1931,7 @@ export type Database = {
           id: string
           item_code: string
           name: string
+          price_group_id: string
         }[]
       }
       order_has_contact_email: {
@@ -1754,6 +1952,15 @@ export type Database = {
         }
         Returns: number
       }
+      organization_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_count: number
+          open_order_count: number
+          order_count: number
+          organization_id: string
+        }[]
+      }
       organization_open_order_count: {
         Args: {
           org: Omit<
@@ -1773,6 +1980,7 @@ export type Database = {
         Returns: number
       }
       password_changed: { Args: Record<PropertyKey, never>; Returns: undefined }
+      price_order: { Args: { order_id: string }; Returns: undefined }
       send_sample_email: { Args: { kind: string }; Returns: string }
       set_admin_email: {
         Args: { enabled: boolean; kind: string; user_id: string }
@@ -1796,11 +2004,17 @@ export type Database = {
       }
       set_my_dashboard_layout: { Args: { layout: Json }; Returns: undefined }
       set_my_time_zone: { Args: { time_zone: string }; Returns: undefined }
+      set_order_design_fee: {
+        Args: { fee: number; order_id: string }
+        Returns: undefined
+      }
       submit_order_request: {
         Args: {
           contact_name: string
           email: string
           file_name: string
+          heavyweight?: boolean
+          hi_vis?: boolean
           lines: Json
           notes: string
           organization_name: string

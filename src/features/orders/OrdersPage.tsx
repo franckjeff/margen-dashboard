@@ -41,6 +41,8 @@ import { ImportPage } from "./ImportPage";
 import { NotesSection } from "../notes/NotesSection";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
+import { optionsText } from "../prices/pricing";
+import { OrderPrice } from "../prices/OrderPrice";
 import { isReady, listWarnings, readinessOf } from "./readiness";
 import { useConfirm } from "../../components/Confirm";
 import { CheckList, WarningSign } from "../../components/Checks";
@@ -140,6 +142,9 @@ function OrderForm({ order }: { order?: Order }) {
           const row = {
             margen_order_id: v.margen_order_id,
             organization_id: orNull(v.organization_id),
+            // Chosen for the whole order.
+            hi_vis: v.hi_vis === "on",
+            heavyweight: v.heavyweight === "on",
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
             ...(order && { factory_order_id: orNull(v.factory_order_id), ...shippingRow(v) }),
             // A new order starts Received, with production Not started and no factory: the database sets them.
@@ -175,6 +180,16 @@ function OrderForm({ order }: { order?: Order }) {
             ))}
           </select>
         </label>
+        <div className="field-row">
+          <label className="check">
+            <input type="checkbox" name="hi_vis" defaultChecked={order?.hi_vis ?? false} />
+            Hi-Vis colour (Fluro)
+          </label>
+          <label className="check">
+            <input type="checkbox" name="heavyweight" defaultChecked={order?.heavyweight ?? false} />
+            Heavyweight fabric
+          </label>
+        </div>
         {order ? (
           <>
             <label>
@@ -678,6 +693,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
                 {detail("Factory", <OrderFactory order={order} />)}
                 {detail("Order status", <OrderBadge status={order.order_status} />)}
                 {detail("Production status", <ProductionBadge status={order.production_status} />)}
+                {detail("Options", optionsText(order))}
                 {shippingDetails(order)}
                 {detail("Added", formatDate(order.created_at))}
               </dl>
@@ -686,6 +702,9 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
         </section>
         <section className="card section">
           <OrderLines order={order} editing={editing} />
+        </section>
+        <section className="card section">
+          <OrderPrice order={order} canEdit />
         </section>
         <section className="card section">
           <OrderNotes order={order} />
@@ -775,6 +794,7 @@ function FactoryOrderPage({ order }: { order: Order }) {
             {detail("Factory order ID", <OrDash>{order.factory_order_id}</OrDash>, "mono")}
             {detail("Order status", <OrderBadge status={order.order_status} />)}
             {detail("Production status", <ProductionBadge status={order.production_status} />)}
+            {detail("Options", optionsText(order))}
             {detail("Added", formatDate(order.created_at))}
           </dl>
         </section>
@@ -814,11 +834,15 @@ function ClubOrderPage({ order }: { order: Order }) {
           <dl className="details across">
             {detail("Order status", <OrderBadge status={order.order_status} />)}
             {detail("Production status", <ProductionBadge status={order.production_status} />)}
+            {detail("Options", optionsText(order))}
             {shippingDetails(order)}
           </dl>
         </section>
         <section className="card section">
           <OrderLines order={order} editing={false} canEdit={false} />
+        </section>
+        <section className="card section">
+          <OrderPrice order={order} canEdit={false} />
         </section>
       </div>
     </>

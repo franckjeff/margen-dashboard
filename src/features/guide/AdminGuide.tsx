@@ -42,7 +42,7 @@ export function AdminAccountSection() {
           <Ui>Availability</Ui>.
         </li>
         <li>
-          <em>Entities</em>: <Ui>Factories</Ui>, <Ui>Organizations</Ui>, <Ui>Athletes</Ui>, <Ui>Contacts</Ui> and <Ui>Items</Ui>.
+          <em>Entities</em>: <Ui>Factories</Ui>, <Ui>Organizations</Ui>, <Ui>Athletes</Ui>, <Ui>Contacts</Ui>, <Ui>Items</Ui> and <Ui>Prices</Ui>.
         </li>
         <li>
           <Ui>Reporting</Ui>.
@@ -154,7 +154,8 @@ export function AdminNewOrdersSection() {
         Clubs send orders with items, sizes and quantities from <Ui>Submit an order</Ui>; they arrive on{" "}
         <Link to="/order-requests">Order requests</Link> and every admin who chose to gets an email. Open a request, check it,
         then use <Ui>Turn into an order</Ui>: give it a Margen order ID and the organization (picked for you when the name
-        matches). The order is created with the request's items and opens.
+        matches). The order is created with the request's items and its Hi-Vis and Heavyweight choices, and opens. The request
+        shows its price as the club saw it when sending it, and the order keeps that price.
       </p>
       <h3>For a club</h3>
       <p>
@@ -526,7 +527,23 @@ export function AdminMoreSection() {
     <ul>
       <li>
         <Link to="/items">Items</Link> is the catalogue orders are made of. An item's page shows the orders it's on and how many
-        of each size.
+        of each size. Give each item its <em>Style</em> (e.g. Short Sleeve) so it has a price; an item with none isn't priced.
+      </li>
+      <li>
+        <Link to="/prices">Prices</Link> holds the price per piece of each style for each quantity range, the minimum per
+        style, and the extras (Hi-Vis, Heavyweight, name print per piece; Design once per order, on orders you add it to, $200 to start with). Click a price to change it; it's saved when you leave the box. The arrows beside each style under <em>Styles</em> move its column.
+        The range is picked from the pieces in the whole order, all styles together. Clubs see the price on{" "}
+        <Ui>Submit an order</Ui> as they fill it in, before shipping, which is added once it's known. <em>History</em> at the
+        bottom lists every change to the prices, styles, extras and items' styles, newest first, with who made it and when.
+        Changing a price doesn't change orders already priced.
+      </li>
+      <li>
+        Each order's <em>Order amount</em> section shows what it was sold at, before shipping. An order made from a request keeps the
+        request's price. Price an order added another way with <Ui>Price at today's prices</Ui>, and again if its items or
+        options change (the section says so). Orders have no design until you click <Ui>Add design</Ui>: it charges the Prices
+        page's design price. Type another amount (e.g. 100) and click <Ui>Save</Ui> to change it for that order, or{" "}
+        <Ui>Remove design</Ui>. Pricing the order again keeps it. Enter
+        the <em>Shipping</em> once it's known and click <Ui>Save</Ui>: the total adds it. Clubs see their orders' price; factories never do. The order report has the price, shipping and total.
       </li>
       <li>
         <Link to="/reports">Reporting</Link> builds order reports with filters, such as organization, factory, status and dates,

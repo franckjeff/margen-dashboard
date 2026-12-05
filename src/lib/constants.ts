@@ -123,6 +123,7 @@ export type PageName =
   | "archived-orders"
   | "order-requests"
   | "items"
+  | "prices"
   | "factories"
   | "athletes"
   | "events"
@@ -177,6 +178,8 @@ export const PAGES: Page[] = [
   { name: "athletes", label: "Athletes", roles: ["admin", "marketing"], group: "Entities" },
   { name: "contacts", label: "Contacts", roles: ["admin"], group: "Entities" },
   { name: "items", label: "Items", roles: ["admin"], group: "Entities" },
+  // The price per piece of each style by quantity, and the extras; clubs see the result as a quote when ordering.
+  { name: "prices", label: "Prices", roles: ["admin"], group: "Entities" },
   { name: "reports", label: "Reporting", roles: ["admin"] },
   { name: "users", label: "Users", roles: ["admin"], group: "Admin" },
   // How the app sends emails, and the log of every email it sent.

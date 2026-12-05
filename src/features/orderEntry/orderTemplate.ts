@@ -2,7 +2,8 @@ import { SIZES } from "../../lib/constants";
 import { CUSTOM_NAME_MAX, cleanCustomName } from "../orders/lines";
 
 // What the public Order Entry page knows about an item: no more than its name and code.
-export type EntryItem = { id: string; item_code: string; name: string };
+// price_group_id: the item's style, which sets its price (see features/prices/pricing.ts).
+export type EntryItem = { id: string; item_code: string; name: string; price_group_id?: string | null };
 // custom_name: the name printed on these pieces, or null for none.
 export type EntryLine = { item_id: string; size: string; custom_name: string | null; quantity: number };
 

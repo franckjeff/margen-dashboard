@@ -4,13 +4,15 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, DateTime, Missing, OrDash, QueryGate, loadingState } from "../../components/ui";
 import { invalidate, useDbAction, useDeleteRecord } from "../../data/mutations";
-import { useOrderRequests, useOrganizations, type OrderRequest } from "../../data/queries";
+import { useOrderRequests, useOrganizations, usePrices, type OrderRequest } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
 import { formatDate, plural } from "../../lib/format";
 import { deleteMessage, formValues } from "../../lib/forms";
 import { DbError, isDuplicate, messageOf, supabase } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
 import { byCustomName } from "../orders/lines";
+import { QuoteSummary, QuoteTable } from "../prices/QuoteSummary";
+import { optionsText, savedQuote } from "../prices/pricing";
 
 const STATUS_LABELS: Record<string, string> = { new: "New", converted: "Turned into an order", rejected: "Rejected" };
 const STATUS_TONES: Record<string, string> = { new: "tone-accent", converted: "tone-success", rejected: "tone-muted" };
@@ -157,6 +159,10 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
               </dd>
             </div>
             <div>
+              <dt>Options</dt>
+              <dd>{optionsText(request)}</dd>
+            </div>
+            <div>
               <dt>Uploaded template</dt>
               <dd>
                 <OrDash>{request.file_name}</OrDash>
@@ -207,6 +213,10 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
               </tfoot>
             </table>
           </div>
+        </section>
+        <section className="card section">
+          <h2>Price</h2>
+          <RequestQuote request={request} />
         </section>
         {request.status === "new" && (
           <section className="card section">
@@ -277,5 +287,38 @@ function ConvertForm({ request }: { request: OrderRequest }) {
         </button>
       </div>
     </form>
+  );
+}
+
+// What the request comes to before shipping: the price the database saved when it arrived (see the order_prices
+// migration).
+function RequestQuote({ request }: { request: OrderRequest }) {
+  const saved = savedQuote(request.quote);
+  return saved ? (
+    <>
+      <QuoteTable q={saved} />
+      <p className="muted small">
+        As the club saw it when sending the request, at that day's prices. Turning it into an order keeps this price.
+      </p>
+    </>
+  ) : (
+    <TodaysQuote request={request} />
+  );
+}
+
+// Requests sent before prices were saved: their price at today's prices.
+function TodaysQuote({ request }: { request: OrderRequest }) {
+  const prices = usePrices();
+  if (prices.isPending) return <p className="empty">Loading prices…</p>;
+  if (prices.isError) return <p className="muted">The prices couldn't load.</p>;
+  const byId = new Map(request.lines.map((l) => [l.item_id, l.item]));
+  return (
+    <QuoteSummary
+      lines={request.lines}
+      styleOf={(id) => byId.get(id)?.price_group_id ?? null}
+      prices={prices.data}
+      options={{ hi_vis: request.hi_vis, heavyweight: request.heavyweight }}
+      nameOf={(id) => byId.get(id)?.name ?? "Unknown item"}
+    />
   );
 }

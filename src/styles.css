@@ -163,6 +163,9 @@ label { display: grid; gap: 4px; font-weight: 600; font-size: 0.875rem; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* A short box with its button beside it, e.g. an order's shipping cost. */
+.inline-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.inline-form input { width: 8em; }
 .address { font-style: normal; line-height: 1.6; }
 /* Phone input with its WhatsApp box beside it, and a phone number with its WhatsApp link. */
 .contact-phone { align-items: end; }
@@ -1171,3 +1174,36 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .rich-input li > p, .rich-text li > p { margin: 0; }
 .rich-text { font-weight: 400; overflow-wrap: anywhere; }
 .rich-text a, .rich-input a { text-decoration: underline; }
+
+/* ---------- the Prices page ---------- */
+
+/* A tier's first quantity, with its range under it. */
+td.tier-start { white-space: nowrap; }
+td.tier-start .muted { display: block; margin-top: 2px; }
+/* A style's name with the buttons that move its column. */
+.style-name { display: flex; align-items: center; gap: 6px; }
+.move-buttons { display: inline-flex; gap: 2px; }
+
+/* ---------- price summaries (QuoteSummary) ---------- */
+
+/* A short table of style, pieces, price per piece and amount, then the total. It stays a table on phones too: its
+   four columns are narrow enough, and a total reads best under the amounts it adds up. */
+table.price-quote { width: 100%; }
+table.price-quote th:first-child, table.price-quote td:first-child { width: 100%; }
+table.price-quote td.num { white-space: nowrap; }
+table.price-quote tfoot td { font-size: 1.05em; }
+@media (max-width: 600px) {
+  table.price-quote { display: table; font-size: 0.9rem; }
+  table.price-quote thead { display: table-header-group; }
+  table.price-quote tbody { display: table-row-group; }
+  table.price-quote tfoot { display: table-footer-group; }
+  table.price-quote tr { display: table-row; padding: 0; }
+  table.price-quote td, table.price-quote th { display: table-cell; padding: 6px 4px; overflow-wrap: normal; }
+  table.price-quote th { font-size: 0.6rem; letter-spacing: 0.04em; white-space: normal; vertical-align: bottom; }
+  table.price-quote td:first-child, table.price-quote th:first-child { padding-left: 10px; }
+  table.price-quote td:last-child, table.price-quote th:last-child { padding-right: 10px; }
+  table.price-quote td:empty { display: table-cell; }
+  table.price-quote .num { text-align: right; }
+  table.price-quote td[data-label]:not([data-label=""]) { padding-left: 8px; }
+  table.price-quote td[data-label]::before { content: none; }
+}

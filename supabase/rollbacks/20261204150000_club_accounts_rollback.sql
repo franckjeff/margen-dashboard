@@ -167,3 +167,5 @@ alter policy "Club users choose their organization's default contact" on public.
 alter policy "Club users unlink their organization's contacts" on public.organization_contacts rename to "Client users unlink their organization's contacts";
 alter policy "Factory and club users read their contacts" on public.contacts rename to "Factory and client users read their contacts";
 alter policy "Factory and club users change their contacts" on public.contacts rename to "Factory and client users change their contacts";
+
+delete from supabase_migrations.schema_migrations where version = '20261204150000';

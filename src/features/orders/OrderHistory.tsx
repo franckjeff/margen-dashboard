@@ -3,6 +3,7 @@ import { Count, DateTime } from "../../components/ui";
 import { useOrderHistory, type OrderEvent } from "../../data/queries";
 import { ORDER_STATUSES, PRODUCTION_STATUSES } from "../../lib/constants";
 import { formatDay } from "../../lib/format";
+import { formatMoney } from "../prices/pricing";
 
 // Fields the order_events trigger records, in the order they're listed.
 const AUDIT_FIELDS: Record<string, string> = {
@@ -17,6 +18,11 @@ const AUDIT_FIELDS: Record<string, string> = {
   shipping_method: "Shipping method",
   tracking_number: "Tracker",
   archived_at: "Archived",
+  hi_vis: "Hi-Vis",
+  heavyweight: "Heavyweight",
+  price: "Price before shipping",
+  shipping_cost: "Shipping",
+  design_fee: "Design",
 };
 const AUDIT_ACTIONS: Record<string, string> = {
   created: "Created",
@@ -33,8 +39,9 @@ const OLD_ORDER_STATUSES: Record<string, string> = { done: "Done", on_hold: "On 
 export function auditValue(field: string, value: unknown): string {
   if (field === "order_status") return ORDER_STATUSES[value as string] ?? OLD_ORDER_STATUSES[value as string] ?? String(value);
   if (field === "production_status") return value ? (PRODUCTION_STATUSES[value as string] ?? String(value)) : "Not started";
-  if (field === "archived_at") return value ? "Yes" : "No";
-  if (value == null) return "None";
+  if (field === "archived_at" || field === "hi_vis" || field === "heavyweight") return value ? "Yes" : "No";
+  if (value == null) return field === "design_fee" ? "No design" : field === "price" || field === "shipping_cost" ? "Not known" : "None";
+  if (field === "price" || field === "shipping_cost" || field === "design_fee") return formatMoney(Number(value));
   if (field.endsWith("_ship_date")) return formatDay(String(value));
   return String(value);
 }

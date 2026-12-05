@@ -36,7 +36,12 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   ],
   order_items: [keys.orderItems, keys.orderEvents, keys.orders, keys.items],
   order_events: [keys.orderEvents],
-  items: [keys.items, keys.orderItems, keys.orderRequests],
+  items: [keys.items, keys.orderItems, keys.orderRequests, keys.priceHistory],
+  price_groups: [keys.prices, keys.items],
+  price_tiers: [keys.prices],
+  price_extras: [keys.prices],
+  price_events: [keys.priceHistory],
+  order_prices: [keys.orderPrices, keys.orderEvents],
   factories: [keys.factories, keys.orders, keys.notes],
   // A note on a bug report can move the report on (waiting for an answer, back in progress).
   notes: [keys.notes, keys.emails, keys.bugReports],

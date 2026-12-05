@@ -258,7 +258,17 @@ for admins to give to someone else. Club accounts (`20261204150000_club_accounts
 to Club) too: revert that commit and redeploy `create-user` from the commit before it, then run its rollback straight
 away, since the app and the database must say the same role. Custom names on order lines
 (`20261204170000_custom_names.sql`) too: revert that commit, then run its rollback; lines that differ only by name are
-merged back into one line per item and size, with the quantities added up, and the names are lost.
+merged back into one line per item and size, with the quantities added up, and the names are lost. Organization counts in one request
+(`20261205090000_organization_counts.sql`) too: revert that commit, then run its rollback. Prices
+(`20261205100000_prices.sql`) too: revert that commit, then run its rollback, which loses the price table, the items'
+styles and the Hi-Vis and Heavyweight choices on requests and orders. Before it, run the rollbacks of the order
+lists' Hi-Vis and Heavyweight columns (`20261205120000_order_list_options.sql`) and of price history
+(`20261205110000_price_history.sql`, which loses the history), after reverting the commit. Saved prices and shipping
+(`20261205130000_order_prices.sql`) too, before the prices rollback: revert that commit, then run its rollback, which
+loses every saved price and shipping cost. The design fee (`20261205140000_design_fee.sql`) is rolled back before that
+one, the same way: revert that commit, then run its rollback. The styles' order (`20261205150000_style_order.sql`)
+is rolled back before the design fee, the same way. The optional design (`20261205160000_design_optional.sql`) is rolled back before
+the styles' order, the same way.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

@@ -92,7 +92,7 @@ begin
       ('admin', 'Reports: download every order with its lines', '{{ORDERS_WITH_LINES}} where {{AFTER}} order by' || newest || 'limit 1000', true),
       ('admin', 'Organization page: its orders', format('{{ORDERS}} where o.organization_id = %L order by o.created_at desc', an_organization), false),
       ('admin', 'Item page: every line using the most used item', format($q$
-        select l.id, l.order_id, l.item_id, l.size, l.quantity,
+        select l.id, l.order_id, l.item_id, l.size, l.quantity, l.custom_name,
                (select json_build_object('id', x.id, 'margen_order_id', x.margen_order_id, 'created_at', x.created_at) from public.orders x where x.id = l.order_id) as "order"
         from public.order_items l where l.item_id = %L $q$, an_item), false),
       ('admin', 'Order page: the order and its history', format($q$
@@ -100,7 +100,7 @@ begin
                (select json_agg(e order by e.changed_at desc) from public.order_events e where e.order_id = %1$L) as history $q$, an_order), false),
       ('admin', 'Items page: every item with its order and piece counts', 'select i.id, i.item_code, i.name, public.item_order_count(i), public.item_pieces(i) from public.items i', false),
       ('admin', 'Factories page: every factory with its order counts', 'select f.id, f.name, public.factory_order_count(f), public.factory_open_order_count(f) from public.factories f', false),
-      ('admin', 'Organizations page: every organization with its counts', 'select g.id, g.name, public.organization_order_count(g), public.organization_open_order_count(g), public.organization_account_count(g) from public.organizations g', false),
+      ('admin', 'Organizations page: every organization''s counts', 'select * from public.organization_counts()', false),
       ('factory', 'Factory: Production list, first 100', '{{LIST}} where' || production_list || 'order by' || newest || 'limit 100', false),
       ('factory', 'Factory: Production list count', 'select count(*) from public.order_list o where' || production_list, false),
       ('factory', 'Factory: Dashboard order counts', 'select public.my_order_counts()', false)
@@ -113,8 +113,10 @@ begin
     end if;
     t.query := replace(replace(replace(t.query, '{{ORDERS_WITH_LINES}}', '{{ORDERS}}'), '{{ORDERS}}', orders_cols), '{{LIST}}', list_cols);
     if t.what like '%with its lines%' then
+      -- Reports leave out has_contact_email (ORDER_REPORT_COLUMNS in the app).
+      t.query := replace(t.query, ', public.order_has_contact_email(o) as has_contact_email', '');
       t.query := replace(t.query, 'from public.orders o', $q$,
-        (select json_agg(json_build_object('size', l.size, 'quantity', l.quantity, 'item',
+        (select json_agg(json_build_object('size', l.size, 'quantity', l.quantity, 'custom_name', l.custom_name, 'item',
                 (select json_build_object('item_code', i.item_code, 'name', i.name) from public.items i where i.id = l.item_id)))
          from public.order_items l where l.order_id = o.id) as lines
         from public.orders o $q$);

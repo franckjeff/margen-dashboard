@@ -4,7 +4,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useItemLines, useItems, type Item, type ItemLine } from "../../data/queries";
+import { useItemLines, useItems, usePrices, type Item, type ItemLine } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
 import { sortBySize } from "../orders/lines";
@@ -12,6 +12,7 @@ import { useConfirm } from "../../components/Confirm";
 
 function ItemForm({ item }: { item?: Item }) {
   const save = useSaveRecord("items");
+  const prices = usePrices();
   const { notify } = useNotice();
   const back = item ? `/items/${item.id}` : "/items";
   return (
@@ -21,7 +22,7 @@ function ItemForm({ item }: { item?: Item }) {
         className="stack"
         onSubmit={(event) => {
           const v = formValues(event);
-          const row = { item_code: v.item_code, name: v.name };
+          const row = { item_code: v.item_code, name: v.name, price_group_id: v.price_group_id || null };
           if (!row.item_code || !row.name) return notify("error", "The item needs an ID and a name.");
           save.mutate({ row, id: item?.id, label: row.name });
         }}
@@ -33,6 +34,18 @@ function ItemForm({ item }: { item?: Item }) {
         <label>
           Name
           <input name="name" required autoComplete="off" defaultValue={item?.name} placeholder="e.g. Women's Racerback" />
+        </label>
+        <label>
+          Style
+          {/* Remounts once the styles have loaded, so the saved one is chosen. */}
+          <select key={prices.data ? "loaded" : "loading"} name="price_group_id" defaultValue={item?.price_group_id ?? ""}>
+            <option value="">None: not priced</option>
+            {prices.data?.groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
         </label>
         <FormButtons label={item ? "Save changes" : "Add item"} cancel={back} busy={save.isPending} />
       </form>
@@ -94,6 +107,9 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
           <>
             <SortHeader column="code">Item ID</SortHeader>
             <SortHeader column="name">Name</SortHeader>
+            <SortHeader column="style" className="hide-sm">
+              Style
+            </SortHeader>
             <SortHeader column="orders" className="num hide-sm" firstDescending>
               Orders
             </SortHeader>
@@ -106,7 +122,7 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
           key: i.id,
           to: `/items/${i.id}`,
           label: i.name,
-          sort: { code: i.item_code, name: i.name, orders: i.order_count, pieces: i.pieces },
+          sort: { code: i.item_code, name: i.name, style: i.price_group?.name ?? null, orders: i.order_count, pieces: i.pieces },
           blocker: deleteBlocker(i),
           search: `${i.item_code} ${i.name}`.toLowerCase(),
           cells: (
@@ -117,6 +133,7 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
                 </Link>
               </td>
               <td>{i.name}</td>
+              <td className="hide-sm">{i.price_group?.name ?? <Dash />}</td>
               <td className="num hide-sm">{i.order_count || <Dash />}</td>
               <td className="num">{i.pieces || <Dash />}</td>
             </>
@@ -172,6 +189,10 @@ function ItemPage({ item, editing }: { item: Item; editing: boolean }) {
                 <div>
                   <dt>Name</dt>
                   <dd>{item.name}</dd>
+                </div>
+                <div>
+                  <dt>Style</dt>
+                  <dd>{item.price_group ? <Link to="/prices">{item.price_group.name}</Link> : "None: not priced"}</dd>
                 </div>
                 <div>
                   <dt>Added</dt>
