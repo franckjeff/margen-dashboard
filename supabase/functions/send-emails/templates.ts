@@ -12,6 +12,8 @@ export type Kind =
   | "order_note_from_factory"
   | "order_note_from_admin"
   | "task_assigned"
+  | "task_done"
+  | "task_note_added"
   | "meeting_proposed"
   | "meeting_accepted"
   | "meeting_declined"
@@ -299,6 +301,37 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the task", url: open(`tasks/${d.task_id}`) },
           ),
         };
+      // To the admin who created a task: someone else marked it done.
+      case "task_done":
+        return {
+          subject: `Done: ${d.task_title}`,
+          ...layout(
+            "A task you gave is done",
+            [hello, `The task "${d.task_title}" you gave${d.assignee_name ? ` to ${d.assignee_name}` : ""} is marked done.`],
+            [
+              ["Task", d.task_title],
+              ["For", d.assignee_name],
+              ["Order", d.margen_order_id],
+            ],
+            { label: "Open the task", url: open(`tasks/${d.task_id}`) },
+          ),
+        };
+      // To the admin who created a task: someone else added a note to it.
+      case "task_note_added":
+        return {
+          subject: `${d.written_by || "Someone"} added a note to the task "${d.task_title}"`,
+          ...layout(
+            `Note on the task "${d.task_title}"`,
+            [hello, `${d.written_by || "Someone"} added a note to a task you gave. You can answer with a note on the task in the Dashboard.`],
+            [
+              ["Task", d.task_title],
+              ["For", d.assignee_name],
+              ["Note", d.body],
+              ["Written by", d.written_by],
+            ],
+            { label: "Open the task", url: open(`tasks/${d.task_id}`) },
+          ),
+        };
       // To the admin a meeting is proposed to. They answer on the Availability page.
       case "meeting_proposed":
         return {
@@ -464,6 +497,7 @@ export function sampleDetails(today = new Date()): Details {
     written_by: "Alex Sample",
     task_id: null,
     task_title: "Send the size chart for SAMPLE-001",
+    assignee_name: "Sam Sample",
     due_date: isoDay(new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000)),
     meeting_id: null,
     meeting_title: "Catch-up",

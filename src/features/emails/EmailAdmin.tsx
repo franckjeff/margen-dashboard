@@ -14,6 +14,8 @@ const ADMIN_KINDS: Record<string, string> = {
   athlete_note_added: "Athlete notes",
   order_note_from_factory: "Factory order notes",
   task_assigned: "Tasks given to them",
+  task_done: "Tasks they gave: done",
+  task_note_added: "Tasks they gave: notes",
   bug_reported: "Bug reports",
   bug_note_from_reporter: "Bug report notes",
 };

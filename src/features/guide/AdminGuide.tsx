@@ -298,7 +298,8 @@ export function AdminTasksSection() {
         <Link to="/tasks">Tasks</Link> are to-dos for one person: you, another admin, or a factory, Marketing or Designer user
         (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add</Ui>, give the task a title, choose who
         it's for, and if you like a due date, the order it's about and a description. The person you give it to gets an
-        email, unless it's you.
+        email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
+        these off on the Email Settings page if you'd rather not.
       </p>
       <ul>
         <li>

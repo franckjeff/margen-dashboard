@@ -858,6 +858,13 @@ select pg_temp.check('email_outbox: a factory''s order note emails the admins', 
 select pg_temp.check('email_outbox: an admin''s order note emails the factory', 'admin', $q$select pg_temp.admin_note_emails()$q$, '3');
 select pg_temp.check('claim_due_emails: the public can''t call it', 'anon', $q$select public.claim_due_emails('x', 1)$q$, 'denied');
 select pg_temp.check('claim_due_emails: admin can''t call it', 'admin', $q$select public.claim_due_emails('x', 1)$q$, 'denied');
+-- The task emails to the admin who created a task are queued by the database only.
+select pg_temp.check('queue_task_creator_email: ' || w || ' can''t call it', w,
+  $q$select private.queue_task_creator_email('task_done', gen_random_uuid(), null)$q$, 'denied')
+from unnest(array['admin', 'factory', 'marketing', 'designer']) w;
+select pg_temp.check('task_email_details: ' || w || ' can''t call it', w,
+  $q$select private.task_email_details(gen_random_uuid(), gen_random_uuid(), null)$q$, 'denied')
+from unnest(array['admin', 'factory', 'marketing']) w;
 select pg_temp.check('finish_email: signed-in users can''t call it', 'factory', $q$select public.finish_email('x', '0000ace5-0000-4000-8000-000000000000', null, null)$q$, 'denied');
 
 -- Status colours: everyone signed in reads them, only admins change them.
