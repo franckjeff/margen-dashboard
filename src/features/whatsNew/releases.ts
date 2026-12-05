@@ -15,6 +15,41 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.7.0",
+    date: "2026-12-06",
+    // Shown to every audience, factories included, so it doesn't mention prices.
+    summary: "Custom names on jerseys, Hi-Vis and Heavyweight options on orders, Calls, and more.",
+    notes: {
+      admin: [
+        { title: "Calls", text: "The new Calls page keeps the calls MARGEN schedules or has had: topic, date and time, status, who created it, the people on it (any contact or athlete, or someone new), a summary and a formatted transcript. Only admins and Marketing users see it." },
+        { title: "Prices page", text: "The new Prices page under Entities holds the price per piece for each style, by quantity (every piece in the order counts, all styles together), and the extras: Hi-Vis, Heavyweight, name print and Design. Every change is recorded in its History." },
+        { title: "Order amount", text: "Each order shows what it was sold at in a new Order amount section. Price it again at today's prices, add a design at the Prices page's price or your own, and add the shipping cost once it's known." },
+        { title: "Custom names on jerseys", text: "An order line can carry a name to print on the jersey, so the same item and size can appear once per name. Edit a name right on the order page; changes show in its history." },
+        { title: "Emails about tasks you gave", text: "You now get an email when someone else marks a task you gave done, or adds a note to it. Turn either off on Email Settings." },
+        { title: "Smaller improvements", text: "Athletes are now contacts too: they show on the Contacts page, and an existing contact can be made an athlete. The Client access level is now called Club. The order report has Price before shipping, Shipping and Total columns. Task descriptions can have bold, italic, lists and links, labels in details are bold, and the Organizations page loads faster." },
+      ],
+      factory: [
+        { title: "Custom names on jerseys", text: "An order's lines now show the name to print on each jersey, when there is one." },
+        { title: "Order options", text: "An order's details show whether it's Hi-Vis or Heavyweight." },
+        { title: "Formatted task descriptions", text: "Task descriptions can now have bold, italic, lists and links, and show in their own section on a task's page." },
+      ],
+      club: [
+        { title: "See your price as you order", text: "Submit an order now shows the price as you fill it in. The price per piece depends on the number of pieces in your whole order; choose Hi-Vis or Heavyweight for the whole order." },
+        { title: "Custom names on jerseys", text: "Add a name to print on each jersey with the Custom name box. The order template now has a Names sheet for this." },
+        { title: "Your order amount", text: "Each of your orders shows its amount, with shipping added once it's known." },
+        { title: "Club accounts", text: "Your account is now called a Club account. Nothing else changes." },
+      ],
+      marketing: [
+        { title: "Calls", text: "The new Calls page in your menu keeps MARGEN's calls: add a call with its topic, date and time, the people on it, a summary and the transcript. Find anyone in contacts, or add someone new linked to their club or factory." },
+        { title: "Athlete details", text: "An athlete's address now has separate street, city and postal code boxes, and a phone can be marked as WhatsApp." },
+        { title: "Formatted task descriptions", text: "Task descriptions can now have bold, italic, lists and links." },
+      ],
+      athlete: [
+        { title: "Your details", text: "Your address now has separate street, city and postal code boxes, and you can mark your phone as WhatsApp." },
+      ],
+    },
+  },
+  {
     version: "1.6.0",
     date: "2026-12-04",
     summary: "Tasks can now be given to Marketing and Designer users, and typed text is easier to read.",

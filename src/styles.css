@@ -1180,6 +1180,9 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 /* A tier's first quantity, with its range under it. */
 td.tier-start { white-space: nowrap; }
 td.tier-start .muted { display: block; margin-top: 2px; }
+/* The price grid: headings, quantities and prices centered in their columns; the delete button stays at the end. */
+table.price-table th, table.price-table td, table.price-table input.qty { text-align: center; }
+table.price-table th:last-child, table.price-table td:last-child { text-align: right; }
 /* A style's name with the buttons that move its column. */
 .style-name { display: flex; align-items: center; gap: 6px; }
 .move-buttons { display: inline-flex; gap: 2px; }
