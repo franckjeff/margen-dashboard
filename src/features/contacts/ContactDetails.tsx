@@ -6,7 +6,7 @@ import { billingOf, type ContactDetails } from "./details";
 // The phone and address fields and views, shared by the admins' Contacts page and the factory and club
 // users' own Contacts page.
 
-function AddressInputs({ prefix = "", values }: { prefix?: "" | "billing_"; values: Partial<Record<string, string | null>> }) {
+export function AddressInputs({ prefix = "", values }: { prefix?: "" | "billing_"; values: Partial<Record<string, string | null>> }) {
   const field = (name: string) => ({ name: `${prefix}${name}`, autoComplete: "off", defaultValue: values[`${prefix}${name}`] ?? "" });
   return (
     <>
@@ -42,22 +42,29 @@ function AddressInputs({ prefix = "", values }: { prefix?: "" | "billing_"; valu
   );
 }
 
+// The phone number and whether it's on WhatsApp.
+export function PhoneInputs({ contact }: { contact?: Pick<ContactDetails, "phone" | "whatsapp"> }) {
+  return (
+    <div className="field-row contact-phone">
+      <label>
+        <Optional>Phone</Optional>
+        <input name="phone" type="tel" maxLength={50} autoComplete="off" defaultValue={contact?.phone ?? ""} placeholder="With the country code, e.g. +33 6 12 34 56 78" />
+      </label>
+      <label className="check">
+        <input name="whatsapp" type="checkbox" defaultChecked={contact?.whatsapp ?? false} />
+        On WhatsApp
+      </label>
+    </div>
+  );
+}
+
 // The form fields; read them back with contactDetailsRow().
 export function ContactDetailsFields({ contact }: { contact?: ContactDetails }) {
   const [same, setSame] = useState(contact?.billing_same_as_delivery ?? true);
   const values = contact ?? {};
   return (
     <>
-      <div className="field-row contact-phone">
-        <label>
-          <Optional>Phone</Optional>
-          <input name="phone" type="tel" maxLength={50} autoComplete="off" defaultValue={contact?.phone ?? ""} placeholder="With the country code, e.g. +33 6 12 34 56 78" />
-        </label>
-        <label className="check">
-          <input name="whatsapp" type="checkbox" defaultChecked={contact?.whatsapp ?? false} />
-          On WhatsApp
-        </label>
-      </div>
+      <PhoneInputs contact={contact} />
       <fieldset className="stack">
         <legend>
           Delivery address <span className="muted">(optional)</span>

@@ -52,7 +52,7 @@ export const ADMIN_TILES: CountTile[] = [
   counted("organizations", "Organizations", "/organizations"),
   counted("contacts", "Contacts", "/contacts"),
   counted("links", "Links", "/organizations"),
-  counted("contacts_without_organization", "Contacts without an organization", "/contacts"),
+  counted("contacts_without_organization", "Contacts not linked to anything", "/contacts"),
   ...ORDER_PAGES,
   listed("my_tasks", "My open tasks", "tasks"),
   listed("leads", "All leads", "leads"),

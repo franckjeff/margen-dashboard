@@ -106,21 +106,15 @@ export type Database = {
         Row: {
           bottom_size: string | null
           clubs: string[]
-          country: string | null
+          contact_id: string
           created_at: string
           date_of_birth: string | null
-          delivery_address: string | null
           disciplines: string[]
-          email: string | null
-          first_name: string
           id: string
           jersey_colors: string | null
           jersey_name: string | null
-          last_name: string
-          phone: string | null
           social_handle: string | null
           sponsors: string[]
-          state: string | null
           status: string
           top_size: string | null
         }
@@ -128,46 +122,42 @@ export type Database = {
         Insert: {
           bottom_size?: string | null
           clubs?: string[]
-          country?: string | null
+          contact_id: string
           created_at?: string
           date_of_birth?: string | null
-          delivery_address?: string | null
           disciplines?: string[]
-          email?: string | null
-          first_name: string
           id?: string
           jersey_colors?: string | null
           jersey_name?: string | null
-          last_name: string
-          phone?: string | null
           social_handle?: string | null
           sponsors?: string[]
-          state?: string | null
           status?: string
           top_size?: string | null
         }
         Update: {
           bottom_size?: string | null
           clubs?: string[]
-          country?: string | null
+          contact_id?: string
           created_at?: string
           date_of_birth?: string | null
-          delivery_address?: string | null
           disciplines?: string[]
-          email?: string | null
-          first_name?: string
           id?: string
           jersey_colors?: string | null
           jersey_name?: string | null
-          last_name?: string
-          phone?: string | null
           social_handle?: string | null
           sponsors?: string[]
-          state?: string | null
           status?: string
           top_size?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "athletes_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: true
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       availability_blocks: {
         Row: {
@@ -1981,6 +1971,15 @@ export type Database = {
       }
       password_changed: { Args: Record<PropertyKey, never>; Returns: undefined }
       price_order: { Args: { order_id: string }; Returns: undefined }
+      save_athlete: {
+        Args: {
+          athlete_id: string
+          contact_id?: string
+          person: Json
+          profile: Json
+        }
+        Returns: string
+      }
       send_sample_email: { Args: { kind: string }; Returns: string }
       set_admin_email: {
         Args: { enabled: boolean; kind: string; user_id: string }

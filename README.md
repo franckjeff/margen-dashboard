@@ -268,7 +268,9 @@ lists' Hi-Vis and Heavyweight columns (`20261205120000_order_list_options.sql`) 
 loses every saved price and shipping cost. The design fee (`20261205140000_design_fee.sql`) is rolled back before that
 one, the same way: revert that commit, then run its rollback. The styles' order (`20261205150000_style_order.sql`)
 is rolled back before the design fee, the same way. The optional design (`20261205160000_design_optional.sql`) is rolled back before
-the styles' order, the same way.
+the styles' order, the same way. Athletes as contacts (`20261205170000_athletes_as_contacts.sql`) too: revert that
+commit, then run its rollback, which puts each athlete's name, email, phone and address back on the athlete (city and
+postal code into the one-text address; WhatsApp is lost).
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

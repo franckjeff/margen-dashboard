@@ -1,8 +1,10 @@
 import { useId } from "react";
 import { Dash, OrDash, Optional } from "../../components/ui";
+import type { AthleteSave } from "../../data/mutations";
 import type { Athlete } from "../../data/queries";
-import { ADULT_SIZES, JUNIOR_SIZES } from "../../lib/constants";
-import { formatDate } from "../../lib/format";
+import { ADDRESS_FIELDS, ADULT_SIZES, JUNIOR_SIZES } from "../../lib/constants";
+import { addressLines, formatDate, place } from "../../lib/format";
+import { AddressInputs, Phone, PhoneInputs } from "../contacts/ContactDetails";
 import { orNull } from "../../lib/forms";
 
 // What MARGEN keeps about an athlete, shared by the Athletes pages (admins and Marketing users) and an Athlete
@@ -15,30 +17,30 @@ export const STATUS_LABELS: Record<string, string> = { active: "Active", former:
 const lines = (text: string | undefined) => (text ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
 const commas = (text: string | undefined) => (text ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
-export type AthleteRow = Omit<Athlete, "id" | "created_at" | "clubs" | "sponsors" | "status"> & Partial<Pick<Athlete, "clubs" | "sponsors" | "status">>;
-
-// The row a submitted form saves.
-export function athleteRow(v: Record<string, string>, margen: boolean): AthleteRow {
+export function athleteRow(v: Record<string, string>, margen: boolean): AthleteSave {
   return {
-    first_name: v.first_name,
-    last_name: v.last_name,
-    state: orNull(v.state),
-    country: orNull(v.country),
-    date_of_birth: orNull(v.date_of_birth),
-    top_size: orNull(v.top_size),
-    bottom_size: orNull(v.bottom_size),
-    jersey_name: orNull(v.jersey_name),
-    jersey_colors: orNull(v.jersey_colors),
-    delivery_address: orNull(v.delivery_address),
-    phone: orNull(v.phone),
-    email: orNull(v.email),
-    social_handle: orNull(v.social_handle),
-    disciplines: commas(v.disciplines),
-    ...(margen ? { clubs: lines(v.clubs), sponsors: lines(v.sponsors), status: v.status || "active" } : {}),
+    person: {
+      first_name: v.first_name,
+      last_name: v.last_name,
+      email: orNull(v.email),
+      phone: orNull(v.phone),
+      whatsapp: v.whatsapp === "on",
+      ...Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, orNull(v[f])])),
+    },
+    profile: {
+      date_of_birth: orNull(v.date_of_birth),
+      top_size: orNull(v.top_size),
+      bottom_size: orNull(v.bottom_size),
+      jersey_name: orNull(v.jersey_name),
+      jersey_colors: orNull(v.jersey_colors),
+      social_handle: orNull(v.social_handle),
+      disciplines: commas(v.disciplines),
+      ...(margen ? { clubs: lines(v.clubs), sponsors: lines(v.sponsors), status: v.status || "active" } : {}),
+    },
   };
 }
 
-export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?: Athlete; margen: boolean; autoFocus?: boolean }) {
+export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?: Partial<Athlete>; margen: boolean; autoFocus?: boolean }) {
   return (
     <>
       <div className="field-row">
@@ -53,22 +55,12 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
       </div>
       <div className="field-row">
         <label>
-          <Optional>State</Optional>
-          <input name="state" autoComplete="off" defaultValue={athlete?.state ?? ""} placeholder="e.g. Hawaii" />
-        </label>
-        <label>
-          <Optional>Country</Optional>
-          <input name="country" autoComplete="off" defaultValue={athlete?.country ?? ""} placeholder="e.g. United States" />
-        </label>
-      </div>
-      <div className="field-row">
-        <label>
           <Optional>Date of birth</Optional>
           <input type="date" name="date_of_birth" defaultValue={athlete?.date_of_birth ?? ""} />
         </label>
         <label>
           <Optional>Disciplines</Optional>
-          <input name="disciplines" autoComplete="off" defaultValue={athlete?.disciplines.join(", ") ?? ""} placeholder="e.g. OC1, V1, SUP" />
+          <input name="disciplines" autoComplete="off" defaultValue={athlete?.disciplines?.join(", ") ?? ""} placeholder="e.g. OC1, V1, SUP" />
         </label>
       </div>
       <h3>Contact</h3>
@@ -78,18 +70,17 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
           <input type="email" name="email" autoComplete="off" maxLength={320} defaultValue={athlete?.email ?? ""} />
         </label>
         <label>
-          <Optional>Phone</Optional>
-          <input type="tel" name="phone" autoComplete="off" maxLength={50} defaultValue={athlete?.phone ?? ""} placeholder="With the country code, e.g. +1 808 555 0100" />
+          <Optional>Instagram or other social handle</Optional>
+          <input name="social_handle" autoComplete="off" maxLength={100} defaultValue={athlete?.social_handle ?? ""} placeholder="e.g. @kailenny" />
         </label>
       </div>
-      <label>
-        <Optional>Instagram or other social handle</Optional>
-        <input name="social_handle" autoComplete="off" maxLength={100} defaultValue={athlete?.social_handle ?? ""} placeholder="e.g. @kailenny" />
-      </label>
-      <label>
-        <Optional>Delivery address</Optional>
-        <textarea name="delivery_address" rows={3} maxLength={500} defaultValue={athlete?.delivery_address ?? ""} />
-      </label>
+      <PhoneInputs contact={athlete && { phone: athlete.phone ?? null, whatsapp: athlete.whatsapp ?? false }} />
+      <fieldset className="stack">
+        <legend>
+          Delivery address <span className="muted">(optional)</span>
+        </legend>
+        <AddressInputs values={Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, athlete?.[f] ?? null]))} />
+      </fieldset>
       <h3>Kit</h3>
       <div className="field-row">
         <label>
@@ -129,11 +120,11 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
           <div className="field-row">
             <label>
               <Optional>Clubs, one per line</Optional>
-              <textarea name="clubs" rows={3} defaultValue={athlete?.clubs.join("\n") ?? ""} />
+              <textarea name="clubs" rows={3} defaultValue={athlete?.clubs?.join("\n") ?? ""} />
             </label>
             <label>
               <Optional>Sponsors, one per line</Optional>
-              <textarea name="sponsors" rows={3} defaultValue={athlete?.sponsors.join("\n") ?? ""} />
+              <textarea name="sponsors" rows={3} defaultValue={athlete?.sponsors?.join("\n") ?? ""} />
             </label>
           </div>
           <div className="field-row">
@@ -156,6 +147,7 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
 
 const list = (items: string[]) => (items.length ? items.join(", ") : <Dash />);
 const multiline = (text: string | null) => (text ? <span className="pre-line">{text}</span> : <Dash />);
+const AddressLines = ({ lines }: { lines: string[] }) => (lines.length ? <span className="pre-line">{lines.join("\n")}</span> : <Dash />);
 
 // Every field, empty ones as a dash, so it's clear what's missing.
 export function AthleteDetails({ athlete }: { athlete: Athlete }) {
@@ -163,11 +155,8 @@ export function AthleteDetails({ athlete }: { athlete: Athlete }) {
     <>
       <dl className="details across">
         <Field label="Date of birth">{athlete.date_of_birth ? formatDate(athlete.date_of_birth) : <Dash />}</Field>
-        <Field label="State">
-          <OrDash>{athlete.state}</OrDash>
-        </Field>
-        <Field label="Country">
-          <OrDash>{athlete.country}</OrDash>
+        <Field label="From">
+          <OrDash>{place(athlete)}</OrDash>
         </Field>
         <Field label="Disciplines">{list(athlete.disciplines)}</Field>
         <Field label="Status">{STATUS_LABELS[athlete.status] ?? athlete.status}</Field>
@@ -176,12 +165,14 @@ export function AthleteDetails({ athlete }: { athlete: Athlete }) {
       <dl className="details across">
         <Field label="Email">{athlete.email ? <a href={`mailto:${athlete.email}`}>{athlete.email}</a> : <Dash />}</Field>
         <Field label="Phone">
-          <OrDash>{athlete.phone}</OrDash>
+          <Phone contact={athlete} />
         </Field>
         <Field label="Social handle">
           <OrDash>{athlete.social_handle}</OrDash>
         </Field>
-        <Field label="Delivery address">{multiline(athlete.delivery_address)}</Field>
+        <Field label="Delivery address">
+          <AddressLines lines={addressLines(athlete)} />
+        </Field>
       </dl>
       <h3>Kit</h3>
       <dl className="details across">

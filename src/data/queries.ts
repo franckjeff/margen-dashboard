@@ -86,8 +86,24 @@ export type Organization = Tables<"organizations"> & {
   open_order_count: number;
   account_count: number;
 };
-export type Contact = Tables<"contacts"> & { organizations: LinkedOrganization[]; factories: LinkedFactory[] };
-export type Athlete = Tables<"athletes">;
+// athlete: the athlete this contact is, if any (an athlete has exactly one contact).
+export type Contact = Tables<"contacts"> & { organizations: LinkedOrganization[]; factories: LinkedFactory[]; athlete: { id: string } | null };
+// An athlete is a person, whose name, email, phone and address are their contact's (see the athletes_as_contacts
+// migration). The app reads them as the athlete's own.
+const ATHLETE_PERSON = "first_name, last_name, email, phone, whatsapp, address_line1, address_line2, city, postal_code, state, country";
+export type AthletePerson = Pick<
+  Tables<"contacts">,
+  "first_name" | "last_name" | "email" | "phone" | "whatsapp" | "address_line1" | "address_line2" | "city" | "postal_code" | "state" | "country"
+>;
+export type Athlete = Tables<"athletes"> & AthletePerson;
+const NO_PERSON: AthletePerson = {
+  first_name: "", last_name: "", email: null, phone: null, whatsapp: false, address_line1: null, address_line2: null, city: null, postal_code: null, state: null, country: null,
+};
+function withPerson<T extends object>({ contact, ...rest }: T & { contact: Partial<AthletePerson> | null }) {
+  return { ...rest, ...NO_PERSON, ...contact };
+}
+const byAthleteName = (a: Pick<Athlete, "first_name" | "last_name">, b: Pick<Athlete, "first_name" | "last_name">) =>
+  `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`);
 export type Lead = Tables<"leads">;
 export type Order = Omit<Tables<"orders">, "created_at"> & {
   created_at: string;
@@ -213,16 +229,18 @@ export function useContacts() {
         await supabase
           .from("contacts")
           .select(
-            `id, first_name, last_name, email, created_at, ${CONTACT_DETAIL_COLUMNS}, organization_contacts(is_default, organizations(id, name, state, country)), factory_contacts(is_default, factories(id, name, country))`,
+            `id, first_name, last_name, email, created_at, ${CONTACT_DETAIL_COLUMNS}, organization_contacts(is_default, organizations(id, name, state, country)), factory_contacts(is_default, factories(id, name, country)), athletes(id)`,
           )
           .order("last_name")
           .order("first_name"),
       ) as unknown as (Tables<"contacts"> & {
         organization_contacts: { is_default: boolean; organizations: Omit<LinkedOrganization, "is_default"> | null }[];
         factory_contacts: { is_default: boolean; factories: Omit<LinkedFactory, "is_default"> | null }[];
+        athletes: { id: string }[] | { id: string } | null;
       })[];
-      return rows.map(({ organization_contacts: orgLinks, factory_contacts: factoryLinks, ...c }) => ({
+      return rows.map(({ organization_contacts: orgLinks, factory_contacts: factoryLinks, athletes, ...c }) => ({
         ...c,
+        athlete: (Array.isArray(athletes) ? athletes[0] : athletes) ?? null,
         organizations: orgLinks
           .filter((l) => l.organizations)
           .map((l) => ({ ...l.organizations!, is_default: l.is_default }))
@@ -243,10 +261,10 @@ export function useAthletes() {
       unwrap(
         await supabase
           .from("athletes")
-          .select("*")
-          .order("last_name")
-          .order("first_name"),
-      ),
+          .select(`*, contact:contacts(${ATHLETE_PERSON})`),
+      )
+        .map((a) => withPerson(a))
+        .sort(byAthleteName),
   });
 }
 
@@ -672,9 +690,11 @@ export function useEventAthletes(eventId: string) {
       unwrap(
         await supabase
           .from("event_athletes")
-          .select("event_id, athlete_id, athlete:athletes(id, first_name, last_name, state, country)")
+          .select("event_id, athlete_id, athlete:athletes(id, contact:contacts(first_name, last_name, state, country))")
           .eq("event_id", eventId),
-      ).sort((a, b) => `${a.athlete?.last_name} ${a.athlete?.first_name}`.localeCompare(`${b.athlete?.last_name} ${b.athlete?.first_name}`)),
+      )
+        .map(({ athlete, ...g }) => ({ ...g, athlete: athlete && withPerson(athlete) }))
+        .sort((a, b) => (a.athlete && b.athlete ? byAthleteName(a.athlete, b.athlete) : 0)),
   });
 }
 
@@ -780,7 +800,11 @@ export function useItemLines(itemId: string) {
 // Newest notes first, with who wrote them. The foreign key is named because notes also
 // reach profiles through note_dismissals, which makes a bare "profiles" ambiguous.
 const NOTE_COLUMNS =
-  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(first_name, last_name), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title), bug:bug_reports(title)";
+  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title), bug:bug_reports(title)";
+
+// A note's athlete comes with their contact, which holds the name.
+type NoteRow = Omit<Note, "athlete"> & { athlete: { contact: { first_name: string; last_name: string } | null } | null };
+const athleteNamed = ({ athlete, ...note }: NoteRow): Note => ({ ...note, athlete: athlete?.contact ?? null });
 
 // The Dashboard's notes: the newest 50 this user hasn't hidden, and how many that leaves in all. A note's
 // dismissals are only this user's own (the access rules show no others), so "none" means they haven't hidden it.
@@ -795,9 +819,9 @@ export function useDashboardNotes() {
         .is("note_dismissals", null)
         .order("created_at", { ascending: false })
         .limit(DASHBOARD_NOTES)
-        .overrideTypes<Note[], { merge: false }>();
+        .overrideTypes<NoteRow[], { merge: false }>();
       if (error) throw new DbError(error);
-      return { notes: data, total: count ?? 0 };
+      return { notes: data.map(athleteNamed), total: count ?? 0 };
     },
   });
 }
@@ -807,7 +831,7 @@ export function useNotesAbout(column: NoteSubject, id: string) {
   return useQuery({
     queryKey: keys.notesAbout(column, id),
     queryFn: async (): Promise<Note[]> =>
-      unwrap(await supabase.from("notes").select(NOTE_COLUMNS).eq(column, id).order("created_at", { ascending: false })),
+      unwrap(await supabase.from("notes").select(NOTE_COLUMNS).eq(column, id).order("created_at", { ascending: false })).map(athleteNamed),
   });
 }
 
@@ -868,10 +892,10 @@ export function useEmails() {
       unwrap(
         await supabase
           .from("email_outbox")
-          .select("*, order:orders(id, margen_order_id), request:order_requests(id, organization_name), lead:leads(id, first_name, last_name, organization_name), note:notes(id, athlete:athletes(id, first_name, last_name), order:orders(id, margen_order_id))")
+          .select("*, order:orders(id, margen_order_id), request:order_requests(id, organization_name), lead:leads(id, first_name, last_name, organization_name), note:notes(id, athlete:athletes(id, contact:contacts(first_name, last_name)), order:orders(id, margen_order_id))")
           .order("created_at", { ascending: false })
           .limit(500),
-      ),
+      ).map((e) => ({ ...e, note: e.note && { ...e.note, athlete: e.note.athlete && withPerson(e.note.athlete) } })),
   });
 }
 

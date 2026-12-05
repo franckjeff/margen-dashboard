@@ -40,7 +40,12 @@ const KAI: Athlete = {
   bottom_size: "32",
   jersey_name: "KAI",
   jersey_colors: "Black/ Red",
-  delivery_address: "1 Beach Road, Paia, HI",
+  contact_id: "c1",
+  address_line1: "1 Beach Road",
+  address_line2: null,
+  city: "Paia",
+  postal_code: "96779",
+  whatsapp: true,
   phone: "+1 808 555 0100",
   email: "kai@example.com",
   social_handle: "@kai",
@@ -61,7 +66,7 @@ describe("My athlete page", () => {
     athletes = [KAI];
     show();
     expect(screen.getByRole("heading", { name: "Kai Lenny" })).toBeInTheDocument();
-    expect(screen.getByText("Hawaii")).toBeInTheDocument();
+    expect(screen.getAllByText("Hawaii, United States")).not.toHaveLength(0);
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/my-athlete/edit");
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByText(/notes/i)).not.toBeInTheDocument();

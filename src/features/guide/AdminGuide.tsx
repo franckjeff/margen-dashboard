@@ -243,7 +243,8 @@ export function AdminPeopleSection() {
         <li>
           <Link to="/contacts">Contacts</Link> are people at organizations and factories, with their email, phone (and whether
           it's on WhatsApp), delivery address and billing address. One contact can be linked to several organizations or
-          factories.
+          factories. An athlete is a contact too: their name, email, phone and address are the same on the athlete&apos;s page
+          and the contact&apos;s. <Ui>Make athlete</Ui> on a contact&apos;s page makes them one.
         </li>
       </ul>
       <p className="guide-tip">

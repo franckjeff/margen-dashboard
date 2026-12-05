@@ -112,7 +112,9 @@ insert into public.factory_contacts (factory_id, contact_id, is_default) values
   ('0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000f0011', true),
   ('0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000f0013', false),
   ('0000ace5-0000-4000-8000-0000000f0002', '0000ace5-0000-4000-8000-0000000f0012', false);
-insert into public.athletes (id, first_name, last_name) values ('0000ace5-0000-4000-8000-0000000b0003', 'Access', 'Test');
+-- The test athlete, whose name and details are their contact's.
+insert into public.contacts (id, first_name, last_name, email) values ('0000ace5-0000-4000-8000-0000000b0013', 'Access', 'Test', 'athlete@access-test.invalid');
+insert into public.athletes (id, contact_id) values ('0000ace5-0000-4000-8000-0000000b0003', '0000ace5-0000-4000-8000-0000000b0013');
 insert into public.leads (id, first_name, last_name) values ('0000ace5-0000-4000-8000-0000000b0004', 'Access', 'Test');
 insert into public.notes (id, organization_id, body) values ('0000ace5-0000-4000-8000-0000000b0005', '0000ace5-0000-4000-8000-0000000b0001', 'Access test note');
 insert into public.notes (lead_id, body) values ('0000ace5-0000-4000-8000-0000000b0004', 'Access test lead note');
@@ -449,7 +451,13 @@ select pg_temp.check('organizations: admin can add', 'admin', $q$insert into pub
 select pg_temp.check('organizations: can''t add', 'club', $q$insert into public.organizations (name) values ('New')$q$, 'denied');
 select pg_temp.check('organizations: can''t add', 'anon', $q$insert into public.organizations (name) values ('New')$q$, 'denied');
 select pg_temp.check('contacts: can''t add', 'club_b', $q$insert into public.contacts (first_name, last_name) values ('A', 'B')$q$, 'denied');
-select pg_temp.check('athletes: can''t add', 'factory', $q$insert into public.athletes (first_name, last_name) values ('A', 'B')$q$, 'denied');
+select pg_temp.check('athletes: can''t add', 'factory', $q$insert into public.athletes (contact_id) values ('0000ace5-0000-4000-8000-0000000f0013')$q$, 'denied');
+select pg_temp.check('athletes: can''t save one', 'factory', $q$select public.save_athlete(null, '{"first_name":"A","last_name":"B"}', '{}')$q$, 'denied');
+select pg_temp.check('athletes: can''t save one', 'club', $q$select public.save_athlete(null, '{"first_name":"A","last_name":"B"}', '{}')$q$, 'denied');
+select pg_temp.check('athletes: can''t save one', 'anon', $q$select public.save_athlete(null, '{"first_name":"A","last_name":"B"}', '{}')$q$, 'denied');
+select pg_temp.check('athletes: can''t change one', 'club', $q$select public.save_athlete('0000ace5-0000-4000-8000-0000000b0003', '{"first_name":"A","last_name":"B"}', '{}')$q$, 'denied');
+select pg_temp.check('contacts: a club sees no athlete''s contact', 'club', $q$select count(*) from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0013'$q$, '0');
+select pg_temp.check('contacts: a factory sees no athlete''s contact', 'factory', $q$select count(*) from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0013'$q$, '0');
 select pg_temp.check('leads: can''t add', 'anon', $q$insert into public.leads (first_name, last_name) values ('A', 'B')$q$, 'denied');
 select pg_temp.check('leads: can''t change', 'club', $q$with x as (update public.leads set status = 'lost' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('leads: admin can change', 'admin', $q$with x as (update public.leads set status = 'lost' where id = '0000ace5-0000-4000-8000-0000000b0004' returning 1) select count(*) from x$q$, '1');
@@ -1192,7 +1200,7 @@ begin
                              'factories', 'factory_contacts', 'items', 'leads', 'meeting_proposals', 'notes', 'order_events',
                              'order_items', 'order_request_lines', 'order_requests', 'orders', 'organization_contacts',
                              'organizations', 'task_group_tasks', 'task_groups', 'tasks'] loop
-      continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes');
+      continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes', 'contacts');
       perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
     end loop;
     perform pg_temp.check('profiles: new roles see only their own', who, 'select count(*) from public.profiles', '1');
@@ -1245,6 +1253,21 @@ begin
   return (select (n.created_by = auth.uid() and pg_temp.note_emails(note, 'athlete_note_added') = admins)::int
           from public.notes n where n.id = note);
 end $f$;
+-- The signed-in athlete saves their page with clubs, sponsors and status: how many of those it changed (none).
+create function pg_temp.athlete_sets_margen_fields() returns int language plpgsql as $f$
+begin
+  perform public.save_athlete('0000ace5-0000-4000-8000-0000000b0003', '{"first_name":"Access","last_name":"Test"}',
+                              '{"clubs":["Mine"],"sponsors":["Me"],"status":"former"}');
+  return (select count(*) from public.athletes
+          where id = '0000ace5-0000-4000-8000-0000000b0003' and ('Mine' = any(clubs) or 'Me' = any(sponsors) or status = 'former'));
+end $f$;
+-- The signed-in admin deletes the other test athlete: 1 when their contact went with them. Deleting the test athlete's
+-- contact on its own is refused (checked below).
+create function pg_temp.delete_athlete_and_contact() returns int language plpgsql as $f$
+begin
+  delete from public.athletes where id = '0000ace5-0000-4000-8000-0000000b0007';
+  return (select (count(*) = 0)::int from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0017');
+end $f$;
 -- Disables the marketing user for a moment, then counts the athletes they still see.
 create function pg_temp.disable_marketing() returns void language sql security definer as $f$
   update public.profiles set disabled_at = now() where id = pg_temp.user_id('marketing');
@@ -1258,9 +1281,19 @@ end $f$;
 select pg_temp.check('athletes: marketing sees them all', 'marketing',
   $q$select count(*) from public.athletes where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, '1');
 select pg_temp.check('athletes: marketing adds one', 'marketing',
-  $q$with x as (insert into public.athletes (first_name, last_name) values ('New', 'Athlete') returning 1) select count(*) from x$q$, '1');
+  $q$select count(*) from (select public.save_athlete(null, '{"first_name":"New","last_name":"Athlete","email":"new@access-test.invalid"}', '{"clubs":["Hui Nalu"]}')) x$q$, '1');
 select pg_temp.check('athletes: marketing edits one', 'marketing',
-  $q$with x as (update public.athletes set country = 'Spain' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
+  $q$select count(*) from (select public.save_athlete('0000ace5-0000-4000-8000-0000000b0003', '{"first_name":"Access","last_name":"Test","country":"Spain"}', '{}')) x$q$, '1');
+select pg_temp.check('contacts: marketing reads an athlete''s contact', 'marketing',
+  $q$select count(*) from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0013'$q$, '1');
+select pg_temp.check('contacts: marketing reads only athletes'' contacts', 'marketing',
+  'select count(*) from public.contacts c where not exists (select 1 from public.athletes a where a.contact_id = c.id)', '0');
+select pg_temp.check('contacts: marketing can''t change one directly', 'marketing',
+  $q$with x as (update public.contacts set country = 'Spain' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('contacts: marketing can''t delete one', 'marketing',
+  $q$with x as (delete from public.contacts returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('athletes: marketing can''t make a club''s contact an athlete', 'marketing',
+  $q$select public.save_athlete(null, '{"first_name":"A","last_name":"B"}', '{}', '0000ace5-0000-4000-8000-0000000b0002')$q$, 'denied');
 select pg_temp.check('athletes: marketing can''t delete one', 'marketing',
   $q$with x as (delete from public.athletes where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('athletes: a disabled marketing user sees none', 'marketing', 'select pg_temp.athletes_seen_when_disabled()', '0');
@@ -1281,7 +1314,8 @@ select pg_temp.check('notes: designers can''t add athlete notes', 'designer',
 -- deleting athletes, and they can't change their own link. The athlete user was unlinked until now, so the checks above
 -- show an unlinked Athlete account sees nothing. A club linked to an athlete still sees none: the link counts only for
 -- Athlete accounts.
-insert into public.athletes (id, first_name, last_name) values ('0000ace5-0000-4000-8000-0000000b0007', 'Other', 'Athlete');
+insert into public.contacts (id, first_name, last_name) values ('0000ace5-0000-4000-8000-0000000b0017', 'Other', 'Athlete');
+insert into public.athletes (id, contact_id) values ('0000ace5-0000-4000-8000-0000000b0007', '0000ace5-0000-4000-8000-0000000b0017');
 update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0003' where id = pg_temp.user_id('athlete');
 update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0003' where id = pg_temp.user_id('club_b');
 create function pg_temp.disable_athlete() returns void language sql security definer as $f$
@@ -1298,13 +1332,28 @@ select pg_temp.check('athletes: an athlete sees only their own', 'athlete',
 select pg_temp.check('athletes: an athlete sees no other athlete', 'athlete',
   $q$select count(*) from public.athletes where id <> '0000ace5-0000-4000-8000-0000000b0003'$q$, '0');
 select pg_temp.check('athletes: an athlete edits their own', 'athlete',
-  $q$with x as (update public.athletes set country = 'Spain', first_name = 'Changed' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
+  $q$with x as (update public.athletes set jersey_name = 'CHANGED' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('athletes: an athlete saves their own details and contact', 'athlete',
+  $q$select count(*) from (select public.save_athlete('0000ace5-0000-4000-8000-0000000b0003', '{"first_name":"Changed","last_name":"Test","city":"Hilo"}', '{"top_size":"M"}')) x$q$, '1');
+select pg_temp.check('athletes: saving keeps an athlete''s clubs, sponsors and status', 'athlete', 'select pg_temp.athlete_sets_margen_fields()', '0');
+select pg_temp.check('athletes: an athlete can''t save another', 'athlete',
+  $q$select public.save_athlete('0000ace5-0000-4000-8000-0000000b0007', '{"first_name":"A","last_name":"B"}', '{}')$q$, 'denied');
+select pg_temp.check('athletes: an athlete can''t save a new one', 'athlete',
+  $q$select public.save_athlete(null, '{"first_name":"A","last_name":"B"}', '{}')$q$, 'denied');
+select pg_temp.check('contacts: an athlete reads their own contact', 'athlete',
+  $q$select count(*) from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0013'$q$, '1');
+select pg_temp.check('contacts: an athlete reads no other contact', 'athlete',
+  $q$select count(*) from public.contacts where id <> '0000ace5-0000-4000-8000-0000000b0013'$q$, '0');
+select pg_temp.check('contacts: an athlete can''t change their contact directly', 'athlete',
+  $q$with x as (update public.contacts set city = 'Hilo' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('contacts: an athlete can''t delete their contact', 'athlete',
+  $q$with x as (delete from public.contacts returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('athletes: an athlete can''t edit another', 'athlete',
-  $q$with x as (update public.athletes set country = 'Spain' where id = '0000ace5-0000-4000-8000-0000000b0007' returning 1) select count(*) from x$q$, '0');
+  $q$with x as (update public.athletes set jersey_name = 'X' where id = '0000ace5-0000-4000-8000-0000000b0007' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('athletes: an athlete can''t move their page to another athlete''s id', 'athlete',
   $q$update public.athletes set id = '0000ace5-0000-4000-8000-0000000b0008' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
 select pg_temp.check('athletes: an athlete can''t add one', 'athlete',
-  $q$insert into public.athletes (first_name, last_name) values ('New', 'Athlete')$q$, 'denied');
+  $q$insert into public.athletes (contact_id) values ('0000ace5-0000-4000-8000-0000000b0013')$q$, 'denied');
 select pg_temp.check('athletes: an athlete can''t delete their own', 'athlete',
   $q$with x as (delete from public.athletes returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('notes: an athlete sees no notes, even about themselves', 'athlete', 'select pg_temp.athlete_notes_seen()', '0');
@@ -1320,7 +1369,7 @@ select pg_temp.check('orders: a linked athlete still sees none', 'athlete', 'sel
 
 -- Athletes' details. Clubs, sponsors and status are MARGEN's to set.
 select pg_temp.check('athletes: an athlete edits their own details', 'athlete',
-  $q$with x as (update public.athletes set date_of_birth = '1995-04-01', top_size = 'M', jersey_name = 'ACCESS', phone = '+1 808', disciplines = '{OC1}' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
+  $q$with x as (update public.athletes set date_of_birth = '1995-04-01', top_size = 'M', jersey_name = 'ACCESS', disciplines = '{OC1}' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('athletes: an athlete can''t change their clubs', 'athlete',
   $q$update public.athletes set clubs = '{Mine}' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
 select pg_temp.check('athletes: an athlete can''t change their sponsors', 'athlete',
@@ -1333,6 +1382,13 @@ select pg_temp.check('athletes: an unknown top size is refused', 'admin',
   $q$update public.athletes set top_size = 'XXL' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'error');
 select pg_temp.check('athletes: an unknown status is refused', 'admin',
   $q$update public.athletes set status = 'retired' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'error');
+select pg_temp.check('athletes: deleting one deletes their contact', 'admin', 'select pg_temp.delete_athlete_and_contact()', '1');
+select pg_temp.check('contacts: an athlete''s contact can''t be deleted on its own', 'admin',
+  $q$delete from public.contacts where id = '0000ace5-0000-4000-8000-0000000b0013'$q$, 'error');
+select pg_temp.check('athletes: admin makes a club''s contact an athlete', 'admin',
+  $q$select count(*) from (select public.save_athlete(null, '{"first_name":"Access","last_name":"Contact"}', '{}', '0000ace5-0000-4000-8000-0000000b0002')) x$q$, '1');
+select pg_temp.check('athletes: a contact can''t be two athletes', 'admin',
+  $q$select public.save_athlete(null, '{"first_name":"A","last_name":"B"}', '{}', '0000ace5-0000-4000-8000-0000000b0013')$q$, 'error');
 select pg_temp.check('organizations: an athlete still reads none', 'athlete', 'select count(*) from public.organizations', '0');
 select pg_temp.check('organizations: marketing still reads none', 'marketing', 'select count(*) from public.organizations', '0');
 
@@ -1398,12 +1454,17 @@ select pg_temp.check('event_athletes: a dealer can''t add athletes', 'dealer',
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('marketing'), 'role', 'authenticated')::text, true);
 set local role authenticated;
 update public.athletes set sponsors = '{History test}' where id = '0000ace5-0000-4000-8000-0000000b0003';
+select public.save_athlete('0000ace5-0000-4000-8000-0000000b0003', '{"first_name":"Access","last_name":"Test","city":"History"}', '{"clubs":["History club"],"sponsors":["History test"]}');
 reset role;
 select set_config('request.jwt.claims', '', true);
 select pg_temp.check('athlete_events: adding an athlete is kept', 'admin',
   $q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and action = 'created'$q$, '1');
 select pg_temp.check('athlete_events: a change is kept with who made it', 'marketing',
   format($q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and action = 'updated' and changed_by = %L and changed_by_name is not null and changes->'sponsors'->'to' = '["History test"]'$q$, pg_temp.user_id('marketing')), '1');
+select pg_temp.check('athlete_events: one save of the contact and the athlete is one entry', 'marketing',
+  format($q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and changed_by = %L and changes ? 'city' and changes ? 'clubs'$q$, pg_temp.user_id('marketing')), '1');
+select pg_temp.check('athlete_events: the created entry names the athlete', 'admin',
+  $q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and action = 'created' and athlete_name = 'Access Test'$q$, '1');
 select pg_temp.check('athlete_events: an athlete can''t read their history', 'athlete', 'select count(*) from public.athlete_events', '0');
 select pg_temp.check('athlete_events: admin can''t add', 'admin',
   $q$insert into public.athlete_events (athlete_id, athlete_name, action) values ('0000ace5-0000-4000-8000-0000000b0003', 'X', 'updated')$q$, 'denied');

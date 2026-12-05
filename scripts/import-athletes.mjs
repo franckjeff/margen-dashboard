@@ -150,31 +150,46 @@ select row_number() over () as n, j from (values
   ${rows}
 ) v(j);
 
--- Each row's athlete: the one with that name, or a new one.
+-- Each row's athlete: the one with that name (on their contact), or a new one with a new contact.
 create temp table matched on commit drop as
-select s.n, s.j, (select a.id from public.athletes a
-                  where lower(a.first_name) = lower(s.j->>'first_name') and lower(a.last_name) = lower(s.j->>'last_name')
-                  order by a.created_at limit 1) as id
-from sheet s;
+select s.n, s.j, x.id, x.contact_id
+from sheet s
+left join lateral (
+  select a.id, a.contact_id from public.athletes a join public.contacts c on c.id = a.contact_id
+  where lower(c.first_name) = lower(s.j->>'first_name') and lower(c.last_name) = lower(s.j->>'last_name')
+  order by a.created_at limit 1
+) x on true;
 create temp table added on commit drop as select n from matched where id is null;
-update matched set id = gen_random_uuid() where id is null;
-insert into public.athletes (id, first_name, last_name)
-select m.id, m.j->>'first_name', m.j->>'last_name' from matched m where m.n in (select n from added);
+update matched set id = gen_random_uuid(), contact_id = gen_random_uuid() where id is null;
+insert into public.contacts (id, first_name, last_name)
+select m.contact_id, m.j->>'first_name', m.j->>'last_name' from matched m where m.n in (select n from added);
+insert into public.athletes (id, contact_id)
+select m.id, m.contact_id from matched m where m.n in (select n from added);
 
--- What the spreadsheet says; an empty cell keeps what's there.
+-- What the spreadsheet says; an empty cell keeps what's there. The address's first line is address line 1, the
+-- rest (joined with commas) line 2.
+update public.contacts c set
+  state = coalesce(m.j->>'state', c.state),
+  country = coalesce(m.j->>'country', c.country),
+  address_line1 = case when addr.lines[1] is not null then addr.lines[1] else c.address_line1 end,
+  address_line2 = case when addr.lines[1] is not null then nullif(array_to_string(addr.lines[2:], ', '), '') else c.address_line2 end,
+  phone = coalesce(m.j->>'phone', c.phone),
+  email = coalesce(m.j->>'email', c.email)
+from matched m
+cross join lateral (
+  select array(select btrim(l, ' ' || chr(13)) from regexp_split_to_table(coalesce(m.j->>'delivery_address', ''), chr(10)) l
+               where btrim(l, ' ' || chr(13)) <> '') as lines
+) addr
+where c.id = m.contact_id;
+
 update public.athletes a set
-  state = coalesce(m.j->>'state', a.state),
-  country = coalesce(m.j->>'country', a.country),
   date_of_birth = coalesce((m.j->>'date_of_birth')::date, a.date_of_birth),
   clubs = case when jsonb_array_length(m.j->'clubs') > 0 then array(select jsonb_array_elements_text(m.j->'clubs')) else a.clubs end,
   sponsors = case when jsonb_array_length(m.j->'sponsors') > 0 then array(select jsonb_array_elements_text(m.j->'sponsors')) else a.sponsors end,
   top_size = coalesce(m.j->>'top_size', a.top_size),
   bottom_size = coalesce(m.j->>'bottom_size', a.bottom_size),
   jersey_name = coalesce(m.j->>'jersey_name', a.jersey_name),
-  jersey_colors = coalesce(m.j->>'jersey_colors', a.jersey_colors),
-  delivery_address = coalesce(m.j->>'delivery_address', a.delivery_address),
-  phone = coalesce(m.j->>'phone', a.phone),
-  email = coalesce(m.j->>'email', a.email)
+  jersey_colors = coalesce(m.j->>'jersey_colors', a.jersey_colors)
 from matched m where a.id = m.id;
 
 -- The Note column, once per athlete, emailing nobody.

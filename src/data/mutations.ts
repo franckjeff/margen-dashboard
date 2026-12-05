@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { useNotice } from "../components/Notice";
-import type { Database } from "../lib/database.types";
+import type { Database, Json } from "../lib/database.types";
 import { isDuplicate, messageOf, supabase, unwrap } from "../lib/supabase";
 import { keys } from "./queries";
 
@@ -14,10 +14,11 @@ type TableName = keyof Database["public"]["Tables"];
 // new table, embed or count is added.
 const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   organizations: [keys.organizations, keys.contacts, keys.orders, keys.notes, keys.dashboardCounts],
-  contacts: [keys.contacts, keys.organizations, keys.factories, keys.orders, keys.myContacts, keys.notes, keys.dashboardCounts],
+  // A contact can be an athlete's, whose name and details the athlete pages show.
+  contacts: [keys.contacts, keys.organizations, keys.factories, keys.orders, keys.myContacts, keys.notes, keys.dashboardCounts, keys.athletes, keys.athleteEvents],
   organization_contacts: [keys.organizations, keys.contacts, keys.orders, keys.myContacts, keys.dashboardCounts],
   factory_contacts: [keys.factories, keys.contacts, keys.myContacts],
-  athletes: [keys.athletes, keys.athleteEvents, keys.notes, keys.dashboardCounts],
+  athletes: [keys.athletes, keys.athleteEvents, keys.contacts, keys.notes, keys.emails, keys.dashboardCounts],
   athlete_events: [keys.athleteEvents],
   events: [keys.events],
   event_athletes: [keys.events],
@@ -115,15 +116,25 @@ export async function deleteRow(name: RecordTable, id: string, label: string) {
   expectRows(rows, `${label} wasn't deleted. You may not have permission.`);
 }
 
-// Saves a record from its form, then opens its page with "Added …" or "Saved …".
-export function useSaveRecord(name: RecordTable) {
+// An athlete as their form saves them: the person (their contact) and the athlete's own fields.
+export type AthleteSave = { person: { [key: string]: Json }; profile: { [key: string]: Json } };
+
+// Saves an athlete and their contact together (see the athletes_as_contacts migration), returning the athlete's id.
+// An admin can make an existing contact an athlete by giving its id.
+export async function saveAthlete({ person, profile }: AthleteSave, id?: string, contactId?: string) {
+  return unwrap(await supabase.rpc("save_athlete", { athlete_id: id ?? (null as unknown as string), person, profile, contact_id: contactId }));
+}
+
+// Saves a record from its form, then opens its page with "Added …" or "Saved …". write saves it some other way
+// than one insert or update of the table's row (athletes, saved with their contact).
+export function useSaveRecord(name: RecordTable, write?: (row: object, id?: string) => Promise<string>) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { notify } = useNotice();
   return useMutation({
     // after: anything else to save once the row is (e.g. a new task's group), given its id.
     mutationFn: async ({ row, id, after }: { row: object; id?: string; label: string; after?: (savedId: string) => Promise<unknown> }) => {
-      const savedId = await saveRow(name, row, id);
+      const savedId = await (write ? write(row, id) : saveRow(name, row, id));
       await after?.(savedId);
       return savedId;
     },

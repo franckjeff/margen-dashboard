@@ -117,18 +117,19 @@ set role = w.role,
     last_name = w.label,
     factory_id = case when w.role = 'factory' then (select id from public.factories order by created_at, name limit 1) end,
     organization_id = case when w.role = 'club' then (select id from public.organizations order by created_at, name limit 1) end,
-    athlete_id = case when w.role = 'athlete' then (select id from public.athletes order by created_at, last_name, first_name limit 1) end,
+    athlete_id = case when w.role = 'athlete' then (select a.id from public.athletes a join public.contacts c on c.id = a.contact_id order by a.created_at, c.last_name, c.first_name limit 1) end,
     disabled_at = null,
     must_change_password = false
 from wanted w where w.email = p.email;
 
 commit;
 
-select p.email, p.role, f.name as factory, o.name as organization, a.first_name || ' ' || a.last_name as athlete
+select p.email, p.role, f.name as factory, o.name as organization, ac.first_name || ' ' || ac.last_name as athlete
 from public.profiles p
 left join public.factories f on f.id = p.factory_id
 left join public.organizations o on o.id = p.organization_id
 left join public.athletes a on a.id = p.athlete_id
+left join public.contacts ac on ac.id = a.contact_id
 where p.email in (${ACCOUNTS.map(([role]) => literal(`test-${role}@margen-test.invalid`)).join(", ")})
 order by p.email;
 `;

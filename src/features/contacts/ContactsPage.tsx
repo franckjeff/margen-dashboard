@@ -3,7 +3,10 @@ import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, EmailInput, FormButtons, Missing, OrDash, Optional, PanelHead, QueryGate, loadingState } from "../../components/ui";
-import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidate, saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
+import { ADDRESS_FIELDS } from "../../lib/constants";
+import { messageOf } from "../../lib/supabase";
 import { countNotes, useContacts, useFactories, useNotesAbout, useOrganizations, type Contact } from "../../data/queries";
 import { addressLines, contactLocation, formatDate, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
@@ -54,7 +57,7 @@ function ContactForm({ contact }: { contact?: Contact }) {
   );
 }
 
-const linkedNames =(c: Contact) => [...c.organizations, ...c.factories].map((o) => o.name).join(", ");
+const linkedNames = (c: Contact) => [...(c.athlete ? ["Athlete"] : []), ...[...c.organizations, ...c.factories].map((o) => o.name)].join(", ");
 
 // Adding a contact happens in a window over the list (#/contacts/new); it opens the new one's page.
 function AddContact() {
@@ -121,7 +124,7 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
             <SortHeader column="location" className="hide-sm">
               Location
             </SortHeader>
-            <SortHeader column="linked">Organizations and factories</SortHeader>
+            <SortHeader column="linked">Linked to</SortHeader>
           </>
         }
         rows={all.map((c) => ({
@@ -187,9 +190,12 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
             <Link to={`/contacts/${contact.id}/edit`} className="button">
               Edit
             </Link>
-            <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
-              Delete
-            </button>
+            {/* An athlete's contact goes when the athlete is deleted, not on its own. */}
+            {!contact.athlete && (
+              <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
+                Delete
+              </button>
+            )}
           </>
         )}
       </div>
@@ -244,6 +250,9 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
           )}
         </section>
         <section className="card section">
+          <ContactAthlete contact={contact} />
+        </section>
+        <section className="card section">
           <ContactOwners contact={contact} owner="organization" editing={editing} />
         </section>
         <section className="card section">
@@ -253,6 +262,56 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
           <NotesSection subject={{ contact_id: contact.id }} />
         </section>
       </div>
+    </>
+  );
+}
+
+// Whether this contact is an athlete, with a link to their page. A contact who isn't can be made one: their name,
+// email, phone and address become the athlete's, and the rest is filled in on the athlete's page.
+function ContactAthlete({ contact }: { contact: Contact }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { notify } = useNotice();
+  const make = useMutation({
+    mutationFn: () =>
+      saveAthlete(
+        {
+          person: {
+            first_name: contact.first_name,
+            last_name: contact.last_name,
+            email: contact.email,
+            phone: contact.phone,
+            whatsapp: contact.whatsapp,
+            ...Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, contact[f]])),
+          },
+          profile: {},
+        },
+        undefined,
+        contact.id,
+      ),
+    onSuccess: async (athleteId) => {
+      await invalidate(queryClient, "athletes");
+      notify("success", `${fullName(contact)} is now an athlete. Add their sizes and disciplines here.`, { keep: true });
+      navigate(`/athletes/${athleteId}/edit`);
+    },
+    onError: (error) => notify("error", `Couldn't make ${fullName(contact)} an athlete: ${messageOf(error)}`),
+  });
+  return (
+    <>
+      <h2>Athlete</h2>
+      {contact.athlete ? (
+        <p>
+          This contact is an athlete: <Link to={`/athletes/${contact.athlete.id}`}>see their athlete page</Link>. Their name, email, phone and
+          address are the same on both pages.
+        </p>
+      ) : (
+        <div className="inline-add">
+          <p className="muted">Not an athlete.</p>
+          <button type="button" onClick={() => make.mutate()} disabled={make.isPending}>
+            Make athlete
+          </button>
+        </div>
+      )}
     </>
   );
 }

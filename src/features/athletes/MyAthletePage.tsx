@@ -1,12 +1,11 @@
 import { Link, useNavigate } from "react-router";
 import { FormButtons, PanelHead, QueryGate } from "../../components/ui";
 import { useNotice } from "../../components/Notice";
-import { expectRows, useDbAction } from "../../data/mutations";
+import { saveAthlete, useDbAction, type AthleteSave } from "../../data/mutations";
 import { useAthletes, type Athlete } from "../../data/queries";
 import { fullName, place } from "../../lib/format";
 import { formValues } from "../../lib/forms";
-import { supabase, unwrap } from "../../lib/supabase";
-import { AthleteDetails, AthleteInputs, athleteRow, type AthleteRow } from "./athleteFields";
+import { AthleteDetails, AthleteInputs, athleteRow } from "./athleteFields";
 import { AthleteRaces } from "../events/AthleteRaces";
 
 // An Athlete account's own page (#/my-athlete): the athlete an admin linked it to on the Users page. The database
@@ -75,8 +74,7 @@ function MyAthleteForm({ athlete }: { athlete: Athlete }) {
   const { notify } = useNotice();
   const save = useDbAction({
     tables: ["athletes"],
-    run: async (row: AthleteRow) =>
-      expectRows(unwrap(await supabase.from("athletes").update(row).eq("id", athlete.id).select("id")), "Your details weren't saved."),
+    run: (row: AthleteSave) => saveAthlete(row, athlete.id),
     success: () => "Saved your details.",
     failure: () => "Couldn't save your details",
   });
@@ -88,7 +86,7 @@ function MyAthleteForm({ athlete }: { athlete: Athlete }) {
         onSubmit={(event) => {
           const v = formValues(event);
           const row = athleteRow(v, false);
-          if (!row.first_name || !row.last_name) return notify("error", "Your page needs a first and last name.");
+          if (!v.first_name?.trim() || !v.last_name?.trim()) return notify("error", "Your page needs a first and last name.");
           save.mutate(row, { onSuccess: () => navigate("/my-athlete") });
         }}
       >

@@ -4,7 +4,7 @@ import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Dash, FormButtons, Missing, OrDash, PanelHead, QueryGate, loadingState } from "../../components/ui";
-import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
+import { saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord, type AthleteSave } from "../../data/mutations";
 import { countNotes, useAthletes, useNotesAbout, type Athlete } from "../../data/queries";
 import { fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
@@ -23,7 +23,7 @@ const HOME_GROUPS: ListGroup[] = [
 ];
 
 function AthleteForm({ athlete }: { athlete?: Athlete }) {
-  const save = useSaveRecord("athletes");
+  const save = useSaveRecord("athletes", (row, id) => saveAthlete(row as AthleteSave, id));
   const { notify } = useNotice();
   const back = athlete ? `/athletes/${athlete.id}` : "/athletes";
   return (
@@ -34,8 +34,8 @@ function AthleteForm({ athlete }: { athlete?: Athlete }) {
         onSubmit={(event) => {
           const v = formValues(event);
           const row = athleteRow(v, true);
-          if (!row.first_name || !row.last_name) return notify("error", "The athlete needs a first and last name.");
-          save.mutate({ row, id: athlete?.id, label: fullName(row) });
+          if (!v.first_name?.trim() || !v.last_name?.trim()) return notify("error", "The athlete needs a first and last name.");
+          save.mutate({ row, id: athlete?.id, label: fullName({ first_name: v.first_name, last_name: v.last_name }) });
         }}
       >
         <AthleteInputs athlete={athlete} margen />
