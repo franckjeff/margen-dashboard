@@ -97,9 +97,10 @@ export function LinkedContacts({
           </table>
         </div>
       ) : (
-        <p className="empty">No contacts yet.</p>
+        // One line when there are none: no contacts also means no emails.
+        <p className="empty">No contacts yet, so {who} gets no emails.</p>
       )}
-      <EmailRecipientNote contacts={contacts} who={who} />
+      {contacts.length > 0 && <EmailRecipientNote contacts={contacts} who={who} />}
       {editing && available.length > 0 && (
         <form
           className="link-form"

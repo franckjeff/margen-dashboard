@@ -273,7 +273,8 @@ commit, then run its rollback, which puts each athlete's name, email, phone and 
 postal code into the one-text address; WhatsApp is lost). Calls (`20261205180000_calls.sql`) too: revert that commit,
 then run its rollback, which deletes every call; contacts added from calls stay. The task done and task note emails
 (`20261206100000_task_done_and_note_emails.sql`) are the other way round: run their rollback first, then revert that
-commit; the old app works with either.
+commit; the old app works with either. Delivery details on orders (`20261206120000_order_delivery_details.sql`) go
+the usual way: revert that commit first, then run its rollback, which loses the delivery details typed in.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

@@ -38,6 +38,7 @@ import {
 } from "../../lib/statusFlow";
 import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { ImportPage } from "./ImportPage";
+import { OrderDelivery } from "./OrderDelivery";
 import { NotesSection } from "../notes/NotesSection";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
@@ -685,7 +686,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
             <OrderForm order={order} />
           ) : (
             <>
-              <h2>Details</h2>
+              <h2>Order details</h2>
               <dl className="details across">
                 {detail("Margen order ID", order.margen_order_id, "mono")}
                 {detail("Factory order ID", <OrDash>{order.factory_order_id}</OrDash>, "mono")}
@@ -700,6 +701,11 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
             </>
           )}
         </section>
+        {!editing && (
+          <section className="card section">
+            <OrderDelivery order={order} canEdit />
+          </section>
+        )}
         <section className="card section">
           <OrderLines order={order} editing={editing} />
         </section>
@@ -788,7 +794,7 @@ function FactoryOrderPage({ order }: { order: Order }) {
       {/* One full-width card per row: the details read across, the items and history below. */}
       <div className="detail-grid stacked">
         <section className="card section">
-          <h2>Details</h2>
+          <h2>Order details</h2>
           <dl className="details across">
             {detail("Margen order ID", order.margen_order_id, "mono")}
             {detail("Factory order ID", <OrDash>{order.factory_order_id}</OrDash>, "mono")}
@@ -797,6 +803,9 @@ function FactoryOrderPage({ order }: { order: Order }) {
             {detail("Options", optionsText(order))}
             {detail("Added", formatDate(order.created_at))}
           </dl>
+        </section>
+        <section className="card section">
+          <OrderDelivery order={order} canEdit={false} />
         </section>
         <section className="card section">
           {/* Keyed so the form shows the saved values after each save. */}
@@ -830,13 +839,16 @@ function ClubOrderPage({ order }: { order: Order }) {
       {/* One full-width card per row: the details read across, the items below. */}
       <div className="detail-grid stacked">
         <section className="card section">
-          <h2>Details</h2>
+          <h2>Order details</h2>
           <dl className="details across">
             {detail("Order status", <OrderBadge status={order.order_status} />)}
             {detail("Production status", <ProductionBadge status={order.production_status} />)}
             {detail("Options", optionsText(order))}
             {shippingDetails(order)}
           </dl>
+        </section>
+        <section className="card section">
+          <OrderDelivery order={order} canEdit={false} />
         </section>
         <section className="card section">
           <OrderLines order={order} editing={false} canEdit={false} />

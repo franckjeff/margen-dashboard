@@ -44,10 +44,35 @@ function QuoteOfTheDay() {
   );
 }
 
+// Buttons for what the user starts most often, under Welcome back and the quote. Admins add an order or upload one
+// (the same as Add and Import from Excel on New); clubs submit an order, which is no longer in the menu.
+function ActionBar() {
+  const { role } = useSignedIn();
+  return (
+    <section className="card action-bar">
+      {role === "admin" ? (
+        <>
+          <Link to="/customs/new" className="button primary">
+            Create an order
+          </Link>
+          <Link to="/customs/import" className="button primary">
+            Upload an order
+          </Link>
+        </>
+      ) : (
+        <Link to="/order" className="button primary">
+          Submit an order
+        </Link>
+      )}
+    </section>
+  );
+}
+
 // Each role's Dashboard sections, in their usual order. Each user can rearrange theirs (see Arranged.tsx).
 // Welcome back and the quote sit side by side unless moved. Each user also picks the blocks of their Counts.
 const welcome: DashboardSection = { id: "welcome", label: "Welcome back", half: true, render: () => <Welcome /> };
 const quote: DashboardSection = { id: "quote", label: "Quote of the day", half: true, render: () => <QuoteOfTheDay /> };
+const actions: DashboardSection = { id: "actions", label: "Actions", render: () => <ActionBar /> };
 const tasks: DashboardSection = { id: "tasks", label: "Upcoming tasks", render: () => <UpcomingTasks /> };
 const scrapbook: DashboardSection = { id: "scrapbook", label: "Scrapbook", render: () => <Scrapbook /> };
 const counts = (label: string, usual: string[], choices: CountTile[], Stats: (props: { tiles: string[] }) => ReactNode): DashboardSection => ({
@@ -62,6 +87,7 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
   admin: [
     welcome,
     quote,
+    actions,
     tasks,
     { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> },
     { id: "flow", label: "Orders by status", render: () => <OrderFlow /> },
@@ -78,7 +104,7 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     counts("Orders", FACTORY_USUAL, FACTORY_TILES, FactoryStats),
     scrapbook,
   ],
-  club: [welcome, quote, counts("Orders", CLUB_USUAL, CLUB_TILES, ClubStats), scrapbook],
+  club: [welcome, quote, actions, counts("Orders", CLUB_USUAL, CLUB_TILES, ClubStats), scrapbook],
   marketing: [welcome, quote, tasks, scrapbook],
   designer: [welcome, quote, tasks, scrapbook],
 };

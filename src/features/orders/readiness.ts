@@ -28,12 +28,13 @@ export function readinessOf(order: Order): ReadinessCheck[] {
       needed: false,
       missing: "No estimated shipping date yet: the factory adds it.",
     },
-    // The email is only checked once there's an organization to email.
+    // The email is only checked once there's an organization to email. Needed: without it the club gets no emails
+    // about its order (accepted, shipped).
     Boolean(order.organization_id) && {
       label: "Organization email",
       ok: order.has_contact_email,
-      needed: false,
-      missing: "The organization's default contact has no email, so they won't be told when the order ships.",
+      needed: true,
+      missing: "The organization has no default contact with an email, so it won't get any emails about this order: add one under Contacts on its page.",
     },
   ];
   return checks.filter((c): c is ReadinessCheck => Boolean(c));

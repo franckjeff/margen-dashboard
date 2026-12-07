@@ -145,6 +145,8 @@ describe("the admin menu", () => {
     expect(within(pagesOf("Admin")).getByRole("link", { name: "Email logs" })).toHaveAttribute("href", "/emails");
     expect(within(pagesOf("Entities")).getByRole("link", { name: "Items" })).toHaveAttribute("href", "/items");
     expect(within(pagesOf("Custom Orders")).queryByRole("link", { name: "Items" })).not.toBeInTheDocument();
+    // Submit an order isn't in the menu: it opens from the Dashboard and Order requests.
+    expect(within(pagesOf("Custom Orders")).queryByRole("link", { name: "Submit an order" })).not.toBeInTheDocument();
   });
 });
 

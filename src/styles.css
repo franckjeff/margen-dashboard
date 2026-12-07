@@ -280,7 +280,6 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .public-back { margin-left: auto; color: var(--on-olive-soft); font-size: 0.85rem; }
 .public-back:hover { color: var(--on-olive); }
 .public-main { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
-.order-entry { max-width: 760px; }
 .public-main h1, .order-entry h1 { margin-bottom: 6px; }
 .public-main .section h2, .order-entry .section h2 { margin-bottom: 4px; }
 .public-upload { display: grid; gap: 10px; }
@@ -492,6 +491,8 @@ td .cell-input { width: auto; min-width: 0; padding: 4px 8px; font-size: 0.85rem
 .welcome { padding: 24px; display: grid; gap: 8px; align-content: start; border-top: 3px solid var(--line); }
 .welcome p { margin: 0; }
 .welcome h1 { margin: 0; }
+/* The Dashboard's action bar: the buttons for what people start most often. */
+.action-bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px; }
 
 /* Dashboard greeting and quote of the day: two sections, side by side unless moved. */
 .eyebrow { margin: 0; font: 500 0.7rem var(--heading); text-transform: uppercase; letter-spacing: 0.25em; color: var(--muted); }
@@ -559,7 +560,6 @@ td .cell-input { width: auto; min-width: 0; padding: 4px 8px; font-size: 0.85rem
 .readiness-checks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; font-size: 0.9rem; }
 .readiness-checks li { display: flex; gap: 8px; align-items: baseline; }
 .readiness-checks li > span:first-child { flex: none; width: 1em; font-weight: 700; text-align: center; }
-.readiness-checks li.ok > span:first-child { color: var(--success); }
 .readiness-checks li.needed { color: var(--danger); }
 .readiness-checks li.worth > span:first-child { color: var(--warn); }
 .readiness-missing { color: var(--muted); }
@@ -1142,6 +1142,9 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .going { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 
 /* ---------- task groups (features/tasks/TaskGroups) ---------- */
+/* A section's heading with a button beside it, e.g. an order's Delivery. */
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.section-head h2 { margin: 0; }
 .task-groups-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .task-groups-head p { margin: 0; }
 .task-group-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }

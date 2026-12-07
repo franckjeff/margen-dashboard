@@ -31,10 +31,16 @@ describe("readinessOf", () => {
     expect(isReady(checks)).toBe(false);
   });
 
-  it("flags missing emails and date without blocking", () => {
-    const checks = readinessOf(order({ estimated_ship_date: null, factory_id: "f1", has_contact_email: false }));
-    expect(missing(checks)).toEqual(["Estimated shipping date", "Organization email"]);
+  it("flags a missing shipping date without blocking", () => {
+    const checks = readinessOf(order({ estimated_ship_date: null, factory_id: "f1" }));
+    expect(missing(checks)).toEqual(["Estimated shipping date"]);
     expect(isReady(checks)).toBe(true);
+  });
+
+  it("blocks when the organization has no default contact with an email: the club would get no emails", () => {
+    const checks = readinessOf(order({ has_contact_email: false }));
+    expect(missing(checks)).toEqual(["Organization email"]);
+    expect(isReady(checks)).toBe(false);
   });
 
   it("doesn't check the shipping date before a factory is assigned: the factory gives it", () => {

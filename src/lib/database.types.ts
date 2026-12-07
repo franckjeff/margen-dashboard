@@ -1296,6 +1296,15 @@ export type Database = {
           actual_ship_date: string | null
           archived_at: string | null
           created_at: string
+          delivery_address_line1: string | null
+          delivery_address_line2: string | null
+          delivery_city: string | null
+          delivery_country: string | null
+          delivery_name: string | null
+          delivery_note: string | null
+          delivery_phone: string | null
+          delivery_postal_code: string | null
+          delivery_state: string | null
           estimated_ship_date: string | null
           factory_id: string | null
           factory_order_id: string | null
@@ -1317,6 +1326,15 @@ export type Database = {
           actual_ship_date?: string | null
           archived_at?: string | null
           created_at?: string
+          delivery_address_line1?: string | null
+          delivery_address_line2?: string | null
+          delivery_city?: string | null
+          delivery_country?: string | null
+          delivery_name?: string | null
+          delivery_note?: string | null
+          delivery_phone?: string | null
+          delivery_postal_code?: string | null
+          delivery_state?: string | null
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
@@ -1336,6 +1354,15 @@ export type Database = {
           actual_ship_date?: string | null
           archived_at?: string | null
           created_at?: string
+          delivery_address_line1?: string | null
+          delivery_address_line2?: string | null
+          delivery_city?: string | null
+          delivery_country?: string | null
+          delivery_name?: string | null
+          delivery_note?: string | null
+          delivery_phone?: string | null
+          delivery_postal_code?: string | null
+          delivery_state?: string | null
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null

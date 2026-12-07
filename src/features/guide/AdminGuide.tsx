@@ -29,7 +29,8 @@ export function AdminAccountSection() {
         </li>
         <li>
           <em>Custom Orders</em>: the order pages <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
-          <Ui>Cancelled &amp; Archived</Ui>, plus <Ui>Submit an order</Ui> and <Ui>Order requests</Ui>.
+          <Ui>Cancelled &amp; Archived</Ui>, plus <Ui>Order requests</Ui>. The Dashboard's <Ui>Create an order</Ui> and{" "}
+          <Ui>Upload an order</Ui> buttons do the same as <Ui>Add</Ui> and <Ui>Import from Excel</Ui> on New.
         </li>
         <li>
           <Ui>Leads</Ui>.
@@ -139,14 +140,14 @@ export function AdminNewOrdersSection() {
       <h3>By hand</h3>
       <ol className="guide-steps">
         <li>
-          On <Link to="/customs">New</Link>, click <Ui>Add</Ui>.
+          On <Link to="/customs">New</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard).
         </li>
         <li>
           Enter its Margen order ID and, if you have it, its organization. The factory order ID and the estimated shipping
           date come later: the factory sets them once the order is assigned to it.
         </li>
         <li>
-          Click <Ui>Add order</Ui>. The order's page opens: click <Ui>Edit</Ui> and add its items under <em>Items</em>.
+          Click <Ui>Add order</Ui>. The order's page opens: click <Ui>Edit</Ui> and add its items under <em>Order items</em>.
         </li>
       </ol>
       <h3>From an order request</h3>
@@ -159,12 +160,12 @@ export function AdminNewOrdersSection() {
       </p>
       <h3>For a club</h3>
       <p>
-        You can also fill in <Link to="/order">Submit an order</Link> yourself on a club's behalf, typing the items or
-        uploading the order template. It becomes an order request like any other.
+        You can also fill in <Link to="/order">Submit an order</Link> yourself on a club's behalf (it's no longer in the
+        menu: open it from <Ui>Order requests</Ui>), typing the items or uploading the order template. It becomes an order request like any other.
       </p>
       <h3>From a spreadsheet</h3>
       <p>
-        On <Link to="/customs">New</Link>, <Ui>Import from Excel</Ui> reads an Excel or CSV file with a column per field (download the
+        On <Link to="/customs">New</Link>, <Ui>Import from Excel</Ui> (or <Ui>Upload an order</Ui> on the Dashboard) reads an Excel or CSV file with a column per field (download the
         template to see them). Each row adds an order, or updates the one with the same Margen order ID. Before anything is
         saved you see what each row will do; rows with a problem, such as an unknown organization or a status that skips a
         step, are listed with the reason and left out.
@@ -178,9 +179,10 @@ export function AdminOrderSection() {
     <>
       <h3>Accepting</h3>
       <p>
-        A Received order shows whether it's ready to be accepted: it needs an organization and at least one item, and points
-        out what's worth adding, such as an estimated shipping date or a contact email. When it's ready, click{" "}
-        <Ui>Accept order</Ui>.
+        A Received order shows whether it's ready to be accepted, and lists only what's missing. It needs an organization,
+        at least one item, and an organization whose default contact has an email, so the club hears about its order. A red{" "}
+        <strong>✕</strong> is needed before it can be accepted; an amber <strong>!</strong> is worth adding but doesn't stop it. When it's
+        ready, click <Ui>Accept order</Ui>. Organization and factory pages list what they're missing the same way.
       </p>
       <h3>Assigning a factory</h3>
       <p>
@@ -188,9 +190,17 @@ export function AdminOrderSection() {
         <em>In production</em> with production at <em>Not started</em>, and a few minutes later the factory's default contact
         gets an email about it. From then on the factory sets the production status and shipping details; you can too.
       </p>
+      <h3>Delivery details</h3>
+      <p>
+        Each order's <em>Order delivery</em> section says where the factory ships it: the recipient, their phone, the delivery
+        address and a shipping note. Click <Ui>Add delivery details</Ui> (or <Ui>Edit</Ui>), then{" "}
+        <Ui>Fill in from the club's default contact</Ui> to start from the club's contact, change anything that's different
+        for this order and click <Ui>Save delivery</Ui>. The factory assigned to the order and the club read them; only
+        admins change them. The order's history records each change.
+      </p>
       <h3>Items</h3>
       <p>
-        Click <Ui>Edit</Ui> on an order to change its details and items. Under <em>Items</em>, choose an item and a size, type
+        Click <Ui>Edit</Ui> on an order to change its details and items. Under <em>Order items</em>, choose an item and a size, type
         a custom name if one is printed on the jersey, enter the quantity and click <Ui>Add</Ui>. Adding the same item, size
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
         Item changes are saved as you make them, and the order's history records them.

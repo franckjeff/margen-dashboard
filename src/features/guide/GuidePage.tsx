@@ -178,6 +178,9 @@ function AccountSection({ factory }: { factory: boolean }) {
                   Update each order's <strong>production status</strong>.
                 </li>
                 <li>
+                  See where to ship it: the recipient, their phone, the delivery address and any shipping note.
+                </li>
+                <li>
                   Update its <strong>shipping details</strong>: estimated and actual shipping dates, shipping method and tracker.
                 </li>
               </>
@@ -191,7 +194,7 @@ function AccountSection({ factory }: { factory: boolean }) {
             <li>
               Manage {factory ? "your factory's" : "your organization's"} <strong>contacts</strong>, and choose who gets MARGEN's emails.
             </li>
-            {!factory && <li>Send MARGEN a new order from the Submit an order page.</li>}
+            {!factory && <li>Send MARGEN a new order with the Submit an order button on your Dashboard.</li>}
             <li>Keep private notes in your Scrapbook.</li>
             <li>Change your own password.</li>
           </ul>
@@ -466,10 +469,14 @@ function OrderPageSection({ factory }: { factory: boolean }) {
         </p>
         <ul>
           <li>
-            <strong>Details</strong>: the order status, the production status, the options (Hi-Vis, Heavyweight) and the shipping details below.
+            <strong>Order details</strong>: the order status, the production status, the options (Hi-Vis, Heavyweight) and the shipping details below.
           </li>
           <li>
-            <strong>Items</strong>: each item with its size, the custom name printed on it if any, and its quantity, and the
+            <strong>Order delivery</strong>: who receives the order, their phone, the delivery address and any shipping note. MARGEN
+            fills them in and the factory ships there. If something has changed, contact MARGEN.
+          </li>
+          <li>
+            <strong>Order items</strong>: each item with its size, the custom name printed on it if any, and its quantity, and the
             total number of pieces. If something looks wrong, contact MARGEN.
           </li>
           <li>
@@ -493,14 +500,18 @@ function OrderPageSection({ factory }: { factory: boolean }) {
           <strong>Production</strong>, at the top right: the current status is highlighted, next to the ones the order can move to. Click one to save it straight away.
         </li>
         <li>
-          <strong>Details</strong>: the IDs, the order status set by MARGEN and the production status.
+          <strong>Order details</strong>: the IDs, the order status set by MARGEN and the production status.
+        </li>
+        <li>
+          <strong>Order delivery</strong>: where to ship the order: the recipient, their phone, the delivery address and any shipping
+          note. MARGEN fills them in; they're read only. If something is missing or looks wrong, contact MARGEN before shipping.
         </li>
         <li>
           <strong>Shipping</strong>: fill in or correct any of the four fields, then click <Ui>Save shipping</Ui>. They're saved
           together. All four are optional; leave a field empty if you don't know it yet.
         </li>
         <li>
-          <strong>Items</strong>: each item with its size and quantity, and the total number of pieces. A line with a{" "}
+          <strong>Order items</strong>: each item with its size and quantity, and the total number of pieces. A line with a{" "}
           <em>Custom name</em> is printed with that name on each of its pieces. This list is read only. If something looks
           wrong, contact MARGEN.
         </li>
@@ -665,7 +676,7 @@ function NewOrderSection() {
   return (
     <>
       <p>
-        To order more, open <Link to="/order">Submit an order</Link> in the menu. Only signed-in clubs can send orders, so
+        To order more, click <Link to="/order">Submit an order</Link> on your Dashboard. Only signed-in clubs can send orders, so
         anyone at your organization who orders needs their own club account; ask MARGEN for one.
       </p>
       <ol className="guide-steps">

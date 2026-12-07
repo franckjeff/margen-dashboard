@@ -142,7 +142,8 @@ export type PageName =
   | "bugs"
   | "status-colors";
 
-export type Page = { name: PageName; label: string; roles: Role[]; group?: string };
+// inMenu false: the page isn't in the menu, but the roles can still open it (from a button or a link).
+export type Page = { name: PageName; label: string; roles: Role[]; group?: string; inMenu?: false };
 
 // Menu order, and which roles see each page. The first visible page is the home page.
 // Hiding a page here is only cosmetic: the database's access rules are what protect the data.
@@ -158,7 +159,8 @@ export const PAGES: Page[] = [
   // Cancelled orders, and orders an admin has archived whatever their status; they leave the other pages.
   { name: "archived-orders", label: "Cancelled & Archived", roles: ["admin", "factory", "club"], group: "Custom Orders" },
   // Signed-in clubs send orders with items and sizes here; admins can send one for a club.
-  { name: "order", label: "Submit an order", roles: ["admin", "club"], group: "Custom Orders" },
+  // Opened from the Dashboard's Submit an order button (clubs) and from Order requests (admins), not the menu.
+  { name: "order", label: "Submit an order", roles: ["admin", "club"], group: "Custom Orders", inMenu: false },
   // Orders sent from the Order Entry page (#/order), waiting to be turned into orders.
   { name: "order-requests", label: "Order requests", roles: ["admin"], group: "Custom Orders" },
   { name: "leads", label: "Leads", roles: ["admin"] },

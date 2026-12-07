@@ -14,7 +14,8 @@ export const failing = (checks: Check[]) => checks.filter((c) => !c.ok);
 type LinkedContact = { email: string | null; is_default: boolean };
 
 // What an organization or a factory needs: at least one contact, and a default contact with an email, who gets its
-// emails (`emails`, e.g. "when its orders ship"). The email is only checked once there's a contact.
+// emails (`emails`, e.g. "when its orders ship"). Both are needed: without them nobody there gets emails. The email is
+// only checked once there's a contact.
 export function contactChecks(contacts: LinkedContact[], emails: string): Check[] {
   const def = contacts.find((c) => c.is_default);
   const checks: (Check | false)[] = [
@@ -27,7 +28,7 @@ export function contactChecks(contacts: LinkedContact[], emails: string): Check[
     contacts.length > 0 && {
       label: "Default contact email",
       ok: Boolean(def?.email),
-      needed: false,
+      needed: true,
       missing: def
         ? `The default contact has no email, so they won't be told ${emails}.`
         : `No default contact: make one the default under Contacts, so they're told ${emails}.`,

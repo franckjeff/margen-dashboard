@@ -98,7 +98,7 @@ export function OrderLines({ order, editing, canEdit = true }: { order: Order; e
   return (
     <>
       <h2>
-        Items <Count n={total} />
+        Order items <Count n={total} />
       </h2>
       {table || <p className="empty">{empty}</p>}
       {editing && (

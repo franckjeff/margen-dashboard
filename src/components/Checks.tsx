@@ -14,18 +14,20 @@ export function WarningSign({ missing, testId }: { missing: Check[]; testId?: st
   );
 }
 
-// A record's checks, one per line: a tick when it's there, a cross when it's needed and missing, "!" when it's
-// worth adding, with what's missing and where to fix it.
+// What a record is missing, one per line, with where to fix it. Only what needs attention: what's there isn't
+// listed. A red cross when it's needed (it blocks), an amber "!" when it's only worth adding.
 export function CheckList({ checks }: { checks: Check[] }) {
+  const missing = failing(checks);
+  if (!missing.length) return null;
   return (
     <ul className="readiness-checks">
-      {checks.map((c) => (
-        <li key={c.label} className={c.ok ? "ok" : c.needed ? "needed" : "worth"}>
-          <span aria-hidden="true">{c.ok ? "✓" : c.needed ? "✕" : "!"}</span>
+      {missing.map((c) => (
+        <li key={c.label} className={c.needed ? "needed" : "worth"}>
+          <span aria-hidden="true">{c.needed ? "✕" : "!"}</span>
           <span>
             <span className="strong">{c.label}</span>
-            {!c.ok && <span className="readiness-missing"> · {c.missing}</span>}
-            {!c.ok && <span className="sr-only">{c.needed ? " (needed)" : " (worth adding)"}</span>}
+            <span className="readiness-missing"> · {c.missing}</span>
+            <span className="sr-only">{c.needed ? " (needed)" : " (worth adding)"}</span>
           </span>
         </li>
       ))}

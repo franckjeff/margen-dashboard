@@ -85,7 +85,7 @@ export function Layout() {
   }, [pathname, navigated]);
 
   // Gather consecutive pages of the same group under one heading.
-  const pages = visiblePages(role);
+  const pages = visiblePages(role).filter((p) => p.inMenu !== false);
   const entries: MenuEntry[] = [];
   for (const p of pages) {
     const last = entries[entries.length - 1];

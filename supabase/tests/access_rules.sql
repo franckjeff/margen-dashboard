@@ -491,6 +491,14 @@ select pg_temp.check('orders: factory can''t change the organization', 'factory'
 select pg_temp.check('orders: factory can''t hand the order to another factory', 'factory', $q$update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
 select pg_temp.check('orders: factory can''t add', 'factory', $q$insert into public.orders (margen_order_id, factory_id) values ('ACCESS_TEST_NEW', '0000ace5-0000-4000-8000-0000000f0001')$q$, 'denied');
 select pg_temp.check('orders: factory can''t delete', 'factory', $q$with x as (delete from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
+-- Delivery details: admins fill them in, the order's factory reads them but can't change them.
+select pg_temp.check('orders: admin sets the delivery details', 'admin', $q$with x as (update public.orders set delivery_name = 'Access Test', delivery_city = 'Sydney', delivery_note = 'Call first' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
+update public.orders set delivery_name = 'Access Test', delivery_city = 'Sydney', delivery_note = 'Call first' where id = '0000ace5-0000-4000-8000-0000000d0001';
+select pg_temp.check('orders: factory reads the delivery details of its order', 'factory', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and delivery_name = 'Access Test' and delivery_city = 'Sydney'$q$, '1');
+select pg_temp.check('orders: other factory doesn''t read them', 'factory_b', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and delivery_name is not null$q$, '0');
+select pg_temp.check('orders: factory can''t change the delivery details', 'factory', $q$update public.orders set delivery_city = 'Elsewhere' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
+select pg_temp.check('orders: factory can''t clear the shipping note', 'factory', $q$update public.orders set delivery_note = null where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
+select pg_temp.check('orders: delivery changes show in the order history', 'admin', $q$select count(*) from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0001' and changes ? 'delivery_city'$q$, '1');
 select pg_temp.check('orders: can''t add', 'club', $q$insert into public.orders (margen_order_id) values ('ACCESS_TEST_NEW')$q$, 'denied');
 select pg_temp.check('orders: can''t change', 'club', $q$with x as (update public.orders set order_status = 'shipped' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('orders: admin can cancel an order in production', 'admin', $q$with x as (update public.orders set order_status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000d0002' returning 1) select count(*) from x$q$, '1');
@@ -556,6 +564,8 @@ select pg_temp.check('organizations: club sees only its own', 'club', $q$select 
 select pg_temp.check('organizations: club can''t rename its own', 'club', $q$with x as (update public.organizations set name = 'x' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('orders: club sees only its organization''s', 'club', $q$select count(*) from public.orders where organization_id is distinct from '0000ace5-0000-4000-8000-0000000b0001'$q$, '0');
 select pg_temp.check('orders: club sees its order', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '1');
+select pg_temp.check('orders: club reads the delivery details of its order', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and delivery_name = 'Access Test'$q$, '1');
+select pg_temp.check('orders: club can''t change the delivery details', 'club', $q$with x as (update public.orders set delivery_name = 'X' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('orders: club can''t change its order', 'club', $q$with x as (update public.orders set order_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('orders: club can''t delete its order', 'club', $q$with x as (delete from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('order_items: club sees only its orders'' lines', 'club', $q$select count(*) from public.order_items where id in ('0000ace5-0000-4000-8000-0000000c0001', '0000ace5-0000-4000-8000-0000000c0002')$q$, '1');

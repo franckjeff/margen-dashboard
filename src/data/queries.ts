@@ -109,7 +109,10 @@ function withPerson<T extends object>({ contact, ...rest }: T & { contact: Parti
 const byAthleteName = (a: Pick<Athlete, "first_name" | "last_name">, b: Pick<Athlete, "first_name" | "last_name">) =>
   `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`);
 export type Lead = Tables<"leads">;
-export type Order = Omit<Tables<"orders">, "created_at"> & {
+// Only the order page fetches the delivery details (useOrder), so lists and reports don't have them.
+type DeliveryField = Extract<keyof Tables<"orders">, `delivery_${string}`>;
+export type Order = Omit<Tables<"orders">, "created_at" | DeliveryField> &
+  Partial<Pick<Tables<"orders">, DeliveryField>> & {
   created_at: string;
   organization: { id: string; name: string } | null;
   factory: { id: string; name: string } | null;
@@ -289,11 +292,16 @@ const ORDER_REPORT_COLUMNS =
   "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name), pieces, hi_vis, heavyweight";
 const ORDER_COLUMNS = `${ORDER_REPORT_COLUMNS}, has_contact_email:order_has_contact_email`;
 
-// One order, for its page; null when it doesn't exist or the user can't see it.
+// Where an order goes. Only its page reads them: the order lists and reports don't.
+const DELIVERY_COLUMNS =
+  "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note";
+
+// One order, for its page, with its delivery details; null when it doesn't exist or the user can't see it.
 export function useOrder(id: string) {
   return useQuery({
     queryKey: keys.order(id),
-    queryFn: async (): Promise<Order | null> => unwrap(await supabase.from("orders").select(ORDER_COLUMNS).eq("id", id).maybeSingle().overrideTypes<Order | null, { merge: false }>()),
+    queryFn: async (): Promise<Order | null> =>
+      unwrap(await supabase.from("orders").select(`${ORDER_COLUMNS}, ${DELIVERY_COLUMNS}`).eq("id", id).maybeSingle().overrideTypes<Order | null, { merge: false }>()),
   });
 }
 

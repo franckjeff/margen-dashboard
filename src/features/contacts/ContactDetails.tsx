@@ -6,7 +6,7 @@ import { billingOf, type ContactDetails } from "./details";
 // The phone and address fields and views, shared by the admins' Contacts page and the factory and club
 // users' own Contacts page.
 
-export function AddressInputs({ prefix = "", values }: { prefix?: "" | "billing_"; values: Partial<Record<string, string | null>> }) {
+export function AddressInputs({ prefix = "", values }: { prefix?: "" | "billing_" | "delivery_"; values: Partial<Record<string, string | null>> }) {
   const field = (name: string) => ({ name: `${prefix}${name}`, autoComplete: "off", defaultValue: values[`${prefix}${name}`] ?? "" });
   return (
     <>

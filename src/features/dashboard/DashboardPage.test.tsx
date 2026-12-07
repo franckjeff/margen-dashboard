@@ -54,7 +54,7 @@ const renderPage = () =>
 const order = () =>
   Array.from(document.querySelectorAll(".dash-block"), (b) => {
     const text = b.textContent ?? "";
-    return ["Tasks", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : "Counts");
+    return ["Tasks", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : "Counts");
   });
 
 beforeEach(() => {
@@ -66,7 +66,10 @@ beforeEach(() => {
 describe("Dashboard layout", () => {
   it("shows the usual layout when nothing is saved", () => {
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Meetings", "Flow", "Counts", "Scrapbook", "Notes", "Errors"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Tasks", "Meetings", "Flow", "Counts", "Scrapbook", "Notes", "Errors"]);
+    // The action bar's buttons do what Add and Import from Excel do on New.
+    expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/customs/new");
+    expect(screen.getByRole("link", { name: "Upload an order" })).toHaveAttribute("href", "/customs/import");
     // Welcome back and the quote sit side by side.
     expect(screen.getByText("Quote of the day").closest(".dash-block")).toHaveClass("half");
     expect(screen.getByText("Tasks section").closest(".dash-block")).not.toHaveClass("half");
@@ -75,8 +78,8 @@ describe("Dashboard layout", () => {
   it("follows the saved layout: order, hidden sections and half widths", () => {
     saved.layout = [{ id: "notes", half: true }, { id: "tasks", half: true }, { id: "welcome", hidden: true }, { id: "errors", hidden: true }];
     renderPage();
-    // The quote wasn't in the saved layout: it goes where it usually is, after Welcome back.
-    expect(order()).toEqual(["Notes", "Tasks", "Quote", "Meetings", "Flow", "Counts", "Scrapbook"]);
+    // The quote and the actions weren't in the saved layout: they go where they usually are, after Welcome back.
+    expect(order()).toEqual(["Notes", "Tasks", "Quote", "Actions", "Meetings", "Flow", "Counts", "Scrapbook"]);
     expect(screen.getByText("Tasks section").closest(".dash-block")).toHaveClass("half");
     expect(screen.queryByText("Welcome back")).not.toBeInTheDocument();
   });
@@ -96,6 +99,7 @@ describe("Dashboard layout", () => {
       layout: [
         { id: "welcome", hidden: false, half: true },
         { id: "quote", hidden: false, half: false },
+        { id: "actions", hidden: false, half: false },
         { id: "tasks", hidden: false, half: false },
         { id: "meetings", hidden: false, half: true },
         { id: "flow", hidden: false, half: false },
@@ -126,6 +130,13 @@ describe("Dashboard layout", () => {
     await user.click(screen.getByRole("button", { name: "Reset to usual" }));
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(rpc).toHaveBeenCalledWith("set_my_dashboard_layout", { layout: null });
+  });
+
+  it("gives club users a Submit an order button under Welcome back and the quote", () => {
+    signedIn.role = "club";
+    renderPage();
+    expect(screen.getByRole("link", { name: "Submit an order" })).toHaveAttribute("href", "/order");
+    expect(screen.queryByRole("link", { name: "Create an order" })).not.toBeInTheDocument();
   });
 
   it("gives factory users their own sections, without meetings", async () => {

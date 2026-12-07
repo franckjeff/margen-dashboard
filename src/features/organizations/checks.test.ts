@@ -12,8 +12,8 @@ describe("organizationChecks", () => {
     expect(organizationChecks(org([])).map((c) => c.label)).not.toContain("Default contact email");
   });
 
-  it("flags a default contact without an email, or no default contact, without blocking", () => {
-    expect(missing(org([contact(null)]))).toEqual([["Default contact email", false]]);
+  it("needs a default contact with an email: without one nobody there gets emails", () => {
+    expect(missing(org([contact(null)]))).toEqual([["Default contact email", true]]);
     const noDefault = failing(organizationChecks(org([contact("a@b.co", false)])));
     expect(noDefault.map((c) => c.missing)).toEqual([expect.stringContaining("No default contact")]);
   });
