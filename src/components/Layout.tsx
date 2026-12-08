@@ -226,7 +226,12 @@ export function Layout() {
           </nav>
         )}
         {/* The signed-in user: what they are and light or dark mode on one line, then who, then the account links. */}
-        <div className="user">
+        <div
+          className="user"
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a")) setPhoneMenuOpen(false);
+          }}
+        >
           <div className="footer-heading">
             <span className="footer-label">Account</span>
             <span className="role">{ROLE_LABELS[role]}</span>

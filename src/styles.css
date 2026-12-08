@@ -943,7 +943,8 @@ input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
 @media (max-width: 860px) {
   .detail-grid { grid-template-columns: 1fr; }
 
-  /* The sidebar becomes a top bar: logo and user on one row, the menu scrolling below. */
+  /* The sidebar becomes a top bar: just the logo and the Menu button. The menu opens below it, with Help and Account
+     at its foot as on a computer. */
   .app-shell { display: block; }
   .sidebar {
     position: static;
@@ -957,22 +958,6 @@ input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
   }
   .sidebar .brand { padding: 16px 0; }
   .sidebar .logo { height: 38px; width: auto; }
-  /* The signed-in user takes the full row under the logo: email first, then role, theme and links. */
-  .user {
-    flex-basis: 100%;
-    margin: 0;
-    padding: 0 0 12px;
-    border: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-  }
-  .user-email { display: block; flex-basis: 100%; min-width: 0; }
-  /* On a phone the role and theme sit beside the links, without the Account label. */
-  .user .footer-heading { flex-basis: auto; }
-  .user .footer-label { display: none; }
-  .user .user-links { margin-left: auto; }
   /* The menu opens from the Menu button beside the logo, as the same list as on a computer, full width. */
   .phone-menu-toggle { display: inline-flex; }
   .tabs {
@@ -987,7 +972,8 @@ input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
   /* Help opens with the menu, under it. */
   .help-links { display: none; order: 4; flex-basis: 100%; margin: 0 -16px; padding: 12px 16px 16px; }
   .sidebar.phone-menu-open .help-links { display: flex; }
-  .help-links + .user { padding-top: 0; }
+  .user { display: none; order: 5; flex-basis: 100%; margin: 0 -16px; padding: 14px 16px 20px; }
+  .sidebar.phone-menu-open .user { display: grid; }
 }
 
 @media (max-width: 600px) {
