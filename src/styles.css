@@ -203,12 +203,16 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 /* ---------- public home: what people see before signing in ---------- */
 
 .home { min-height: 100vh; background: var(--bg); }
+/* The menu floats over the hero, see-through; once the page scrolls it gets the olive background back.
+   It is fixed, not in the page flow, so the hero photo always starts right under the site bar, with no gap. */
 .home-head {
-  position: sticky; top: var(--site-bar); z-index: 5;
+  position: fixed; top: var(--site-bar); left: 0; right: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
-  padding: 14px max(16px, calc((100vw - 1100px) / 2));
-  background: var(--olive); border-bottom: 1px solid var(--on-olive-12);
+  padding: 20px max(16px, calc((100vw - 1100px) / 2));
+  background: transparent; border-bottom: 1px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s;
 }
+.home-head.scrolled { background: var(--olive); border-bottom-color: var(--on-olive-12); }
 .home-head .logo { height: 40px; }
 .home-nav { display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; }
 .home-nav .link-button { color: var(--on-olive-soft); text-decoration: none; font: 400 0.8rem var(--heading); text-transform: uppercase; letter-spacing: 0.025em; }
@@ -223,7 +227,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 
 .home-hero {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: center;
-  padding: 64px max(16px, calc((100vw - 1100px) / 2)) 72px;
+  padding: calc(var(--home-head, 80px) + 64px) max(16px, calc((100vw - 1100px) / 2)) 72px;
   background: var(--olive); color: var(--on-olive);
 }
 .home-hero-text { display: grid; gap: 18px; justify-items: start; max-width: 560px; }
@@ -262,7 +266,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 }
 
 @media (max-width: 860px) {
-  .home-hero { grid-template-columns: minmax(0, 1fr); padding-top: 40px; padding-bottom: 48px; }
+  .home-hero { grid-template-columns: minmax(0, 1fr); padding-top: calc(var(--home-head, 150px) + 40px); padding-bottom: 48px; }
   .home-signin-card { justify-self: center; }
   .home-section { padding-top: 48px; }
 }
@@ -386,6 +390,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 @media (min-width: 861px) {
   .app-shell.menu-collapsed { grid-template-columns: 60px minmax(0, 1fr); }
   .sidebar.collapsed .user,
+  .sidebar.collapsed .help-links,
   .sidebar.collapsed .logo,
   .sidebar.collapsed .tab-label,
   .sidebar.collapsed .tab-count,
@@ -414,6 +419,18 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   .sidebar.collapsed .menu-expand:hover { color: var(--on-olive); background: var(--on-olive-12); }
 }
 
+/* Help: small links at the foot of the menu, just above the signed-in user. */
+.help-links {
+  margin-top: auto;
+  padding: 14px 24px 0;
+  border-top: 1px solid var(--on-olive-12);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+}
+.help-links a { color: var(--on-olive-soft); font-size: 0.78rem; text-decoration: none; white-space: nowrap; }
+.help-links a:hover, .help-links a.active { color: var(--on-olive); text-decoration: underline; }
+.help-links .tab-count { margin-left: 4px; }
+.help-links .new-marker { margin-left: 6px; }
+.help-links + .user { margin-top: 0; border-top: 0; padding-top: 12px; }
 .user {
   margin-top: auto;
   padding: 16px 24px 20px;
@@ -953,6 +970,10 @@ input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
     border-top: 1px solid var(--on-olive-12);
   }
   .sidebar.phone-menu-open .tabs { display: flex; }
+  /* Help opens with the menu, under it. */
+  .help-links { display: none; order: 4; flex-basis: 100%; margin: 0 -16px; padding: 12px 16px 16px; }
+  .sidebar.phone-menu-open .help-links { display: flex; }
+  .help-links + .user { padding-top: 0; }
 }
 
 @media (max-width: 600px) {
@@ -1213,3 +1234,75 @@ table.price-quote tfoot td { font-size: 1.05em; }
   table.price-quote td[data-label]:not([data-label=""]) { padding-left: 8px; }
   table.price-quote td[data-label]::before { content: none; }
 }
+
+/* ===== Colours: black, white and warm off-white (after dahui.com), with the reef photo's ocean blue =====
+   Black #111111, white, warm off-white #F8F7F3, and ocean blue (#0476A8, lighter #2BA3DB on black) in place of the
+   MARGEN lime. Status colours (orange, yellow, red) stay. These override the MARGEN olive variables above.
+   To go back to the olive: delete this block (to its end marker), and put back #454a40 in public/favicon.svg and
+   for "shipped" in src/lib/colors.ts. */
+:root {
+  --olive: #111111;
+  --olive-pressed: #000000;
+  --ink: #111111;
+  --on-olive: #ffffff;
+  --on-olive-soft: rgb(255 255 255 / 0.72);
+  --on-olive-12: rgb(255 255 255 / 0.12);
+  --scrim: rgb(17 17 17 / 0.6);
+  --bg: #f8f7f3;
+  --surface: #ffffff;
+  --surface-2: #f1efe8;
+  --surface-dim: #ebe8df;
+  --border: #e2ded3;
+  --text: #111111;
+  --muted: rgb(17 17 17 / 0.68);
+  --accent: #111111;
+  --accent-hover: #000000;
+  --accent-text: #ffffff;
+  --accent-soft: #ebe8df;
+  --line: #111111;
+  --topbar: #111111;
+  --danger: #a70100;
+  --danger-soft: #fbeaea;
+  --success: #111111;
+  --slot-mine: rgb(17 17 17 / 0.28);
+  --slot-both: #111111;
+  --slot-meeting: #0476a8;
+}
+:root[data-theme="dark"] {
+  --bg: #111111;
+  --surface: #1b1b1b;
+  --surface-2: #262626;
+  --surface-dim: #262626;
+  --border: rgb(255 255 255 / 0.14);
+  --text: #f8f7f3;
+  --muted: rgb(248 247 243 / 0.68);
+  --accent: #f8f7f3;
+  --accent-hover: #ffffff;
+  --accent-text: #111111;
+  --accent-soft: #262626;
+  --line: rgb(248 247 243 / 0.55);
+  --topbar: #000000;
+  --danger: #ff6b61;
+  --danger-soft: #3a1513;
+  --success: #f8f7f3;
+  --slot-meeting: #2ba3db;
+}
+/* The lime touches become the reef photo's blue. */
+.site-bar a { color: #2ba3db; }
+.tab.menu-version, .tab.menu-version:hover { color: #2ba3db; }
+.sidebar .menu-icon { color: #2ba3db; }
+.sidebar .role { background: #0476a8; color: #ffffff; }
+.phone-menu-toggle svg { color: #2ba3db; }
+.active-badge { background: #111111; color: #ffffff; }
+/* The green Customs logo in white, like the Da Hui logo. */
+img.logo { filter: brightness(0) invert(1); }
+/* The logo's three strokes, shown when the menu is folded, in white too. */
+img.logo-mark { filter: brightness(0) invert(1); }
+/* The MARGEN Eco reef photo (marinegeneration.com), flipped so the deep blue sits behind the words.
+   Only a soft dark shade along the top edge, so the menu reads over the bright reef; the rest of the photo is untouched. */
+.home-hero {
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.2) calc(var(--home-head, 80px) * 0.8), transparent calc(var(--home-head, 80px) + 60px)),
+    url("./assets/home-hero-reef.jpg") center / cover no-repeat #111111;
+}
+/* ===== end of colours ===== */

@@ -12,8 +12,8 @@ export const BUILT_IN_COLORS: Record<string, string> = {
   "order:received": "#ffa94d",
   "order:accepted": "#ffe066",
   "order:in_production": "#ffe066",
-  "order:shipped": "#454a40",
+  "order:shipped": "#111111",
   "order:cancelled": "#e5484d",
-  "production:shipped": "#454a40",
+  "production:shipped": "#111111",
 };
 export const builtInColor = (key: string) => BUILT_IN_COLORS[key] ?? "#ededed";

@@ -4,7 +4,7 @@ import logo from "../assets/margen-customs-logo.png";
 import mark from "../assets/margen-mark.svg";
 import { useSignedIn } from "../auth/AuthProvider";
 import { hasMenuCount, useMenuCount } from "../data/queries";
-import { ROLE_LABELS, visiblePages, type Page } from "../lib/constants";
+import { GROUP_HEADLINE_PAGE, MENU_FOOTER_GROUP, ROLE_LABELS, visiblePages, type Page } from "../lib/constants";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
@@ -84,14 +84,18 @@ export function Layout() {
     window.scrollTo(0, 0);
   }, [pathname, navigated]);
 
-  // Gather consecutive pages of the same group under one heading.
+  // Gather consecutive pages of the same group under one heading. Help sits apart, beside the signed-in user.
   const pages = visiblePages(role).filter((p) => p.inMenu !== false);
-  const entries: MenuEntry[] = [];
+  const helpPages = pages.filter((p) => p.group === MENU_FOOTER_GROUP);
+  const grouped: MenuEntry[] = [];
   for (const p of pages) {
-    const last = entries[entries.length - 1];
+    if (p.group === MENU_FOOTER_GROUP) continue;
+    const last = grouped[grouped.length - 1];
     if (p.group && last && "pages" in last && last.group === p.group) last.pages.push(p);
-    else entries.push(p.group ? { group: p.group, pages: [p] } : p);
+    else grouped.push(p.group ? { group: p.group, pages: [p] } : p);
   }
+  // A group this role sees only one page of is just that page: no heading to open for one link.
+  const entries = grouped.map((e) => ("pages" in e && e.pages.length === 1 ? e.pages[0] : e));
 
   // Top-level entries have an icon in front; the pages inside a group don't. A folded menu shows only the icons,
   // so their names come up on hover.
@@ -161,7 +165,8 @@ export function Layout() {
             // Groups start closed; the one holding the current page opens unless the user closed it.
             const holdsPage = entry.pages.some((p) => p.name === page);
             const open = menuGroups[entry.group] ?? holdsPage;
-            const id = `menu-${entry.group.toLowerCase()}`;
+            const id = `menu-${entry.group.toLowerCase().replace(/\s+/g, "-")}`;
+            const headline = entry.pages.find((p) => p.name === GROUP_HEADLINE_PAGE[entry.group] && hasMenuCount(p.name));
             return (
               <div key={entry.group} className={`tab-group${open ? " open" : ""}`}>
                 <button
@@ -181,6 +186,8 @@ export function Layout() {
                   <span className="tab-group-name">
                     <MenuIcon name={entry.group} />
                     <span className="tab-label">{entry.group}</span>
+                    {/* While the group is closed, the count of the page that most needs attention shows on it. */}
+                    {!open && headline && <MenuCount page={headline} />}
                     {/* While the group is closed, its "New" shows on the group instead. */}
                     {!open && entry.pages.some((p) => p.name === "whats-new") && <NewMarker />}
                   </span>
@@ -197,6 +204,24 @@ export function Layout() {
             <span className="tab-label">Version {APP_VERSION}</span>
           </div>
         </nav>
+        {/* Help: the User guide, What's new and Bug reports, out of the menu, just above the signed-in user. */}
+        {helpPages.length > 0 && (
+          <nav
+            className="help-links"
+            aria-label="Help"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a")) setPhoneMenuOpen(false);
+            }}
+          >
+            {helpPages.map((p) => (
+              <NavLink key={p.name} to={`/${p.name}`} className={({ isActive }) => (isActive ? "active" : undefined)}>
+                {p.label}
+                {hasMenuCount(p.name) && <MenuCount page={p} />}
+                {p.name === "whats-new" && <NewMarker />}
+              </NavLink>
+            ))}
+          </nav>
+        )}
         <div className="user">
           <span className="user-email">{email}</span>
           <div className="user-actions">

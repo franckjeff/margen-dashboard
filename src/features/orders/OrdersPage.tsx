@@ -232,7 +232,7 @@ function OrderForm({ order }: { order?: Order }) {
   );
 }
 
-// The order pages, under the Custom Orders menu, and each order's own page (#/customs/<id>); the data is the
+// The order pages, under the Orders menu, and each order's own page (#/customs/<id>); the data is the
 // "orders" table. `list` picks which orders are listed: New (#/customs, the default), In Production,
 // Shipped, or Cancelled & Archived: cancelled orders, and the shipped ones an admin has archived (older
 // orders may have been archived at another status).

@@ -37,7 +37,7 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
       <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
     </>
   ),
-  "Custom Orders": <path d="M21 7.5l-9-4.5-9 4.5 9 4.5 9-4.5zM3 7.5v9l9 4.5 9-4.5v-9M12 12v9" />,
+  Orders: <path d="M21 7.5l-9-4.5-9 4.5 9 4.5 9-4.5zM3 7.5v9l9 4.5 9-4.5v-9M12 12v9" />,
   leads: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -81,7 +81,7 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
     </>
   ),
   reports: <path d="M4 20.5h16M7 17v-5M12 17V6M17 17V9" />,
-  Admin: (
+  Settings: (
     <>
       <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
       <circle cx="15" cy="6" r="2" />
@@ -89,15 +89,8 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
       <circle cx="17" cy="18" r="2" />
     </>
   ),
-  // Buildings.
-  Entities: <path d="M3 21h18M5 21V8l6-4v17M11 21V10h8v11M14 13.5h2M14 17h2M7.5 10.5h1M7.5 14h1M7.5 17.5h1" />,
-  // An "i" in a circle.
-  "About this app": (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5.5M12 7.5v.01" />
-    </>
-  ),
+  // Buildings: factories and what they make.
+  Production: <path d="M3 21h18M5 21V8l6-4v17M11 21V10h8v11M14 13.5h2M14 17h2M7.5 10.5h1M7.5 14h1M7.5 17.5h1" />,
   "whats-new": <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" />,
   guide: <path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2zM6 21h14v-3M8 7.5h8M8 11h5" />,
   // A bug.
@@ -109,6 +102,10 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
   ),
 };
 MENU_ICON_PATHS["my-contacts"] = MENU_ICON_PATHS.contacts;
+MENU_ICON_PATHS["My work"] = MENU_ICON_PATHS.tasks;
+MENU_ICON_PATHS.Clients = MENU_ICON_PATHS.contacts;
+// A megaphone.
+MENU_ICON_PATHS.Marketing = <path d="M4 10v4h3l7 4.5v-13L7 10H4zM17.5 9a4 4 0 0 1 0 6M7.5 14l1.2 5.5h2.6L10 14.6" />;
 MENU_ICON_PATHS["my-athlete"] = MENU_ICON_PATHS.athletes;
 
 // Nothing for a name without an icon.

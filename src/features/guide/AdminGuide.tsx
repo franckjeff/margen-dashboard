@@ -28,31 +28,33 @@ export function AdminAccountSection() {
           <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
         </li>
         <li>
-          <em>Custom Orders</em>: the order pages <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
-          <Ui>Cancelled &amp; Archived</Ui>, plus <Ui>Order requests</Ui>. The Dashboard's <Ui>Create an order</Ui> and{" "}
-          <Ui>Upload an order</Ui> buttons do the same as <Ui>Add</Ui> and <Ui>Import from Excel</Ui> on New.
+          <em>My work</em>: <Ui>My tasks</Ui>, your to-dos and the ones you give other people (the number beside it is how
+          many of yours aren't done yet), and <Ui>Availability</Ui>.
         </li>
         <li>
-          <Ui>Leads</Ui>.
+          <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>New</Ui>,{" "}
+          <Ui>In Production</Ui>, <Ui>Shipped</Ui> and <Ui>Cancelled &amp; Archived</Ui>. The Dashboard's{" "}
+          <Ui>Create an order</Ui> and <Ui>Upload an order</Ui> buttons do the same as <Ui>Add</Ui> and{" "}
+          <Ui>Import from Excel</Ui> on New.
         </li>
         <li>
-          <Ui>My tasks</Ui>: your to-dos, and the ones you give other people. The number beside it is how many of
-          yours aren't done yet.
+          <em>Clients</em>: <Ui>Leads</Ui>, <Ui>Organizations</Ui>, <Ui>Contacts</Ui> and <Ui>Calls</Ui>.
         </li>
         <li>
-          <Ui>Availability</Ui>.
+          <em>Marketing</em>: <Ui>Athletes</Ui> and <Ui>Events</Ui>.
         </li>
         <li>
-          <em>Entities</em>: <Ui>Factories</Ui>, <Ui>Organizations</Ui>, <Ui>Athletes</Ui>, <Ui>Contacts</Ui>, <Ui>Items</Ui> and <Ui>Prices</Ui>.
+          <em>Production</em>: <Ui>Factories</Ui>, <Ui>Items</Ui> and <Ui>Prices</Ui>.
         </li>
         <li>
-          <Ui>Reporting</Ui>.
+          <Ui>Reports</Ui>.
         </li>
         <li>
-          <em>Admin</em>: <Ui>Users</Ui>, <Ui>Email settings</Ui>, <Ui>Email logs</Ui> and <Ui>Status colors</Ui>.
+          <em>Settings</em>: <Ui>Users</Ui>, <Ui>Email settings</Ui>, <Ui>Email logs</Ui> and <Ui>Status colors</Ui>.
         </li>
         <li>
-          <em>About this app</em>: <Ui>User guide</Ui>, <Ui>What&apos;s new</Ui> and <Ui>Bug reports</Ui>.
+          <em>Help</em>, at the foot of the menu above your email: <Ui>User guide</Ui>, <Ui>What&apos;s new</Ui> and{" "}
+          <Ui>Bug reports</Ui>.
         </li>
       </ul>
       <h3>Lists</h3>
@@ -153,7 +155,7 @@ export function AdminNewOrdersSection() {
       <h3>From an order request</h3>
       <p>
         Clubs send orders with items, sizes and quantities from <Ui>Submit an order</Ui>; they arrive on{" "}
-        <Link to="/order-requests">Order requests</Link> and every admin who chose to gets an email. Open a request, check it,
+        <Link to="/order-requests">Requests</Link>, under <em>Orders</em>, and every admin who chose to gets an email. Open a request, check it,
         then use <Ui>Turn into an order</Ui>: give it a Margen order ID and the organization (picked for you when the name
         matches). The order is created with the request's items and its Hi-Vis and Heavyweight choices, and opens. The request
         shows its price as the club saw it when sending it, and the order keeps that price.
@@ -161,7 +163,7 @@ export function AdminNewOrdersSection() {
       <h3>For a club</h3>
       <p>
         You can also fill in <Link to="/order">Submit an order</Link> yourself on a club's behalf (it's no longer in the
-        menu: open it from <Ui>Order requests</Ui>), typing the items or uploading the order template. It becomes an order request like any other.
+        menu: open it from <Ui>Requests</Ui>), typing the items or uploading the order template. It becomes an order request like any other.
       </p>
       <h3>From a spreadsheet</h3>
       <p>
@@ -567,7 +569,7 @@ export function AdminMoreSection() {
         the <em>Shipping</em> once it's known and click <Ui>Save</Ui>: the total adds it. Clubs see their orders' price; factories never do. The order report has the price, shipping and total.
       </li>
       <li>
-        <Link to="/reports">Reporting</Link> builds order reports with filters, such as organization, factory, status and dates,
+        <Link to="/reports">Reports</Link> builds order reports with filters, such as organization, factory, status and dates,
         and downloads them as Excel files.
       </li>
       <li>

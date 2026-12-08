@@ -34,7 +34,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
         For now your menu has <Ui>Dashboard</Ui>, your home page,{" "}
         {marketing && (
           <>
-            <Ui>Calls</Ui>, your calls with people, <Ui>Athletes</Ui> under <em>Entities</em>,{" "}
+            <Ui>Calls</Ui>, your calls with people, <Ui>Athletes</Ui> and <Ui>Events</Ui> under <em>Marketing</em>,{" "}
           </>
         )}
         {athlete && (
@@ -42,7 +42,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
             <Ui>My athlete page</Ui>, with your details as MARGEN keeps them,{" "}
           </>
         )}
-        {kind !== "new" && (
+        {kind !== "new" && !marketing && (
           <>
             <Ui>Events</Ui>, the races,{" "}
           </>
@@ -52,7 +52,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
             <Ui>My tasks</Ui>, the tasks MARGEN gives you,{" "}
           </>
         )}
-        and, under <em>About this app</em>, this <Ui>User guide</Ui>,{" "}
+        and, under <em>Help</em> at the foot of the menu, this <Ui>User guide</Ui>,{" "}
         {(marketing || athlete) && (
           <>
             <Ui>What&apos;s new</Ui>, which lists what changes for you in each version,{" "}
@@ -211,7 +211,7 @@ function QuestionsSection() {
     [
       "Something in the app doesn't work.",
       <>
-        Open <Ui>Bug reports</Ui> under <em>About this app</em> in the menu and click <Ui>Report a bug</Ui>. Give it a title and
+        Open <Ui>Bug reports</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and
         say what happened; the page you were on, the app&apos;s version and your browser are added for you. MARGEN gets an
         email. If they have a question, you get an email and the report shows <em>Waiting for you</em>: answer with a note on
         the report. When it&apos;s fixed, you get an email saying what was done. Only you and MARGEN see your reports.

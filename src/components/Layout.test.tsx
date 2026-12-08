@@ -69,12 +69,12 @@ describe("folding the menu", () => {
     expect(document.querySelector(".logo-mark")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("title", "Dashboard");
     expect(screen.getByRole("link", { name: "Dashboard" }).querySelector(".menu-icon")).toBeInTheDocument();
-    const admin = screen.getByRole("button", { name: "Admin" });
-    expect(admin).toHaveAttribute("title", "Admin");
+    const settings = screen.getByRole("button", { name: "Settings" });
+    expect(settings).toHaveAttribute("title", "Settings");
 
-    await user.click(admin);
+    await user.click(settings);
     expect(sidebar()).not.toHaveClass("collapsed");
-    expect(screen.getByRole("button", { name: "Admin" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("title");
   });
 
@@ -106,6 +106,12 @@ describe("the menu counts", () => {
   });
 });
 
+// The text of each link in the menu, or in Help under it.
+const linksIn = (nav: "Main menu" | "Help") =>
+  within(screen.getByRole("navigation", { name: nav }))
+    .getAllByRole("link")
+    .map((a) => a.textContent);
+
 describe("the Dealer, Athlete, Marketing and Designer menus", () => {
   it.each([
     ["dealer", ["Events"], []],
@@ -115,38 +121,71 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     role = r;
     markVersionSeen(); // so What's new reads plainly, without its New mark, whatever the newest release says
     renderLayout("/dashboard");
-    const links = within(screen.getByRole("navigation", { name: "Main menu" }))
-      .getAllByRole("link")
-      .map((a) => a.textContent);
-    expect(links).toEqual(["Dashboard", ...pages, "User guide", ...about, "Bug reports"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", ...pages]);
+    expect(linksIn("Help")).toEqual(["User guide", ...about, "Bug reports"]);
     expect(document.querySelector(".new-marker")).toBeNull();
+    // Each of their groups holds one page, so there are no group headings to open.
+    expect(document.querySelector(".tab-group")).toBeNull();
   });
 
-  it("gives marketing users My tasks, Events, Calls, Athletes and What's new", () => {
+  it("gives marketing users My tasks, Calls, Athletes and Events under Marketing, and What's new", () => {
     role = "marketing";
     markVersionSeen();
     renderLayout("/dashboard");
-    const links = within(screen.getByRole("navigation", { name: "Main menu" }))
-      .getAllByRole("link")
-      .map((a) => a.textContent);
-    expect(links).toEqual(["Dashboard", "My tasks", "Events", "Calls", "Athletes", "User guide", "What's new", "Bug reports"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "My tasks", "Calls", "Athletes", "Events"]);
+    expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bug reports"]);
+    // My tasks and Calls are alone in their groups for marketing users, so they stand on their own.
+    expect(screen.queryByRole("button", { name: /My work|Clients/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Marketing" })).toBeInTheDocument();
   });
 });
 
 describe("the admin menu", () => {
-  it("lists Email settings and Email logs in Admin, and Items in Entities", () => {
+  const pagesOf = (group: string) =>
+    document.getElementById(screen.getByRole("button", { name: new RegExp(`^${group}`) }).getAttribute("aria-controls")!)!;
+  const namesIn = (group: string) =>
+    within(pagesOf(group))
+      .getAllByRole("link")
+      .map((a) => a.textContent?.replace(/\(\d+\)$/, ""));
+
+  it("groups the pages by job, with Reports on its own", () => {
     role = "admin";
     renderLayout("/email-settings");
-    const pagesOf = (group: string) =>
-      document.getElementById(screen.getByRole("button", { name: group }).getAttribute("aria-controls")!)!;
-    const settings = within(pagesOf("Admin")).getByRole("link", { name: "Email settings" });
+    const groups = [...document.querySelectorAll(".tab-group-label")];
+    expect(groups.map((b) => b.textContent?.replace(/\(\d+\)$/, "")).sort()).toEqual(
+      ["Clients", "Marketing", "My work", "Orders", "Production", "Settings"],
+    );
+    expect(namesIn("My work")).toEqual(["My tasks", "Availability"]);
+    expect(namesIn("Orders")).toEqual(["Requests", "New", "In Production", "Shipped", "Cancelled & Archived"]);
+    expect(namesIn("Clients")).toEqual(["Leads", "Organizations", "Contacts", "Calls"]);
+    expect(namesIn("Marketing")).toEqual(["Athletes", "Events"]);
+    expect(namesIn("Production")).toEqual(["Factories", "Items", "Prices"]);
+    expect(namesIn("Settings")).toEqual(["Users", "Email settings", "Email logs", "Status colors"]);
+    expect(within(screen.getByRole("navigation", { name: "Main menu" })).getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
+    expect(linksIn("Help")).toEqual(["User guide", expect.stringMatching(/^What's new/), "Bug reports"]);
+  });
+
+  it("opens the group of the page you're on, with Email settings active", () => {
+    role = "admin";
+    renderLayout("/email-settings");
+    const settings = within(pagesOf("Settings")).getByRole("link", { name: "Email settings" });
     expect(settings).toHaveAttribute("href", "/email-settings");
     expect(settings).toHaveClass("active");
-    expect(within(pagesOf("Admin")).getByRole("link", { name: "Email logs" })).toHaveAttribute("href", "/emails");
-    expect(within(pagesOf("Entities")).getByRole("link", { name: "Items" })).toHaveAttribute("href", "/items");
-    expect(within(pagesOf("Custom Orders")).queryByRole("link", { name: "Items" })).not.toBeInTheDocument();
-    // Submit an order isn't in the menu: it opens from the Dashboard and Order requests.
-    expect(within(pagesOf("Custom Orders")).queryByRole("link", { name: "Submit an order" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(pagesOf("Settings")).getByRole("link", { name: "Email logs" })).toHaveAttribute("href", "/emails");
+    // Submit an order isn't in the menu: it opens from the Dashboard and Requests.
+    expect(within(pagesOf("Orders")).queryByRole("link", { name: "Submit an order" })).not.toBeInTheDocument();
+  });
+
+  it("shows the count that needs attention on a closed group, and not once it's open", async () => {
+    role = "admin";
+    const user = userEvent.setup();
+    renderLayout("/dashboard");
+    const orders = screen.getByRole("button", { name: /^Orders/ });
+    expect(orders).toHaveAttribute("aria-expanded", "false");
+    expect(orders).toHaveTextContent("Orders(7)"); // the New orders
+    await user.click(orders);
+    expect(orders).toHaveTextContent(/^Orders$/);
   });
 });
 
@@ -202,17 +241,14 @@ describe("the version", () => {
     expect(screen.getByRole("link", { name: /What's new/ }).querySelector(".new-marker")).not.toBeInTheDocument();
   });
 
-  it("puts the User guide, What's new and Bug reports under About this app, marked New while it's closed", async () => {
+  it("puts the User guide, What's new and Bug reports under Help, out of the main menu, What's new marked New", () => {
     role = "admin"; // the newest version may have no notes for factory users
-    const user = userEvent.setup();
     renderLayout();
-    const group = screen.getByRole("button", { name: /About this app/ });
-    const pages = document.getElementById(group.getAttribute("aria-controls")!)!;
+    const help = screen.getByRole("navigation", { name: "Help" });
     for (const name of ["User guide", "What's new", "Bug reports"]) {
-      expect(within(pages).getByRole("link", { name: new RegExp(name) })).toBeInTheDocument();
+      expect(within(help).getByRole("link", { name: new RegExp(name) })).toBeInTheDocument();
+      expect(within(screen.getByRole("navigation", { name: "Main menu" })).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
     }
-    expect(group.querySelector(".new-marker")).toBeInTheDocument();
-    await user.click(group);
-    expect(group.querySelector(".new-marker")).not.toBeInTheDocument();
+    expect(within(help).getByRole("link", { name: /What's new/ }).querySelector(".new-marker")).toBeInTheDocument();
   });
 });

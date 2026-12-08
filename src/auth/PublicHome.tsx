@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import margenLogo from "../assets/margen-logo.svg";
 import { Logo } from "../components/Layout";
@@ -15,9 +15,28 @@ const SECTIONS = [
 
 // What people see before signing in: about MARGEN Customs, why choose it, a quote request, and the sign-in form.
 export function PublicHome({ signIn }: { signIn: ReactNode }) {
+  // The menu lies over the hero photo, see-through, and gets its own background once the page scrolls.
+  const head = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    // The hero's words start below the menu: its height grows when its links wrap on a phone.
+    const el = head.current;
+    const size = new ResizeObserver(() => {
+      if (el) document.documentElement.style.setProperty("--home-head", `${el.offsetHeight}px`);
+    });
+    if (el) size.observe(el);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      size.disconnect();
+    };
+  }, []);
+
   return (
     <div className="home">
-      <header className="home-head">
+      <header ref={head} className={scrolled ? "home-head scrolled" : "home-head"}>
         <Logo />
         <nav className="home-nav" aria-label="Sections">
           {SECTIONS.map((s) => (

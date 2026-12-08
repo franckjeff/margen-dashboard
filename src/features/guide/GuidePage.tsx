@@ -236,11 +236,11 @@ function AccountSection({ factory }: { factory: boolean }) {
       <h3>The menu</h3>
       <p>
         Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
-        <Ui>Cancelled &amp; Archived</Ui>, under <em>Custom Orders</em>;{factory && <> <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
-        <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}; and, under <em>About this app</em>,
-        this <Ui>User guide</Ui>, <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bug reports</Ui>, to tell
-        MARGEN when something in the app doesn&apos;t work. Click <em>Custom Orders</em> or <em>About this app</em> to open or
-        close its group. At the bottom you'll find your email, your access level (
+        <Ui>Cancelled &amp; Archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
+        and <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}. Click <em>Orders</em> to open
+        or close its group. At the foot of the menu, under <em>Help</em>, are this <Ui>User guide</Ui>,{" "}
+        <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bug reports</Ui>, to tell MARGEN when something in
+        the app doesn&apos;t work. Below them you'll find your email, your access level (
         <em>{factory ? "Factory" : "Club"}</em>), a button that switches between light and dark mode, and the links{" "}
         <Ui>Change password</Ui> and <Ui>Sign out</Ui>.
       </p>
@@ -340,7 +340,7 @@ function OrdersSection({ factory }: { factory: boolean }) {
   return (
     <>
       <p>
-        {factory ? "The orders assigned to your factory" : "Your organization's orders"} are on four pages under <em>Custom Orders</em>,
+        {factory ? "The orders assigned to your factory" : "Your organization's orders"} are on four pages under <em>Orders</em>,
         newest first, one for each stage of an order, decided by its order status. Click one in the menu, or any count on the
         Dashboard. Each menu entry shows how many orders its page lists.
       </p>
@@ -449,7 +449,7 @@ function OrdersSection({ factory }: { factory: boolean }) {
 
       <h3>Archived and cancelled orders</h3>
       <p>
-        A cancelled order is listed on <Link to="/archived-orders">Cancelled &amp; Archived</Link>, under <em>Custom Orders</em>.
+        A cancelled order is listed on <Link to="/archived-orders">Cancelled &amp; Archived</Link>, under <em>Orders</em>.
         Once an order has shipped, MARGEN may also archive it; the order then leaves <Ui>Shipped</Ui> and moves there too. Only
         shipped orders are archived, and an archived order's statuses don't change until MARGEN unarchives it. It keeps its status, items and shipping
         details, and you can still open it, search for it and select it the same way. Archived orders don't count as open on
@@ -810,7 +810,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       "Something in the app doesn't work.",
       <>
-        Open <Ui>Bug reports</Ui> under <em>About this app</em> in the menu and click <Ui>Report a bug</Ui>. Give it a title and say what happened; the page
+        Open <Ui>Bug reports</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and say what happened; the page
         you were on, the app&apos;s version and your browser are added for you. MARGEN gets an email. If they have a question,
         you get an email and the report shows <em>Waiting for you</em>: answer with a note on the report. When it&apos;s fixed,
         you get an email saying what was done. If it still isn&apos;t right, click <Ui>Reopen</Ui> and say what&apos;s still

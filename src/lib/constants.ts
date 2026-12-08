@@ -149,55 +149,64 @@ export type Page = { name: PageName; label: string; roles: Role[]; group?: strin
 // Hiding a page here is only cosmetic: the database's access rules are what protect the data.
 export const PAGES: Page[] = [
   { name: "dashboard", label: "Dashboard", roles: EVERYONE },
-  // Consecutive pages with the same group sit under that heading in the menu.
+  // Consecutive pages with the same group sit under that heading in the menu. A group only one page of which a role
+  // can see shows as that page alone. The menu is grouped by job: your own work, orders, clients, marketing,
+  // production, then reports and settings; Help sits apart, beside the signed-in user (see MENU_FOOTER_GROUP).
+  // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
+  { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
+  // To-dos admins give each other and factory, Marketing and Designer users, who see only theirs.
+  { name: "tasks", label: "My tasks", roles: [...TASK_ROLES], group: "My work" },
+  // When each admin is free this week and the two after, and the times that suit two of them.
+  { name: "availability", label: "Availability", roles: ["admin"], group: "My work" },
+  // Orders sent from the Order Entry page (#/order), waiting to be turned into orders: the inbox, so first.
+  { name: "order-requests", label: "Requests", roles: ["admin"], group: "Orders" },
   // Factory users see only the orders assigned to their factory; club users only their organization's.
   // Orders are listed by order status: new ones (received or accepted), those in production, and shipped
   // ones. Each order opens at #/customs/<id>.
-  { name: "customs", label: "New", roles: ["admin", "factory", "club"], group: "Custom Orders" },
-  { name: "production-orders", label: "In Production", roles: ["admin", "factory", "club"], group: "Custom Orders" },
-  { name: "shipped-orders", label: "Shipped", roles: ["admin", "factory", "club"], group: "Custom Orders" },
+  { name: "customs", label: "New", roles: ["admin", "factory", "club"], group: "Orders" },
+  { name: "production-orders", label: "In Production", roles: ["admin", "factory", "club"], group: "Orders" },
+  { name: "shipped-orders", label: "Shipped", roles: ["admin", "factory", "club"], group: "Orders" },
   // Cancelled orders, and orders an admin has archived whatever their status; they leave the other pages.
-  { name: "archived-orders", label: "Cancelled & Archived", roles: ["admin", "factory", "club"], group: "Custom Orders" },
+  { name: "archived-orders", label: "Cancelled & Archived", roles: ["admin", "factory", "club"], group: "Orders" },
   // Signed-in clubs send orders with items and sizes here; admins can send one for a club.
-  // Opened from the Dashboard's Submit an order button (clubs) and from Order requests (admins), not the menu.
-  { name: "order", label: "Submit an order", roles: ["admin", "club"], group: "Custom Orders", inMenu: false },
-  // Orders sent from the Order Entry page (#/order), waiting to be turned into orders.
-  { name: "order-requests", label: "Order requests", roles: ["admin"], group: "Custom Orders" },
-  { name: "leads", label: "Leads", roles: ["admin"] },
-  // To-dos admins give each other and factory, Marketing and Designer users, who see only theirs.
-  { name: "tasks", label: "My tasks", roles: [...TASK_ROLES] },
-  // When each admin is free this week and the two after, and the times that suit two of them.
-  { name: "availability", label: "Availability", roles: ["admin"] },
+  // Opened from the Dashboard's Submit an order button (clubs) and from Requests (admins), not the menu.
+  { name: "order", label: "Submit an order", roles: ["admin", "club"], group: "Orders", inMenu: false },
   // Factory and club users' own contacts; the default one gets the app's emails.
   { name: "my-contacts", label: "Contacts", roles: ["factory", "club"] },
-  // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
-  { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
-  // Races: admins, Marketing, Athlete and Dealer accounts all see and add them.
-  { name: "events", label: "Events", roles: ["admin", "marketing", "athlete", "dealer"] },
+  // Everyone MARGEN sells to, from a first lead to a club, and the calls with them.
+  { name: "leads", label: "Leads", roles: ["admin"], group: "Clients" },
+  { name: "organizations", label: "Organizations", roles: ["admin"], group: "Clients" },
+  { name: "contacts", label: "Contacts", roles: ["admin"], group: "Clients" },
   // Calls with people (contacts, athletes included): scheduled ones, and past ones with a summary and transcript.
-  { name: "calls", label: "Calls", roles: ["admin", "marketing"] },
-  // The people and companies MARGEN works with.
-  { name: "factories", label: "Factories", roles: ["admin"], group: "Entities" },
-  { name: "organizations", label: "Organizations", roles: ["admin"], group: "Entities" },
+  { name: "calls", label: "Calls", roles: ["admin", "marketing"], group: "Clients" },
   // Marketing users add and edit athletes and their notes, but don't delete them.
-  { name: "athletes", label: "Athletes", roles: ["admin", "marketing"], group: "Entities" },
-  { name: "contacts", label: "Contacts", roles: ["admin"], group: "Entities" },
-  { name: "items", label: "Items", roles: ["admin"], group: "Entities" },
+  { name: "athletes", label: "Athletes", roles: ["admin", "marketing"], group: "Marketing" },
+  // Races: admins, Marketing, Athlete and Dealer accounts all see and add them.
+  { name: "events", label: "Events", roles: ["admin", "marketing", "athlete", "dealer"], group: "Marketing" },
+  // What MARGEN makes, who makes it, and what it costs.
+  { name: "factories", label: "Factories", roles: ["admin"], group: "Production" },
+  { name: "items", label: "Items", roles: ["admin"], group: "Production" },
   // The price per piece of each style by quantity, and the extras; clubs see the result as a quote when ordering.
-  { name: "prices", label: "Prices", roles: ["admin"], group: "Entities" },
-  { name: "reports", label: "Reporting", roles: ["admin"] },
-  { name: "users", label: "Users", roles: ["admin"], group: "Admin" },
+  { name: "prices", label: "Prices", roles: ["admin"], group: "Production" },
+  { name: "reports", label: "Reports", roles: ["admin"] },
+  { name: "users", label: "Users", roles: ["admin"], group: "Settings" },
   // How the app sends emails, and the log of every email it sent.
-  { name: "email-settings", label: "Email settings", roles: ["admin"], group: "Admin" },
-  { name: "emails", label: "Email logs", roles: ["admin"], group: "Admin" },
+  { name: "email-settings", label: "Email settings", roles: ["admin"], group: "Settings" },
+  { name: "emails", label: "Email logs", roles: ["admin"], group: "Settings" },
   // The colour of each status badge, for everyone.
-  { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Admin" },
+  { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Settings" },
   // How the app works: a guide for admins, one for factory users and one for club users; admins can read all three.
-  { name: "guide", label: "User guide", roles: EVERYONE, group: "About this app" },
+  { name: "guide", label: "User guide", roles: EVERYONE, group: "Help" },
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
-  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "club", "marketing", "athlete"], group: "About this app" },
+  { name: "whats-new", label: "What's new", roles: ["admin", "factory", "club", "marketing", "athlete"], group: "Help" },
   // Problems with the app that anyone reports. Admins see every report; everyone else only their own.
-  { name: "bugs", label: "Bug reports", roles: EVERYONE, group: "About this app" },
+  { name: "bugs", label: "Bug reports", roles: EVERYONE, group: "Help" },
 ];
+
+// The group shown apart, under the menu beside the signed-in user, rather than in the menu itself.
+export const MENU_FOOTER_GROUP = "Help";
+
+// While a group is closed, its heading shows the count of the page that most needs attention, if any.
+export const GROUP_HEADLINE_PAGE: Record<string, PageName> = { "My work": "tasks", Orders: "customs", Clients: "leads" };
 
 export const visiblePages = (role: Role) => PAGES.filter((p) => p.roles.includes(role));
