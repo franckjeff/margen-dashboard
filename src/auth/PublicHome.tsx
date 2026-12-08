@@ -44,9 +44,6 @@ export function PublicHome({ signIn }: { signIn: ReactNode }) {
               {s.label}
             </button>
           ))}
-          <button type="button" className="home-signin" onClick={goTo("sign-in")}>
-            Sign in
-          </button>
         </nav>
       </header>
 

@@ -129,13 +129,18 @@ const isLink = (value: unknown) => typeof value === "string" && /^https?:\/\//i.
 
 type Row = [label: string, value: unknown, link?: boolean];
 
+// The white MARGEN Customs logo on the black header, served by the Dashboard itself (public/email-logo.png). Its alt
+// text shows, in white, where a mail app blocks images.
+export const logoHeader = (appUrl: string) =>
+  `<tr><td style="background:#111111;padding:18px 24px"><img src="${escape(appUrl)}/email-logo.png" width="180" height="44" alt="MARGEN Customs" style="display:block;border:0;width:180px;height:44px;color:#ffffff;font-size:18px;letter-spacing:3px"></td></tr>`;
+
 // One email: a heading, a few lines of text, a table of details and a button into the Dashboard.
-function layout(title: string, intro: string[], rows: Row[], button: { label: string; url: string }) {
+function layout(title: string, intro: string[], rows: Row[], button: { label: string; url: string }, appUrl: string) {
   const shown = rows.filter(([, value]) => value !== null && value !== undefined && value !== "");
   const html = `<!doctype html><html><body style="margin:0;background:#f8f7f3;font-family:Montserrat,Arial,sans-serif;color:#111111">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f7f3;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2ded3">
-<tr><td style="background:#111111;padding:20px 24px;color:#ffffff;font-size:20px;font-weight:400;letter-spacing:4px">MARGEN</td></tr>
+${logoHeader(appUrl)}
 <tr><td style="padding:24px">
 <h1 style="font-size:20px;font-weight:400;letter-spacing:0.5px;text-transform:uppercase;margin:0 0 14px">${escape(title)}</h1>
 ${intro.map((line) => `<p style="margin:0 0 10px;line-height:1.7">${escape(line)}</p>`).join("")}
@@ -163,6 +168,8 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
   const d = email.sample ? { ...sampleDetails(today), first_name: email.details?.first_name ?? null } : (email.details ?? {});
   const hello = d.first_name ? `Hello ${d.first_name},` : "Hello,";
   const open = (path: string) => (email.sample ? `${appUrl}/` : `${appUrl}/#/${path}`);
+  // The email layout, with the logo served from this Dashboard.
+  const page = (title: string, intro: string[], rows: Row[], button: { label: string; url: string }) => layout(title, intro, rows, button, appUrl);
   const order = open(`customs/${email.order_id}`);
   const message = (() => {
     switch (email.kind) {
@@ -170,7 +177,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "order_assigned":
         return {
           subject: `New MARGEN order ${d.margen_order_id} for ${d.factory_name}`,
-          ...layout(
+          ...page(
             `Order ${d.margen_order_id} is assigned to ${d.factory_name}`,
             [hello, "MARGEN has assigned a new order to your factory. Open it in the Dashboard to see its items and sizes."],
             [
@@ -187,7 +194,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "order_shipped":
         return {
           subject: `Your MARGEN order ${d.margen_order_id} has shipped`,
-          ...layout(
+          ...page(
             `Order ${d.margen_order_id} has shipped`,
             [hello, `Good news: your order for ${d.organization_name} is on its way.`],
             [
@@ -204,7 +211,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "order_request":
         return {
           subject: `New order request from ${d.organization_name}`,
-          ...layout(
+          ...page(
             `New order request from ${d.organization_name}`,
             [hello, "A club sent an order request from the Order Entry page."],
             [
@@ -222,7 +229,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "quote_request":
         return {
           subject: `New quote request from ${d.organization_name || d.contact_name}`,
-          ...layout(
+          ...page(
             `New quote request from ${d.organization_name || d.contact_name}`,
             [hello, "Someone asked for a quote on the MARGEN website. They are now on the Leads page."],
             [
@@ -240,7 +247,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "athlete_note_added": {
         return {
           subject: `New note for ${d.athlete_name}`,
-          ...layout(
+          ...page(
             `New note for ${d.athlete_name}`,
             [hello, `A note was added for the athlete ${d.athlete_name}.`],
             [
@@ -256,7 +263,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "order_note_from_factory":
         return {
           subject: `${d.factory_name} added a note to order ${d.margen_order_id}`,
-          ...layout(
+          ...page(
             `Note from ${d.factory_name} on order ${d.margen_order_id}`,
             [hello, `${d.factory_name} added a note to order ${d.margen_order_id}.`],
             [
@@ -272,7 +279,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "order_note_from_admin":
         return {
           subject: `MARGEN added a note to order ${d.margen_order_id}`,
-          ...layout(
+          ...page(
             `Note from MARGEN on order ${d.margen_order_id}`,
             [hello, `MARGEN added a note to order ${d.margen_order_id}. You can reply with a note on the order in the Dashboard.`],
             [
@@ -288,7 +295,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "task_assigned":
         return {
           subject: `New task for you: ${d.task_title}`,
-          ...layout(
+          ...page(
             d.task_title ? String(d.task_title) : "New task",
             [hello, `${d.written_by || "MARGEN"} gave you a task in the MARGEN Dashboard.`],
             [
@@ -305,7 +312,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "task_done":
         return {
           subject: `Done: ${d.task_title}`,
-          ...layout(
+          ...page(
             "A task you gave is done",
             [hello, `The task "${d.task_title}" you gave${d.assignee_name ? ` to ${d.assignee_name}` : ""} is marked done.`],
             [
@@ -320,7 +327,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "task_note_added":
         return {
           subject: `${d.written_by || "Someone"} added a note to the task "${d.task_title}"`,
-          ...layout(
+          ...page(
             `Note on the task "${d.task_title}"`,
             [hello, `${d.written_by || "Someone"} added a note to a task you gave. You can answer with a note on the task in the Dashboard.`],
             [
@@ -336,7 +343,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "meeting_proposed":
         return {
           subject: `${d.proposer_name} proposed a meeting: ${d.meeting_title}`,
-          ...layout(
+          ...page(
             String(d.meeting_title ?? "New meeting"),
             [hello, `${d.proposer_name} would like to meet at this time. Accept or decline it in the MARGEN Dashboard.`],
             [
@@ -351,7 +358,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "meeting_accepted":
         return {
           subject: `Meeting confirmed: ${d.meeting_title}`,
-          ...layout(
+          ...page(
             String(d.meeting_title ?? "Meeting confirmed"),
             [hello, `Your meeting with ${d.with_name} is confirmed. Open the attached invite to add it to your calendar.`],
             [
@@ -367,7 +374,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "meeting_declined":
         return {
           subject: `${d.invitee_name} declined: ${d.meeting_title}`,
-          ...layout(
+          ...page(
             `${d.invitee_name} can't make it`,
             [hello, `${d.invitee_name} declined your meeting. You can propose another time on the Availability page.`],
             [
@@ -381,7 +388,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "meeting_cancelled":
         return {
           subject: `Meeting cancelled: ${d.meeting_title}`,
-          ...layout(
+          ...page(
             `${d.meeting_title} is cancelled`,
             [
               hello,
@@ -401,7 +408,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "bug_reported":
         return {
           subject: `Bug reported: ${d.bug_title}`,
-          ...layout(
+          ...page(
             `Bug reported: ${d.bug_title}`,
             [hello, `${d.reporter_name || "Someone"} reported a problem with the MARGEN Dashboard.`],
             [
@@ -417,7 +424,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "bug_note_from_admin":
         return {
           subject: `About your bug report: ${d.bug_title}`,
-          ...layout(
+          ...page(
             `About your bug report`,
             [hello, `${d.written_by || "MARGEN"} added a note to your bug report. You can answer with a note on the report in the Dashboard.`],
             [
@@ -432,7 +439,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       case "bug_note_from_reporter":
         return {
           subject: `${d.written_by || "Someone"} added a note to the bug "${d.bug_title}"`,
-          ...layout(
+          ...page(
             `Note on the bug report "${d.bug_title}"`,
             [hello, `${d.written_by || "The person who reported it"} added a note to their bug report.`],
             [
@@ -448,7 +455,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
         const fixed = d.bug_status === "fixed";
         return {
           subject: fixed ? `Fixed: ${d.bug_title}` : `Your bug report is closed: ${d.bug_title}`,
-          ...layout(
+          ...page(
             fixed ? `Your bug report is fixed` : `Your bug report is closed`,
             [
               hello,

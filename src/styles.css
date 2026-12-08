@@ -217,8 +217,8 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .home-nav { display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; }
 .home-nav .link-button { color: var(--on-olive-soft); text-decoration: none; font: 400 0.8rem var(--heading); text-transform: uppercase; letter-spacing: 0.025em; }
 .home-nav .link-button:hover { color: var(--on-olive); }
-.home-signin, .home-ghost { background: transparent; border-color: var(--on-olive); color: var(--on-olive); }
-.home-signin:hover, .home-ghost:hover { background: var(--on-olive-12); border-color: var(--on-olive); }
+.home-ghost { background: transparent; border-color: var(--on-olive); color: var(--on-olive); }
+.home-ghost:hover { background: var(--on-olive-12); border-color: var(--on-olive); }
 .home .home-cta { background: var(--olive); border-color: var(--olive); color: var(--on-olive); }
 .home .home-cta:hover { background: var(--olive-pressed); border-color: var(--olive-pressed); }
 /* Over the olive hero the main button turns off-white. */

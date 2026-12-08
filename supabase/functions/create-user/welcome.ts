@@ -19,7 +19,7 @@ export function welcomeEmail({ firstName, email, password, appUrl }: { firstName
   const html = `<!doctype html><html><body style="margin:0;background:#f8f7f3;font-family:Montserrat,Arial,sans-serif;color:#111111">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f7f3;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2ded3">
-<tr><td style="background:#111111;padding:20px 24px;color:#ffffff;font-size:20px;font-weight:400;letter-spacing:4px">MARGEN</td></tr>
+<tr><td style="background:#111111;padding:18px 24px"><img src="${escape(appUrl)}/email-logo.png" width="180" height="44" alt="MARGEN Customs" style="display:block;border:0;width:180px;height:44px;color:#ffffff;font-size:18px;letter-spacing:3px"></td></tr>
 <tr><td style="padding:24px">
 <h1 style="font-size:20px;font-weight:400;letter-spacing:0.5px;text-transform:uppercase;margin:0 0 14px">${escape(subject)}</h1>
 ${intro.map((line) => `<p style="margin:0 0 10px;line-height:1.7">${escape(line)}</p>`).join("")}
