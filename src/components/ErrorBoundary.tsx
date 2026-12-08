@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { logError } from "../lib/errorLog";
+import { isOutdatedBuild, reloadForNewVersion } from "../lib/newVersion";
 import { messageOf } from "../lib/supabase";
 
 type Props = { children: ReactNode; whole?: boolean; resetOn?: string };
@@ -20,14 +21,16 @@ export class ErrorBoundary extends Component<Props, { error: unknown }> {
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
+    // A page from the version before the one now live: reload to get the new one, once, and log nothing.
+    if (isOutdatedBuild(messageOf(error)) && reloadForNewVersion()) return;
     logError("crash", error, info.componentStack ?? undefined);
   }
 
   render() {
     const { error } = this.state;
     if (error === undefined) return this.props.children;
-    // A page's code that no longer exists, after a new version of the app went live: reloading fetches the new one.
-    const outdated = /dynamically imported module|Importing a module script failed|Loading chunk/i.test(messageOf(error));
+    // A page's code that no longer exists, after a new version of the app went live, and reloading once didn't help.
+    const outdated = isOutdatedBuild(messageOf(error));
     return (
       <section className={`card section crash${this.props.whole ? " crash-whole" : ""}`} role="alert">
         <h1>{outdated ? "A new version of the app is available" : "Something went wrong on this page"}</h1>
