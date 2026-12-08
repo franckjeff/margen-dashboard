@@ -1,7 +1,7 @@
 {
   "name": "margen-dashboard",
   "private": true,
-  "version": "1.7.0",
+  "version": "1.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "test:access": "node scripts/run-access-tests.mjs",
     "deploy:function": "node scripts/deploy-function.mjs",
+    "set:token": "node scripts/set-token.mjs",
     "seed:test-accounts": "node scripts/seed-test-accounts.mjs",
     "import:athletes": "node scripts/import-athletes.mjs",
     "db:types": "npx --yes supabase@2 gen types typescript --project-id bndicnojuvuknmmpgjgw --schema public > src/lib/database.types.ts"

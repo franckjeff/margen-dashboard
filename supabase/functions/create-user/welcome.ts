@@ -16,10 +16,10 @@ export function welcomeEmail({ firstName, email, password, appUrl }: { firstName
     ["Email", email],
     ["Temporary password", password],
   ];
-  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Montserrat,Arial,sans-serif;color:#282828">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fafafa;border:1px solid #dedede">
-<tr><td style="background:#454a40;padding:20px 24px;color:#fdfdfd;font-size:20px;font-weight:400;letter-spacing:4px">MARGEN</td></tr>
+  const html = `<!doctype html><html><body style="margin:0;background:#f8f7f3;font-family:Montserrat,Arial,sans-serif;color:#111111">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f7f3;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2ded3">
+<tr><td style="background:#111111;padding:20px 24px;color:#ffffff;font-size:20px;font-weight:400;letter-spacing:4px">MARGEN</td></tr>
 <tr><td style="padding:24px">
 <h1 style="font-size:20px;font-weight:400;letter-spacing:0.5px;text-transform:uppercase;margin:0 0 14px">${escape(subject)}</h1>
 ${intro.map((line) => `<p style="margin:0 0 10px;line-height:1.7">${escape(line)}</p>`).join("")}
@@ -31,10 +31,10 @@ ${rows
   )
   .join("")}
 </table>
-<a href="${escape(appUrl)}" style="display:inline-block;background:#454a40;color:#fdfdfd;text-decoration:none;font-weight:400;text-transform:uppercase;letter-spacing:0.5px;padding:11px 20px">Sign in</a>
+<a href="${escape(appUrl)}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:400;text-transform:uppercase;letter-spacing:0.5px;padding:11px 20px">Sign in</a>
 <p style="margin:18px 0 0;line-height:1.7;color:#666666;font-size:13px">If you weren't expecting this email, you can ignore it.</p>
 </td></tr>
-<tr><td style="padding:14px 24px;color:#666666;font-size:12px;border-top:1px solid #dedede">Sent automatically by the MARGEN Dashboard.</td></tr>
+<tr><td style="padding:14px 24px;color:#666666;font-size:12px;border-top:1px solid #e2ded3">Sent automatically by the MARGEN Dashboard.</td></tr>
 </table></td></tr></table></body></html>`;
   const text = [subject, "", ...intro, "", ...rows.map(([label, value]) => `${label}: ${value}`), "", `Sign in: ${appUrl}`].join("\n");
   return { subject, html, text };
