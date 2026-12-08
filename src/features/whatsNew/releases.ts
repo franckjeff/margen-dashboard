@@ -15,6 +15,40 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.9.0",
+    date: "2026-12-08",
+    summary: "Pictures in call transcripts and tasks, and status changes that work the same on every page.",
+    notes: {
+      admin: [
+        { title: "Pictures in transcripts and tasks", text: "Add pictures to a call's transcript or a task's description: click Picture, or paste or drop one in while editing. Only people who can see the call or task see them, and a picture you take out is deleted when you save." },
+        { title: "Status changes, the same everywhere", text: "Every record shows its status next to its title, one main button for the usual next step (Accept order, Start production, Mark done, Mark fixed…) and a Status menu beside it for anything else." },
+        { title: "Start production", text: "On an accepted order, Start production picks the factory and moves the order In production in one step. Order and production status are no longer in Edit, and Accept order says what's missing if the order isn't ready." },
+        { title: "Turn a request into an order", text: "Turn into an order is now the main button at the top of a request, and opens in a window." },
+        { title: "Calls under Marketing", text: "Calls moved from Clients to Marketing in the menu." },
+        { title: "Smaller improvements", text: "Every email now has the MARGEN Customs logo at the top, and task emails show a formatted description as plain text. Buttons and labels read the same on every page." },
+      ],
+      factory: [
+        { title: "Production in one click", text: "An order's page has a main button for the next production step (Move to Sewing, Mark shipped…), with a Production status menu beside it to go back a step." },
+        { title: "Pictures in tasks", text: "A task's details can now include pictures, such as a photo of a print: open the task to see them." },
+        { title: "Status next to the order", text: "Each order shows its status next to its name, at the top of its page." },
+        { title: "Smaller improvements", text: "Every email now has the MARGEN Customs logo at the top, and buttons and labels read the same on every page." },
+      ],
+      club: [
+        { title: "Status next to the order", text: "Each of your orders shows its status next to its name, at the top of its page." },
+        { title: "Smaller improvements", text: "Every email now has the MARGEN Customs logo at the top, and buttons and labels read the same on every page." },
+      ],
+      marketing: [
+        { title: "Pictures in call transcripts", text: "Add pictures to a call's transcript: click Picture, or paste or drop one in while editing. A picture you take out is deleted when you save." },
+        { title: "Calls under Marketing", text: "Calls is now under Marketing in the menu, with Athletes and Events." },
+        { title: "Tasks", text: "A task shows Mark done at the top, with a Status menu beside it, and its details can include pictures." },
+        { title: "Smaller improvements", text: "Every email now has the MARGEN Customs logo at the top, and buttons and labels read the same on every page." },
+      ],
+      athlete: [
+        { title: "Smaller improvements", text: "Every email now has the MARGEN Customs logo at the top, and buttons and labels read the same on every page." },
+      ],
+    },
+  },
+  {
     version: "1.8.0",
     date: "2026-12-08",
     summary: "A new look, a simpler menu, and delivery details on orders.",
