@@ -8,7 +8,7 @@ import { BackLink, Count, Dash, DateTime, FormButtons, Missing, OrDash, QueryGat
 import { invalidate, useDbAction, useDeleteRecord } from "../../data/mutations";
 import { useOrderRequests, useOrganizations, usePrices, type OrderRequest } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
-import { formatDate, plural } from "../../lib/format";
+import { formatDate, formatDay, plural } from "../../lib/format";
 import { deleteMessage, formValues } from "../../lib/forms";
 import { DbError, isDuplicate, messageOf, supabase } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
@@ -177,6 +177,14 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
               <dd>{optionsText(request)}</dd>
             </div>
             <div>
+              <dt>Needed by</dt>
+              <dd>{request.needed_by ? formatDay(request.needed_by) : <Dash />}</dd>
+            </div>
+            <div>
+              <dt>Race</dt>
+              <dd>{[request.race_name, request.race_date && formatDay(request.race_date)].filter(Boolean).join(" · ") || <Dash />}</dd>
+            </div>
+            <div>
               <dt>Uploaded template</dt>
               <dd>
                 <OrDash>{request.file_name}</OrDash>
@@ -270,7 +278,7 @@ function ConvertForm({ request, onClose }: { request: OrderRequest; onClose: () 
         }}
       >
         <p className="muted small">
-          Creates an order with these items and marks this request as done. The club wrote "{request.organization_name}"
+          Creates an order with these items, and the dates and race the club gave, and marks this request as done. The club wrote "{request.organization_name}"
           {match ? ", which matches an existing organization." : ". No organization has that name: choose one, or add it first on the Organizations page."}
         </p>
         <label>

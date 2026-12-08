@@ -113,8 +113,10 @@ const byAthleteName = (a: Pick<Athlete, "first_name" | "last_name">, b: Pick<Ath
 export type Lead = Tables<"leads">;
 // Only the order page fetches the delivery details (useOrder), so lists and reports don't have them.
 type DeliveryField = Extract<keyof Tables<"orders">, `delivery_${string}`>;
-export type Order = Omit<Tables<"orders">, "created_at" | DeliveryField> &
-  Partial<Pick<Tables<"orders">, DeliveryField>> & {
+// Only an order's own page reads these and the delivery details.
+type PageField = DeliveryField | "needed_by" | "event_id" | "race_date" | "race_name";
+export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
+  Partial<Pick<Tables<"orders">, PageField>> & {
   created_at: string;
   organization: { id: string; name: string } | null;
   factory: { id: string; name: string } | null;
@@ -304,12 +306,15 @@ const ORDER_COLUMNS = `${ORDER_REPORT_COLUMNS}, has_contact_email:order_has_cont
 const DELIVERY_COLUMNS =
   "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note";
 
+// When the club needs the order, and the race it's for. Only the order's page reads them.
+const RACE_COLUMNS = "needed_by, event_id, race_date, race_name";
+
 // One order, for its page, with its delivery details; null when it doesn't exist or the user can't see it.
 export function useOrder(id: string) {
   return useQuery({
     queryKey: keys.order(id),
     queryFn: async (): Promise<Order | null> =>
-      unwrap(await supabase.from("orders").select(`${ORDER_COLUMNS}, ${DELIVERY_COLUMNS}`).eq("id", id).maybeSingle().overrideTypes<Order | null, { merge: false }>()),
+      unwrap(await supabase.from("orders").select(`${ORDER_COLUMNS}, ${DELIVERY_COLUMNS}, ${RACE_COLUMNS}`).eq("id", id).maybeSingle().overrideTypes<Order | null, { merge: false }>()),
   });
 }
 

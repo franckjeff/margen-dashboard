@@ -41,6 +41,7 @@ import {
 import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { ImportPage } from "./ImportPage";
 import { OrderDelivery } from "./OrderDelivery";
+import { NeededByAndRaceFields, neededByAndRace, neededByAndRaceRow } from "./OrderRace";
 import { NotesSection } from "../notes/NotesSection";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
@@ -149,6 +150,7 @@ function OrderForm({ order }: { order?: Order }) {
             // Chosen for the whole order.
             hi_vis: v.hi_vis === "on",
             heavyweight: v.heavyweight === "on",
+            ...neededByAndRaceRow(v),
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
             ...(order && { factory_order_id: orNull(v.factory_order_id), ...shippingRow(v) }),
             // A new order starts Received, with production Not started and no factory: the database sets them.
@@ -191,6 +193,7 @@ function OrderForm({ order }: { order?: Order }) {
             Heavyweight fabric
           </label>
         </div>
+        <NeededByAndRaceFields order={order} />
         {order ? (
           <>
             <label>
@@ -756,6 +759,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
                 {detail("Order status", <OrderBadge status={order.order_status} />)}
                 {detail("Production status", <ProductionBadge status={order.production_status} />)}
                 {detail("Options", optionsText(order))}
+                {neededByAndRace(order, detail, true)}
                 {shippingDetails(order)}
                 {detail("Added", formatDate(order.created_at))}
               </dl>
@@ -863,6 +867,7 @@ function FactoryOrderPage({ order }: { order: Order }) {
             {detail("Order status", <OrderBadge status={order.order_status} />)}
             {detail("Production status", <ProductionBadge status={order.production_status} />)}
             {detail("Options", optionsText(order))}
+            {neededByAndRace(order, detail)}
             {detail("Added", formatDate(order.created_at))}
           </dl>
         </section>
@@ -908,6 +913,7 @@ function ClubOrderPage({ order }: { order: Order }) {
             {detail("Order status", <OrderBadge status={order.order_status} />)}
             {detail("Production status", <ProductionBadge status={order.production_status} />)}
             {detail("Options", optionsText(order))}
+            {neededByAndRace(order, detail)}
             {shippingDetails(order)}
           </dl>
         </section>

@@ -29,6 +29,9 @@ const AUDIT_FIELDS: Record<string, string> = {
   delivery_postal_code: "Delivery postal code",
   delivery_country: "Delivery country",
   delivery_note: "Shipping note",
+  needed_by: "Needed by",
+  race_name: "Race",
+  race_date: "Race date",
   price: "Price before shipping",
   shipping_cost: "Shipping",
   design_fee: "Design",
@@ -51,7 +54,7 @@ export function auditValue(field: string, value: unknown): string {
   if (field === "archived_at" || field === "hi_vis" || field === "heavyweight") return value ? "Yes" : "No";
   if (value == null) return field === "design_fee" ? "No design" : field === "price" || field === "shipping_cost" ? "Not known" : "None";
   if (field === "price" || field === "shipping_cost" || field === "design_fee") return formatMoney(Number(value));
-  if (field.endsWith("_ship_date")) return formatDay(String(value));
+  if (field.endsWith("_ship_date") || field === "needed_by" || field === "race_date") return formatDay(String(value));
   return String(value);
 }
 

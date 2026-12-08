@@ -288,7 +288,8 @@ until the bucket is emptied. Removing unused pictures (`20261208150000_remove_un
 rolled back before it, the same way. So is removing your own pictures at once
 (`20261208160000_remove_own_pictures_at_once.sql`), before that one. History for leads, tasks and bug reports
 (`20261208170000_record_history.sql`): revert that commit first, then run its rollback, which loses the history kept so
-far.
+far. Needed by and the race on orders (`20261209100000_needed_by_and_race.sql`) the same way: revert that commit, then
+run its rollback, which loses the dates and races entered.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

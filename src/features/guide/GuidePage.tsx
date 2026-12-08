@@ -469,7 +469,8 @@ function OrderPageSection({ factory }: { factory: boolean }) {
         </p>
         <ul>
           <li>
-            <strong>Order details</strong>: the order status, the production status, the options (Hi-Vis, Heavyweight) and the shipping details below.
+            <strong>Order details</strong>: the order status, the production status, the options (Hi-Vis, Heavyweight),{" "}
+            <em>Needed by</em> (the day the club needs the order in hand), the <em>Race</em> it&apos;s for, and the shipping details below.
           </li>
           <li>
             <strong>Order delivery</strong>: who receives the order, their phone, the delivery address and any shipping note. MARGEN
@@ -681,6 +682,10 @@ function NewOrderSection() {
       </p>
       <ol className="guide-steps">
         <li>Check your organization, name and email, which are filled in for you, and add a phone number if you like.</li>
+        <li>
+          Under <em>When you need it</em>, give the day you need the order in hand. If it&apos;s for a race, add its name and
+          date: MARGEN plans the order around them.
+        </li>
         <li>
           Add each item with its size and quantity. To print a name on a jersey, type it as the <em>Custom name</em>: each name
           gets its own line, so add one line per name. Ordering a lot? Click <Ui>Download the order template</Ui>, fill in the

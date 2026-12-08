@@ -1292,11 +1292,14 @@ export type Database = {
           heavyweight: boolean
           hi_vis: boolean
           id: string
+          needed_by: string | null
           notes: string | null
           order_id: string | null
           organization_name: string
           phone: string | null
           quote: Json | null
+          race_date: string | null
+          race_name: string | null
           status: string
         }
         ComputedFields: never
@@ -1308,11 +1311,14 @@ export type Database = {
           heavyweight?: boolean
           hi_vis?: boolean
           id?: string
+          needed_by?: string | null
           notes?: string | null
           order_id?: string | null
           organization_name: string
           phone?: string | null
           quote?: Json | null
+          race_date?: string | null
+          race_name?: string | null
           status?: string
         }
         Update: {
@@ -1323,11 +1329,14 @@ export type Database = {
           heavyweight?: boolean
           hi_vis?: boolean
           id?: string
+          needed_by?: string | null
           notes?: string | null
           order_id?: string | null
           organization_name?: string
           phone?: string | null
           quote?: Json | null
+          race_date?: string | null
+          race_name?: string | null
           status?: string
         }
         Relationships: [
@@ -1362,17 +1371,21 @@ export type Database = {
           delivery_postal_code: string | null
           delivery_state: string | null
           estimated_ship_date: string | null
+          event_id: string | null
           factory_id: string | null
           factory_order_id: string | null
           heavyweight: boolean
           hi_vis: boolean
           id: string
           margen_order_id: string
+          needed_by: string | null
           order_status: string
           organization_id: string | null
           organization_name: string | null
           pieces: number
           production_status: string | null
+          race_date: string | null
+          race_name: string | null
           shipping_method: string | null
           tracking_number: string | null
           order_has_contact_email: boolean | null
@@ -1392,17 +1405,21 @@ export type Database = {
           delivery_postal_code?: string | null
           delivery_state?: string | null
           estimated_ship_date?: string | null
+          event_id?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
           heavyweight?: boolean
           hi_vis?: boolean
           id?: string
           margen_order_id: string
+          needed_by?: string | null
           order_status?: string
           organization_id?: string | null
           organization_name?: string | null
           pieces?: number
           production_status?: string | null
+          race_date?: string | null
+          race_name?: string | null
           shipping_method?: string | null
           tracking_number?: string | null
         }
@@ -1420,21 +1437,32 @@ export type Database = {
           delivery_postal_code?: string | null
           delivery_state?: string | null
           estimated_ship_date?: string | null
+          event_id?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
           heavyweight?: boolean
           hi_vis?: boolean
           id?: string
           margen_order_id?: string
+          needed_by?: string | null
           order_status?: string
           organization_id?: string | null
           organization_name?: string | null
           pieces?: number
           production_status?: string | null
+          race_date?: string | null
+          race_name?: string | null
           shipping_method?: string | null
           tracking_number?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "orders_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "orders_factory_id_fkey"
             columns: ["factory_id"]
@@ -2275,9 +2303,12 @@ export type Database = {
           heavyweight?: boolean
           hi_vis?: boolean
           lines: Json
+          needed_by?: string
           notes: string
           organization_name: string
           phone: string
+          race_date?: string
+          race_name?: string
           website?: string
         }
         Returns: undefined

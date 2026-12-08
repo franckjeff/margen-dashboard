@@ -136,6 +136,9 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
       website: v.website ?? "",
       hi_vis: hiVis,
       heavyweight,
+      needed_by: v.needed_by,
+      race_date: v.race_date || undefined,
+      race_name: v.race_name ?? "",
     });
     setBusy(false);
     if (failed) return setError(`Your order wasn't sent: ${failed.message}`);
@@ -174,6 +177,25 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
           Website
           <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
+      </section>
+
+      <section className="card section stack">
+        <h2>When you need it</h2>
+        <label>
+          Needed by
+          <input type="date" name="needed_by" required min={new Date().toLocaleDateString("en-CA")} />
+        </label>
+        <p className="muted small">The day you need the order in hand. If it's for a race, tell us which one.</p>
+        <div className="field-row">
+          <label>
+            <Optional>Race</Optional>
+            <input name="race_name" maxLength={100} autoComplete="off" placeholder="e.g. Hong Kong Open" />
+          </label>
+          <label>
+            <Optional>Race date</Optional>
+            <input type="date" name="race_date" />
+          </label>
+        </div>
       </section>
 
       <section className="card section stack">

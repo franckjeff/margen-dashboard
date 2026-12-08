@@ -162,8 +162,16 @@ export function AdminNewOrdersSection() {
         Clubs send orders with items, sizes and quantities from <Ui>Submit an order</Ui>; they arrive on{" "}
         <Link to="/order-requests">Requests</Link>, under <em>Orders</em>, and every admin who chose to gets an email. Open a request, check it,
         then click <Ui>Turn into an order</Ui> at the top: give it a Margen order ID and the organization (picked for you when the name
-        matches). The order is created with the request's items and its Hi-Vis and Heavyweight choices, and opens. The request
-        shows its price as the club saw it when sending it, and the order keeps that price.
+        matches). The order is created with the request's items, its Hi-Vis and Heavyweight choices, and the <em>Needed by</em>{" "}
+        date and race the club gave, and opens. The request shows its price as the club saw it when sending it, and the order
+        keeps that price.
+      </p>
+      <h3>Needed by and the race</h3>
+      <p>
+        Each order has a <em>Needed by</em> date, the day the club needs it in hand, and a <em>Race</em>: <Ui>Edit</Ui> the
+        order to change them. For the race, pick an event from <Link to="/events">Events</Link>, or <Ui>Another race</Ui> to
+        type its name and date. A linked event gives the order its name and date, and they follow the event if it moves; the
+        factory and the club see them on the order, without opening Events. Changes show in the order&apos;s <em>History</em>.
       </p>
       <h3>For a club</h3>
       <p>

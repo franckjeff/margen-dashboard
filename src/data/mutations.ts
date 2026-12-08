@@ -20,7 +20,8 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   factory_contacts: [keys.factories, keys.contacts, keys.myContacts, keys.calls],
   athletes: [keys.athletes, keys.athleteEvents, keys.contacts, keys.notes, keys.emails, keys.dashboardCounts, keys.calls],
   athlete_events: [keys.athleteEvents],
-  events: [keys.events],
+  // An event's name and date are copied onto the orders for it.
+  events: [keys.events, keys.orders],
   // A call's people come from the contact directory, under the calls' key; adding one makes a contact.
   calls: [keys.calls],
   // Pictures in formatted text: their links are kept by lib/pictures.ts, not in a query.

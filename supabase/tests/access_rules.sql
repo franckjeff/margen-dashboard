@@ -1693,6 +1693,62 @@ select pg_temp.check('files: nobody runs the cleanup themselves', 'admin', 'sele
 select pg_temp.check('files: only the files function takes the queue', 'admin', 'select count(*) from public.take_removed_files(10)', 'denied');
 select pg_temp.check('files: only the files function empties the queue', 'marketing', $q$select public.forget_removed_files(array['0000ace5-0000-4000-8000-0000000f0001']::uuid[])$q$, 'denied');
 
+-- Needed by and the race. Admins set them on an order, and link it to an event, whose name and date it then takes and
+-- keeps in step; factories see them but can't change them. Clubs give them on Submit an order, and turning the
+-- request into an order copies them.
+select pg_temp.check('orders: admin sets Needed by and a race', 'admin',
+  $q$with x as (update public.orders set needed_by = '2027-04-01', race_name = 'Own race', race_date = '2027-04-10' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('orders: factory can''t change Needed by', 'factory',
+  $q$update public.orders set needed_by = '2027-04-01' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
+select pg_temp.check('orders: factory can''t link an event', 'factory',
+  $q$update public.orders set event_id = '0000ace5-0000-4000-8000-0000000e0001' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
+-- The admin links order A to event 1, typing another race too, then moves the event: digits for the race name being
+-- the event's, then the date following the event's new date.
+create function pg_temp.link_event() returns text language plpgsql as $f$
+declare
+  linked int;
+  moved int;
+begin
+  update public.orders set event_id = '0000ace5-0000-4000-8000-0000000e0001', race_name = 'Typed race', race_date = '2030-01-01'
+  where id = '0000ace5-0000-4000-8000-0000000d0001';
+  linked := (select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and race_name = 'Access test race' and race_date = '2027-05-01');
+  update public.events set event_date = '2027-05-08' where id = '0000ace5-0000-4000-8000-0000000e0001';
+  moved := (select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and race_date = '2027-05-08');
+  return linked::text || moved::text;
+end $f$;
+select pg_temp.check('orders: a linked event gives the order its race, and moving it moves the race', 'admin', 'select pg_temp.link_event()', '11');
+-- The admin deletes event 1 after linking order A to it: the order keeps the race.
+create function pg_temp.delete_linked_event() returns bigint language plpgsql as $f$
+begin
+  update public.orders set event_id = '0000ace5-0000-4000-8000-0000000e0001' where id = '0000ace5-0000-4000-8000-0000000d0001';
+  delete from public.events where id = '0000ace5-0000-4000-8000-0000000e0001';
+  return (select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and event_id is null and race_name = 'Access test race');
+end $f$;
+select pg_temp.check('orders: deleting the event leaves the race on the order', 'admin', 'select pg_temp.delete_linked_event()', '1');
+-- The admin changes order A's Needed by: 1 when the order's history has it.
+create function pg_temp.needed_by_history() returns bigint language plpgsql as $f$
+begin
+  update public.orders set needed_by = '2027-03-15' where id = '0000ace5-0000-4000-8000-0000000d0001';
+  return (select count(*) from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0001' and changes ? 'needed_by');
+end $f$;
+select pg_temp.check('order_events: Needed by is in the order''s history', 'admin', 'select pg_temp.needed_by_history()', '1');
+select pg_temp.check('submit_order_request: a club gives Needed by and a race', 'club',
+  $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '', false, false, (current_date + 30), (current_date + 40), 'Club race')$q$, 'ok');
+select pg_temp.check('submit_order_request: refuses a Needed by in the past', 'club',
+  $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '', false, false, (current_date - 1))$q$, 'error');
+update public.order_requests set needed_by = '2027-04-01', race_name = 'Request race', race_date = '2027-04-10'
+where id = '0000ace5-0000-4000-8000-0000000b0006';
+-- The admin turns the test request, needed by 2027-04-01 for Request race on 2027-04-10, into an order: 1 when the
+-- order has them.
+create function pg_temp.convert_with_race() returns bigint language plpgsql as $f$
+declare
+  made uuid;
+begin
+  made := public.convert_order_request('0000ace5-0000-4000-8000-0000000b0006', 'ACCESS_TEST_RACE');
+  return (select count(*) from public.orders where id = made and needed_by = '2027-04-01' and race_name = 'Request race' and race_date = '2027-04-10');
+end $f$;
+select pg_temp.check('convert_order_request: the order gets the request''s Needed by and race', 'admin', 'select pg_temp.convert_with_race()', '1');
+
 -- History of leads, tasks and bug reports: one row when each test record was added (as the test's owner, so no
 -- author), plus bug A moving to Waiting for reply (the admin's note asks the club) and bug C set to Fixed with its
 -- closing note. Whoever sees the record sees its history; nobody writes to it.
