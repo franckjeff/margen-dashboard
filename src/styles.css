@@ -1193,6 +1193,14 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .rich-input p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted); }
 .rich-input > :first-child, .rich-text > :first-child { margin-top: 0; }
 .rich-input > :last-child, .rich-text > :last-child { margin-bottom: 0; }
+/* Pictures in formatted text: full width at most, on a line of their own. */
+.rich-picture, .rich-picture-box img { display: block; max-width: 100%; height: auto; margin: 10px 0; border: 1px solid var(--border); }
+.rich-picture-box { margin: 10px 0; }
+.rich-picture-box img { margin: 0; }
+.rich-picture-box.ProseMirror-selectednode img { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rich-picture.loading, .rich-picture.missing { min-width: 160px; min-height: 90px; background: var(--surface-2); }
+.rich-picture.missing { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.85rem; }
+.rich-adding { margin-left: 8px; }
 .rich-input p, .rich-text p { margin: 0 0 0.5em; }
 .rich-input ul, .rich-input ol, .rich-text ul, .rich-text ol { margin: 0 0 0.5em; padding-left: 1.5em; }
 .rich-input li > p, .rich-text li > p { margin: 0; }

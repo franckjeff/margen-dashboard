@@ -95,7 +95,9 @@ function CallsSection() {
         <Ui>Calls</Ui> lists the calls MARGEN schedules or has had, upcoming ones first. Click <Ui>Add</Ui> to add one with its
         title, date and time, and optionally its topic, a summary and the transcript (paste it in, with bold, lists and
         links if you like). The list shows who created each call. Open a call to see everything about it, and click{" "}
-        <Ui>Edit</Ui> to change it, for example to mark it done and paste the transcript.
+        <Ui>Edit</Ui> to change it, for example to mark it done and paste the transcript. While editing, add pictures to the
+        transcript with <Ui>Picture</Ui>, or paste or drop them in: only people who can see the call see them. Take one out
+        and save, and it&apos;s deleted for good.
       </p>
       <p>
         On a call&apos;s page, add the people on it: type a name in <Ui>Find a contact</Ui>, choose them, and click{" "}
@@ -190,7 +192,7 @@ function TasksSection() {
         A MARGEN admin can give you a task, a to-do with a title, often a due date and some details. You get an email when they
         do. <Ui>My tasks</Ui> lists yours by when they&apos;re due: <em>Overdue</em>, <em>Today</em>, then later ones, with the
         ones you finished folded away under <em>Completed</em>. Your next ones are also on your Dashboard, under{" "}
-        <em>Upcoming tasks</em>.
+        <em>Upcoming tasks</em>. A task&apos;s details can include pictures: open the task to see them.
       </p>
       <p>
         Click the round tick beside a task to mark it done, or open it to set its status to <em>To do</em>,{" "}

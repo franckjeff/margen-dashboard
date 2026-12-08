@@ -1,10 +1,44 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Node } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
-import { cleanHtml, isHtml, plainToHtml } from "./RichText";
+import { PICTURE_TYPES, uploadPicture, type PictureOwner } from "../lib/pictures";
+import { messageOf } from "../lib/supabase";
+import { useNotice } from "./Notice";
+import { cleanHtml, isHtml, plainToHtml, showPictures } from "./RichText";
 
 // The box for formatted text, with its toolbar (see RichText.tsx). It's large, so pages load it only when a form opens.
+
+// A picture on a line of its own. The text keeps only its id; the editor shows it from a link it asks for.
+const Picture = Node.create({
+  name: "picture",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return { file: { default: null, parseHTML: (el) => el.getAttribute("data-file"), renderHTML: (attrs) => ({ "data-file": attrs.file }) } };
+  },
+  parseHTML() {
+    return [{ tag: "img[data-file]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["img", HTMLAttributes];
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement("div");
+      dom.className = "rich-picture-box";
+      const img = document.createElement("img");
+      img.dataset.file = node.attrs.file as string;
+      dom.append(img);
+      showPictures(dom);
+      return { dom };
+    };
+  },
+});
+
+const imagesIn = (files: FileList | null | undefined) => [...(files ?? [])].filter((f) => PICTURE_TYPES.includes(f.type));
 
 // Accepts a bare address ("margen.com") as https.
 const withScheme = (url: string) => (/^(https?:|mailto:)/i.test(url) ? url : `https://${url}`);
@@ -26,7 +60,8 @@ function Tool({ label, active, onClick, children, shortcut }: { label: string; a
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+function Toolbar({ editor, onPictures, adding }: { editor: Editor; onPictures: (files: File[]) => void; adding: number }) {
+  const picker = useRef<HTMLInputElement>(null);
   const [linking, setLinking] = useState<string | null>(null);
   const on = useEditorState({
     editor,
@@ -70,6 +105,20 @@ function Toolbar({ editor }: { editor: Editor }) {
         1. List
       </Tool>
       <span className="rich-sep" aria-hidden />
+      <Tool label="Picture" onClick={() => picker.current?.click()}>
+        Picture
+      </Tool>
+      <input
+        ref={picker}
+        type="file"
+        accept={PICTURE_TYPES.join(",")}
+        multiple
+        hidden
+        onChange={(e) => {
+          onPictures(imagesIn(e.target.files));
+          e.target.value = "";
+        }}
+      />
       <Tool label="Link" active={on.link} onClick={() => setLinking((editor.getAttributes("link").href as string | undefined) ?? "")}>
         Link
       </Tool>
@@ -97,26 +146,80 @@ function Toolbar({ editor }: { editor: Editor }) {
           </button>
         </span>
       )}
+      {adding > 0 && (
+        <span className="muted small rich-adding" role="status">
+          Adding {adding === 1 ? "the picture" : `${adding} pictures`}…
+        </span>
+      )}
     </div>
   );
 }
 
-// A formatted text box for a form: what's typed goes in the form as `name`, as HTML, or empty.
-export default function RichTextEditor({ name, label, initial, placeholder }: { name: string; label: ReactNode; initial?: string | null; placeholder?: string }) {
+// A formatted text box for a form: what's typed goes in the form as `name`, as HTML, or empty. `pictures` is the call
+// or task pictures belong to; without it (a record not saved yet), pictures wait until it's saved.
+export default function RichTextEditor({
+  name,
+  label,
+  initial,
+  placeholder,
+  pictures,
+}: {
+  name: string;
+  label: ReactNode;
+  initial?: string | null;
+  placeholder?: string;
+  pictures?: PictureOwner;
+}) {
   const labelId = useId();
+  const { notify } = useNotice();
+  const [adding, setAdding] = useState(0);
+  // Pictures pasted or dropped: stored one by one, each added where the cursor is once it's stored.
+  const addPictures = useRef<(files: File[]) => void>(() => {});
   const start = initial ? (isHtml(initial) ? cleanHtml(initial) : plainToHtml(initial)) : "";
   const [html, setHtml] = useState(start);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: false, code: false, codeBlock: false, blockquote: false, horizontalRule: false, link: { openOnClick: false, autolink: true, defaultProtocol: "https" } }),
       Placeholder.configure({ placeholder: placeholder ?? "" }),
+      Picture,
     ],
     content: start,
     editorProps: {
       attributes: { class: "rich-input", role: "textbox", "aria-multiline": "true", "aria-labelledby": labelId },
+      handlePaste: (_view, event) => {
+        const files = imagesIn(event.clipboardData?.files);
+        if (!files.length) return false;
+        addPictures.current(files);
+        return true;
+      },
+      handleDrop: (_view, event, _slice, moved) => {
+        const files = moved ? [] : imagesIn((event as DragEvent).dataTransfer?.files);
+        if (!files.length) return false;
+        event.preventDefault();
+        addPictures.current(files);
+        return true;
+      },
     },
     // Empty lines at the end are left out.
     onUpdate: ({ editor: e }) => setHtml(e.isEmpty ? "" : cleanHtml(e.getHTML()).replace(/(<p><\/p>)+$/, "")),
+  });
+
+  useEffect(() => {
+    addPictures.current = async (files: File[]) => {
+      if (!files.length || !editor) return;
+      if (!pictures) return notify("error", "Save it first, then add pictures with Edit.");
+      for (const file of files) {
+        setAdding((n) => n + 1);
+        try {
+          const id = await uploadPicture(file, pictures);
+          editor.chain().focus().insertContent({ type: "picture", attrs: { file: id } }).run();
+        } catch (error) {
+          notify("error", `Couldn't add the picture: ${messageOf(error)}`);
+        } finally {
+          setAdding((n) => n - 1);
+        }
+      }
+    };
   });
 
   return (
@@ -125,7 +228,7 @@ export default function RichTextEditor({ name, label, initial, placeholder }: { 
         {label}
       </span>
       <div className="rich-box">
-        {editor && <Toolbar editor={editor} />}
+        {editor && <Toolbar editor={editor} onPictures={(files) => addPictures.current(files)} adding={adding} />}
         <EditorContent editor={editor} />
       </div>
       <input type="hidden" name={name} value={html} />

@@ -110,6 +110,14 @@ the sign-in account and its profile; notes and order history stay, with the name
 (`notes.author_name`, `order_events.changed_by_name`). Admin accounts, and your own,
 can't be disabled or deleted, and a disabled account can't be made an admin.
 
+Pictures in formatted text (call transcripts, task descriptions) are kept in Cloudflare R2, in the private buckets
+`margen-files-test` and `margen-files-prod`, through the `files` function (`supabase/functions/files`), deployed the
+same way. The text keeps only each picture's id (`<img data-file="…">`); the `files` table says which call or task it
+belongs to, and its access rules decide who may add one and who sees it. The function hands out links that expire
+after an hour, only for pictures the user may see, and deletes from R2 the files whose rows were removed. A picture
+taken out of its text goes when the text is saved, and a daily job removes pictures that never made it into one. Its R2 keys
+are project secrets, set with `node scripts/set-r2-secrets.mjs test` (or `prod`), which asks for them hidden.
+
 Lists share `src/components/ListPage.tsx`: the Add button, sortable columns (`SortHeader`, with each row's `sort`
 values), and tick boxes with Delete (`deletion`; a row's `blocker` says why it can't be deleted). Confirmations use
 the app's own window (`useConfirm`, `src/components/Confirm.tsx`), not the browser's.
@@ -274,7 +282,11 @@ postal code into the one-text address; WhatsApp is lost). Calls (`20261205180000
 then run its rollback, which deletes every call; contacts added from calls stay. The task done and task note emails
 (`20261206100000_task_done_and_note_emails.sql`) are the other way round: run their rollback first, then revert that
 commit; the old app works with either. Delivery details on orders (`20261206120000_order_delivery_details.sql`) go
-the usual way: revert that commit first, then run its rollback, which loses the delivery details typed in.
+the usual way: revert that commit first, then run its rollback, which loses the delivery details typed in. Pictures in
+formatted text (`20261208140000_files.sql`) too: revert that commit, then run its rollback; the pictures stay in R2
+until the bucket is emptied. Removing unused pictures (`20261208150000_remove_unused_pictures.sql`) is
+rolled back before it, the same way. So is removing your own pictures at once
+(`20261208160000_remove_own_pictures_at_once.sql`), before that one.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

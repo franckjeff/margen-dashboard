@@ -23,6 +23,8 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   events: [keys.events],
   // A call's people come from the contact directory, under the calls' key; adding one makes a contact.
   calls: [keys.calls],
+  // Pictures in formatted text: their links are kept by lib/pictures.ts, not in a query.
+  files: [],
   call_contacts: [keys.calls, keys.contacts, keys.organizations, keys.factories, keys.dashboardCounts],
   event_athletes: [keys.events],
   leads: [keys.leads, keys.notes, keys.dashboardCounts],

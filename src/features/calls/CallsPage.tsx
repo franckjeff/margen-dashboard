@@ -84,7 +84,13 @@ function CallForm({ call }: { call?: Call }) {
           <textarea name="summary" rows={4} maxLength={10000} defaultValue={call?.summary ?? ""} placeholder="What was agreed, next steps" />
         </label>
         <Suspense fallback={<p className="muted small">Loading the transcript…</p>}>
-          <RichTextEditor name="transcript" label={<Optional>Transcript</Optional>} initial={call?.transcript} placeholder="Paste the meeting transcript here" />
+          <RichTextEditor
+            name="transcript"
+            label={<Optional>Transcript</Optional>}
+            initial={call?.transcript}
+            placeholder="Paste the meeting transcript here"
+            pictures={call ? { call_id: call.id } : undefined}
+          />
         </Suspense>
         {!call && <p className="muted small">Add the people on the call on its page, once it&apos;s saved.</p>}
         <FormButtons label={call ? "Save changes" : "Add call"} cancel={back} busy={save.isPending} />

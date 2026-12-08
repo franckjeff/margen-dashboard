@@ -1608,6 +1608,91 @@ select pg_temp.check('task_group_tasks: marketing can''t group a task they don''
   $q$with g as (insert into public.task_groups (name) values ('Other') returning id) insert into public.task_group_tasks (task_id, group_id) select '0000ace5-0000-4000-8000-0000000a0004', id from g$q$, 'denied');
 select pg_temp.check('task_groups: athlete still can''t add', 'athlete', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
 
+-- Pictures in formatted text: picture 1 is on the factory's task 1, 2 on call 1, 3 on the admin's task 2. Whoever
+-- sees the task or call sees its pictures; adding one takes editing that text (admins for tasks, Admins and
+-- Marketing users for calls). Removing one queues it for deletion from R2.
+-- Picture 1 was just added, 2 two hours ago, 3 two days ago; none is in its text yet.
+insert into public.files (id, task_id, call_id, name, content_type, size_bytes, created_at) values
+  ('0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000a0001', null, 'a.png', 'image/png', 10, now()),
+  ('0000ace5-0000-4000-8000-0000000f0002', null, '0000ace5-0000-4000-8000-0000000c0001', 'b.jpg', 'image/jpeg', 10, now() - interval '2 hours'),
+  ('0000ace5-0000-4000-8000-0000000f0003', '0000ace5-0000-4000-8000-0000000a0002', null, 'c.png', 'image/png', 10, now() - interval '2 days');
+create function pg_temp.queued_for_removal(f uuid) returns bigint language sql security definer as $f$
+  select count(*) from private.removed_files where id = f;
+$f$;
+create function pg_temp.remove_picture_1() returns bigint language plpgsql as $f$
+begin
+  delete from public.files where id = '0000ace5-0000-4000-8000-0000000f0001';
+  return pg_temp.queued_for_removal('0000ace5-0000-4000-8000-0000000f0001');
+end $f$;
+-- Saves call 1's transcript, with or without picture 2, then counts picture 2.
+create function pg_temp.save_transcript(with_picture boolean) returns bigint language plpgsql as $f$
+begin
+  update public.calls set transcript = case when with_picture then '<p>Hi</p><img data-file="0000ace5-0000-4000-8000-0000000f0002">' else '<p>Hi</p>' end
+  where id = '0000ace5-0000-4000-8000-0000000c0001';
+  return (select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000f0002');
+end $f$;
+-- Saves task 1's description without picture 1 (added just now), then counts picture 1.
+create function pg_temp.save_task_1_description() returns bigint language plpgsql as $f$
+begin
+  update public.tasks set description = '<p>No picture</p>' where id = '0000ace5-0000-4000-8000-0000000a0001';
+  return (select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000f0001');
+end $f$;
+-- The admin adds a picture to task 1 just now, then saves the description without it: how many of their own picture
+-- and of picture 1 (someone else's, also new) are left, as digits.
+create function pg_temp.save_without_own_new_picture() returns text language plpgsql as $f$
+declare
+  mine uuid;
+begin
+  insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'mine.png', 'image/png', 10)
+  returning id into mine;
+  update public.tasks set description = '<p>Changed my mind</p>' where id = '0000ace5-0000-4000-8000-0000000a0001';
+  return (select count(*) from public.files where id = mine)::text
+    || (select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000f0001')::text;
+end $f$;
+-- The daily cleanup, as the scheduled job runs it, as digits: how many pictures went, how many of 1 and 2 (too
+-- recent) stayed, and whether 3 was queued for deletion from R2.
+create function pg_temp.daily_picture_cleanup() returns text language plpgsql security definer as $f$
+declare
+  gone integer;
+begin
+  gone := private.remove_abandoned_pictures();
+  return gone::text
+    || (select count(*) from public.files where id in ('0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000f0002'))::text
+    || pg_temp.queued_for_removal('0000ace5-0000-4000-8000-0000000f0003')::text;
+end $f$;
+select pg_temp.check('files: admin sees every picture', 'admin', $q$select count(*) from public.files where id::text like '0000ace5-%'$q$, '3');
+select pg_temp.check('files: factory sees only its task''s picture', 'factory', $q$select count(*) from public.files where id::text like '0000ace5-%'$q$, '1');
+select pg_temp.check('files: other factory sees none', 'factory_b', $q$select count(*) from public.files where id::text like '0000ace5-%'$q$, '0');
+select pg_temp.check('files: marketing sees the call''s picture only', 'marketing', $q$select count(*) from public.files where id::text like '0000ace5-%'$q$, '1');
+select pg_temp.check('files: designer sees none', 'designer', $q$select count(*) from public.files where id::text like '0000ace5-%'$q$, '0');
+select pg_temp.check('files: club sees none', 'club', $q$select count(*) from public.files where id::text like '0000ace5-%'$q$, '0');
+select pg_temp.check('files: anon sees none', 'anon', $q$select count(*) from public.files where id::text like '0000ace5-%'$q$, 'denied');
+select pg_temp.check('files: admin adds a picture to a task', 'admin',
+  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.png', 'image/png', 10)$q$, 'ok');
+select pg_temp.check('files: marketing adds a picture to a call', 'marketing',
+  $q$insert into public.files (call_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000c0001', 'x.png', 'image/png', 10)$q$, 'ok');
+select pg_temp.check('files: factory can''t add one to its task', 'factory',
+  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.png', 'image/png', 10)$q$, 'denied');
+select pg_temp.check('files: marketing can''t add one to their own task', 'marketing',
+  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0003', 'x.png', 'image/png', 10)$q$, 'denied');
+select pg_temp.check('files: club can''t add one to a call', 'club',
+  $q$insert into public.files (call_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000c0001', 'x.png', 'image/png', 10)$q$, 'denied');
+select pg_temp.check('files: admin can''t say someone else added it', 'admin',
+  format($q$insert into public.files (task_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.png', 'image/png', 10, %L)$q$, pg_temp.user_id('factory')), 'denied');
+select pg_temp.check('files: only pictures', 'admin',
+  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.svg', 'image/svg+xml', 10)$q$, 'error');
+select pg_temp.check('files: nobody changes one', 'admin', $q$update public.files set name = 'x'$q$, 'denied');
+select pg_temp.check('files: factory can''t remove its task''s picture', 'factory', $q$with x as (delete from public.files returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('files: admin removes one, and it''s queued for deletion from R2', 'admin', 'select pg_temp.remove_picture_1()', '1');
+select pg_temp.check('files: saving a transcript without its picture removes the picture', 'marketing', 'select pg_temp.save_transcript(false)', '0');
+select pg_temp.check('files: saving a transcript with its picture keeps it', 'marketing', 'select pg_temp.save_transcript(true)', '1');
+select pg_temp.check('files: a picture added in the last hour waits for the daily cleanup', 'admin', 'select pg_temp.save_task_1_description()', '1');
+select pg_temp.check('files: your own new picture goes as soon as you save without it; others'' wait', 'admin', 'select pg_temp.save_without_own_new_picture()', '01');
+select pg_temp.check('files: the daily cleanup removes pictures a day old not in their text', 'admin', 'select pg_temp.daily_picture_cleanup()', '121');
+select pg_temp.check('files: nobody runs the cleanup themselves', 'admin', 'select private.remove_abandoned_pictures()', 'denied');
+select pg_temp.check('files: only the files function takes the queue', 'admin', 'select count(*) from public.take_removed_files(10)', 'denied');
+select pg_temp.check('files: only the files function empties the queue', 'marketing', $q$select public.forget_removed_files(array['0000ace5-0000-4000-8000-0000000f0001']::uuid[])$q$, 'denied');
+
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no
 -- later check uses the factory user.

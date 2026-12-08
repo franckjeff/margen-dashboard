@@ -710,6 +710,7 @@ function TasksSection() {
       <p>
         MARGEN can give you tasks: things to do, like sending a photo or checking a size. Each new one also arrives by email.{" "}
         <Ui>My tasks</Ui> in the menu lists yours by when they're due, and the number beside it is how many aren't done yet.
+        A task's details can include pictures, such as a photo of a print or a screenshot: open the task to see them.
       </p>
       <ul>
         <li>Click the round tick in front of a task when it's done. Done tasks fold away under <em>Completed</em>.</li>

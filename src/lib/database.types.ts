@@ -731,6 +731,62 @@ export type Database = {
           },
         ]
       }
+      files: {
+        Row: {
+          call_id: string | null
+          content_type: string
+          created_at: string
+          id: string
+          name: string
+          size_bytes: number
+          task_id: string | null
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          call_id?: string | null
+          content_type: string
+          created_at?: string
+          id?: string
+          name: string
+          size_bytes: number
+          task_id?: string | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          call_id?: string | null
+          content_type?: string
+          created_at?: string
+          id?: string
+          name?: string
+          size_bytes?: number
+          task_id?: string | null
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "files_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "files_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "files_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       items: {
         Row: {
           created_at: string
@@ -2023,6 +2079,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      forget_removed_files: { Args: { done: string[] }; Returns: undefined }
       item_order_count: {
         Args: {
           i: Omit<
@@ -2172,6 +2229,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      take_removed_files: { Args: { how_many: number }; Returns: string[] }
       user_last_sign_ins: {
         Args: Record<PropertyKey, never>
         Returns: {

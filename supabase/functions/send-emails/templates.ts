@@ -52,6 +52,21 @@ const ORDER_STATUSES: Record<string, string> = {
 const escape = (value: unknown) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+// Formatted text (a task's description) as plain lines: list items get a bullet, pictures say they're there, and the
+// rest of the formatting goes. Plain text is left as it is.
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " };
+export function plainText(value: unknown): unknown {
+  if (typeof value !== "string" || !/^<(p|ul|ol|img)[\s>]/i.test(value.trim())) return value;
+  return value
+    .replace(/<img[^>]*>/gi, "\n[picture]\n")
+    .replace(/<li[^>]*>/gi, "\n• ")
+    .replace(/<br\s*\/?>|<\/p>|<\/[uo]l>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name])
+    .replace(/\n\s*\n+/g, "\n")
+    .trim();
+}
+
 const day = (value: unknown) =>
   value ? new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
 
@@ -136,7 +151,9 @@ export const logoHeader = (appUrl: string) =>
 
 // One email: a heading, a few lines of text, a table of details and a button into the Dashboard.
 function layout(title: string, intro: string[], rows: Row[], button: { label: string; url: string }, appUrl: string) {
-  const shown = rows.filter(([, value]) => value !== null && value !== undefined && value !== "");
+  const shown = rows
+    .map(([label, value, link]): Row => [label, plainText(value), link])
+    .filter(([, value]) => value !== null && value !== undefined && value !== "");
   const html = `<!doctype html><html><body style="margin:0;background:#f8f7f3;font-family:Montserrat,Arial,sans-serif;color:#111111">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f7f3;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e2ded3">

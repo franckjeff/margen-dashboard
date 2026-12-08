@@ -140,7 +140,13 @@ function TaskForm({ task }: { task?: Task }) {
           )}
         </div>
         <Suspense fallback={<p className="muted small">Loading the description…</p>}>
-          <RichTextEditor name="description" label={<Optional>Description</Optional>} initial={task?.description} placeholder="Details, links, what done looks like…" />
+          <RichTextEditor
+            name="description"
+            label={<Optional>Description</Optional>}
+            initial={task?.description}
+            placeholder="Details, links, what done looks like…"
+            pictures={task ? { task_id: task.id } : undefined}
+          />
         </Suspense>
         {!task && <NewTaskGroupField groups={groups.data ?? []} />}
         <p className="muted small">The person you give it to gets an email, unless it's you.</p>

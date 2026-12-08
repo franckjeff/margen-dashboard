@@ -2,7 +2,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { RichText, cleanHtml, isHtml, plainToHtml } from "./RichText";
+import { NoticeProvider } from "./Notice";
 import RichTextEditor from "./RichTextEditor";
+
+// The editor says when a picture can't be added, so it needs somewhere to say it.
+const renderInNotices = (ui: React.ReactElement) => render(<NoticeProvider>{ui}</NoticeProvider>);
 
 describe("cleanHtml", () => {
   it("keeps the formatting and drops anything else", () => {
@@ -51,7 +55,7 @@ describe("RichTextEditor", () => {
   const hidden = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[name="description"]')!;
 
   it("starts with the saved text, plain text included, and has the formatting buttons", () => {
-    const { container } = render(<RichTextEditor name="description" label="Description" initial={"First\nSecond"} />);
+    const { container } = renderInNotices(<RichTextEditor name="description" label="Description" initial={"First\nSecond"} />);
     expect(hidden(container).value).toBe("<p>First</p><p>Second</p>");
     for (const name of ["Bold", "Italic", "Underline", "Strikethrough", "Bulleted list", "Numbered list", "Link"])
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
@@ -59,13 +63,13 @@ describe("RichTextEditor", () => {
   });
 
   it("is empty in the form when nothing is typed", () => {
-    const { container } = render(<RichTextEditor name="description" label="Description" />);
+    const { container } = renderInNotices(<RichTextEditor name="description" label="Description" />);
     expect(hidden(container).value).toBe("");
   });
 
   it("puts bold text in the form once Bold is on", async () => {
     const user = userEvent.setup();
-    const { container } = render(<RichTextEditor name="description" label="Description" />);
+    const { container } = renderInNotices(<RichTextEditor name="description" label="Description" />);
     await user.click(screen.getByRole("textbox", { name: "Description" }));
     await user.click(screen.getByRole("button", { name: "Bold" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true"));
@@ -75,7 +79,7 @@ describe("RichTextEditor", () => {
 
   it("leaves out empty lines at the end", async () => {
     const user = userEvent.setup();
-    const { container } = render(<RichTextEditor name="description" label="Description" />);
+    const { container } = renderInNotices(<RichTextEditor name="description" label="Description" />);
     await user.click(screen.getByRole("textbox", { name: "Description" }));
     await user.keyboard("Call them{Enter}{Enter}");
     await waitFor(() => expect(hidden(container).value).toBe("<p>Call them</p>"));

@@ -42,3 +42,14 @@ describe("task emails to the admin who created the task", () => {
     }
   });
 });
+
+describe("a formatted task description in an email", () => {
+  it("reads as plain lines, with bullets and pictures noted, and nothing left to run", () => {
+    const body = '<p><strong>Check</strong> the sizes &amp; names</p><ul><li><p>Front</p></li><li><p>Back</p></li></ul><img data-file="0000ace5-0000-4000-8000-000000000001"><p>&lt;script&gt;</p>';
+    const m = write(email("task_assigned", { body }), "https://app.example");
+    expect(m.text).toContain("Details: Check the sizes & names\n• Front\n• Back\n[picture]\n<script>");
+    expect(m.html).not.toContain("<strong>");
+    expect(m.html).not.toContain("<script>");
+    expect(m.html).toContain("Check the sizes &amp; names<br>• Front<br>• Back<br>[picture]<br>&lt;script&gt;");
+  });
+});

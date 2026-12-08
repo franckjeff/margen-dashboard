@@ -301,7 +301,8 @@ export function AdminLeadsSection() {
       <p>
         <Link to="/calls">Calls</Link> keeps the calls MARGEN schedules or has had: its topic, when, whether it&apos;s
         scheduled, done or cancelled, who created it, who was on it, a summary and the transcript (paste it in with{" "}
-        <Ui>Edit</Ui>; it can have bold, lists and links). Add the
+        <Ui>Edit</Ui>; it can have bold, lists, links and pictures: click <Ui>Picture</Ui>, or paste or drop one in. Take a
+        picture out and save, and it's deleted for good). Add the
         people on a call on its page: find someone already in contacts (athletes included), or add someone new, who becomes
         a contact, best linked to their club or factory. Nothing is sent to them. Only admins and Marketing users see calls;
         a contact&apos;s and an athlete&apos;s page list the calls they were on.
@@ -316,8 +317,10 @@ export function AdminTasksSection() {
       <p>
         <Link to="/tasks">Tasks</Link> are to-dos for one person: you, another admin, or a factory, Marketing or Designer user
         (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add</Ui>, give the task a title, choose who
-        it's for, and if you like a due date, the order it's about and a description. The person you give it to gets an
-        email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
+        it's for, and if you like a due date, the order it's about and a description. Once it's saved, <Ui>Edit</Ui> can add
+        pictures to the description (<Ui>Picture</Ui>, or paste or drop them in; take one out and save, and it's deleted for
+        good); the person it's for sees them, and the
+        email says a picture is there. The person you give it to gets an email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
         these off on the Email settings page if you'd rather not.
       </p>
       <ul>
