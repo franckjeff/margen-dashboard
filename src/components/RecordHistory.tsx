@@ -1,0 +1,106 @@
+import { useRecordHistory, type HistorySubject } from "../data/queries";
+import { BUG_STATUSES, LEAD_STATUSES, TASK_STATUSES } from "../lib/constants";
+import { formatDay } from "../lib/format";
+import { Count, DateTime } from "./ui";
+
+// What the record_events trigger records for each kind of record, in the order they're listed, and how each status reads.
+const RECORDS: Record<HistorySubject, { fields: Record<string, string>; statuses: Record<string, string> }> = {
+  task_id: {
+    fields: { title: "Title", status: "Status", due_date: "Due", assignee: "Assigned to", order: "Order", description: "Description" },
+    statuses: TASK_STATUSES,
+  },
+  lead_id: {
+    fields: {
+      first_name: "First name",
+      last_name: "Last name",
+      status: "Status",
+      organization_name: "Organization",
+      email: "Email",
+      phone: "Phone",
+      state: "State",
+      country: "Country",
+      source: "Source",
+    },
+    statuses: LEAD_STATUSES,
+  },
+  bug_report_id: {
+    fields: {
+      title: "Title",
+      status: "Status",
+      resolution: "Closing note",
+      fixed_in: "Fixed in version",
+      description: "What happened",
+      expected: "Expected instead",
+    },
+    statuses: BUG_STATUSES,
+  },
+};
+
+export function recordHistoryValue(column: HistorySubject, field: string, value: unknown): string {
+  if (value == null || value === "") return "None";
+  if (field === "status") return RECORDS[column].statuses[value as string] ?? String(value);
+  if (field === "due_date") return formatDay(String(value));
+  return String(value);
+}
+
+const Arrow = () => <span className="muted">→</span>;
+
+// Every change to a lead, task or bug report, newest first, with who made it. Written by a database trigger, so
+// changes from emails and the website's forms show too ("System" when no one was signed in). Records added before
+// the history started only show the changes since. Long texts are only said to have changed.
+export function RecordHistory({ column, id }: { column: HistorySubject; id: string }) {
+  const events = useRecordHistory(column, id);
+  const list = events.data ?? [];
+  const { fields: labels } = RECORDS[column];
+  return (
+    <>
+      <h2>
+        History <Count n={list.length} />
+      </h2>
+      {list.length ? (
+        <ol className="notes-list">
+          {list.map((e) => {
+            const fields = Object.keys(labels).filter((field) => field in e.changes);
+            return (
+              <li key={e.id} className="note audit-event">
+                <div className="note-meta">
+                  <DateTime value={e.changed_at} />
+                  <span className="note-author">{e.changed_by_name ?? e.author?.email ?? "System"}</span>
+                </div>
+                {e.action === "created" ? (
+                  <p className="note-body">
+                    Added as <strong>{recordHistoryValue(column, "status", e.changes.status?.to)}</strong>
+                  </p>
+                ) : (
+                  <>
+                    <p className="note-body strong">Changed</p>
+                    <ul className="audit-changes">
+                      {fields.map((field) => {
+                        const change = e.changes[field];
+                        return (
+                          <li key={field}>
+                            <span className="muted">{labels[field]}:</span>{" "}
+                            {"from" in change || "to" in change ? (
+                              <>
+                                <span className="pre-line">{recordHistoryValue(column, field, change.from)}</span> <Arrow />{" "}
+                                <span className="pre-line">{recordHistoryValue(column, field, change.to)}</span>
+                              </>
+                            ) : (
+                              "changed"
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="empty">{events.isPending ? "Loading…" : "No changes recorded yet."}</p>
+      )}
+    </>
+  );
+}

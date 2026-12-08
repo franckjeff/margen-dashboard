@@ -286,7 +286,8 @@ export function AdminLeadsSection() {
         Anyone can ask for a quote on the public home page. Each request becomes a lead on <Link to="/leads">Leads</Link>, and
         the admins who chose to get an email. Move each lead through its statuses as you follow it up:{" "}
         {Object.values(LEAD_STATUSES).join(", ")}. What they wrote with their request shows as the lead's{" "}
-        <em>Message</em>; add your own notes about the lead under <em>Notes</em>, like on contacts and organizations.
+        <em>Message</em>; add your own notes about the lead under <em>Notes</em>, like on contacts and organizations. Its{" "}
+        <em>History</em> shows every change to it, its status included, with when and who made it.
       </p>
       <p>
         <Link to="/athletes">Athletes</Link> keeps the athletes MARGEN works with, in sections by where they&apos;re from. A new
@@ -321,7 +322,7 @@ export function AdminTasksSection() {
         pictures to the description (<Ui>Picture</Ui>, or paste or drop them in; take one out and save, and it's deleted for
         good); the person it's for sees them, and the
         email says a picture is there. The person you give it to gets an email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
-        these off on the Email settings page if you'd rather not.
+        these off on the Email settings page if you'd rather not. A task's <em>History</em> shows every change, such as its status, due date or who it's for, with when and who made it.
       </p>
       <ul>
         <li>
@@ -591,7 +592,8 @@ export function AdminMoreSection() {
         them around then. Ask a question with a note: they get an email, and the report waits for their answer (tick{" "}
         <Ui>Admins only</Ui> for a note between admins, which they never see and which emails nobody). Their answer emails
         you and puts it back in progress. <Ui>Mark fixed</Ui>, or Fixed or Closed in the <Ui>Status</Ui> menu, asks for a closing note, emailed to them; they
-        can reopen it if it isn&apos;t right.
+        can reopen it if it isn&apos;t right. <em>History</em> on each report shows every change to it, its status included, with
+        when and who made it.
       </li>
     </ul>
   );

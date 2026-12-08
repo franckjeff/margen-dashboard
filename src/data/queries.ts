@@ -41,6 +41,8 @@ export const keys = {
   callLinkOwners: ["calls", "owners"] as const,
   eventAthletes: ["events", "athletes"] as const,
   athleteHistory: (athleteId: string) => ["athleteEvents", athleteId] as const,
+  recordEvents: ["recordEvents"] as const,
+  recordHistory: (column: HistorySubject, id: string) => ["recordEvents", column, id] as const,
   items: ["items"] as const,
   // Under the items' key, so changing an item's style refreshes the order form too.
   orderEntryItems: ["items", "orderEntry"] as const,
@@ -138,6 +140,12 @@ export type PriceEvent = Pick<Tables<"price_events">, "id" | "kind" | "subject" 
   author: { email: string | null } | null;
 };
 export type AthleteEvent = Pick<Tables<"athlete_events">, "id" | "athlete_id" | "action" | "changed_at" | "changed_by_name"> & {
+  changes: Record<string, { from?: unknown; to?: unknown }>;
+  author: { email: string | null } | null;
+};
+// The records whose changes are kept in record_events: one column each.
+export type HistorySubject = "lead_id" | "task_id" | "bug_report_id";
+export type RecordEvent = Pick<Tables<"record_events">, "id" | "action" | "changed_at" | "changed_by_name"> & {
   changes: Record<string, { from?: unknown; to?: unknown }>;
   author: { email: string | null } | null;
 };
@@ -612,7 +620,8 @@ const orderListCount = (list: OrderList | "archived-orders") => ({
   count: () => supabase.from("orders").select("id", { count: "exact", head: true }).or(orderListFilter(list)),
 });
 
-// The menu items that show how many records their page lists, and how each is counted.
+// The menu items that show how many records their page lists, and how each is counted. Organizations and Contacts
+// have none: their totals don't need anyone's attention.
 // Each count sits under its page's query key, so whatever refreshes the page refreshes the count.
 // The database's access rules apply as usual: everyone counts only what they can see.
 type MenuCountSpec = {
@@ -635,7 +644,6 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
     key: keys.bugReports,
     count: () => supabase.from("bug_reports").select("id", { count: "exact", head: true }).not("status", "in", "(fixed,closed)"),
   },
-  contacts: { key: keys.contacts, count: () => supabase.from("contacts").select("id", { count: "exact", head: true }) },
   // Factory and club users' Contacts page lists their own factory's or organization's contacts.
   "my-contacts": {
     key: keys.myContacts,
@@ -646,7 +654,6 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
   },
   athletes: { key: keys.athletes, count: () => supabase.from("athletes").select("id", { count: "exact", head: true }) },
   factories: { key: keys.factories, count: () => supabase.from("factories").select("id", { count: "exact", head: true }) },
-  organizations: { key: keys.organizations, count: () => supabase.from("organizations").select("id", { count: "exact", head: true }) },
   users: { key: keys.users, count: () => supabase.from("profiles").select("id", { count: "exact", head: true }) },
 };
 
@@ -765,6 +772,21 @@ export function useAthleteHistory(athleteId: string) {
           .eq("athlete_id", athleteId)
           .order("changed_at", { ascending: false }),
       ) as unknown as AthleteEvent[],
+  });
+}
+
+// A lead's, task's or bug report's history, newest first.
+export function useRecordHistory(column: HistorySubject, id: string) {
+  return useQuery({
+    queryKey: keys.recordHistory(column, id),
+    queryFn: async (): Promise<RecordEvent[]> =>
+      unwrap(
+        await supabase
+          .from("record_events")
+          .select("id, action, changes, changed_at, changed_by_name, author:profiles(email)")
+          .eq(column, id)
+          .order("changed_at", { ascending: false }),
+      ) as unknown as RecordEvent[],
   });
 }
 

@@ -9,6 +9,7 @@ import { useNotice } from "../../components/Notice";
 import { BackLink, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { expectRows, invalidate, useDbAction, useDeleteRecords } from "../../data/mutations";
 import { countNotes, useBugErrors, useBugReports, useNotesAbout, type BugReport } from "../../data/queries";
+import { RecordHistory } from "../../components/RecordHistory";
 import { BUG_STATUSES, BUG_TONES, CLOSED_BUG_STATUSES, ROLE_LABELS, type Role } from "../../lib/constants";
 import { formatDate, formatDateTime, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
@@ -468,6 +469,9 @@ function BugPage({ bug }: { bug: BugReport }) {
                 : "MARGEN gets an email."
             }
           />
+        </section>
+        <section className="card section">
+          <RecordHistory column="bug_report_id" id={bug.id} />
         </section>
         {isAdmin && <ErrorsAroundThen bug={bug} />}
       </div>

@@ -213,6 +213,9 @@ export function Layout() {
               if ((e.target as HTMLElement).closest("a")) setPhoneMenuOpen(false);
             }}
           >
+            <span className="footer-heading" aria-hidden="true">
+              Help
+            </span>
             {helpPages.map((p) => (
               <NavLink key={p.name} to={`/${p.name}`} className={({ isActive }) => (isActive ? "active" : undefined)}>
                 {p.label}
@@ -222,14 +225,18 @@ export function Layout() {
             ))}
           </nav>
         )}
+        {/* The signed-in user: what they are and light or dark mode on one line, then who, then the account links. */}
         <div className="user">
-          <span className="user-email">{email}</span>
-          <div className="user-actions">
+          <div className="footer-heading">
+            <span className="footer-label">Account</span>
             <span className="role">{ROLE_LABELS[role]}</span>
             <button type="button" className="icon-btn theme-toggle" onClick={toggle} aria-label={themeLabel} title={themeLabel}>
               {theme === "dark" ? <SunIcon /> : <MoonIcon />}
             </button>
           </div>
+          <span className="user-email" title={email}>
+            {email}
+          </span>
           <div className="user-links">
             <Link to="/account">Change password</Link>
             <button type="button" className="link-button" onClick={() => supabase.auth.signOut()}>

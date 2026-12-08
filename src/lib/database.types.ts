@@ -1712,6 +1712,72 @@ export type Database = {
           },
         ]
       }
+      record_events: {
+        Row: {
+          action: string
+          bug_report_id: string | null
+          changed_at: string
+          changed_by: string | null
+          changed_by_name: string | null
+          changes: NonNullable<Json>
+          id: string
+          lead_id: string | null
+          task_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          bug_report_id?: string | null
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_name?: string | null
+          changes?: NonNullable<Json>
+          id?: string
+          lead_id?: string | null
+          task_id?: string | null
+        }
+        Update: {
+          action?: string
+          bug_report_id?: string | null
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_name?: string | null
+          changes?: NonNullable<Json>
+          id?: string
+          lead_id?: string | null
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "record_events_bug_report_id_fkey"
+            columns: ["bug_report_id"]
+            isOneToOne: false
+            referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "record_events_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "record_events_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "record_events_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scrapbooks: {
         Row: {
           body: string

@@ -6,6 +6,7 @@ import { useNotice } from "../../components/Notice";
 import { BackLink, EmailInput, FormButtons, LeadBadge, Missing, OrDash, Options, PanelHead, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useLeads, useNotesAbout, type Lead } from "../../data/queries";
+import { RecordHistory } from "../../components/RecordHistory";
 import { LEAD_STATUSES, LEAD_TEXT_FIELDS } from "../../lib/constants";
 import { formatDate, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
@@ -252,6 +253,9 @@ function LeadPage({ lead, editing }: { lead: Lead; editing: boolean }) {
         </section>
         <section className="card section">
           <NotesSection subject={{ lead_id: lead.id }} />
+        </section>
+        <section className="card section">
+          <RecordHistory column="lead_id" id={lead.id} />
         </section>
       </div>
     </>

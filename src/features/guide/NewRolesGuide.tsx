@@ -197,7 +197,8 @@ function TasksSection() {
       <p>
         Click the round tick beside a task to mark it done, or open it to set its status to <em>To do</em>,{" "}
         <em>In progress</em> or <em>Done</em>. On a task&apos;s page you can add a note, for example a question or an update,
-        which the admin who gave it reads. Only an admin can change a task&apos;s title, date or details, or delete it.
+        which the admin who gave it reads. Its <em>History</em> shows every change to it, such as its status or due date, and who made it. Only an
+        admin can change a task&apos;s title, date or details, or delete it.
       </p>
       <p>
         To sort your tasks, switch to <Ui>My groups</Ui> and click <Ui>Add group</Ui>, then pick each task&apos;s group from

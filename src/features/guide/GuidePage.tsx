@@ -717,7 +717,7 @@ function TasksSection() {
         <li>
           Click a task to open its page: what MARGEN asked, the order it's about, and its notes. Set it to{" "}
           <em>In progress</em> while you work on it, and add a note to answer a question or say what's left. MARGEN sees it
-          straight away.
+          straight away. <em>History</em> at the bottom shows every change to the task, such as its status or due date, and who made it.
         </li>
       </ul>
     </>

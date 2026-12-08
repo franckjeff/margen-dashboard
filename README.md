@@ -286,7 +286,9 @@ the usual way: revert that commit first, then run its rollback, which loses the 
 formatted text (`20261208140000_files.sql`) too: revert that commit, then run its rollback; the pictures stay in R2
 until the bucket is emptied. Removing unused pictures (`20261208150000_remove_unused_pictures.sql`) is
 rolled back before it, the same way. So is removing your own pictures at once
-(`20261208160000_remove_own_pictures_at_once.sql`), before that one.
+(`20261208160000_remove_own_pictures_at_once.sql`), before that one. History for leads, tasks and bug reports
+(`20261208170000_record_history.sql`): revert that commit first, then run its rollback, which loses the history kept so
+far.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

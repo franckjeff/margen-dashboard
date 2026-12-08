@@ -1693,6 +1693,50 @@ select pg_temp.check('files: nobody runs the cleanup themselves', 'admin', 'sele
 select pg_temp.check('files: only the files function takes the queue', 'admin', 'select count(*) from public.take_removed_files(10)', 'denied');
 select pg_temp.check('files: only the files function empties the queue', 'marketing', $q$select public.forget_removed_files(array['0000ace5-0000-4000-8000-0000000f0001']::uuid[])$q$, 'denied');
 
+-- History of leads, tasks and bug reports: one row when each test record was added (as the test's owner, so no
+-- author), plus bug A moving to Waiting for reply (the admin's note asks the club) and bug C set to Fixed with its
+-- closing note. Whoever sees the record sees its history; nobody writes to it.
+select pg_temp.check('record_events: admin sees the test lead''s', 'admin', $q$select count(*) from public.record_events where lead_id = '0000ace5-0000-4000-8000-0000000b0004'$q$, '1');
+select pg_temp.check('record_events: marketing sees no lead''s', 'marketing', $q$select count(*) from public.record_events where lead_id is not null$q$, '0');
+select pg_temp.check('record_events: factory sees no lead''s', 'factory', $q$select count(*) from public.record_events where lead_id is not null$q$, '0');
+select pg_temp.check('record_events: admin sees every test task''s', 'admin', $q$select count(*) from public.record_events where task_id::text like '0000ace5-%'$q$, '4');
+select pg_temp.check('record_events: factory sees only its task''s', 'factory', $q$select count(*) from public.record_events where task_id is not null$q$, '1');
+select pg_temp.check('record_events: other factory sees none', 'factory_b', $q$select count(*) from public.record_events$q$, '0');
+select pg_temp.check('record_events: marketing sees only their task''s', 'marketing', $q$select count(*) from public.record_events where task_id is not null$q$, '1');
+select pg_temp.check('record_events: admin sees every test bug report''s', 'admin', $q$select count(*) from public.record_events where bug_report_id::text like '0000ace5-%'$q$, '5');
+select pg_temp.check('record_events: club sees only their own reports''', 'club', $q$select count(*) from public.record_events$q$, '4');
+select pg_temp.check('record_events: club_b sees only their own report''s', 'club_b', $q$select count(*) from public.record_events$q$, '1');
+select pg_temp.check('record_events: anon sees none', 'anon', $q$select count(*) from public.record_events$q$, 'denied');
+select pg_temp.check('record_events: nobody adds one', 'admin', $q$insert into public.record_events (task_id, action) values ('0000ace5-0000-4000-8000-0000000a0002', 'updated')$q$, 'denied');
+select pg_temp.check('record_events: nobody changes one', 'admin', $q$update public.record_events set changes = '{}'$q$, 'denied');
+select pg_temp.check('record_events: nobody removes one', 'admin', $q$delete from public.record_events$q$, 'denied');
+-- The factory user moves task 1 on: 1 when that's recorded with who did it, by name.
+create function pg_temp.task_1_status_change() returns bigint language plpgsql as $f$
+begin
+  update public.tasks set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000a0001';
+  return (select count(*) from public.record_events where task_id = '0000ace5-0000-4000-8000-0000000a0001' and action = 'updated'
+    and changes = '{"status": {"from": "todo", "to": "in_progress"}}' and changed_by = auth.uid() and changed_by_name = 'factory@access-test.invalid');
+end $f$;
+-- The admin gives task 2 a due date, gives it to the factory user and changes its description: 1 when that's one row
+-- with the date, both people by name, and the description only marked as changed.
+create function pg_temp.task_2_changes() returns bigint language plpgsql as $f$
+begin
+  update public.tasks set due_date = '2030-01-15', assignee_id = pg_temp.user_id('factory'), description = 'New words'
+  where id = '0000ace5-0000-4000-8000-0000000a0002';
+  return (select count(*) from public.record_events where task_id = '0000ace5-0000-4000-8000-0000000a0002' and action = 'updated'
+    and changes = jsonb_build_object('due_date', jsonb_build_object('from', null, 'to', '2030-01-15'),
+      'assignee', jsonb_build_object('from', 'admin@access-test.invalid', 'to', 'factory@access-test.invalid'), 'description', '{}'::jsonb));
+end $f$;
+-- The admin saves task 2 without changing anything the history keeps: still only the row from when it was added.
+create function pg_temp.task_2_same() returns bigint language plpgsql as $f$
+begin
+  update public.tasks set title = title, updated_at = now() where id = '0000ace5-0000-4000-8000-0000000a0002';
+  return (select count(*) from public.record_events where task_id = '0000ace5-0000-4000-8000-0000000a0002');
+end $f$;
+select pg_temp.check('record_events: a status change is recorded with who made it', 'factory', 'select pg_temp.task_1_status_change()', '1');
+select pg_temp.check('record_events: due date, person and description changes are recorded', 'admin', 'select pg_temp.task_2_changes()', '1');
+select pg_temp.check('record_events: a save that changes nothing kept isn''t', 'admin', 'select pg_temp.task_2_same()', '1');
+
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no
 -- later check uses the factory user.

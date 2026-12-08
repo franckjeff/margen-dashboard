@@ -8,6 +8,7 @@ import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, PanelHead, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useFactories, useNotesAbout, useOpenOrders, useTaskGroups, useTasks, useUsers, type OrderChoice, type Task, type TaskGroup } from "../../data/queries";
+import { RecordHistory } from "../../components/RecordHistory";
 import { TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES } from "../../lib/constants";
 import { ROLE_LABELS, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
@@ -627,6 +628,9 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
         )}
         <section className="card section">
           <NotesSection subject={{ task_id: task.id }} placeholder="Add a note: an update, a question, what's left to do…" />
+        </section>
+        <section className="card section">
+          <RecordHistory column="task_id" id={task.id} />
         </section>
       </div>
     </>

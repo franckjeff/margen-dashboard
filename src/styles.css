@@ -322,12 +322,18 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 }
 .site-bar a { color: #7cf74e; text-decoration: none; }
 .site-bar a:hover { text-decoration: underline; }
-.app-shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: calc(100vh - var(--site-bar)); }
+.app-shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: calc(100vh - var(--site-bar)); }
 .sidebar {
   position: sticky;
   top: var(--site-bar);
   height: calc(100vh - var(--site-bar));
+  /* Wide enough for the longest label beside a scrollbar on short screens, so it never scrolls sideways. The
+     scrollbar's space is always kept, so opening a group that makes the menu scroll doesn't shift it. */
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(253 253 253 / 0.3) transparent;
   display: flex;
   flex-direction: column;
   /* The design system's darker olive. */
@@ -419,10 +425,15 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   .sidebar.collapsed .menu-expand:hover { color: var(--on-olive); background: var(--on-olive-12); }
 }
 
-/* Help: small links at the foot of the menu, just above the signed-in user. */
+/* The foot of the menu: two groups, Help then Account, each under a small label, with a line between them. */
+.footer-heading {
+  display: flex; align-items: center; gap: 8px; flex-basis: 100%; min-height: 26px;
+  color: var(--on-olive-soft); font: 600 0.62rem var(--heading); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.footer-heading .theme-toggle { margin-left: auto; margin-right: -6px; }
 .help-links {
   margin-top: auto;
-  padding: 14px 24px 0;
+  padding: 14px 24px 16px;
   border-top: 1px solid var(--on-olive-12);
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
 }
@@ -430,16 +441,16 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .help-links a:hover, .help-links a.active { color: var(--on-olive); text-decoration: underline; }
 .help-links .tab-count { margin-left: 4px; }
 .help-links .new-marker { margin-left: 6px; }
-.help-links + .user { margin-top: 0; border-top: 0; padding-top: 12px; }
+.help-links + .user { margin-top: 0; }
 .user {
   margin-top: auto;
-  padding: 16px 24px 20px;
+  padding: 14px 24px 20px;
   border-top: 1px solid var(--on-olive-12);
   display: grid;
-  gap: 10px;
+  gap: 6px;
   font-size: 0.8rem;
 }
-.user-email { color: var(--on-olive-soft); font-size: 0.72rem; overflow-wrap: anywhere; }
+.user-email { color: var(--on-olive); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-actions { display: flex; align-items: center; gap: 6px; }
 /* Small text links under the role: Change password and Sign out. */
 .user-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
@@ -958,6 +969,9 @@ input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
     gap: 8px 16px;
   }
   .user-email { display: block; flex-basis: 100%; min-width: 0; }
+  /* On a phone the role and theme sit beside the links, without the Account label. */
+  .user .footer-heading { flex-basis: auto; }
+  .user .footer-label { display: none; }
   .user .user-links { margin-left: auto; }
   /* The menu opens from the Menu button beside the logo, as the same list as on a computer, full width. */
   .phone-menu-toggle { display: inline-flex; }
