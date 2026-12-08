@@ -8,7 +8,7 @@ import { ORDER_STATUS_MEANINGS } from "./guideText";
 
 let role: Role = "factory";
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => ({ role }) }));
-// The badges use the built-in colours here.
+// The badges use the built-in colors here.
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useStatusColors: () => ({ data: {} }),
@@ -44,7 +44,7 @@ describe("User guide", () => {
     expect(contents()).toContain("Placing a new order");
     expect(contents()).not.toContain("Good habits");
     expect(screen.getByText("Production status: updated by the factory")).toBeInTheDocument();
-    expect(screen.queryByText(/Save shipping/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/fill in or correct any of the four fields/)).not.toBeInTheDocument();
     expect(screen.queryByText(/factory order ID/i)).not.toBeInTheDocument();
   });
 

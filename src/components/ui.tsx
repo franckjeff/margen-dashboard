@@ -79,15 +79,27 @@ export function PanelHead({ title, close }: { title: string; close: string }) {
   );
 }
 
-export function FormButtons({ label, cancel, busy }: { label: string; cancel: string; busy: boolean }) {
+// What a form's main button says while it works: "Adding…" for Add, "Sending…" for Send, else "Saving…".
+export const busyLabel = (label: string) => (/^Add\b/.test(label) ? "Adding…" : /^Send\b/.test(label) ? "Sending…" : "Saving…");
+
+// A form's buttons, the same everywhere: the main one first ("Add …" for something new, "Save changes" when editing),
+// then Cancel: a link back, or a function that closes a dialog. While the form works, the main button says so and
+// can't be clicked again.
+export function FormButtons({ label, cancel, busy }: { label: string; cancel: string | (() => void); busy: boolean }) {
   return (
     <div className="form-actions">
       <button type="submit" className="primary" disabled={busy}>
-        {label}
+        {busy ? busyLabel(label) : label}
       </button>
-      <Link to={cancel} className="button">
-        Cancel
-      </Link>
+      {typeof cancel === "string" ? (
+        <Link to={cancel} className="button">
+          Cancel
+        </Link>
+      ) : (
+        <button type="button" onClick={cancel}>
+          Cancel
+        </button>
+      )}
     </div>
   );
 }
@@ -113,6 +125,35 @@ export function Options({ labels, emptyLabel }: { labels: Record<string, string>
   );
 }
 
+// The Status menu at the top of a record page, right after its next-step button, in the same place on every record:
+// for any change other than the usual next step. It saves as soon as a choice is picked.
+export function StatusSelect({
+  label = "Status",
+  name,
+  value,
+  labels,
+  emptyLabel,
+  disabled,
+  onChange,
+}: {
+  label?: string;
+  name: string;
+  value: string;
+  labels: Record<string, string>;
+  emptyLabel?: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="inline-select">
+      {label}
+      <select aria-label={name} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+        <Options labels={labels} emptyLabel={emptyLabel} />
+      </select>
+    </label>
+  );
+}
+
 // A size menu's choices: adult sizes, then junior.
 export const SizeOptions = () => (
   <>
@@ -133,7 +174,7 @@ export const LeadBadge = ({ status }: { status: string }) => (
   <span className={`status status-${status}`}>{LEAD_STATUSES[status]}</span>
 );
 
-// The colour an admin chose for a status on the Status colors page, as a style, or none to keep the built-in one.
+// The color an admin chose for a status on the Status colors page, as a style, or none to keep the built-in one.
 function useStatusStyle(kind: "order" | "production", status: string) {
   const background = useStatusColors().data?.[statusColorKey(kind, status)];
   return background ? { backgroundColor: background, color: textOn(background) } : undefined;

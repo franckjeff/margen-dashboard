@@ -4,7 +4,7 @@ import { PRODUCTION_STATUSES } from "../../lib/constants";
 import type { Audience } from "./guideText";
 
 // How an order moves: the order status (set by MARGEN) on the left, the production status (set by the
-// factory) on the right, and the two places they're linked. Drawn with the real badges and colours, and
+// factory) on the right, and the two places they're linked. Drawn with the real badges and colors, and
 // the production steps from PRODUCTION_STATUSES, so it follows any change to them.
 
 // Grid rows: the production steps sit on even rows from STEP_ROW, with an arrow between each pair.

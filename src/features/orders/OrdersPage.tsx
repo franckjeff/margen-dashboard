@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
@@ -16,6 +16,7 @@ import {
   PanelHead,
   ProductionBadge,
   QueryGate,
+  StatusSelect,
   loadingState,
 } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
@@ -32,6 +33,7 @@ import {
   canRemoveFactory,
   missingToShip,
   notStartedAllowed,
+  orderStatusChoices,
   orderStatusLabels,
   productionChoices,
   productionLabels,
@@ -47,6 +49,7 @@ import { OrderPrice } from "../prices/OrderPrice";
 import { isReady, listWarnings, readinessOf } from "./readiness";
 import { useConfirm } from "../../components/Confirm";
 import { CheckList, WarningSign } from "../../components/Checks";
+import { failing } from "../../lib/checks";
 import { useMenuPage } from "../../components/menuPage";
 
 // An order whose organization was deleted shows the name it kept, without a link.
@@ -149,11 +152,8 @@ function OrderForm({ order }: { order?: Order }) {
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
             ...(order && { factory_order_id: orNull(v.factory_order_id), ...shippingRow(v) }),
             // A new order starts Received, with production Not started and no factory: the database sets them.
-            ...(order && {
-              factory_id: canChangeFactory(order) ? orNull(v.factory_id) : order.factory_id,
-              order_status: v.order_status,
-              production_status: orNull(v.production_status),
-            }),
+            // The statuses change from the buttons at the top of the order page, not here.
+            ...(order && { factory_id: canChangeFactory(order) ? orNull(v.factory_id) : order.factory_id }),
           };
           if (!row.margen_order_id) return notify("error", "The order needs a Margen order ID.");
           save.mutate({ row, id: order?.id, label: `order ${row.margen_order_id}` });
@@ -184,7 +184,7 @@ function OrderForm({ order }: { order?: Order }) {
         <div className="field-row">
           <label className="check">
             <input type="checkbox" name="hi_vis" defaultChecked={order?.hi_vis ?? false} />
-            Hi-Vis colour (Fluro)
+            Hi-Vis color (Fluro)
           </label>
           <label className="check">
             <input type="checkbox" name="heavyweight" defaultChecked={order?.heavyweight ?? false} />
@@ -205,20 +205,7 @@ function OrderForm({ order }: { order?: Order }) {
                 <FactoryOptions allowNone={!order.factory_id || canRemoveFactory(order)} />
               </select>
             </label>
-            <div className="field-row">
-              <label>
-                Order status
-                <select name="order_status" defaultValue={order.order_status}>
-                  <Options labels={orderStatusLabels(order)} />
-                </select>
-              </label>
-              <label>
-                Production status
-                <select name="production_status" defaultValue={order.production_status ?? ""}>
-                  <Options labels={productionLabels(order)} emptyLabel={notStartedAllowed(order) ? "Not started" : undefined} />
-                </select>
-              </label>
-            </div>
+            <p className="muted small">Change the order and production status from the buttons at the top of the page.</p>
           </>
         ) : (
           <p className="muted small">
@@ -233,8 +220,8 @@ function OrderForm({ order }: { order?: Order }) {
 }
 
 // The order pages, under the Orders menu, and each order's own page (#/customs/<id>); the data is the
-// "orders" table. `list` picks which orders are listed: New (#/customs, the default), In Production,
-// Shipped, or Cancelled & Archived: cancelled orders, and the shipped ones an admin has archived (older
+// "orders" table. `list` picks which orders are listed: New (#/customs, the default), In production,
+// Shipped, or Cancelled & archived: cancelled orders, and the shipped ones an admin has archived (older
 // orders may have been archived at another status).
 // Factory users see the same pages without club details, and change only production and shipping;
 // club users see them read only, without factory details. The database only returns each one's own orders.
@@ -417,8 +404,9 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
 // Fields changed in place: production and archiving from an order page's header, accepting from its readiness bar,
 // or in the factory's Orders list.
 // "archived" takes any value to archive the order now, or "" to bring it back.
-type QuickField = "order_status" | "production_status" | "factory_id" | "factory_order_id" | "estimated_ship_date" | "archived";
+type QuickField = "start_production" | "order_status" | "production_status" | "factory_id" | "factory_order_id" | "estimated_ship_date" | "archived";
 const QUICK_CHANGES: Record<QuickField, (value: string) => TablesUpdate<"orders">> = {
+  start_production: (factoryId) => ({ factory_id: factoryId, order_status: "in_production" }),
   factory_order_id: (value) => ({ factory_order_id: value.trim() || null }),
   order_status: (value) => ({ order_status: value }),
   production_status: (value) => ({ production_status: value || null }),
@@ -469,6 +457,7 @@ function useSetOrderField(order: Order) {
       if (field === "factory_order_id")
         return value.trim() ? `Order ${id}'s factory order ID is now ${value.trim()}.` : `Removed the factory order ID of order ${id}.`;
       if (field === "order_status") return `Order ${id} is now ${ORDER_STATUSES[value]}.`;
+      if (field === "start_production") return `Order ${id} is now In production at ${factoryName(value)}.`;
       if (field === "production_status") return `Order ${id} production: ${productionLabel(value || null)}.`;
       if (field === "archived") return value ? `Archived order ${id}.` : `Order ${id} is no longer archived.`;
       if (field === "estimated_ship_date")
@@ -479,30 +468,111 @@ function useSetOrderField(order: Order) {
   });
 }
 
-// The production status at the top of an order page: the statuses it can move to, as buttons in flow order, with the
-// current one pressed. Clicking another saves it straight away.
-function ProductionSelect({ order, setField }: { order: Order; setField: ReturnType<typeof useSetOrderField> }) {
-  const choices = productionChoices(order).sort((x, y) => PRODUCTION_STEPS.indexOf(x) - PRODUCTION_STEPS.indexOf(y));
+// What an order's next step is, as one main button at the top of its page: Accept order, Start production, then each
+// production step up to Mark shipped. Nothing for a shipped, cancelled or archived order. Factories only get the
+// production steps.
+export function nextOrderStep(order: Order, admin: boolean): { label: string; go: "accept" | "start" | string } | null {
+  if (order.archived_at) return null;
+  if (admin && order.order_status === "received") return { label: "Accept order", go: "accept" };
+  if (admin && order.order_status === "accepted") return { label: "Start production", go: "start" };
+  if (order.order_status !== "in_production") return null;
+  const next = PRODUCTION_STEPS[PRODUCTION_STEPS.indexOf(order.production_status) + 1];
+  if (next === undefined || next === null) return null;
+  return { label: next === "shipped" ? "Mark shipped" : `Move to ${productionLabel(next)}`, go: next };
+}
+
+// The status controls at the top of an order page, the same as on every record: the next-step button, then a Status
+// menu for any other move (admins only) and a Production status menu while production can change.
+function OrderStatusActions({ order, admin }: { order: Order; admin: boolean }) {
+  const setField = useSetOrderField(order);
+  const ask = useConfirm();
+  const { notify } = useNotice();
+  const [starting, setStarting] = useState(false);
+  const id = order.margen_order_id;
+  const step = nextOrderStep(order, admin);
+
+  // An order that isn't ready isn't accepted: say what's missing, and show the "Ready to accept?" checklist.
+  const accept = () => {
+    const missing = failing(readinessOf(order)).filter((c) => c.needed);
+    if (!missing.length) return setField.mutate({ field: "order_status", value: "accepted" });
+    notify("error", `Order ${id} can't be accepted yet. Missing: ${missing.map((c) => c.label.toLowerCase()).join(", ")}.`);
+    document.querySelector("[aria-label='Ready to accept?']")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  // Starting production needs a factory: straight away if one is assigned, else pick it first.
+  const start = () => (order.factory_id ? setField.mutate({ field: "start_production", value: order.factory_id }) : setStarting(true));
+  const go = (to: string) => {
+    if (to === "accept" || to === "accepted") return accept();
+    if (to === "start" || to === "in_production") return start();
+    return setField.mutate({ field: "production_status", value: to });
+  };
+  const changeStatus = async (to: string) => {
+    if (to === "cancelled" && !(await ask(`Cancel order ${id}?\n\nIt moves to Cancelled & archived, and its status can't change after that.`))) return;
+    if (to === "accepted" || to === "in_production") return go(to);
+    setField.mutate({ field: "order_status", value: to });
+  };
+  const productionCanChange = !order.archived_at && (order.order_status === "in_production" || order.order_status === "shipped");
+
   return (
-    <div className="inline-select">
-      Production
-      <div className="view-switch" role="group" aria-label="Production status">
-        {choices.map((status) => {
-          const current = status === order.production_status;
-          return (
-            <button
-              key={status ?? "not_started"}
-              type="button"
-              aria-pressed={current}
-              disabled={setField.isPending}
-              onClick={() => !current && setField.mutate({ field: "production_status", value: status ?? "" })}
-            >
-              {productionLabel(status)}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <>
+      {step && (
+        <button type="button" className="primary" disabled={setField.isPending} onClick={() => go(step.go)}>
+          {step.label}
+        </button>
+      )}
+      {admin && (
+        <StatusSelect
+          name="Order status"
+          value={order.order_status}
+          labels={orderStatusLabels(order)}
+          disabled={setField.isPending || orderStatusChoices(order).length < 2}
+          onChange={changeStatus}
+        />
+      )}
+      {productionCanChange && (
+        <StatusSelect
+          label="Production status"
+          name="Production status"
+          value={order.production_status ?? ""}
+          labels={productionLabels(order)}
+          emptyLabel={notStartedAllowed(order) ? "Not started" : undefined}
+          disabled={setField.isPending || productionChoices(order).length < 2}
+          onChange={(value) => setField.mutate({ field: "production_status", value })}
+        />
+      )}
+      {starting && <StartProduction order={order} onClose={() => setStarting(false)} setField={setField} />}
+    </>
+  );
+}
+
+// Picks the factory an Accepted order goes to, and starts its production.
+function StartProduction({ order, onClose, setField }: { order: Order; onClose: () => void; setField: ReturnType<typeof useSetOrderField> }) {
+  const factories = useFactories();
+  return (
+    <Dialog title="Start production" onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={(event) => {
+          const v = formValues(event);
+          setField.mutate({ field: "start_production", value: v.factory_id }, { onSuccess: onClose });
+        }}
+      >
+        <p className="muted small">Order {order.margen_order_id} goes In production at this factory, which sees it from now on.</p>
+        <label>
+          Factory
+          <select name="factory_id" required key={factories.data ? "ready" : "loading"} defaultValue="">
+            <option value="" disabled>
+              Choose a factory
+            </option>
+            {factories.data?.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <FormButtons label="Start production" cancel={onClose} busy={setField.isPending} />
+      </form>
+    </Dialog>
   );
 }
 
@@ -595,7 +665,6 @@ function OrderWarning({ order }: { order: Order }) {
 
 // For a Received order: whether it seems to have everything it needs to be Accepted, and what's missing.
 export function ReadinessBar({ order }: { order: Order }) {
-  const setField = useSetOrderField(order);
   const checks = readinessOf(order);
   const ready = isReady(checks);
   const needed = checks.filter((c) => !c.ok && c.needed);
@@ -616,16 +685,6 @@ export function ReadinessBar({ order }: { order: Order }) {
               : `Missing ${plural(needed.length, "thing")} before it can be accepted.`}
           </span>
         </div>
-        {ready && (
-          <button
-            type="button"
-            className="primary"
-            disabled={setField.isPending}
-            onClick={() => setField.mutate({ field: "order_status", value: "accepted" })}
-          >
-            Accept order
-          </button>
-        )}
       </div>
       <CheckList checks={checks} />
     </section>
@@ -650,7 +709,9 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
       <OrdersBackLink order={order} />
       <div className="page-head">
         <div className="title-block">
-          <h1 className="mono">{order.margen_order_id}</h1>
+          <h1>
+            <span className="mono">{order.margen_order_id}</span> <OrderBadge status={order.order_status} />
+          </h1>
           <p className="muted">
             {order.factory_order_id ? `Factory order ${order.factory_order_id}` : "No factory order ID yet"}
             {archivedNote(order)}
@@ -658,11 +719,11 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
         </div>
         {!editing && (
           <>
-            <ProductionSelect order={order} setField={setField} />
+            <OrderStatusActions order={order} admin />
             <Link to={`/customs/${order.id}/edit`} className="button">
               Edit
             </Link>
-            {/* Archiving keeps the order's status; it only moves the order to Cancelled & Archived. Only Shipped orders. */}
+            {/* Archiving keeps the order's status; it only moves the order to Cancelled & archived. Only Shipped orders. */}
             {(order.archived_at || canArchive(order)) && (
               <button
                 type="button"
@@ -766,7 +827,7 @@ function ShippingForm({ order }: { order: Order }) {
         <ShippingFields order={order} shipped={order.production_status === "shipped"} />
         <div className="form-actions">
           <button type="submit" className="primary" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save shipping"}
+            {save.isPending ? "Saving…" : "Save changes"}
           </button>
         </div>
       </form>
@@ -777,19 +838,20 @@ function ShippingForm({ order }: { order: Order }) {
 // What a factory user sees: the order's details and items, with no club details. They can change
 // the production status and the shipping details, and nothing else; the database enforces that too.
 function FactoryOrderPage({ order }: { order: Order }) {
-  const setField = useSetOrderField(order);
   return (
     <>
       <OrdersBackLink order={order} />
       <div className="page-head">
         <div className="title-block">
-          <h1 className="mono">{order.margen_order_id}</h1>
+          <h1>
+            <span className="mono">{order.margen_order_id}</span> <OrderBadge status={order.order_status} />
+          </h1>
           <p className="muted">
             {order.factory_order_id ? `Factory order ${order.factory_order_id}` : "No factory order ID yet"}
             {archivedNote(order)}
           </p>
         </div>
-        <ProductionSelect order={order} setField={setField} />
+        <OrderStatusActions order={order} admin={false} />
       </div>
       {/* One full-width card per row: the details read across, the items and history below. */}
       <div className="detail-grid stacked">
@@ -829,7 +891,9 @@ function ClubOrderPage({ order }: { order: Order }) {
       <OrdersBackLink order={order} />
       <div className="page-head">
         <div className="title-block">
-          <h1 className="mono">{order.margen_order_id}</h1>
+          <h1>
+            <span className="mono">{order.margen_order_id}</span> <OrderBadge status={order.order_status} />
+          </h1>
           <p className="muted">
             Added {formatDate(order.created_at)}
             {archivedNote(order)}

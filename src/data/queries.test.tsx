@@ -156,7 +156,7 @@ describe("the order lists ask the database for one page of their own orders", ()
     ]);
   });
 
-  it("lists cancelled orders and archived ones on Cancelled & Archived", async () => {
+  it("lists cancelled orders and archived ones on Cancelled & archived", async () => {
     await open(() => [useOrderList("archived-orders", "", { column: "pieces", descending: false })]);
     expect(requests).toEqual([{ table: "order_list", filters: ["or archived_at.not.is.null,order_status.eq.cancelled", "order pieces", ...newestFirst] }]);
   });

@@ -6,7 +6,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Dash, FormButtons, Missing, Optional, Options, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { expectRows, invalidate, useDbAction, useDeleteRecords } from "../../data/mutations";
 import { countNotes, useBugErrors, useBugReports, useNotesAbout, type BugReport } from "../../data/queries";
 import { BUG_STATUSES, BUG_TONES, CLOSED_BUG_STATUSES, ROLE_LABELS, type Role } from "../../lib/constants";
@@ -400,23 +400,17 @@ function BugPage({ bug }: { bug: BugReport }) {
             <button type="button" className="primary" onClick={() => setClosing("fixed")}>
               Mark fixed
             </button>
-            <button type="button" onClick={() => setClosing("closed")}>
-              Close
-            </button>
-            <label className="inline-select">
-              Status
-              <select aria-label="Bug report status" value={bug.status} disabled={setStatus.isPending} onChange={(e) => setStatus.mutate(e.target.value)}>
-                {["new", "in_progress", "waiting"].map((s) => (
-                  <option key={s} value={s}>
-                    {BUG_STATUSES[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <StatusSelect
+              name="Bug report status"
+              value={bug.status}
+              labels={BUG_STATUSES}
+              disabled={setStatus.isPending}
+              onChange={(v) => (CLOSED_BUG_STATUSES.includes(v) ? setClosing(v as "fixed" | "closed") : setStatus.mutate(v))}
+            />
           </>
         )}
         {closed && (isAdmin || mine) && (
-          <button type="button" onClick={() => setReopening(true)}>
+          <button type="button" className="primary" onClick={() => setReopening(true)}>
             Reopen
           </button>
         )}

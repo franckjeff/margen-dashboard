@@ -145,7 +145,7 @@ describe("Users page", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Add" }));
-    const dialog = screen.getByRole("dialog", { name: "Add a user" });
+    const dialog = screen.getByRole("dialog", { name: "Add user" });
     await user.type(within(dialog).getByLabelText("Email"), "new@example.com");
     await user.type(within(dialog).getByLabelText("First name"), "New");
     await user.type(within(dialog).getByLabelText("Last name"), "Person");
@@ -161,7 +161,7 @@ describe("Users page", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Add" }));
-    const dialog = screen.getByRole("dialog", { name: "Add a user" });
+    const dialog = screen.getByRole("dialog", { name: "Add user" });
     await user.type(within(dialog).getByLabelText("Email"), "new@example.com");
     await user.type(within(dialog).getByLabelText("First name"), "New");
     await user.type(within(dialog).getByLabelText("Last name"), "Person");
@@ -189,7 +189,7 @@ describe("Users page", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Add" }));
-    const dialog = screen.getByRole("dialog", { name: "Add a user" });
+    const dialog = screen.getByRole("dialog", { name: "Add user" });
     await user.type(within(dialog).getByLabelText("Email"), "new@example.com");
     await user.type(within(dialog).getByLabelText("First name"), "New");
     await user.type(within(dialog).getByLabelText("Last name"), "Person");
@@ -213,7 +213,7 @@ describe("Users page", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Add" }));
-    const dialog = screen.getByRole("dialog", { name: "Add a user" });
+    const dialog = screen.getByRole("dialog", { name: "Add user" });
     await user.type(within(dialog).getByLabelText("Email"), "kai@example.com");
     await user.type(within(dialog).getByLabelText("First name"), "Kai");
     await user.type(within(dialog).getByLabelText("Last name"), "Lenny");

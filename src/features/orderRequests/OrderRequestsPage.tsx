@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, DateTime, Missing, OrDash, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, DateTime, FormButtons, Missing, OrDash, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { invalidate, useDbAction, useDeleteRecord } from "../../data/mutations";
 import { useOrderRequests, useOrganizations, usePrices, type OrderRequest } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
@@ -92,6 +94,7 @@ export function OrderRequestsPage({ id }: { id?: string }) {
 function OrderRequestPage({ request }: { request: OrderRequest }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("order_requests");
+  const [converting, setConverting] = useState(false);
   const label = `the order request from ${request.organization_name}`;
   const setStatus = useDbAction({
     tables: ["order_requests"],
@@ -111,21 +114,32 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
       <BackLink to="/order-requests">Order requests</BackLink>
       <div className="page-head">
         <div className="title-block">
-          <h1>{request.organization_name}</h1>
+          <h1>
+            {request.organization_name} <RequestBadge status={request.status} />
+          </h1>
           <p className="muted">
             Received <DateTime value={request.created_at} />
           </p>
         </div>
-        <RequestBadge status={request.status} />
         {request.status === "new" && (
-          <button type="button" onClick={() => setStatus.mutate("rejected")} disabled={setStatus.isPending}>
-            Reject
+          <button type="button" className="primary" onClick={() => setConverting(true)}>
+            Turn into an order
           </button>
         )}
         {request.status === "rejected" && (
-          <button type="button" onClick={() => setStatus.mutate("new")} disabled={setStatus.isPending}>
+          <button type="button" className="primary" onClick={() => setStatus.mutate("new")} disabled={setStatus.isPending}>
             Reopen
           </button>
+        )}
+        {/* A request turned into an order stays that way: its order is where things happen now. */}
+        {request.status !== "converted" && (
+          <StatusSelect
+            name="Request status"
+            value={request.status}
+            labels={{ new: STATUS_LABELS.new, rejected: STATUS_LABELS.rejected }}
+            disabled={setStatus.isPending}
+            onChange={(v) => setStatus.mutate(v as "new" | "rejected")}
+          />
         )}
         <button
           type="button"
@@ -218,18 +232,14 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
           <h2>Price</h2>
           <RequestQuote request={request} />
         </section>
-        {request.status === "new" && (
-          <section className="card section">
-            <ConvertForm request={request} />
-          </section>
-        )}
       </div>
+      {converting && <ConvertForm request={request} onClose={() => setConverting(false)} />}
     </>
   );
 }
 
 // Creates a real order with the request's lines, then opens it.
-function ConvertForm({ request }: { request: OrderRequest }) {
+function ConvertForm({ request, onClose }: { request: OrderRequest; onClose: () => void }) {
   const organizations = useOrganizations();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -251,22 +261,21 @@ function ConvertForm({ request }: { request: OrderRequest }) {
   const match = organizations.data?.find((o) => sameName(o.name, request.organization_name));
 
   return (
-    <form
-      className="stack convert-form"
-      onSubmit={(event) => {
-        const v = formValues(event);
-        convert.mutate({ margen_order_id: v.margen_order_id, organization_id: v.organization_id || undefined });
-      }}
-    >
-      <h2>Turn into an order</h2>
-      <p className="muted small">
-        Creates an order with these items and marks this request as done. The club wrote "{request.organization_name}"
-        {match ? ", which matches an existing organization." : ". No organization has that name: choose one, or add it first on the Organizations page."}
-      </p>
-      <div className="field-row">
+    <Dialog title="Turn into an order" onClose={onClose}>
+      <form
+        className="stack convert-form"
+        onSubmit={(event) => {
+          const v = formValues(event);
+          convert.mutate({ margen_order_id: v.margen_order_id, organization_id: v.organization_id || undefined });
+        }}
+      >
+        <p className="muted small">
+          Creates an order with these items and marks this request as done. The club wrote "{request.organization_name}"
+          {match ? ", which matches an existing organization." : ". No organization has that name: choose one, or add it first on the Organizations page."}
+        </p>
         <label>
           Margen order ID
-          <input name="margen_order_id" required autoComplete="off" placeholder="e.g. 2026_1_OUTRIGGER" />
+          <input name="margen_order_id" required autoFocus autoComplete="off" placeholder="e.g. 2026_1_OUTRIGGER" />
         </label>
         <label>
           Organization
@@ -280,13 +289,9 @@ function ConvertForm({ request }: { request: OrderRequest }) {
             ))}
           </select>
         </label>
-      </div>
-      <div className="form-actions">
-        <button type="submit" className="primary" disabled={convert.isPending}>
-          Create order
-        </button>
-      </div>
-    </form>
+        <FormButtons label="Add order" cancel={onClose} busy={convert.isPending} />
+      </form>
+    </Dialog>
   );
 }
 

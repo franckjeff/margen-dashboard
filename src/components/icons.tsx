@@ -27,7 +27,7 @@ export const ChevronIcon = () => (
 );
 
 // The icons in front of the main menu's top-level entries, by page name or group name. Outline icons that
-// take the menu's text colour.
+// take the menu's text color.
 const MENU_ICON_PATHS: Record<string, ReactNode> = {
   dashboard: (
     <>

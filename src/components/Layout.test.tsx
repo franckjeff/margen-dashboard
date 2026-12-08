@@ -99,9 +99,9 @@ describe("the menu counts", () => {
   it("show beside the menu items that have one", () => {
     renderLayout();
     expect(screen.getByRole("link", { name: /^New/ })).toHaveTextContent("New(7)");
-    expect(screen.getByRole("link", { name: /In Production/ })).toHaveTextContent("In Production(4)");
+    expect(screen.getByRole("link", { name: /In production/ })).toHaveTextContent("In production(4)");
     expect(screen.getByRole("link", { name: /Shipped/ })).toHaveTextContent("Shipped(5)");
-    expect(screen.getByRole("link", { name: /Cancelled & Archived/ })).toHaveTextContent("Cancelled & Archived(3)");
+    expect(screen.getByRole("link", { name: /Cancelled & archived/ })).toHaveTextContent("Cancelled & archived(3)");
     expect(screen.getByRole("link", { name: /Contacts/ })).toHaveTextContent("Contacts(2)");
   });
 });
@@ -134,7 +134,7 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     renderLayout("/dashboard");
     expect(linksIn("Main menu")).toEqual(["Dashboard", "My tasks", "Calls", "Athletes", "Events"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bug reports"]);
-    // My tasks and Calls are alone in their groups for marketing users, so they stand on their own.
+    // My tasks is alone in its group for marketing users, so it stands on its own.
     expect(screen.queryByRole("button", { name: /My work|Clients/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Marketing" })).toBeInTheDocument();
   });
@@ -156,9 +156,9 @@ describe("the admin menu", () => {
       ["Clients", "Marketing", "My work", "Orders", "Production", "Settings"],
     );
     expect(namesIn("My work")).toEqual(["My tasks", "Availability"]);
-    expect(namesIn("Orders")).toEqual(["Requests", "New", "In Production", "Shipped", "Cancelled & Archived"]);
-    expect(namesIn("Clients")).toEqual(["Leads", "Organizations", "Contacts", "Calls"]);
-    expect(namesIn("Marketing")).toEqual(["Athletes", "Events"]);
+    expect(namesIn("Orders")).toEqual(["Requests", "New", "In production", "Shipped", "Cancelled & archived"]);
+    expect(namesIn("Clients")).toEqual(["Leads", "Organizations", "Contacts"]);
+    expect(namesIn("Marketing")).toEqual(["Calls", "Athletes", "Events"]);
     expect(namesIn("Production")).toEqual(["Factories", "Items", "Prices"]);
     expect(namesIn("Settings")).toEqual(["Users", "Email settings", "Email logs", "Status colors"]);
     expect(within(screen.getByRole("navigation", { name: "Main menu" })).getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
@@ -211,13 +211,13 @@ describe("an order's page", () => {
       </NoticeProvider>,
     );
     const item = (name: RegExp) => screen.getByRole("link", { name });
-    expect(item(/^In Production/)).toHaveClass("active");
+    expect(item(/^In production/)).toHaveClass("active");
     expect(item(/^New/)).not.toHaveClass("active");
     expect(item(/^New/)).toHaveAttribute("aria-current", "false");
 
     await user.click(screen.getByRole("link", { name: "Back to New" }));
     expect(item(/^New/)).toHaveClass("active");
-    expect(item(/^In Production/)).not.toHaveClass("active");
+    expect(item(/^In production/)).not.toHaveClass("active");
   });
 });
 

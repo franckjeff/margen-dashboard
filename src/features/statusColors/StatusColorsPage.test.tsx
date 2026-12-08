@@ -41,7 +41,7 @@ describe("Status colors page", () => {
   it("previews new colors, then saves them and resets others to built-in", async () => {
     const user = userEvent.setup();
     renderPage();
-    const save = screen.getByRole("button", { name: "Save colors" });
+    const save = screen.getByRole("button", { name: "Save changes" });
     expect(save).toBeDisabled();
     expect(screen.getByTestId("badge-order:shipped")).toHaveStyle({ backgroundColor: "#006400", color: "#fdfdfd" });
 

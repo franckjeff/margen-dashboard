@@ -316,7 +316,7 @@ export function useOrdersOf(column: "organization_id" | "factory_id", id: string
   });
 }
 
-// The orders a list shows: the order page's statuses, archived orders aside; or, on Cancelled & Archived, cancelled
+// The orders a list shows: the order page's statuses, archived orders aside; or, on Cancelled & archived, cancelled
 // orders and archived ones. Must match orderListOf in constants.ts. A filter for .or().
 const orderListFilter = (list: OrderList | "archived-orders") =>
   list === "archived-orders" ? "archived_at.not.is.null,order_status.eq.cancelled" : `and(archived_at.is.null,order_status.in.(${ORDER_LISTS[list].join(",")}))`;
@@ -989,8 +989,8 @@ export function useMyOrderCounts() {
   });
 }
 
-// Badge colours admins chose on the Status colors page, read by everyone signed in.
-// "order:received" -> "#ffa94d"; a status that isn't listed keeps the app's built-in colour.
+// Badge colors admins chose on the Status colors page, read by everyone signed in.
+// "order:received" -> "#ffa94d"; a status that isn't listed keeps the app's built-in color.
 export type StatusColors = Record<string, string>;
 export const statusColorKey = (kind: "order" | "production", status: string) => `${kind}:${status}`;
 

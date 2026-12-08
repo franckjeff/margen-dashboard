@@ -37,7 +37,7 @@ function About({ email }: { email: Email }) {
   return <span className="muted">Deleted</span>;
 }
 
-// Admins only: every email the app sends, newest first; how they're sent is on Email Settings (EmailSettingsPage).
+// Admins only: every email the app sends, newest first; how they're sent is on Email settings (EmailSettingsPage).
 // Emails are queued by the database when
 // something happens, and sent by the send-emails function (see supabase/migrations/*_email_outbox.sql).
 export function EmailsPage() {
@@ -82,7 +82,7 @@ export function EmailsPage() {
     <>
       <div className="page-head">
         <h1>
-          Email Logs <Count n={all.length} />
+          Email logs <Count n={all.length} />
         </h1>
         <select className="filter" aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">All statuses</option>

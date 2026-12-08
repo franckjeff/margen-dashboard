@@ -1,12 +1,12 @@
 // DEMO kit designer: a placeholder long-sleeve rash guard, drawn here as simple shapes.
-// Real garments would come from your own SVG drawings, one shape per colourable zone, named the same way.
+// Real garments would come from your own SVG drawings, one shape per colorable zone, named the same way.
 
 export type View = "front" | "back";
 
-// gradient: the zone can also be a gradient of up to three colours. view: the zone shows on that view only.
+// gradient: the zone can also be a gradient of up to three colors. view: the zone shows on that view only.
 export type Zone = { id: string; label: string; color: string; gradient?: boolean; view?: View };
 
-// The colourable zones, with their starting colours (MARGEN navy and green).
+// The colorable zones, with their starting colors (MARGEN navy and green).
 export const ZONES: Zone[] = [
   { id: "front-panel", label: "Front panel", color: "#002138", gradient: true, view: "front" },
   { id: "back-panel", label: "Back panel", color: "#002138", gradient: true, view: "back" },
@@ -43,7 +43,7 @@ export function shapes(view: View): { zone: string; d: string }[] {
   ];
 }
 
-// A gradient across a zone: two or three colours, evenly spaced, in one direction.
+// A gradient across a zone: two or three colors, evenly spaced, in one direction.
 export type Direction = "vertical" | "horizontal" | "diagonal";
 export type Gradient = { stops: string[]; direction: Direction };
 export const MAX_GRADIENT_COLORS = 3;

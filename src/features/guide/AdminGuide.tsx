@@ -33,15 +33,15 @@ export function AdminAccountSection() {
         </li>
         <li>
           <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>New</Ui>,{" "}
-          <Ui>In Production</Ui>, <Ui>Shipped</Ui> and <Ui>Cancelled &amp; Archived</Ui>. The Dashboard's{" "}
+          <Ui>In production</Ui>, <Ui>Shipped</Ui> and <Ui>Cancelled &amp; archived</Ui>. The Dashboard's{" "}
           <Ui>Create an order</Ui> and <Ui>Upload an order</Ui> buttons do the same as <Ui>Add</Ui> and{" "}
           <Ui>Import from Excel</Ui> on New.
         </li>
         <li>
-          <em>Clients</em>: <Ui>Leads</Ui>, <Ui>Organizations</Ui>, <Ui>Contacts</Ui> and <Ui>Calls</Ui>.
+          <em>Clients</em>: <Ui>Leads</Ui>, <Ui>Organizations</Ui> and <Ui>Contacts</Ui>.
         </li>
         <li>
-          <em>Marketing</em>: <Ui>Athletes</Ui> and <Ui>Events</Ui>.
+          <em>Marketing</em>: <Ui>Calls</Ui>, <Ui>Athletes</Ui> and <Ui>Events</Ui>.
         </li>
         <li>
           <em>Production</em>: <Ui>Factories</Ui>, <Ui>Items</Ui> and <Ui>Prices</Ui>.
@@ -104,6 +104,11 @@ export function AdminFlowSection() {
       <h3>The rules</h3>
       <ul>
         <li>
+          Every record page works the same way: the status badge sits next to the title, the usual next step is the main
+          button at the top (<Ui>Accept order</Ui>, <Ui>Start production</Ui>, <Ui>Mark done</Ui>, <Ui>Mark fixed</Ui>…), and the{" "}
+          <Ui>Status</Ui> menu beside it makes any other change. If something is missing, the button says what.
+        </li>
+        <li>
           A new order always starts <em>Received</em>, with production <em>Not started</em> and no factory.
         </li>
         <li>
@@ -111,8 +116,8 @@ export function AdminFlowSection() {
           Shipped and cancelled orders don't change status any more.
         </li>
         <li>
-          <em>In production</em> and <em>Shipped</em> are never set by hand: assigning a factory to an accepted order moves it
-          to In production, and production reaching Shipped marks the order Shipped.
+          <em>In production</em> and <em>Shipped</em> are never set by hand: <Ui>Start production</Ui> assigns a factory to an
+          accepted order and moves it to In production, and production reaching Shipped marks the order Shipped.
         </li>
         <li>
           A factory can be assigned, changed or taken off only while the order is Accepted or In production. Once production is
@@ -156,7 +161,7 @@ export function AdminNewOrdersSection() {
       <p>
         Clubs send orders with items, sizes and quantities from <Ui>Submit an order</Ui>; they arrive on{" "}
         <Link to="/order-requests">Requests</Link>, under <em>Orders</em>, and every admin who chose to gets an email. Open a request, check it,
-        then use <Ui>Turn into an order</Ui>: give it a Margen order ID and the organization (picked for you when the name
+        then click <Ui>Turn into an order</Ui> at the top: give it a Margen order ID and the organization (picked for you when the name
         matches). The order is created with the request's items and its Hi-Vis and Heavyweight choices, and opens. The request
         shows its price as the club saw it when sending it, and the order keeps that price.
       </p>
@@ -184,20 +189,22 @@ export function AdminOrderSection() {
         A Received order shows whether it's ready to be accepted, and lists only what's missing. It needs an organization,
         at least one item, and an organization whose default contact has an email, so the club hears about its order. A red{" "}
         <strong>✕</strong> is needed before it can be accepted; an amber <strong>!</strong> is worth adding but doesn't stop it. When it's
-        ready, click <Ui>Accept order</Ui>. Organization and factory pages list what they're missing the same way.
+        ready, click <Ui>Accept order</Ui> at the top of the page; until then, it says what's missing. Organization and factory pages list what they're missing the same way.
       </p>
       <h3>Assigning a factory</h3>
       <p>
-        Once the order is Accepted, click <Ui>Edit</Ui> on the order, pick its <Ui>Factory</Ui> and save. The order moves to{" "}
+        Once the order is Accepted, click <Ui>Start production</Ui> at the top of the order and pick its factory. The order moves to{" "}
         <em>In production</em> with production at <em>Not started</em>, and a few minutes later the factory's default contact
-        gets an email about it. From then on the factory sets the production status and shipping details; you can too.
+        gets an email about it. From then on the factory moves production along with the main button (<Ui>Move to Sewing</Ui>,{" "}
+        <Ui>Mark shipped</Ui>…) or the <Ui>Production status</Ui> menu, and adds the shipping details; you can too. To move
+        the order to another factory, use <Ui>Edit</Ui>.
       </p>
       <h3>Delivery details</h3>
       <p>
         Each order's <em>Order delivery</em> section says where the factory ships it: the recipient, their phone, the delivery
         address and a shipping note. Click <Ui>Add delivery details</Ui> (or <Ui>Edit</Ui>), then{" "}
         <Ui>Fill in from the club's default contact</Ui> to start from the club's contact, change anything that's different
-        for this order and click <Ui>Save delivery</Ui>. The factory assigned to the order and the club read them; only
+        for this order and click <Ui>Save changes</Ui>. The factory assigned to the order and the club read them; only
         admins change them. The order's history records each change.
       </p>
       <h3>Items</h3>
@@ -215,7 +222,7 @@ export function AdminOrderSection() {
         </li>
         <li>An order that won't go ahead can be set to Cancelled any time before it ships. This can't be undone.</li>
         <li>
-          A shipped order can be archived with <Ui>Archive</Ui>: it moves to <Ui>Cancelled &amp; Archived</Ui> and no longer
+          A shipped order can be archived with <Ui>Archive</Ui>: it moves to <Ui>Cancelled &amp; archived</Ui> and no longer
           counts as open. <Ui>Unarchive</Ui> brings it back.
         </li>
         <li>
@@ -311,7 +318,7 @@ export function AdminTasksSection() {
         (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add</Ui>, give the task a title, choose who
         it's for, and if you like a due date, the order it's about and a description. The person you give it to gets an
         email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
-        these off on the Email Settings page if you'd rather not.
+        these off on the Email settings page if you'd rather not.
       </p>
       <ul>
         <li>
@@ -536,9 +543,9 @@ export function AdminEmailsSection() {
         or stepping production back from Shipped, cancels the email still waiting.
       </p>
       <p>
-        On <Link to="/email-settings">Email Settings</Link> you can pause all sending, turn each kind of email off, choose
+        On <Link to="/email-settings">Email settings</Link> you can pause all sending, turn each kind of email off, choose
         which admins get which admin emails, set the sender and the wait, preview each email and send yourself a sample.{" "}
-        <Link to="/emails">Email Logs</Link> lists every email with its status, and lets you cancel one that's waiting or
+        <Link to="/emails">Email logs</Link> lists every email with its status, and lets you cancel one that's waiting or
         send again one that failed.
       </p>
     </>
@@ -573,14 +580,14 @@ export function AdminMoreSection() {
         and downloads them as Excel files.
       </li>
       <li>
-        <Link to="/status-colors">Status colors</Link> sets the colour of each status badge, for everyone.
+        <Link to="/status-colors">Status colors</Link> sets the color of each status badge, for everyone.
       </li>
       <li>
         <Link to="/bugs">Bug reports</Link> lists the problems anyone reports with the app; each person sees only their own.
         On a report you see where they were, the app&apos;s version, their browser and screen, and the app errors logged for
         them around then. Ask a question with a note: they get an email, and the report waits for their answer (tick{" "}
         <Ui>Admins only</Ui> for a note between admins, which they never see and which emails nobody). Their answer emails
-        you and puts it back in progress. <Ui>Mark fixed</Ui> or <Ui>Close</Ui> asks for a closing note, emailed to them; they
+        you and puts it back in progress. <Ui>Mark fixed</Ui>, or Fixed or Closed in the <Ui>Status</Ui> menu, asks for a closing note, emailed to them; they
         can reopen it if it isn&apos;t right.
       </li>
     </ul>

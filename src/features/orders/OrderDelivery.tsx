@@ -178,7 +178,7 @@ function DeliveryForm({ order, close }: { order: Order; close: () => void }) {
       <p className="muted small">The factory assigned to this order sees these details, and so does the club.</p>
       <div className="form-actions">
         <button type="submit" className="primary" disabled={save.isPending}>
-          {save.isPending ? "Saving…" : "Save delivery"}
+          {save.isPending ? "Saving…" : "Save changes"}
         </button>
         <button type="button" onClick={close}>
           Cancel

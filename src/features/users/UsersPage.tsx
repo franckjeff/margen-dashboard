@@ -117,7 +117,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
     failure: ({ email }) => `Couldn't add ${email}`,
   });
   return (
-    <Dialog title="Add a user" onClose={onDone}>
+    <Dialog title="Add user" onClose={onDone}>
       <form
         className="stack"
         onSubmit={(event) => {

@@ -5,7 +5,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, PanelHead, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useFactories, useNotesAbout, useOpenOrders, useTaskGroups, useTasks, useUsers, type OrderChoice, type Task, type TaskGroup } from "../../data/queries";
 import { TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES } from "../../lib/constants";
@@ -562,15 +562,10 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
         </div>
         {!editing && (
           <>
-            <button type="button" className={task.status === "done" ? undefined : "primary"} disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
+            <button type="button" className="primary" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
               {task.status === "done" ? "Reopen" : "Mark done"}
             </button>
-            <label className="inline-select">
-              Status
-              <select aria-label="Task status" value={task.status} disabled={setStatus.isPending} onChange={(e) => setStatus.mutate(e.target.value)}>
-                <Options labels={TASK_STATUSES} />
-              </select>
-            </label>
+            <StatusSelect name="Task status" value={task.status} labels={TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
             {isAdmin && (
               <>
                 <Link to={`/tasks/${task.id}/edit`} className="button">

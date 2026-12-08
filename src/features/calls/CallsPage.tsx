@@ -26,7 +26,7 @@ const WHEN_GROUPS: ListGroup[] = [
 ];
 
 function StatusBadge({ status }: { status: string }) {
-  // Done in the fluo green, cancelled in red, scheduled in the usual badge colour (the same classes as Active and Disabled).
+  // Done in the fluo green, cancelled in red, scheduled in the usual badge color (the same classes as Active and Disabled).
   const look = status === "done" ? " active-badge" : status === "cancelled" ? " disabled-badge" : "";
   return <span className={`badge${look}`}>{CALL_STATUSES[status] ?? status}</span>;
 }

@@ -20,7 +20,7 @@ export const RELEASES: Release[] = [
     summary: "A new look, a simpler menu, and delivery details on orders.",
     notes: {
       admin: [
-        { title: "A new look", text: "The app, its emails and the home page before signing in are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colours don't change." },
+        { title: "A new look", text: "The app, its emails and the home page before signing in are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colors don't change." },
         { title: "A simpler menu", text: "Pages are grouped by job: My work, Orders, Clients, Marketing, Production, Reports and Settings. Order requests is now Requests, first under Orders, and Reporting is now Reports. A closed group shows the count that needs attention." },
         { title: "Help at the foot of the menu", text: "The User guide, What's new and Bug reports are now small links at the foot of the menu, above your email." },
         { title: "Order delivery", text: "Each order has an Order delivery section with the recipient, phone, delivery address and a shipping note. Fill it in, or start from the club's default contact. The factory and the club see it." },
@@ -28,22 +28,22 @@ export const RELEASES: Release[] = [
         { title: "Smaller improvements", text: "Checklists on orders and records list only what's missing. An order can't be accepted until its organization has a default contact with an email, so clubs always hear about their orders." },
       ],
       factory: [
-        { title: "A new look", text: "The app and its emails are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colours don't change." },
+        { title: "A new look", text: "The app and its emails are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colors don't change." },
         { title: "A simpler menu", text: "The order pages are under Orders. The User guide, What's new and Bug reports are at the foot of the menu, under Help." },
         { title: "Delivery details", text: "An order's page shows where to ship it, in a new Order delivery section with the recipient, phone, address and a shipping note." },
       ],
       club: [
-        { title: "A new look", text: "The app and its emails are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colours don't change." },
+        { title: "A new look", text: "The app and its emails are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colors don't change." },
         { title: "A simpler menu", text: "The order pages are under Orders. The User guide, What's new and Bug reports are at the foot of the menu, under Help." },
         { title: "Submit an order from your Dashboard", text: "Submit an order is now a button at the top of your Dashboard, and the page uses the full screen width." },
         { title: "Delivery details", text: "Each of your orders shows where it will be delivered, in a new Order delivery section." },
       ],
       marketing: [
-        { title: "A new look", text: "The app and its emails are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colours don't change." },
+        { title: "A new look", text: "The app and its emails are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colors don't change." },
         { title: "A simpler menu", text: "Athletes and Events are now under Marketing. The User guide, What's new and Bug reports are at the foot of the menu, under Help." },
       ],
       athlete: [
-        { title: "A new look", text: "The app and its emails are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colours don't change." },
+        { title: "A new look", text: "The app and its emails are now black, white and warm off-white, with an ocean blue taken from the reef photo. Status colors don't change." },
         { title: "Help at the foot of the menu", text: "The User guide, What's new and Bug reports are now small links at the foot of the menu." },
       ],
     },

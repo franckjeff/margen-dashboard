@@ -310,7 +310,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         <div className="field-row">
           <label className="check">
             <input type="checkbox" checked={hiVis} onChange={(e) => setHiVis(e.target.checked)} />
-            Hi-Vis colour (Fluro){extraPrice("hi_vis")}
+            Hi-Vis color (Fluro){extraPrice("hi_vis")}
           </label>
           <label className="check">
             <input type="checkbox" checked={heavyweight} onChange={(e) => setHeavyweight(e.target.checked)} />
@@ -336,7 +336,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         <h2>Anything else?</h2>
         <label>
           <Optional>Notes</Optional>
-          <textarea name="notes" rows={4} maxLength={5000} placeholder="Deadlines, colours, numbers to print…" />
+          <textarea name="notes" rows={4} maxLength={5000} placeholder="Deadlines, colors, numbers to print…" />
         </label>
       </section>
 

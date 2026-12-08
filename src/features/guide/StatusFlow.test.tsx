@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { PRODUCTION_STATUSES } from "../../lib/constants";
 import { StatusFlow } from "./StatusFlow";
 
-// The badges use the built-in colours here.
+// The badges use the built-in colors here.
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useStatusColors: () => ({ data: {} }),

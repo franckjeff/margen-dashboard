@@ -126,13 +126,13 @@ function SendingControls({ settings }: { settings: EmailSettings }) {
   );
 }
 
-// Admins only: how the app sends its emails. The emails themselves are listed on Email Logs (EmailsPage).
+// Admins only: how the app sends its emails. The emails themselves are listed on Email logs (EmailsPage).
 export function EmailSettingsPage() {
   const settings = useEmailSettings();
   return (
     <>
       <div className="page-head">
-        <h1>Email Settings</h1>
+        <h1>Email settings</h1>
       </div>
       {loadingState([settings]) ??
         (settings.data && (

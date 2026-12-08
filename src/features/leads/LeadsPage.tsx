@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, EmailInput, FormButtons, LeadBadge, Missing, OrDash, Options, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, EmailInput, FormButtons, LeadBadge, Missing, OrDash, Options, PanelHead, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useLeads, useNotesAbout, type Lead } from "../../data/queries";
 import { LEAD_STATUSES, LEAD_TEXT_FIELDS } from "../../lib/constants";
@@ -85,6 +85,10 @@ function AddLead() {
     </Dialog>
   );
 }
+
+// A lead's usual next step, the main button on its page: New, then Contacted, Qualified and Converted.
+// Lost and Converted leads have none; the Status menu moves them anywhere else.
+const LEAD_NEXT: Record<string, string> = { new: "contacted", contacted: "qualified", qualified: "converted" };
 
 export function LeadsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
@@ -201,17 +205,12 @@ function LeadPage({ lead, editing }: { lead: Lead; editing: boolean }) {
         </div>
         {!editing && (
           <>
-            <label className="inline-select">
-              Status
-              <select
-                aria-label="Lead status"
-                value={lead.status}
-                disabled={setStatus.isPending}
-                onChange={(e) => setStatus.mutate(e.target.value)}
-              >
-                <Options labels={LEAD_STATUSES} />
-              </select>
-            </label>
+            {LEAD_NEXT[lead.status] && (
+              <button type="button" className="primary" disabled={setStatus.isPending} onClick={() => setStatus.mutate(LEAD_NEXT[lead.status])}>
+                Mark {LEAD_STATUSES[LEAD_NEXT[lead.status]].toLowerCase()}
+              </button>
+            )}
+            <StatusSelect name="Lead status" value={lead.status} labels={LEAD_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
             <Link to={`/leads/${lead.id}/edit`} className="button">
               Edit
             </Link>

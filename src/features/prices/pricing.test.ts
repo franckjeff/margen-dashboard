@@ -9,7 +9,7 @@ const prices: PriceList = {
   ],
   tiers: [tier("tank", 11, 30), tier("tank", 21, 27), tier("tank", 51, 26), tier("tank", 101, 25), tier("hoodie", 11, 42), tier("hoodie", 21, 39), tier("hoodie", 51, 38), tier("hoodie", 101, 37)],
   extras: [
-    { code: "hi_vis", label: "Hi-Vis colour (Fluro)", unit_price: 2, per_order: false },
+    { code: "hi_vis", label: "Hi-Vis color (Fluro)", unit_price: 2, per_order: false },
     { code: "heavyweight", label: "Heavyweight fabric", unit_price: 3, per_order: false },
     { code: "name_print", label: "Personalized name print", unit_price: 5, per_order: false },
   ],

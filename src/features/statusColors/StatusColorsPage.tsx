@@ -143,7 +143,7 @@ function ColorsForm({ saved }: { saved: StatusColors }) {
       ))}
       <div className="form-actions">
         <button type="submit" className="primary" disabled={!changed || save.isPending}>
-          {save.isPending ? "Saving…" : "Save colors"}
+          {save.isPending ? "Saving…" : "Save changes"}
         </button>
         <button type="button" disabled={!changed || save.isPending} onClick={() => setDraft({})}>
           Discard changes

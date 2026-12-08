@@ -17,7 +17,7 @@ import {
 } from "./garment";
 import "./designer.css";
 
-// DEMO kit designer (#/design): a public page where a club colours a garment, adds a logo, a name
+// DEMO kit designer (#/design): a public page where a club colors a garment, adds a logo, a name
 // and a number, and downloads the result. Nothing is saved. To remove the demo: delete this folder,
 // the "design" route in App.tsx and the "Try the kit designer" link in auth/PublicHome.tsx.
 
@@ -27,7 +27,7 @@ const startColors = () => Object.fromEntries(ZONES.map((z) => [z.id, z.color]));
 export function DesignerPage() {
   const [view, setView] = useState<View>("front");
   const [colors, setColors] = useState<Record<string, string>>(startColors);
-  // Zones filled with a gradient instead of their single colour.
+  // Zones filled with a gradient instead of their single color.
   const [gradients, setGradients] = useState<Record<string, Gradient>>({});
   const [logo, setLogo] = useState<{ src: string; name: string } | null>(null);
   const [placement, setPlacement] = useState(PLACEMENTS[0].id);
@@ -42,7 +42,7 @@ export function DesignerPage() {
   const gradientId = (zone: string) => `${idPrefix}-${zone}`;
   const fillOf = (zone: string) => (gradients[zone] ? `url(#${gradientId(zone)})` : colors[zone]);
 
-  // Shows the view a zone is on while it's being coloured.
+  // Shows the view a zone is on while it's being colored.
   const showZone = (z: Zone) => {
     if (z.view) setView(z.view);
   };
@@ -107,7 +107,7 @@ export function DesignerPage() {
         <div className="designer-intro">
           <h1>Design your kit</h1>
           <p className="muted">
-            Pick your colours (gradients too, on the front and back panels), add your logo, name and number, and see it on the garment. <span className="designer-demo">Demo</span>
+            Pick your colors (gradients too, on the front and back panels), add your logo, name and number, and see it on the garment. <span className="designer-demo">Demo</span>
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export function DesignerPage() {
             {shapes(view).map((s, i) => (
               <path key={i} d={s.d} fill={fillOf(s.zone)} data-zone={s.zone} />
             ))}
-            {/* Seams and outlines on top, so they show whatever the colours. */}
+            {/* Seams and outlines on top, so they show whatever the colors. */}
             <g fill="none" stroke="#000c1c" strokeOpacity="0.55" strokeWidth="1.5" strokeLinejoin="round">
               {shapes(view).map((s, i) => (
                 <path key={i} d={s.d} />
@@ -164,7 +164,7 @@ export function DesignerPage() {
 
         <div className="designer-controls">
           <section className="card section">
-            <h2>Colours</h2>
+            <h2>Colors</h2>
             {ZONES.map((z) => {
               const gradient = gradients[z.id];
               const setColor = (c: string) => {
@@ -184,7 +184,7 @@ export function DesignerPage() {
                           type="button"
                           className={gradient ? "primary small" : "small"}
                           aria-pressed={!!gradient}
-                          // Starts from the zone's colour, fading to green.
+                          // Starts from the zone's color, fading to green.
                           onClick={() => !gradient && setGradient(z, { stops: [colors[z.id], "#7ef84d"], direction: "vertical" })}
                         >
                           Gradient
@@ -196,9 +196,9 @@ export function DesignerPage() {
                     <div className="designer-gradient">
                       {gradient.stops.map((c, i) => (
                         <div key={i} className="designer-stop">
-                          <span className="muted small">Colour {i + 1}</span>
+                          <span className="muted small">Color {i + 1}</span>
                           <Swatches
-                            label={`${z.label}, colour ${i + 1}`}
+                            label={`${z.label}, color ${i + 1}`}
                             value={c}
                             onChange={(next) => setGradient(z, { ...gradient, stops: gradient.stops.map((s, j) => (j === i ? next : s)) })}
                           />
@@ -217,11 +217,11 @@ export function DesignerPage() {
                         </label>
                         {gradient.stops.length < MAX_GRADIENT_COLORS ? (
                           <button type="button" className="ghost small" onClick={() => setGradient(z, { ...gradient, stops: [...gradient.stops, "#ffffff"] })}>
-                            Add a third colour
+                            Add a third color
                           </button>
                         ) : (
                           <button type="button" className="ghost small" onClick={() => setGradient(z, { ...gradient, stops: gradient.stops.slice(0, 2) })}>
-                            Remove the third colour
+                            Remove the third color
                           </button>
                         )}
                       </div>
@@ -277,7 +277,7 @@ export function DesignerPage() {
                 <input value={number} maxLength={2} inputMode="numeric" onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} onFocus={() => setView("back")} />
               </label>
               <label>
-                Text colour
+                Text color
                 <input type="color" className="color-input" value={textColor} onChange={(e) => setTextColor(e.target.value)} />
               </label>
             </div>
@@ -300,7 +300,7 @@ export function DesignerPage() {
   );
 }
 
-// The choices for one colour: the swatches, and any colour from the picker.
+// The choices for one color: the swatches, and any color from the picker.
 function Swatches({ label, value, onChange }: { label: string; value: string; onChange: (color: string) => void }) {
   return (
     <div className="designer-swatches">
@@ -315,7 +315,7 @@ function Swatches({ label, value, onChange }: { label: string; value: string; on
           onClick={() => onChange(c)}
         />
       ))}
-      <input type="color" className="color-input" value={value} aria-label={`Any colour for ${label}`} onChange={(e) => onChange(e.target.value)} />
+      <input type="color" className="color-input" value={value} aria-label={`Any color for ${label}`} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

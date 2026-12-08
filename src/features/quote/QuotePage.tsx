@@ -117,7 +117,7 @@ function QuoteForm({ onSent }: { onSent: (email: string) => void }) {
             required
             rows={6}
             maxLength={5000}
-            placeholder="The garments you're thinking of, roughly how many, your colours and any deadline…"
+            placeholder="The garments you're thinking of, roughly how many, your colors and any deadline…"
           />
         </label>
       </section>

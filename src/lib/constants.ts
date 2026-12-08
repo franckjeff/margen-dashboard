@@ -78,7 +78,7 @@ export const ORDER_TONES: Record<string, string> = {
   cancelled: "danger",
 };
 // The order pages in the menu, and the order statuses each one lists. Cancelled orders and archived
-// ones (whatever their status) are on Cancelled & Archived instead.
+// ones (whatever their status) are on Cancelled & archived instead.
 export type OrderList = "customs" | "production-orders" | "shipped-orders";
 export const ORDER_LISTS: Record<OrderList, string[]> = {
   customs: ["received", "accepted"],
@@ -164,21 +164,21 @@ export const PAGES: Page[] = [
   // Orders are listed by order status: new ones (received or accepted), those in production, and shipped
   // ones. Each order opens at #/customs/<id>.
   { name: "customs", label: "New", roles: ["admin", "factory", "club"], group: "Orders" },
-  { name: "production-orders", label: "In Production", roles: ["admin", "factory", "club"], group: "Orders" },
+  { name: "production-orders", label: "In production", roles: ["admin", "factory", "club"], group: "Orders" },
   { name: "shipped-orders", label: "Shipped", roles: ["admin", "factory", "club"], group: "Orders" },
   // Cancelled orders, and orders an admin has archived whatever their status; they leave the other pages.
-  { name: "archived-orders", label: "Cancelled & Archived", roles: ["admin", "factory", "club"], group: "Orders" },
+  { name: "archived-orders", label: "Cancelled & archived", roles: ["admin", "factory", "club"], group: "Orders" },
   // Signed-in clubs send orders with items and sizes here; admins can send one for a club.
   // Opened from the Dashboard's Submit an order button (clubs) and from Requests (admins), not the menu.
   { name: "order", label: "Submit an order", roles: ["admin", "club"], group: "Orders", inMenu: false },
   // Factory and club users' own contacts; the default one gets the app's emails.
   { name: "my-contacts", label: "Contacts", roles: ["factory", "club"] },
-  // Everyone MARGEN sells to, from a first lead to a club, and the calls with them.
+  // Everyone MARGEN sells to, from a first lead to a club.
   { name: "leads", label: "Leads", roles: ["admin"], group: "Clients" },
   { name: "organizations", label: "Organizations", roles: ["admin"], group: "Clients" },
   { name: "contacts", label: "Contacts", roles: ["admin"], group: "Clients" },
   // Calls with people (contacts, athletes included): scheduled ones, and past ones with a summary and transcript.
-  { name: "calls", label: "Calls", roles: ["admin", "marketing"], group: "Clients" },
+  { name: "calls", label: "Calls", roles: ["admin", "marketing"], group: "Marketing" },
   // Marketing users add and edit athletes and their notes, but don't delete them.
   { name: "athletes", label: "Athletes", roles: ["admin", "marketing"], group: "Marketing" },
   // Races: admins, Marketing, Athlete and Dealer accounts all see and add them.
@@ -193,7 +193,7 @@ export const PAGES: Page[] = [
   // How the app sends emails, and the log of every email it sent.
   { name: "email-settings", label: "Email settings", roles: ["admin"], group: "Settings" },
   { name: "emails", label: "Email logs", roles: ["admin"], group: "Settings" },
-  // The colour of each status badge, for everyone.
+  // The color of each status badge, for everyone.
   { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Settings" },
   // How the app works: a guide for admins, one for factory users and one for club users; admins can read all three.
   { name: "guide", label: "User guide", roles: EVERYONE, group: "Help" },

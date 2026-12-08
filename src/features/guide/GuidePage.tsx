@@ -235,8 +235,8 @@ function AccountSection({ factory }: { factory: boolean }) {
       </p>
       <h3>The menu</h3>
       <p>
-        Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>New</Ui>, <Ui>In Production</Ui>, <Ui>Shipped</Ui> and{" "}
-        <Ui>Cancelled &amp; Archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
+        Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>New</Ui>, <Ui>In production</Ui>, <Ui>Shipped</Ui> and{" "}
+        <Ui>Cancelled &amp; archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
         and <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}. Click <em>Orders</em> to open
         or close its group. At the foot of the menu, under <em>Help</em>, are this <Ui>User guide</Ui>,{" "}
         <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bug reports</Ui>, to tell MARGEN when something in
@@ -310,7 +310,7 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
           meaning still being worked on. Archived orders don't count.
         </li>
         <li>
-          <strong>In production</strong>: orders whose order status is <em>In production</em>, the ones on <Ui>In Production</Ui>.
+          <strong>In production</strong>: orders whose order status is <em>In production</em>, the ones on <Ui>In production</Ui>.
         </li>
         <li>
           <strong>All orders</strong>: every order {factory ? "ever assigned to your factory" : "of your organization"}, including
@@ -449,7 +449,7 @@ function OrdersSection({ factory }: { factory: boolean }) {
 
       <h3>Archived and cancelled orders</h3>
       <p>
-        A cancelled order is listed on <Link to="/archived-orders">Cancelled &amp; Archived</Link>, under <em>Orders</em>.
+        A cancelled order is listed on <Link to="/archived-orders">Cancelled &amp; archived</Link>, under <em>Orders</em>.
         Once an order has shipped, MARGEN may also archive it; the order then leaves <Ui>Shipped</Ui> and moves there too. Only
         shipped orders are archived, and an archived order's statuses don't change until MARGEN unarchives it. It keeps its status, items and shipping
         details, and you can still open it, search for it and select it the same way. Archived orders don't count as open on
@@ -492,7 +492,7 @@ function OrderPageSection({ factory }: { factory: boolean }) {
     <>
       <p>
         Click an order's ID to open its page. It has everything your factory needs to produce and ship it. The link at{" "}
-        the top goes back to the page it's listed on, such as <Ui>← In Production</Ui>. An archived order also shows{" "}
+        the top goes back to the page it's listed on, such as <Ui>← In production</Ui>. An archived order also shows{" "}
         <em>Archived</em> and the date under its ID.
       </p>
       <ul>
@@ -507,7 +507,7 @@ function OrderPageSection({ factory }: { factory: boolean }) {
           note. MARGEN fills them in; they're read only. If something is missing or looks wrong, contact MARGEN before shipping.
         </li>
         <li>
-          <strong>Shipping</strong>: fill in or correct any of the four fields, then click <Ui>Save shipping</Ui>. They're saved
+          <strong>Shipping</strong>: fill in or correct any of the four fields, then click <Ui>Save changes</Ui>. They're saved
           together. All four are optional; leave a field empty if you don't know it yet.
         </li>
         <li>
@@ -572,7 +572,7 @@ function StatusesSection({ audience }: { audience: Audience }) {
       <h3>{factory ? "Production status: yours to update" : "Production status: updated by the factory"}</h3>
       <p>
         {factory
-          ? "Move each order along as production progresses, one step at a time. The menu offers the next step, or the one before to correct a mistake."
+          ? "Move each order along as production progresses, one step at a time, with the main button at the top of the order (Move to Sewing, Mark shipped…). The Production status menu beside it goes back a step to correct a mistake."
           : "The factory moves each order along these steps as the work progresses."}
       </p>
       <ol className="guide-flow" aria-label="Production steps">
@@ -691,7 +691,7 @@ function NewOrderSection() {
           order. The price updates as you go. The price per piece depends on the number of pieces in the whole order, a
           personalized name adds to each piece that has one. Shipping is added later, once it's known.
         </li>
-        <li>Add anything MARGEN should know: deadlines, colours, numbers to print…</li>
+        <li>Add anything MARGEN should know: deadlines, colors, numbers to print…</li>
         <li>
           Click <Ui>Send order</Ui>.
         </li>
@@ -739,12 +739,12 @@ function HabitsSection() {
       </li>
       <li>
         <strong>When the order ships</strong>, first enter the shipping method and the tracking link on the order's
-        page and click <Ui>Save shipping</Ui>: production can't be set to <em>Shipped</em> without them. Then set
+        page and click <Ui>Save changes</Ui>: production can't be set to <em>Shipped</em> without them. Then set
         production to <em>Shipped</em>; the order moves to <Ui>Shipped</Ui> by itself, and the actual shipping date is
         set to that day if you haven't entered it.
       </li>
       <li>
-        <strong>Once a week</strong>, go through <Ui>New</Ui> and <Ui>In Production</Ui> and make sure every open order is
+        <strong>Once a week</strong>, go through <Ui>New</Ui> and <Ui>In production</Ui> and make sure every open order is
         up to date.
       </li>
       <li>
@@ -776,7 +776,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       `An order disappeared from my list.`,
       <>
-        Look in <Ui>Cancelled &amp; Archived</Ui>: MARGEN may have archived or cancelled it. MARGEN may also have changed its order status, which moves it
+        Look in <Ui>Cancelled &amp; archived</Ui>: MARGEN may have archived or cancelled it. MARGEN may also have changed its order status, which moves it
         to another page. Also check that the search box is empty.{factory ? " Otherwise MARGEN may have assigned it to another factory; contact them if that's unexpected." : ""}
       </>,
     ],
