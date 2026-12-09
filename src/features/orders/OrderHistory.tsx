@@ -43,7 +43,10 @@ const AUDIT_ACTIONS: Record<string, string> = {
   item_added: "Item added",
   item_changed: "Item changed",
   item_removed: "Item removed",
+  file_added: "File added",
+  file_deleted: "File deleted",
 };
+const FILE_PARTS: Record<string, string> = { artwork: "Artwork", margen: "MARGEN Files", factory: "Factory Files" };
 
 // Statuses that no longer exist, which older changes still hold: Done was renamed Shipped, and On hold removed.
 const OLD_ORDER_STATUSES: Record<string, string> = { done: "Done", on_hold: "On hold" };
@@ -129,7 +132,16 @@ export function OrderHistory({ orderId }: { orderId: string }) {
       {own.length ? (
         <ol className="notes-list">
           {own.map((e) => {
-            const changes = e.action.startsWith("item_") ? lineChanges(e) : fieldChanges(e);
+            const changes = e.action.startsWith("item_")
+              ? lineChanges(e)
+              : e.action.startsWith("file_")
+                ? (
+                    <li>
+                      <span className="muted">{FILE_PARTS[String(e.changes.part?.to)] ?? String(e.changes.part?.to)}:</span>{" "}
+                      {String(e.changes.name?.to)}
+                    </li>
+                  )
+                : fieldChanges(e);
             const hasChanges = Array.isArray(changes) ? changes.length > 0 : true;
             return (
               <li key={e.id} className="note audit-event">

@@ -1141,6 +1141,65 @@ export type Database = {
           },
         ]
       }
+      order_file_events: {
+        Row: {
+          action: string
+          changed_at: string
+          changed_by: string | null
+          changed_by_name: string | null
+          id: string
+          item_id: string
+          name: string
+          order_id: string
+          part: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_name?: string | null
+          id?: string
+          item_id: string
+          name: string
+          order_id: string
+          part: string
+        }
+        Update: {
+          action?: string
+          changed_at?: string
+          changed_by?: string | null
+          changed_by_name?: string | null
+          id?: string
+          item_id?: string
+          name?: string
+          order_id?: string
+          part?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_file_events_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_file_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_file_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           created_at: string
@@ -1379,6 +1438,8 @@ export type Database = {
           id: string
           margen_order_id: string
           needed_by: string | null
+          onedrive_folder_id: string | null
+          onedrive_path: string | null
           order_status: string
           organization_id: string | null
           organization_name: string | null
@@ -1413,6 +1474,8 @@ export type Database = {
           id?: string
           margen_order_id: string
           needed_by?: string | null
+          onedrive_folder_id?: string | null
+          onedrive_path?: string | null
           order_status?: string
           organization_id?: string | null
           organization_name?: string | null
@@ -1445,6 +1508,8 @@ export type Database = {
           id?: string
           margen_order_id?: string
           needed_by?: string | null
+          onedrive_folder_id?: string | null
+          onedrive_path?: string | null
           order_status?: string
           organization_id?: string | null
           organization_name?: string | null
@@ -1522,6 +1587,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          onedrive_path: string | null
           state: string | null
           organization_account_count: number | null
           organization_open_order_count: number | null
@@ -1536,6 +1602,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          onedrive_path?: string | null
           state?: string | null
         }
         Update: {
@@ -1543,6 +1610,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          onedrive_path?: string | null
           state?: string | null
         }
         Relationships: []

@@ -1655,8 +1655,9 @@ create function pg_temp.daily_picture_cleanup() returns text language plpgsql se
 declare
   gone integer;
 begin
+  -- At least the test's own picture goes; real ones on TEST waiting for tonight's cleanup may go too.
   gone := private.remove_abandoned_pictures();
-  return gone::text
+  return (gone >= 1)::int::text
     || (select count(*) from public.files where id in ('0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000f0002'))::text
     || pg_temp.queued_for_removal('0000ace5-0000-4000-8000-0000000f0003')::text;
 end $f$;
@@ -1748,6 +1749,32 @@ begin
   return (select count(*) from public.orders where id = made and needed_by = '2027-04-01' and race_name = 'Request race' and race_date = '2027-04-10');
 end $f$;
 select pg_temp.check('convert_order_request: the order gets the request''s Needed by and race', 'admin', 'select pg_temp.convert_with_race()', '1');
+
+-- OneDrive folders: only admins say where an order's files live, or its organization's.
+select pg_temp.check('onedrive: admin sets the order''s folder', 'admin', $q$with x as (update public.orders set onedrive_path = 'USA/ACCESS TEST', onedrive_folder_id = 'ABC123' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('onedrive: factory can''t change the order''s folder', 'factory', $q$update public.orders set onedrive_path = 'USA/OTHER' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
+select pg_temp.check('onedrive: factory can''t change the order''s folder id', 'factory', $q$update public.orders set onedrive_folder_id = 'XYZ' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
+select pg_temp.check('onedrive: club can''t change the order''s folder', 'club', $q$with x as (update public.orders set onedrive_path = 'USA/OTHER' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('onedrive: admin sets the organization''s folder', 'admin', $q$with x as (update public.organizations set onedrive_path = 'USA/ACCESS TEST' where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('onedrive: club can''t change its organization''s folder', 'club', $q$with x as (update public.organizations set onedrive_path = 'USA/OTHER' returning 1) select count(*) from x$q$, '0');
+-- Who added which order file: written by the onedrive function only, read by admins only (MARGEN Files' names can
+-- say more than factories and clubs should see). A factory user adding to Factory Files emails each admin once.
+insert into public.order_file_events (order_id, item_id, part, name, action, changed_by) values
+  ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS-1', 'margen', 'Quote.pdf', 'added', pg_temp.user_id('admin')),
+  ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS-2', 'factory', 'Job sheet.pdf', 'added', pg_temp.user_id('factory')),
+  ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS-3', 'factory', 'Job sheet 2.pdf', 'added', pg_temp.user_id('factory'));
+select pg_temp.check('order_file_events: admin sees them', 'admin', $q$select count(*) from public.order_file_events where item_id like 'ACCESS-%'$q$, '3');
+select pg_temp.check('order_file_events: factory sees none', 'factory', $q$select count(*) from public.order_file_events$q$, '0');
+select pg_temp.check('order_file_events: club sees none', 'club', $q$select count(*) from public.order_file_events$q$, '0');
+select pg_temp.check('order_file_events: anon sees none', 'anon', $q$select count(*) from public.order_file_events$q$, 'denied');
+select pg_temp.check('order_file_events: nobody adds one', 'factory', $q$insert into public.order_file_events (order_id, item_id, part, name, action) values ('0000ace5-0000-4000-8000-0000000d0001', 'X', 'factory', 'x', 'added')$q$, 'denied');
+select pg_temp.check('order_file_events: nobody changes one', 'admin', $q$update public.order_file_events set name = 'x'$q$, 'denied');
+select pg_temp.check('order_file_events: the factory user is named', 'admin', $q$select count(*) from public.order_file_events where item_id = 'ACCESS-2' and changed_by_name = 'factory@access-test.invalid'$q$, '1');
+select pg_temp.check('order_file_events: two job sheets, one email per admin', 'admin',
+  $q$select ((select count(*) from public.email_outbox where kind = 'job_sheet_added' and order_id = '0000ace5-0000-4000-8000-0000000d0001')
+          = (select count(*) from public.profiles where role = 'admin' and disabled_at is null and coalesce(btrim(email), '') <> ''
+               and not ('job_sheet_added' = any (muted_email_kinds))))::int$q$, '1');
+select pg_temp.check('onedrive: a folder outside CLIENTS is refused', 'admin', $q$update public.orders set onedrive_path = '../Finance' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 
 -- History of leads, tasks and bug reports: one row when each test record was added (as the test's owner, so no
 -- author), plus bug A moving to Waiting for reply (the admin's note asks the club) and bug C set to Fixed with its

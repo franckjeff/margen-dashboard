@@ -21,7 +21,8 @@ export type Kind =
   | "bug_reported"
   | "bug_note_from_admin"
   | "bug_note_from_reporter"
-  | "bug_closed";
+  | "bug_closed"
+  | "job_sheet_added";
 export type Details = Record<string, string | number | null>;
 
 // What a template needs to know about the email it writes.
@@ -453,6 +454,26 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
           ),
         };
       // To the admins: the person who reported it answered, or reopened it.
+      // To the admins: the factory added files to Factory Files (usually the job sheet), to check and approve.
+      case "job_sheet_added":
+        return {
+          subject: `${d.factory_name} added a job sheet to order ${d.margen_order_id}`,
+          ...page(
+            `Job sheet for order ${d.margen_order_id}`,
+            [
+              hello,
+              `${d.factory_name} added files to Factory Files on order ${d.margen_order_id}. Check the job sheet against the order, then approve it on the order's Files card.`,
+            ],
+            [
+              ["Order", d.margen_order_id],
+              ["Factory order ID", d.factory_order_id],
+              ["Club", d.organization_name],
+              ["Files", d.files],
+              ["Added by", d.added_by],
+            ],
+            { label: "Open the order", url: open(`customs/${d.order_id}`) },
+          ),
+        };
       case "bug_note_from_reporter":
         return {
           subject: `${d.written_by || "Someone"} added a note to the bug "${d.bug_title}"`,
@@ -545,5 +566,7 @@ export function sampleDetails(today = new Date()): Details {
     reporter_role: "club",
     resolution: "This is a sample email. Nothing was fixed.",
     fixed_in: "1.2.0",
+    files: "Job sheet SAMPLE-001.pdf\nTemplate SAMPLE-001.xlsx",
+    added_by: "Alex Sample",
   };
 }

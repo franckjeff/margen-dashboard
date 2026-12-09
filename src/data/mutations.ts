@@ -43,6 +43,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   ],
   order_items: [keys.orderItems, keys.orderEvents, keys.orders, keys.items],
   order_events: [keys.orderEvents],
+  order_file_events: [keys.orderEvents],
   items: [keys.items, keys.orderItems, keys.orderRequests, keys.priceHistory],
   price_groups: [keys.prices, keys.items],
   price_tiers: [keys.prices],

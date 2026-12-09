@@ -19,4 +19,5 @@ export const KIND_LABELS: Record<string, string> = {
   bug_note_from_admin: "Bug report note from MARGEN (to the person who reported it)",
   bug_note_from_reporter: "Bug report note from the person who reported it (to admins)",
   bug_closed: "Bug report fixed or closed (to the person who reported it)",
+  job_sheet_added: "Job sheet added by the factory (to admins)",
 };

@@ -173,6 +173,32 @@ export function AdminNewOrdersSection() {
         type its name and date. A linked event gives the order its name and date, and they follow the event if it moves; the
         factory and the club see them on the order, without opening Events. Changes show in the order&apos;s <em>History</em>.
       </p>
+      <h3>Files in OneDrive</h3>
+      <p>
+        Each order&apos;s files live in the business OneDrive, in its own folder under the client&apos;s, for example{" "}
+        <em>CLIENTS / USA / LANAKILA / 2026_4_LANAKILA</em>, with <em>MARGEN Files / Artwork</em> and <em>Factory Files</em> in
+        it. On the order&apos;s <em>Files</em> card, give the client&apos;s folder (pick it from the list or type it, e.g.{" "}
+        <em>USA/LANAKILA</em>) and click <Ui>Create the folders</Ui>; the organization remembers it for its next orders. An order
+        whose folder is already there just uses it. <Ui>Change folder</Ui> moves the folder, files and all.
+      </p>
+      <ul>
+        <li>
+          <strong>Artwork</strong>: what you add here is seen by the order&apos;s factory and club.
+        </li>
+        <li>
+          <strong>MARGEN Files</strong>: everything else in that folder, such as quotes: only admins see it, never the factory or
+          the club.
+        </li>
+        <li>
+          <strong>Factory Files</strong>: the factory adds its job sheets and templates; the club never sees them. Once
+          you&apos;ve checked the job sheet against the order, <Ui>Approve job sheet</Ui> moves production from Received to
+          Accepted.
+        </li>
+      </ul>
+      <p>
+        Files added or changed straight in OneDrive show up on the order too. Deleting a file here sends it to the OneDrive
+        recycle bin.
+      </p>
       <h3>For a club</h3>
       <p>
         You can also fill in <Link to="/order">Submit an order</Link> yourself on a club's behalf (it's no longer in the

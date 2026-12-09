@@ -18,6 +18,7 @@ const ADMIN_KINDS: Record<string, string> = {
   task_note_added: "Tasks they gave: notes",
   bug_reported: "Bug reports",
   bug_note_from_reporter: "Bug report notes",
+  job_sheet_added: "Job sheets from factories",
 };
 
 const adminName = (u: User) => (u.first_name && u.last_name ? fullName({ first_name: u.first_name, last_name: u.last_name }) : (u.first_name ?? u.email));

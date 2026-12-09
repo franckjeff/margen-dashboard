@@ -118,6 +118,27 @@ after an hour, only for pictures the user may see, and deletes from R2 the files
 taken out of its text goes when the text is saved, and a daily job removes pictures that never made it into one. Its R2 keys
 are project secrets, set with `node scripts/set-r2-secrets.mjs test` (or `prod`), which asks for them hidden.
 
+### Order files in OneDrive
+
+Artwork and factory job sheets live in the business OneDrive, under
+`MARGEN\SALES & MARKETING\CLIENTS\<country>\<organization>\<order id>\` (`MARGEN Files\Artwork` and `Factory Files`).
+MARGEN TEST uses its own folder, `MARGEN Dashboard TEST`, at the top of the same OneDrive. The app reaches it through a
+Microsoft Entra app that may open only that one OneDrive (the `Sites.Selected` permission). Setting it up, once, as a
+Microsoft 365 admin:
+
+1. In the Entra admin center (entra.microsoft.com), **App registrations**, **New registration**: name it
+   `MARGEN Dashboard files`, accounts in this organizational directory only, no redirect URI.
+2. In the app, **API permissions**, **Add a permission**, **Microsoft Graph**, **Application permissions**: tick
+   `Sites.Selected`, add it, then **Grant admin consent**.
+3. **Certificates & secrets**, **New client secret**, 24 months. Copy its **Value** straight away: it's shown once.
+4. Give the app write access to the OneDrive, in Graph Explorer (developer.microsoft.com/graph/graph-explorer), signed
+   in as the admin, with the `Sites.FullControl.All` permission consented for Graph Explorer (Modify permissions):
+   - `GET https://graph.microsoft.com/v1.0/sites/<company>-my.sharepoint.com:/personal/<you>` and copy the `id`;
+   - `POST https://graph.microsoft.com/v1.0/sites/<that id>/permissions` with the body
+     `{"roles":["write"],"grantedToIdentities":[{"application":{"id":"<Application (client) ID>","displayName":"MARGEN Dashboard files"}}]}`.
+5. Run `node scripts/set-onedrive-secrets.mjs test` (then `prod`). It asks for the IDs, the secret (hidden) and the
+   OneDrive's web address, checks the app can open the folder, and saves them as project secrets.
+
 Lists share `src/components/ListPage.tsx`: the Add button, sortable columns (`SortHeader`, with each row's `sort`
 values), and tick boxes with Delete (`deletion`; a row's `blocker` says why it can't be deleted). Confirmations use
 the app's own window (`useConfirm`, `src/components/Confirm.tsx`), not the browser's.
@@ -289,7 +310,11 @@ rolled back before it, the same way. So is removing your own pictures at once
 (`20261208160000_remove_own_pictures_at_once.sql`), before that one. History for leads, tasks and bug reports
 (`20261208170000_record_history.sql`): revert that commit first, then run its rollback, which loses the history kept so
 far. Needed by and the race on orders (`20261209100000_needed_by_and_race.sql`) the same way: revert that commit, then
-run its rollback, which loses the dates and races entered.
+run its rollback, which loses the dates and races entered. Order files in OneDrive
+(`20261209160000_onedrive_folders.sql`) the same way: revert that commit, then run its rollback; the files stay in
+OneDrive, only the app forgets which folder is each order's. Who added which file, and the Job sheet added email
+(`20261210090000_order_file_events.sql`), are rolled back before it: revert the commit, redeploy `send-emails` and
+`onedrive` from the commit before it, then run its rollback, which loses who added which file.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

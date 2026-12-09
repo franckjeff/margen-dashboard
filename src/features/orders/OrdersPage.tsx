@@ -43,6 +43,7 @@ import { ImportPage } from "./ImportPage";
 import { OrderDelivery } from "./OrderDelivery";
 import { NeededByAndRaceFields, neededByAndRace, neededByAndRaceRow } from "./OrderRace";
 import { NotesSection } from "../notes/NotesSection";
+import { OrderFiles } from "./OrderFiles";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
 import { optionsText } from "../prices/pricing";
@@ -771,6 +772,11 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
             <OrderDelivery order={order} canEdit />
           </section>
         )}
+        {!editing && (
+          <section className="card section">
+            <OrderFiles order={order} />
+          </section>
+        )}
         <section className="card section">
           <OrderLines order={order} editing={editing} />
         </section>
@@ -875,6 +881,9 @@ function FactoryOrderPage({ order }: { order: Order }) {
           <OrderDelivery order={order} canEdit={false} />
         </section>
         <section className="card section">
+          <OrderFiles order={order} />
+        </section>
+        <section className="card section">
           {/* Keyed so the form shows the saved values after each save. */}
           <ShippingForm key={shippingKey(order)} order={order} />
         </section>
@@ -919,6 +928,9 @@ function ClubOrderPage({ order }: { order: Order }) {
         </section>
         <section className="card section">
           <OrderDelivery order={order} canEdit={false} />
+        </section>
+        <section className="card section">
+          <OrderFiles order={order} />
         </section>
         <section className="card section">
           <OrderLines order={order} editing={false} canEdit={false} />

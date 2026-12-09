@@ -85,7 +85,8 @@ export type LinkedOrganization = Pick<Tables<"organizations">, "id" | "name" | "
 export type LinkedFactory = Pick<Tables<"factories">, "id" | "name" | "country"> & { is_default: boolean };
 // The counts after each record's own columns are worked out by the database (see the list_summaries migration;
 // organizations' counts come from organization_counts).
-export type Organization = Tables<"organizations"> & {
+// onedrive_path is only read where it's used (the order's Files card).
+export type Organization = Omit<Tables<"organizations">, "onedrive_path"> & {
   contacts: LinkedContact[];
   order_count: number;
   // Orders neither cancelled nor archived, and linked club accounts: either one stops a delete.
@@ -114,7 +115,7 @@ export type Lead = Tables<"leads">;
 // Only the order page fetches the delivery details (useOrder), so lists and reports don't have them.
 type DeliveryField = Extract<keyof Tables<"orders">, `delivery_${string}`>;
 // Only an order's own page reads these and the delivery details.
-type PageField = DeliveryField | "needed_by" | "event_id" | "race_date" | "race_name";
+type PageField = DeliveryField | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id";
 export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
   Partial<Pick<Tables<"orders">, PageField>> & {
   created_at: string;
@@ -683,14 +684,32 @@ export function useMenuCount(page: PageName, role: Role, userId: string) {
 export function useOrderHistory(orderId: string) {
   return useQuery({
     queryKey: keys.orderHistory(orderId),
-    queryFn: async (): Promise<OrderEvent[]> =>
-      unwrap(
-        await supabase
+    queryFn: async (): Promise<OrderEvent[]> => {
+      // Changes to the order, and the files added or deleted through the app (admins only read those), newest first.
+      const [changes, files] = await Promise.all([
+        supabase
           .from("order_events")
           .select("id, order_id, action, changes, changed_at, changed_by_name, author:profiles(email)")
           .eq("order_id", orderId)
-          .order("changed_at", { ascending: false }),
-      ) as unknown as OrderEvent[],
+          .order("changed_at", { ascending: false })
+          .then(unwrap),
+        supabase
+          .from("order_file_events")
+          .select("id, order_id, action, part, name, changed_at, changed_by_name")
+          .eq("order_id", orderId)
+          .then(unwrap),
+      ]);
+      const fileEvents: OrderEvent[] = files.map((f) => ({
+        id: f.id,
+        order_id: f.order_id,
+        action: `file_${f.action}`,
+        changes: { part: { to: f.part }, name: { to: f.name } },
+        changed_at: f.changed_at,
+        changed_by_name: f.changed_by_name,
+        author: null,
+      }));
+      return [...(changes as unknown as OrderEvent[]), ...fileEvents].sort((a, b) => b.changed_at.localeCompare(a.changed_at));
+    },
   });
 }
 

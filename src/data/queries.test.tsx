@@ -101,6 +101,7 @@ describe("an order's page asks only for its own data", () => {
       { table: "orders", filters: ["id=o1"] },
       { table: "order_items", filters: ["order_id=o1"] },
       { table: "order_events", filters: ["order_id=o1", "order changed_at desc"] },
+      { table: "order_file_events", filters: ["order_id=o1"] },
       { table: "notes", filters: ["order_id=o1", "order created_at desc"] },
     ]);
   });
@@ -108,15 +109,15 @@ describe("an order's page asks only for its own data", () => {
   it("refreshes them when their table changes", async () => {
     await open(useOrderPage);
     requests.length = 0;
-    // Changing a line refetches the order's lines, its history and the order (its piece count).
+    // Changing a line refetches the order's lines, its history (with its files) and the order (its piece count).
     await invalidate(client, "order_items");
-    expect(tables()).toEqual(["order_events", "order_items", "orders"]);
+    expect(tables()).toEqual(["order_events", "order_file_events", "order_items", "orders"]);
     requests.length = 0;
     await invalidate(client, "notes");
     expect(tables()).toEqual(["notes"]);
     requests.length = 0;
     await invalidate(client, "orders");
-    expect(tables()).toEqual(["order_events", "order_items", "orders"]);
+    expect(tables()).toEqual(["order_events", "order_file_events", "order_items", "orders"]);
   });
 });
 

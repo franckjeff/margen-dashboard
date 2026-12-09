@@ -477,6 +477,9 @@ function OrderPageSection({ factory }: { factory: boolean }) {
             fills them in and the factory ships there. If something has changed, contact MARGEN.
           </li>
           <li>
+            <strong>Files</strong>: your order&apos;s artwork, once MARGEN adds it. Click <Ui>Download</Ui> to save a copy.
+          </li>
+          <li>
             <strong>Order items</strong>: each item with its size, the custom name printed on it if any, and its quantity, and the
             total number of pieces. If something looks wrong, contact MARGEN.
           </li>
@@ -506,6 +509,11 @@ function OrderPageSection({ factory }: { factory: boolean }) {
         <li>
           <strong>Order delivery</strong>: where to ship the order: the recipient, their phone, the delivery address and any shipping
           note. MARGEN fills them in; they're read only. If something is missing or looks wrong, contact MARGEN before shipping.
+        </li>
+        <li>
+          <strong>Files</strong>: the order&apos;s <em>Artwork</em> from MARGEN, to download, and <em>Factory Files</em>, where
+          you add the job sheet and any templates with <Ui>Add files</Ui>. MARGEN checks the job sheet against the order and
+          approves it, which moves production to <em>Accepted</em>. Files can be large; keep the page open until they&apos;re added.
         </li>
         <li>
           <strong>Shipping</strong>: fill in or correct any of the four fields, then click <Ui>Save changes</Ui>. They're saved
