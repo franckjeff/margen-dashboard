@@ -15,6 +15,38 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.10.0",
+    date: "2026-12-10",
+    summary: "Order files in OneDrive, Needed by and the race on orders, and a history on tasks, leads and bug reports.",
+    notes: {
+      admin: [
+        { title: "Order files in OneDrive", text: "Each order's Files card keeps its artwork, your own files and the factory's job sheets in your OneDrive, in the order's own folder under the client's. Pick the client's folder once and the organization remembers it; files added straight in OneDrive show up too." },
+        { title: "Job sheets from factories", text: "When a factory adds files to Factory Files, you get a Job sheet added email. Once you've checked the job sheet, Approve job sheet moves production from Received to Accepted. You can turn the email off on the Email page." },
+        { title: "Needed by and the race", text: "Each order has a Needed by date and the race it's for: an event from Events, or another race with its name and date. Clubs give both when they send an order, and the factory and the club see them." },
+        { title: "History on leads, tasks and bug reports", text: "Leads, tasks and bug reports show a History of what changed, when and by whom, like orders. An order's history now also lists the files added and deleted." },
+        { title: "Smaller improvements", text: "The menu is a little wider, its foot is grouped into Help and Account, and on phones the top bar is just the logo and Menu. A page left open when a new version comes out now reloads by itself instead of showing an error." },
+      ],
+      factory: [
+        { title: "Files on orders", text: "An order's Files card has the artwork from MARGEN to download, and Factory Files, where you add the job sheet and any templates with Add files. MARGEN checks the job sheet against the order and approves it, which moves production to Accepted." },
+        { title: "Needed by and the race", text: "Each order shows when the club needs it in hand and the race it's for." },
+        { title: "History on tasks", text: "A task shows a History of what changed, when and by whom." },
+        { title: "Smaller improvements", text: "The menu's foot is grouped into Help and Account, and on phones the top bar is just the logo and Menu. A page left open when a new version comes out now reloads by itself instead of showing an error." },
+      ],
+      club: [
+        { title: "Your order's artwork", text: "Once MARGEN adds it, your order's artwork is on its Files card, ready to download." },
+        { title: "When you need it", text: "When you send an order, say when you need it in hand and, if you like, the race it's for. Both show on your order." },
+        { title: "Smaller improvements", text: "Your bug reports show a History of what changed. The menu's foot is grouped into Help and Account, and on phones the top bar is just the logo and Menu. A page left open when a new version comes out now reloads by itself instead of showing an error." },
+      ],
+      marketing: [
+        { title: "History on tasks", text: "Your tasks show a History of what changed, when and by whom." },
+        { title: "Smaller improvements", text: "Your bug reports show a History of what changed. The menu's foot is grouped into Help and Account, and on phones the top bar is just the logo and Menu. A page left open when a new version comes out now reloads by itself instead of showing an error." },
+      ],
+      athlete: [
+        { title: "Smaller improvements", text: "The menu's foot is grouped into Help and Account, and on phones the top bar is just the logo and Menu. A page left open when a new version comes out now reloads by itself instead of showing an error." },
+      ],
+    },
+  },
+  {
     version: "1.9.0",
     date: "2026-12-08",
     summary: "Pictures in call transcripts and tasks, and status changes that work the same on every page.",
