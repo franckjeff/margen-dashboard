@@ -85,10 +85,10 @@ export const busyLabel = (label: string) => (/^Add\b/.test(label) ? "Adding…" 
 // A form's buttons, the same everywhere: the main one first ("Add …" for something new, "Save changes" when editing),
 // then Cancel: a link back, or a function that closes a dialog. While the form works, the main button says so and
 // can't be clicked again.
-export function FormButtons({ label, cancel, busy }: { label: string; cancel: string | (() => void); busy: boolean }) {
+export function FormButtons({ label, cancel, busy, disabled = false }: { label: string; cancel: string | (() => void); busy: boolean; disabled?: boolean }) {
   return (
     <div className="form-actions">
-      <button type="submit" className="primary" disabled={busy}>
+      <button type="submit" className="primary" disabled={busy || disabled}>
         {busy ? busyLabel(label) : label}
       </button>
       {typeof cancel === "string" ? (

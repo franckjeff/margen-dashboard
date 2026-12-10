@@ -7,6 +7,7 @@ import { useItems, useOrderLines, type Order } from "../../data/queries";
 import { DbError, isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { CUSTOM_NAME_MAX, cleanCustomName, orderLinesOf, parseQuantity, type LineWithItem } from "./lines";
 import { useConfirm } from "../../components/Confirm";
+import { UploadItems } from "./UploadItems";
 
 const QUANTITY_RULE = "The quantity must be a whole number of 1 or more.";
 
@@ -32,6 +33,7 @@ async function saveLine(change: () => Promise<unknown>) {
 // canEdit: admins get an Edit button on the section, which opens the lines for changes (Done closes them).
 export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: boolean }) {
   const [editing, setEditing] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const items = useItems();
   const orderLines = useOrderLines(order.id);
   const lines = orderLinesOf(orderLines.data ?? [], items.data ?? [], order.id);
@@ -95,7 +97,7 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
     ? "Loading…"
     : editing || !canEdit
       ? "No items on this order yet."
-      : "No items on this order yet. Click Edit on this section to add some.";
+      : "No items on this order yet. Click Upload items to read them from a spreadsheet, or Edit to add them one by one.";
 
   return (
     <>
@@ -104,9 +106,14 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
           Order items <Count n={total} />
         </h2>
         {canEdit && !order.archived_at && (
-          <button type="button" className="small" onClick={() => setEditing((on) => !on)}>
-            {editing ? "Done" : "Edit"}
-          </button>
+          <div className="section-actions">
+            <button type="button" className="small" onClick={() => setUploading(true)}>
+              Upload items
+            </button>
+            <button type="button" className="small" onClick={() => setEditing((on) => !on)}>
+              {editing ? "Done" : "Edit"}
+            </button>
+          </div>
         )}
       </div>
       {table || <p className="empty">{empty}</p>}
@@ -116,6 +123,7 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
           <p className="muted small">Item changes are saved as you make them.</p>
         </>
       )}
+      {uploading && <UploadItems order={order} onClose={() => setUploading(false)} />}
     </>
   );
 }

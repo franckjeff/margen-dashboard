@@ -256,6 +256,9 @@ export function AdminOrderSection() {
         a custom name if one is printed on the jersey, enter the quantity and click <Ui>Add</Ui>. Adding the same item, size
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
         Item changes are saved as you make them, and the order's history records them.
+        To read them from a spreadsheet, click <Ui>Upload items</Ui> and choose a filled-in order template (the one clubs
+        fill in; the window can download it). It shows what it read before saving, asks whether to add to the order's items or
+        replace them, and keeps the spreadsheet in the order's MARGEN Files folder, so the order needs its OneDrive folder first.
       </p>
       <h3>Shipping, cancelling and archiving</h3>
       <ul>

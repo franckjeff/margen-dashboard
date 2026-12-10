@@ -21,7 +21,7 @@ export type OrderFile = {
   web_url: string | null;
 };
 type Part = { key: "artwork" | "margen" | "factory"; title: string; can_add: boolean; can_delete: boolean; files: OrderFile[] };
-type Listing = { set_up: boolean; path: string | null; web_url?: string | null; parts: Part[] };
+export type Listing = { set_up: boolean; path: string | null; web_url?: string | null; parts: Part[] };
 
 const HINTS: Record<Part["key"], string> = {
   artwork: "Seen by the factory and the club.",
@@ -30,7 +30,7 @@ const HINTS: Record<Part["key"], string> = {
 };
 
 // The function's own explanation when it refuses, e.g. "Only admins can do that."
-async function call<T>(body: Record<string, unknown>): Promise<T> {
+export async function call<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke("onedrive", { body });
   if (error) {
     const reply = await (error.context as Response | undefined)?.json?.().catch(() => null);
@@ -65,7 +65,7 @@ function sendPiece(url: string, file: File, start: number, end: number, progress
     xhr.send(file.slice(start, end));
   });
 }
-async function sendFile(url: string, file: File, progress: (sent: number) => void): Promise<string | null> {
+export async function sendFile(url: string, file: File, progress: (sent: number) => void): Promise<string | null> {
   let answer = "";
   for (let start = 0; start < file.size; start += PIECE) {
     const end = Math.min(start + PIECE, file.size);
@@ -93,7 +93,7 @@ async function inParallel(jobs: (() => Promise<void>)[]) {
   }));
 }
 
-const filesKey = (orderId: string) => ["orderFiles", orderId] as const;
+export const filesKey = (orderId: string) => ["orderFiles", orderId] as const;
 
 export function OrderFiles({ order }: { order: Order }) {
   const { role } = useSignedIn();

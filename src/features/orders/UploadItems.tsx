@@ -1,0 +1,188 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Dialog } from "../../components/Dialog";
+import { FormButtons } from "../../components/ui";
+import { useDbAction } from "../../data/mutations";
+import { useItems, useOrderLines, type Order } from "../../data/queries";
+import { plural } from "../../lib/format";
+import { downloadSheets, readSheets } from "../../lib/spreadsheet";
+import { supabase, unwrap } from "../../lib/supabase";
+import { SIZES } from "../../lib/constants";
+import { NAMES_COLUMNS, TEMPLATE_COLUMNS, linesFromWorkbook, mergeLines, templateRows, type EntryLine } from "../orderEntry/orderTemplate";
+import { call, filesKey, sendFile, type Listing } from "./OrderFiles";
+import { planItemChanges, type UploadMode } from "./itemChanges";
+
+const messageOf = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem));
+
+// Upload items: an admin picks a filled-in order template (the same file clubs fill in on Submit an order). The
+// window shows what it read; saving puts the spreadsheet in the order's MARGEN Files folder in OneDrive, then adds its
+// lines to the order's items, or puts them in place of the current ones. The order needs its OneDrive folder first.
+export function UploadItems({ order, onClose }: { order: Order; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const items = useItems();
+  const orderLines = useOrderLines(order.id);
+  // The same listing as the order's Files card: it says whether the order's folder is set up.
+  const files = useQuery({ queryKey: filesKey(order.id), queryFn: () => call<Listing>({ action: "list", order_id: order.id }) });
+  const [file, setFile] = useState<File | null>(null);
+  const [lines, setLines] = useState<EntryLine[]>([]);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<UploadMode>("add");
+
+  const current = orderLines.data ?? [];
+  const known = items.data ?? [];
+  const nameOf = (id: string) => known.find((i) => i.id === id)?.name ?? "Unknown item";
+  const sorted = [...lines].sort(
+    (a, b) => nameOf(a.item_id).localeCompare(nameOf(b.item_id)) || SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || (a.custom_name ?? "").localeCompare(b.custom_name ?? ""),
+  );
+  const pieces = lines.reduce((sum, l) => sum + l.quantity, 0);
+  const folderReady = files.data?.set_up === true;
+
+  async function read(chosen: File | undefined) {
+    setFile(null);
+    setLines([]);
+    setProblems([]);
+    setError(null);
+    if (!chosen) return;
+    try {
+      const result = linesFromWorkbook(await readSheets(chosen), known);
+      setFile(chosen);
+      setLines(mergeLines([], result.lines));
+      setProblems(result.errors);
+    } catch (problem) {
+      setError(problem instanceof Error && problem.message.startsWith("This file") ? problem.message : `Couldn't read ${chosen.name}: ${messageOf(problem)}`);
+    }
+  }
+
+  async function downloadTemplate() {
+    try {
+      await downloadSheets("margen-order-template.xlsx", [
+        { name: "Order", columns: TEMPLATE_COLUMNS, rows: templateRows(known) },
+        { name: "Names", columns: NAMES_COLUMNS, rows: [] },
+      ]);
+    } catch (problem) {
+      setError(`Couldn't create the template: ${messageOf(problem)}`);
+    }
+  }
+
+  const save = useDbAction({
+    tables: ["order_items"],
+    run: async ({ chosen, wanted, how }: { chosen: File; wanted: EntryLine[]; how: UploadMode }) => {
+      // The spreadsheet first: if OneDrive refuses it, the items aren't touched.
+      const { upload_url } = await call<{ upload_url: string }>({ action: "upload", order_id: order.id, part: "margen", name: chosen.name, size: chosen.size });
+      const itemId = await sendFile(upload_url, chosen, () => undefined);
+      if (itemId) await call({ action: "uploaded", order_id: order.id, part: "margen", item_id: itemId }).catch(() => null);
+      await queryClient.invalidateQueries({ queryKey: filesKey(order.id) });
+
+      const plan = planItemChanges(current, wanted, how);
+      if (plan.remove.length) unwrap(await supabase.from("order_items").delete().in("id", plan.remove));
+      for (const { id, quantity } of plan.update) unwrap(await supabase.from("order_items").update({ quantity }).eq("id", id));
+      if (plan.insert.length) unwrap(await supabase.from("order_items").insert(plan.insert.map((l) => ({ ...l, order_id: order.id }))));
+    },
+    success: ({ chosen, wanted, how }) =>
+      `${how === "replace" ? "Replaced the items with" : "Added"} ${plural(wanted.reduce((s, l) => s + l.quantity, 0), "piece")} from ${chosen.name}. The spreadsheet is in MARGEN Files.`,
+    failure: ({ chosen }) => `Couldn't upload the items from ${chosen.name}`,
+  });
+
+  const ready = file && lines.length > 0 && problems.length === 0 && folderReady;
+
+  return (
+    <Dialog title="Upload items" onClose={onClose}>
+      <form
+        className="dialog-body"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!ready) return;
+          await save.mutateAsync({ chosen: file, wanted: lines, how: current.length ? mode : "add" }).then(onClose, () => undefined);
+        }}
+      >
+        <p className="muted">
+          Choose a filled-in MARGEN order template: the same file clubs fill in on Submit an order.{" "}
+          <button type="button" className="link-button" onClick={downloadTemplate} disabled={items.isPending}>
+            Download the template
+          </button>
+        </p>
+
+        {files.isPending ? (
+          <p className="muted">Checking the order&apos;s OneDrive folder…</p>
+        ) : files.isError ? (
+          <p className="error">Couldn&apos;t reach the order&apos;s OneDrive folder: {messageOf(files.error)}</p>
+        ) : !folderReady ? (
+          <p className="error">
+            This order has no OneDrive folder yet, so the spreadsheet has nowhere to go. Set up the folder on the order&apos;s Files card
+            first, then upload the items.
+          </p>
+        ) : (
+          <label>
+            Spreadsheet
+            <input type="file" accept=".xlsx,.xls,.csv" data-autofocus onChange={(e) => read(e.target.files?.[0])} disabled={items.isPending} />
+          </label>
+        )}
+
+        {error && <p className="error">{error}</p>}
+        {problems.length > 0 && (
+          <div className="error">
+            <p>Fix {problems.length === 1 ? "this row" : "these rows"} in the spreadsheet, then choose it again:</p>
+            <ul>
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {lines.length > 0 && (
+          <>
+            <p>
+              <strong>{plural(pieces, "piece")}</strong> on {plural(lines.length, "line")} in {file?.name}:
+            </p>
+            <div className="table-wrap">
+              <table className="static">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Size</th>
+                    <th className="num">Qty</th>
+                    <th>Custom name</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((l) => (
+                    <tr key={`${l.item_id}|${l.size}|${l.custom_name ?? ""}`}>
+                      <td>{nameOf(l.item_id)}</td>
+                      <td>{l.size}</td>
+                      <td className="num">{l.quantity}</td>
+                      <td>{l.custom_name ?? ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {lines.length > 0 && current.length > 0 && (
+          <fieldset className="choice-list">
+            <legend>The order already has {plural(current.reduce((s, l) => s + l.quantity, 0), "piece")}</legend>
+            <label className="choice">
+              <input type="radio" name="mode" value="add" checked={mode === "add"} onChange={() => setMode("add")} />
+              <span>
+                <strong>Add to the current items</strong>
+                <span className="choice-line">The same item, size and name adds to its quantity.</span>
+              </span>
+            </label>
+            <label className="choice">
+              <input type="radio" name="mode" value="replace" checked={mode === "replace"} onChange={() => setMode("replace")} />
+              <span>
+                <strong>Replace the current items</strong>
+                <span className="choice-line">The order ends up with exactly the spreadsheet&apos;s lines.</span>
+              </span>
+            </label>
+          </fieldset>
+        )}
+
+        <FormButtons label="Upload items" cancel={onClose} busy={save.isPending} disabled={!ready} />
+      </form>
+    </Dialog>
+  );
+}
