@@ -2,17 +2,17 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, EmailInput, FormButtons, Missing, OrDash, Optional, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, EmailInput, FormButtons, Missing, OrDash, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidate, saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { ADDRESS_FIELDS } from "../../lib/constants";
 import { messageOf } from "../../lib/supabase";
 import { countNotes, useContacts, useFactories, useNotesAbout, useOrganizations, type Contact } from "../../data/queries";
-import { addressLines, contactLocation, formatDate, fullName, place, plural } from "../../lib/format";
+import { addressLines, contactLocation, formatDate, fullName, hasAddressPart, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
 import { ContactCalls } from "../calls/CallsPage";
-import { BillingAddress, ContactDetailsFields, DeliveryAddress, Phone } from "./ContactDetails";
+import { ContactDetailsFields, DeliveryAddress, Phone } from "./ContactDetails";
 import { contactDetailsRow } from "./details";
 import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/links";
 import { useConfirm } from "../../components/Confirm";
@@ -36,6 +36,8 @@ function ContactForm({ contact }: { contact?: Contact }) {
             ...contactDetailsRow(v),
           };
           if (!row.first_name || !row.last_name) return notify("error", "The contact needs a first and last name.");
+          if (!row.email) return notify("error", "The contact needs an email: it's where the app sends their emails.");
+          if (hasAddressPart(v) && !v.phone?.trim()) return notify("error", "Add a phone number: an address always comes with a phone, for deliveries.");
           save.mutate({ row, id: contact?.id, label: fullName(row) });
         }}
       >
@@ -48,8 +50,8 @@ function ContactForm({ contact }: { contact?: Contact }) {
           <input name="last_name" required autoComplete="off" defaultValue={text("last_name")} />
         </label>
         <label>
-          <Optional>Email</Optional>
-          <EmailInput name="email" autoComplete="off" defaultValue={text("email")} placeholder="Where the app sends this contact's emails" />
+          Email
+          <EmailInput name="email" required autoComplete="off" defaultValue={text("email")} placeholder="Where the app sends this contact's emails" />
         </label>
         <ContactDetailsFields contact={contact} />
         <FormButtons label={contact ? "Save changes" : "Add contact"} cancel={back} busy={save.isPending} />
@@ -231,15 +233,9 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
                   </dd>
                 </div>
                 <div>
-                  <dt>Delivery address</dt>
+                  <dt>Address</dt>
                   <dd>
                     <DeliveryAddress contact={contact} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Billing address</dt>
-                  <dd>
-                    <BillingAddress contact={contact} />
                   </dd>
                 </div>
                 <div>

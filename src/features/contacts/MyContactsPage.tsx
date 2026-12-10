@@ -2,10 +2,10 @@ import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
-import { Count, EmailInput, FormButtons, OrDash, Optional, PanelHead, loadingState } from "../../components/ui";
+import { Count, EmailInput, FormButtons, OrDash, PanelHead, loadingState } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useMyContacts, type MyContact } from "../../data/queries";
-import { fullName } from "../../lib/format";
+import { fullName, hasAddressPart } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/links";
@@ -46,6 +46,8 @@ function ContactForm({ contact }: { contact?: MyContact }) {
       onSubmit={(event) => {
         const v = formValues(event);
         if (!v.first_name || !v.last_name) return notify("error", "The contact needs a first and last name.");
+        if (!v.email?.trim()) return notify("error", "The contact needs an email: it's where the app sends their emails.");
+        if (hasAddressPart(v) && !v.phone?.trim()) return notify("error", "Add a phone number: an address always comes with a phone, for deliveries.");
         save.mutate({ first_name: v.first_name, last_name: v.last_name, email: v.email.toLowerCase() || null, ...contactDetailsRow(v) });
       }}
     >
@@ -60,8 +62,8 @@ function ContactForm({ contact }: { contact?: MyContact }) {
         </label>
       </div>
       <label>
-        <Optional>Email</Optional>
-        <EmailInput name="email" autoComplete="off" defaultValue={contact?.email ?? ""} placeholder="Where the app sends this contact's emails" />
+        Email
+        <EmailInput name="email" required autoComplete="off" defaultValue={contact?.email ?? ""} placeholder="Where the app sends this contact's emails" />
       </label>
       <ContactDetailsFields contact={contact} />
       <FormButtons label={contact ? "Save changes" : "Add contact"} cancel="/my-contacts" busy={save.isPending} />

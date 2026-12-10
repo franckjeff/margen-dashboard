@@ -23,7 +23,7 @@ export function contactChecks(contacts: LinkedContact[], emails: string): Check[
       label: "Contacts",
       ok: contacts.length > 0,
       needed: true,
-      missing: "No contacts: link one under Contacts.",
+      missing: "No contacts - Link one under Contacts.",
     },
     contacts.length > 0 && {
       label: "Default contact email",
@@ -31,7 +31,7 @@ export function contactChecks(contacts: LinkedContact[], emails: string): Check[
       needed: true,
       missing: def
         ? `The default contact has no email, so they won't be told ${emails}.`
-        : `No default contact: make one the default under Contacts, so they're told ${emails}.`,
+        : `No default contact - Make one the default under Contacts, so they're told ${emails}.`,
     },
   ];
   return checks.filter((c): c is Check => Boolean(c));

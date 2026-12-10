@@ -4,7 +4,8 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, DateTime, FormButtons, Missing, OrDash, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, DateTime, FormButtons, Missing, OrDash, Optional, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
 import { invalidate, useDbAction, useDeleteRecord } from "../../data/mutations";
 import { useOrderRequests, useOrganizations, usePrices, type OrderRequest } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
@@ -122,12 +123,12 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
           </p>
         </div>
         {request.status === "new" && (
-          <button type="button" className="primary" onClick={() => setConverting(true)}>
+          <button type="button" className="primary step-button" onClick={() => setConverting(true)}>
             Turn into an order
           </button>
         )}
         {request.status === "rejected" && (
-          <button type="button" className="primary" onClick={() => setStatus.mutate("new")} disabled={setStatus.isPending}>
+          <button type="button" className="primary step-button" onClick={() => setStatus.mutate("new")} disabled={setStatus.isPending}>
             Reopen
           </button>
         )}
@@ -285,18 +286,16 @@ function ConvertForm({ request, onClose }: { request: OrderRequest; onClose: () 
           Margen order ID
           <input name="margen_order_id" required autoFocus autoComplete="off" placeholder="e.g. 2026_1_OUTRIGGER" />
         </label>
-        <label>
-          Organization
-          {/* Remounts once organizations load, so the matching one is chosen. */}
-          <select name="organization_id" key={match?.id ?? "none"} defaultValue={match?.id ?? ""} disabled={organizations.isPending}>
-            <option value="">No organization</option>
-            {organizations.data?.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* Remounts once organizations load, so the matching one is chosen. */}
+        <SearchSelect
+          name="organization_id"
+          label={<Optional>Organization</Optional>}
+          options={organizationOptions(organizations.data)}
+          defaultValue={match?.id ?? ""}
+          emptyLabel="No organization"
+          disabled={organizations.isPending}
+          key={`${organizations.data ? "ready" : "loading"}-${match?.id ?? "none"}`}
+        />
         <FormButtons label="Add order" cancel={onClose} busy={convert.isPending} />
       </form>
     </Dialog>

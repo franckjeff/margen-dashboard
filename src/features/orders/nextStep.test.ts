@@ -6,7 +6,7 @@ const label = (o: Partial<Order>, admin = true) => nextOrderStep(order(o), admin
 
 describe("an order's next step", () => {
   it("is accepting, then starting production, for admins", () => {
-    expect(label({ order_status: "received" })).toBe("Accept order");
+    expect(label({ order_status: "received" })).toBe("Mark ready for prod");
     expect(label({ order_status: "accepted" })).toBe("Start production");
     expect(label({ order_status: "received" }, false)).toBeNull();
   });

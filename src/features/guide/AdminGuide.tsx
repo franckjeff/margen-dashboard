@@ -12,7 +12,7 @@ export function AdminAccountSection() {
   return (
     <>
       <p>
-        As an admin you run MARGEN's side of the Dashboard: you create and accept orders, assign them to factories, and manage
+        As an admin you run MARGEN's side of the Dashboard: you create orders and mark them ready for production, assign them to factories, and manage
         the organizations, factories, contacts and users around them. You see everything; factory and club users see only
         their own factory's or organization's orders.
       </p>
@@ -105,22 +105,22 @@ export function AdminFlowSection() {
       <ul>
         <li>
           Every record page works the same way: the status badge sits next to the title, the usual next step is the main
-          button at the top (<Ui>Accept order</Ui>, <Ui>Start production</Ui>, <Ui>Mark done</Ui>, <Ui>Mark fixed</Ui>…), and the{" "}
+          button at the top (<Ui>Mark ready for prod</Ui>, <Ui>Start production</Ui>, <Ui>Mark done</Ui>, <Ui>Mark fixed</Ui>…), and the{" "}
           <Ui>Status</Ui> menu beside it makes any other change. If something is missing, the button says what.
         </li>
         <li>
           A new order always starts <em>Received</em>, with production <em>Not started</em> and no factory.
         </li>
         <li>
-          By hand, an order goes from <em>Received</em> to <em>Accepted</em> and back, or to <em>Cancelled</em> until it ships.
+          By hand, an order goes from <em>Received</em> to <em>Ready for prod</em> and back, or to <em>Cancelled</em> until it ships.
           Shipped and cancelled orders don't change status any more.
         </li>
         <li>
-          <em>In production</em> and <em>Shipped</em> are never set by hand: <Ui>Start production</Ui> assigns a factory to an
-          accepted order and moves it to In production, and production reaching Shipped marks the order Shipped.
+          <em>In production</em> and <em>Shipped</em> are never set by hand: <Ui>Start production</Ui> assigns a factory to a
+          Ready for prod order and moves it to In production, and production reaching Shipped marks the order Shipped.
         </li>
         <li>
-          A factory can be assigned, changed or taken off only while the order is Accepted or In production. Once production is
+          A factory can be assigned, changed or taken off only while the order is Ready for prod or In production. Once production is
           past Accepted, you can move the order to another factory but not take the factory off.
         </li>
         <li>
@@ -154,7 +154,7 @@ export function AdminNewOrdersSection() {
           date come later: the factory sets them once the order is assigned to it.
         </li>
         <li>
-          Click <Ui>Add order</Ui>. The order's page opens: click <Ui>Edit</Ui> and add its items under <em>Order items</em>.
+          Click <Ui>Add order</Ui>. The order's page opens: click <Ui>Edit</Ui> on <em>Order items</em> and add its items.
         </li>
       </ol>
       <h3>From an order request</h3>
@@ -168,8 +168,8 @@ export function AdminNewOrdersSection() {
       </p>
       <h3>Needed by and the race</h3>
       <p>
-        Each order has a <em>Needed by</em> date, the day the club needs it in hand, and a <em>Race</em>: <Ui>Edit</Ui> the
-        order to change them. For the race, pick an event from <Link to="/events">Events</Link>, or <Ui>Another race</Ui> to
+        Each order has a <em>Needed by</em> date, the day the club needs it in hand, and a <em>Race</em>: click <Ui>Edit</Ui> on
+        <em>Order details</em> to change them. For the race, pick an event from <Link to="/events">Events</Link>, or <Ui>Another race</Ui> to
         type its name and date. A linked event gives the order its name and date, and they follow the event if it moves; the
         factory and the club see them on the order, without opening Events. Changes show in the order&apos;s <em>History</em>.
       </p>
@@ -218,32 +218,37 @@ export function AdminNewOrdersSection() {
 export function AdminOrderSection() {
   return (
     <>
-      <h3>Accepting</h3>
+      <h3>Ready for prod</h3>
       <p>
-        A Received order shows whether it's ready to be accepted, and lists only what's missing. It needs an organization,
+        A Received order shows whether it can be marked Ready for prod, and lists only what's missing. It needs an organization (an order without one has <Ui>Add organization</Ui> under Order details, to pick one or add a new one),
         at least one item, and an organization whose default contact has an email, so the club hears about its order. A red{" "}
-        <strong>✕</strong> is needed before it can be accepted; an amber <strong>!</strong> is worth adding but doesn't stop it. When it's
-        ready, click <Ui>Accept order</Ui> at the top of the page; until then, it says what's missing. Organization and factory pages list what they're missing the same way.
+        <strong>✕</strong> is needed before it can be marked Ready for prod; an amber <strong>!</strong> is worth adding but doesn't stop it. When it's
+        ready, click <Ui>Mark ready for prod</Ui> at the top of the page; until then, it says what's missing. Organization and factory pages list what they're missing the same way.
       </p>
       <h3>Assigning a factory</h3>
       <p>
-        Once the order is Accepted, click <Ui>Start production</Ui> at the top of the order and pick its factory. The order moves to{" "}
+        Once the order is Ready for prod, click <Ui>Start production</Ui> at the top of the order and pick its factory. The order moves to{" "}
         <em>In production</em> with production at <em>Not started</em>, and a few minutes later the factory's default contact
         gets an email about it. From then on the factory moves production along with the main button (<Ui>Move to Sewing</Ui>,{" "}
         <Ui>Mark shipped</Ui>…) or the <Ui>Production status</Ui> menu, and adds the shipping details; you can too. To move
-        the order to another factory, use <Ui>Edit</Ui>.
+        the order to another factory, use <Ui>Edit</Ui> on <em>Order details</em>.
       </p>
       <h3>Delivery details</h3>
       <p>
         Each order's <em>Order delivery</em> section says where the factory ships it: the recipient, their phone, the delivery
-        address and a shipping note. Click <Ui>Add delivery details</Ui> (or <Ui>Edit</Ui>), then{" "}
-        <Ui>Fill in from the club's default contact</Ui> to start from the club's contact, change anything that's different
-        for this order and click <Ui>Save changes</Ui>. The factory assigned to the order and the club read them; only
-        admins change them. The order's history records each change.
+        address and a shipping note. Click <Ui>Add delivery details</Ui> (or <Ui>Edit</Ui>): a window lists the club's
+        address and each of its contacts' addresses to choose from, with <Ui>Use this address</Ui>, or click{" "}
+        <Ui>Type an address</Ui> to enter one for this order. An order needs complete delivery details (a recipient, their
+        phone, address line 1, city and country) before it can be marked Ready for prod, so no order reaches a factory
+        without them. Every address in the Dashboard comes with a phone: a club's address also has the recipient who
+        takes deliveries there, and a contact's address needs the contact's phone. The club's own address is on its
+        organization page, under <Ui>Edit</Ui>. The factory assigned to the order and the club read the delivery details;
+        only admins change them. The order's history records each change.
       </p>
       <h3>Items</h3>
       <p>
-        Click <Ui>Edit</Ui> on an order to change its details and items. Under <em>Order items</em>, choose an item and a size, type
+        Each section of an order has its own <Ui>Edit</Ui>: on <em>Order details</em> it opens a window for the order's details, and
+        on <em>Order items</em> it opens the lines for changes until you click <Ui>Done</Ui>. There, choose an item and a size, type
         a custom name if one is printed on the jersey, enter the quantity and click <Ui>Add</Ui>. Adding the same item, size
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
         Item changes are saved as you make them, and the order's history records them.
@@ -295,7 +300,7 @@ export function AdminPeopleSection() {
       <ul>
         <li>
           <Link to="/contacts">Contacts</Link> are people at organizations and factories, with their email, phone (and whether
-          it's on WhatsApp), delivery address and billing address. One contact can be linked to several organizations or
+          it's on WhatsApp) and address. The email is required; the phone too once there's an address. One contact can be linked to several organizations or
           factories. An athlete is a contact too: their name, email, phone and address are the same on the athlete&apos;s page
           and the contact&apos;s. <Ui>Make athlete</Ui> on a contact&apos;s page makes them one.
         </li>

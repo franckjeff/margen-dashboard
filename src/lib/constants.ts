@@ -52,9 +52,10 @@ export const MEETING_STATUSES: Record<string, string> = {
 export const MEETING_TONES: Record<string, string> = { proposed: "yellow", accepted: "success", declined: "muted", cancelled: "muted" };
 
 // Must match the check constraints on orders.order_status and orders.production_status.
+// The order status stored as "accepted" reads Ready for prod; production keeps its own Accepted step.
 export const ORDER_STATUSES: Record<string, string> = {
   received: "Received",
-  accepted: "Accepted",
+  accepted: "Ready for prod",
   in_production: "In production",
   shipped: "Shipped",
   cancelled: "Cancelled",
@@ -97,18 +98,10 @@ export const ADULT_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
 export const JUNIOR_SIZES = ["2", "4", "6", "8", "10", "12", "14", "16"];
 export const SIZES = [...ADULT_SIZES, ...JUNIOR_SIZES];
 
-// A contact's delivery address, and its billing address when that isn't the same.
+// A contact's address.
 export const ADDRESS_FIELDS = ["address_line1", "address_line2", "city", "state", "postal_code", "country"] as const;
-export const BILLING_FIELDS = [
-  "billing_address_line1",
-  "billing_address_line2",
-  "billing_city",
-  "billing_state",
-  "billing_postal_code",
-  "billing_country",
-] as const;
 // The contact columns for its phone and addresses.
-export const CONTACT_DETAIL_COLUMNS = ["phone", "whatsapp", "billing_same_as_delivery", ...ADDRESS_FIELDS, ...BILLING_FIELDS].join(", ");
+export const CONTACT_DETAIL_COLUMNS = ["phone", "whatsapp", ...ADDRESS_FIELDS].join(", ");
 // The lead form's optional text fields. Its Message (leads.notes) is what they wrote with a quote request, shown but not edited.
 export const LEAD_TEXT_FIELDS = ["organization_name", "email", "phone", "state", "country", "source"] as const;
 

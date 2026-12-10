@@ -569,7 +569,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
         </div>
         {!editing && (
           <>
-            <button type="button" className="primary" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
+            <button type="button" className="primary step-button" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
               {task.status === "done" ? "Reopen" : "Mark done"}
             </button>
             <StatusSelect name="Task status" value={task.status} labels={TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />

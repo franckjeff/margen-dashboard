@@ -156,7 +156,7 @@ export function useSaveRecord(name: RecordTable, write?: (row: object, id?: stri
       notify(
         "error",
         isDuplicate(error)
-          ? `Couldn't save ${label}: that ID is already used by another record.`
+          ? `Couldn't save ${label}: ${name === "organizations" ? "another organization already has that name" : "that ID is already used by another record"}.`
           : `Couldn't save ${label}: ${messageOf(error)}`,
       ),
   });

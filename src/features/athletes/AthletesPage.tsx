@@ -6,7 +6,7 @@ import { useNotice } from "../../components/Notice";
 import { BackLink, Dash, FormButtons, Missing, OrDash, PanelHead, QueryGate, loadingState } from "../../components/ui";
 import { saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord, type AthleteSave } from "../../data/mutations";
 import { countNotes, useAthletes, useNotesAbout, type Athlete } from "../../data/queries";
-import { fullName, place, plural } from "../../lib/format";
+import { fullName, hasAddressPart, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
 import { AthleteHistory } from "./AthleteHistory";
@@ -36,6 +36,7 @@ function AthleteForm({ athlete }: { athlete?: Athlete }) {
           const v = formValues(event);
           const row = athleteRow(v, true);
           if (!v.first_name?.trim() || !v.last_name?.trim()) return notify("error", "The athlete needs a first and last name.");
+          if (hasAddressPart(v) && !v.phone?.trim()) return notify("error", "Add a phone number: an address always comes with a phone, for deliveries.");
           save.mutate({ row, id: athlete?.id, label: fullName({ first_name: v.first_name, last_name: v.last_name }) });
         }}
       >

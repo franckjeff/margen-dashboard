@@ -314,7 +314,16 @@ run its rollback, which loses the dates and races entered. Order files in OneDri
 (`20261209160000_onedrive_folders.sql`) the same way: revert that commit, then run its rollback; the files stay in
 OneDrive, only the app forgets which folder is each order's. Who added which file, and the Job sheet added email
 (`20261210090000_order_file_events.sql`), are rolled back before it: revert the commit, redeploy `send-emails` and
-`onedrive` from the commit before it, then run its rollback, which loses who added which file.
+`onedrive` from the commit before it, then run its rollback, which loses who added which file. The order status reading
+Ready for prod instead of Accepted (`20261210150000_ready_for_prod.sql`) is undone the same way: revert the commit,
+redeploy `send-emails` from the commit before it, then run its rollback. No data changes either way: the status is
+stored as `accepted` throughout. Refusing organizations with the same name
+(`20261210170000_organization_names_unique.sql`) is undone by reverting the commit, then running its rollback.
+Requiring a delivery address before Ready for prod, and the organizations' address
+(`20261210190000_delivery_address_required.sql`) is undone by reverting the commit, then running its rollback (it
+drops the organizations' address columns, so any addresses typed in are lost).
+Requiring a recipient and phone with every address (`20261210210000_address_recipient_required.sql`) is undone by
+reverting the commit, then running its rollback; undo it before the one above.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

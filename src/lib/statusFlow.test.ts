@@ -37,7 +37,7 @@ describe("productionChoices", () => {
 });
 
 describe("factory changes", () => {
-  it("are allowed once the order is Accepted, and until it ships", () => {
+  it("are allowed once the order is Ready for prod, and until it ships", () => {
     expect(canChangeFactory(order("received"))).toBe(false);
     expect(canChangeFactory(order("accepted"))).toBe(true);
     expect(canChangeFactory(order("in_production", "sewing", "f"))).toBe(true);

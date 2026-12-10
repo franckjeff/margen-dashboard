@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { useNotice } from "../../components/Notice";
 import { Count, SizeOptions } from "../../components/ui";
@@ -29,7 +29,9 @@ async function saveLine(change: () => Promise<unknown>) {
 // What the order is made of: one line per item, size and custom name (the name printed on the jersey, if any), with
 // its quantity.
 // Read-only unless the order is being edited (#/customs/<id>/edit). Factory and club users can't edit (canEdit false).
-export function OrderLines({ order, editing, canEdit = true }: { order: Order; editing: boolean; canEdit?: boolean }) {
+// canEdit: admins get an Edit button on the section, which opens the lines for changes (Done closes them).
+export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: boolean }) {
+  const [editing, setEditing] = useState(false);
   const items = useItems();
   const orderLines = useOrderLines(order.id);
   const lines = orderLinesOf(orderLines.data ?? [], items.data ?? [], order.id);
@@ -93,13 +95,20 @@ export function OrderLines({ order, editing, canEdit = true }: { order: Order; e
     ? "Loading…"
     : editing || !canEdit
       ? "No items on this order yet."
-      : "No items on this order yet. Click Edit to add some.";
+      : "No items on this order yet. Click Edit on this section to add some.";
 
   return (
     <>
-      <h2>
-        Order items <Count n={total} />
-      </h2>
+      <div className="section-head">
+        <h2>
+          Order items <Count n={total} />
+        </h2>
+        {canEdit && !order.archived_at && (
+          <button type="button" className="small" onClick={() => setEditing((on) => !on)}>
+            {editing ? "Done" : "Edit"}
+          </button>
+        )}
+      </div>
       {table || <p className="empty">{empty}</p>}
       {editing && (
         <>

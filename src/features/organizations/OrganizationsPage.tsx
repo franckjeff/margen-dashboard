@@ -10,7 +10,6 @@ import {
   Missing,
   OrDash,
   OrderBadge,
-  Optional,
   PanelHead,
   ProductionBadge,
   QueryGate,
@@ -18,7 +17,8 @@ import {
 } from "../../components/ui";
 import { deleteRow, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { countNotes, useNotesAbout, useOrdersOf, useOrganizations, type Organization } from "../../data/queries";
-import { formatDate, fullName, place, plural } from "../../lib/format";
+import { addressLines, formatDate, fullName, hasAddressPart, place, plural } from "../../lib/format";
+import { AddressInputs } from "../contacts/ContactDetails";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
@@ -27,9 +27,11 @@ import { useConfirm } from "../../components/Confirm";
 import { MissingInformation, WarningSign } from "../../components/Checks";
 import { failing } from "../../lib/checks";
 import { organizationChecks } from "./checks";
+import { OrganizationNameField, duplicateOf } from "./duplicates";
 
 function OrganizationForm({ org }: { org?: Organization }) {
   const save = useSaveRecord("organizations");
+  const organizations = useOrganizations();
   const { notify } = useNotice();
   const back = org ? `/organizations/${org.id}` : "/organizations";
   return (
@@ -39,23 +41,52 @@ function OrganizationForm({ org }: { org?: Organization }) {
         className="stack"
         onSubmit={(event) => {
           const v = formValues(event);
-          const row = { name: v.name, state: orNull(v.state), country: orNull(v.country) };
+          const row = {
+            name: v.name,
+            recipient_name: orNull(v.recipient_name),
+            recipient_phone: orNull(v.recipient_phone),
+            address_line1: orNull(v.address_line1),
+            address_line2: orNull(v.address_line2),
+            city: orNull(v.city),
+            postal_code: orNull(v.postal_code),
+            state: orNull(v.state),
+            country: orNull(v.country),
+          };
           if (!row.name) return notify("error", "The organization needs a name.");
+          if (hasAddressPart(v) && (!row.recipient_name || !row.recipient_phone))
+            return notify("error", "An address needs a recipient and a phone number: who receives deliveries there.");
+          const same = duplicateOf(row.name, organizations.data ?? [], org?.id);
+          if (same) return notify("error", `${same.name} is already an organization, so ${row.name} can't be ${org ? "its name too" : "added again"}.`);
           save.mutate({ row, id: org?.id, label: row.name });
         }}
       >
-        <label>
-          Name
-          <input name="name" required autoFocus defaultValue={org?.name} placeholder="e.g. Outrigger Canoe Club" />
-        </label>
-        <label>
-          <Optional>State</Optional>
-          <input name="state" defaultValue={org?.state ?? ""} placeholder="e.g. Hawaii" />
-        </label>
-        <label>
-          <Optional>Country</Optional>
-          <input name="country" defaultValue={org?.country ?? ""} placeholder="e.g. United States" />
-        </label>
+        <OrganizationNameField
+          orgs={organizations.data ?? []}
+          defaultValue={org?.name}
+          except={org?.id}
+          autoFocus
+          act={(o) => <Link to={`/organizations/${o.id}`}>Open it</Link>}
+        />
+        {/* The club's address, optional, with who receives deliveries there: it can be chosen as an order's delivery
+            address. With any part of an address, the recipient and phone are needed (the database checks the same). */}
+        <fieldset className="stack">
+          <legend>
+            Address <span className="muted">(optional; with an address, the recipient and phone are needed)</span>
+          </legend>
+          <div className="field-row">
+            <label>
+              Recipient
+              <input name="recipient_name" maxLength={200} autoComplete="off" defaultValue={org?.recipient_name ?? ""} placeholder="Who receives deliveries there" />
+            </label>
+            <label>
+              Phone
+              <input name="recipient_phone" type="tel" maxLength={50} autoComplete="off" defaultValue={org?.recipient_phone ?? ""} placeholder="With the country code" />
+            </label>
+          </div>
+          <AddressInputs
+          values={{ address_line1: org?.address_line1, address_line2: org?.address_line2, city: org?.city, postal_code: org?.postal_code, state: org?.state, country: org?.country }}
+          />
+        </fieldset>
         <FormButtons label={org ? "Save changes" : "Add organization"} cancel={back} busy={save.isPending} />
       </form>
     </>
@@ -286,15 +317,19 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
                   <dd>{org.name}</dd>
                 </div>
                 <div>
-                  <dt>State</dt>
+                  <dt>Address</dt>
                   <dd>
-                    <OrDash>{org.state}</OrDash>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Country</dt>
-                  <dd>
-                    <OrDash>{org.country}</OrDash>
+                    {addressLines(org).length ? (
+                      <>
+                        {org.recipient_name && <div>{org.recipient_name}</div>}
+                        {addressLines(org).map((line) => (
+                          <div key={line}>{line}</div>
+                        ))}
+                        {org.recipient_phone && <div>{org.recipient_phone}</div>}
+                      </>
+                    ) : (
+                      <Dash />
+                    )}
                   </dd>
                 </div>
                 <div>

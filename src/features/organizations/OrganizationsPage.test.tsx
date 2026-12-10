@@ -11,6 +11,12 @@ import { OrganizationsPage } from "./OrganizationsPage";
 const org = (id: string, name: string, counts: Partial<Organization> = {}): Organization => ({
   id,
   name,
+  recipient_name: null,
+  recipient_phone: null,
+  address_line1: null,
+  address_line2: null,
+  city: null,
+  postal_code: null,
   state: null,
   country: null,
   created_at: "2026-11-01",
@@ -131,7 +137,7 @@ describe("Organizations page", () => {
 
   it("marks the ones without a contact with a warning sign", () => {
     renderPage();
-    expect(screen.getByTestId("organization-warning-empty")).toHaveAttribute("title", "No contacts: link one under Contacts.");
+    expect(screen.getByTestId("organization-warning-empty")).toHaveAttribute("title", "No contacts - Link one under Contacts.");
     expect(screen.getByTestId("organization-warning-empty")).toHaveClass("needed");
     expect(screen.queryByTestId("organization-warning-open")).not.toBeInTheDocument();
   });
@@ -139,7 +145,7 @@ describe("Organizations page", () => {
   it("says on its page what's missing, and nothing when it has it all", () => {
     const { unmount } = renderPage("/organizations/empty");
     const missing = screen.getByRole("region", { name: "Missing information" });
-    expect(missing).toHaveTextContent("No contacts: link one under Contacts.");
+    expect(missing).toHaveTextContent("No contacts - Link one under Contacts.");
     unmount();
     renderPage("/organizations/open");
     expect(screen.queryByRole("region", { name: "Missing information" })).not.toBeInTheDocument();

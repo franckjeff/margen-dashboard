@@ -43,7 +43,7 @@ export type Message = { subject: string; html: string; text: string; attachments
 // Must match src/lib/constants.ts.
 const ORDER_STATUSES: Record<string, string> = {
   received: "Received",
-  accepted: "Accepted",
+  accepted: "Ready for prod",
   in_production: "In production",
   shipped: "Shipped",
   cancelled: "Cancelled",

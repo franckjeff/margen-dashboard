@@ -53,7 +53,7 @@ export const canChangeFactory = (order: FlowOrder) => !order.archived_at && (ord
 // Only Shipped orders can be archived; an archived order's statuses and factory don't change until it is unarchived.
 export const canArchive = (order: FlowOrder) => order.order_status === "shipped";
 
-// Whether the factory can be taken off: not once production has gone past Accepted.
+// Whether the factory can be taken off: not once production has gone past its Accepted step.
 export const canRemoveFactory = (order: FlowOrder) => PRODUCTION_STEPS.indexOf(order.production_status) <= PRODUCTION_STEPS.indexOf("accepted");
 
 // Menu labels for the choices, in flow order.

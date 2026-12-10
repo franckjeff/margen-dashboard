@@ -1583,11 +1583,17 @@ export type Database = {
       }
       organizations: {
         Row: {
+          address_line1: string | null
+          address_line2: string | null
+          city: string | null
           country: string | null
           created_at: string
           id: string
           name: string
           onedrive_path: string | null
+          postal_code: string | null
+          recipient_name: string | null
+          recipient_phone: string | null
           state: string | null
           organization_account_count: number | null
           organization_open_order_count: number | null
@@ -1598,19 +1604,31 @@ export type Database = {
           | "organization_open_order_count"
           | "organization_order_count"
         Insert: {
+          address_line1?: string | null
+          address_line2?: string | null
+          city?: string | null
           country?: string | null
           created_at?: string
           id?: string
           name: string
           onedrive_path?: string | null
+          postal_code?: string | null
+          recipient_name?: string | null
+          recipient_phone?: string | null
           state?: string | null
         }
         Update: {
+          address_line1?: string | null
+          address_line2?: string | null
+          city?: string | null
           country?: string | null
           created_at?: string
           id?: string
           name?: string
           onedrive_path?: string | null
+          postal_code?: string | null
+          recipient_name?: string | null
+          recipient_phone?: string | null
           state?: string | null
         }
         Relationships: []

@@ -207,7 +207,7 @@ function LeadPage({ lead, editing }: { lead: Lead; editing: boolean }) {
         {!editing && (
           <>
             {LEAD_NEXT[lead.status] && (
-              <button type="button" className="primary" disabled={setStatus.isPending} onClick={() => setStatus.mutate(LEAD_NEXT[lead.status])}>
+              <button type="button" className="primary step-button" disabled={setStatus.isPending} onClick={() => setStatus.mutate(LEAD_NEXT[lead.status])}>
                 Mark {LEAD_STATUSES[LEAD_NEXT[lead.status]].toLowerCase()}
               </button>
             )}

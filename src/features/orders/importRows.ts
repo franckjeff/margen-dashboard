@@ -17,7 +17,7 @@ const FIELDS = Object.keys(IMPORT_COLUMNS) as ImportField[];
 
 export const IMPORT_TEMPLATE = [
   ["Margen order ID", "Factory order ID", "Organization", "Order status", "Production status"],
-  ["2026_1_OUTRIGGER", "RKU12060-M", "Outrigger Canoe Club", "Accepted", "Sewing"],
+  ["2026_1_OUTRIGGER", "RKU12060-M", "Outrigger Canoe Club", "Ready for prod", "Sewing"],
 ];
 
 export const CHANGE_LABELS: Record<keyof OrderChange, string> = {
@@ -94,7 +94,7 @@ export function checkImportRows(raw: RawRow[], orders: Order[], organizations: O
       else errors.push(`No organization called "${row.organization}"`);
     }
     if (row.order_status) {
-      // Done was renamed Shipped; older sheets still say Done.
+      // Done was renamed Shipped and Accepted Ready for prod; older sheets still say Done or Accepted.
       const status = parseStatus(ORDER_STATUSES, row.order_status) ?? (squash(row.order_status) === "done" ? "shipped" : undefined);
       if (status) change.order_status = status;
       else errors.push(`"${row.order_status}" isn't an order status`);

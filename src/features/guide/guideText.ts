@@ -9,14 +9,14 @@ export const audienceOf = (role: Role): NotesFor | null => ROLES[role].releaseNo
 // What each order status means for each audience. Every status in ORDER_STATUSES needs all three.
 export const ORDER_STATUS_MEANINGS: Record<Audience, Record<string, string>> = {
   admin: {
-    received: "A new order: check it has an organization and items, then accept it.",
-    accepted: "Confirmed. Assign a factory to start production.",
+    received: "A new order: check it has an organization and items, then mark it Ready for prod.",
+    accepted: "Checked and confirmed. Assign a factory to start production.",
     in_production: "Assigned to a factory, which moves the production status along.",
     shipped: "Set on its own when production reaches Shipped. Can be archived from here.",
     cancelled: "Won't go ahead. Final: a cancelled order can't be reopened.",
   },
   factory: {
-    received: "MARGEN has received the order. Wait for it to be accepted before starting, unless MARGEN tells you otherwise.",
+    received: "MARGEN has received the order. Wait for it to be Ready for prod before starting, unless MARGEN tells you otherwise.",
     accepted: "The order is confirmed. Go ahead with production.",
     in_production: "MARGEN has assigned the order to your factory. Keep its production status and shipping details current.",
     shipped: "The order has shipped. Set automatically when you set production to Shipped.",

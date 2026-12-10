@@ -1,13 +1,18 @@
-import { useState } from "react";
 import { Dash, Optional } from "../../components/ui";
 import { addressLines } from "../../lib/format";
-import { billingOf, type ContactDetails } from "./details";
+import type { ContactDetails } from "./details";
 
 // The phone and address fields and views, shared by the admins' Contacts page and the factory and club
 // users' own Contacts page.
 
-export function AddressInputs({ prefix = "", values }: { prefix?: "" | "billing_" | "delivery_"; values: Partial<Record<string, string | null>> }) {
-  const field = (name: string) => ({ name: `${prefix}${name}`, autoComplete: "off", defaultValue: values[`${prefix}${name}`] ?? "" });
+// required: address line 1, city and country must be filled in (an order's delivery address).
+export function AddressInputs({ prefix = "", values, required = false }: { prefix?: "" | "delivery_"; values: Partial<Record<string, string | null>>; required?: boolean }) {
+  const field = (name: string) => ({
+    name: `${prefix}${name}`,
+    autoComplete: "off",
+    defaultValue: values[`${prefix}${name}`] ?? "",
+    required: required && ["address_line1", "city", "country"].includes(name),
+  });
   return (
     <>
       <label>
@@ -59,27 +64,17 @@ export function PhoneInputs({ contact }: { contact?: Pick<ContactDetails, "phone
 }
 
 // The form fields; read them back with contactDetailsRow().
+// No billing address for now: the columns stay in the database, untouched, in case it's needed later.
 export function ContactDetailsFields({ contact }: { contact?: ContactDetails }) {
-  const [same, setSame] = useState(contact?.billing_same_as_delivery ?? true);
   const values = contact ?? {};
   return (
     <>
       <PhoneInputs contact={contact} />
       <fieldset className="stack">
         <legend>
-          Delivery address <span className="muted">(optional)</span>
+          Address <span className="muted">(optional; with an address, the phone is needed)</span>
         </legend>
         <AddressInputs values={values} />
-      </fieldset>
-      <fieldset className="stack">
-        <legend>
-          Billing address <span className="muted">(optional)</span>
-        </legend>
-        <label className="check">
-          <input name="billing_same_as_delivery" type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} />
-          Same as the delivery address
-        </label>
-        {!same && <AddressInputs prefix="billing_" values={values} />}
       </fieldset>
     </>
   );
@@ -113,6 +108,3 @@ const Lines = ({ lines }: { lines: string[] }) =>
   );
 
 export const DeliveryAddress = ({ contact }: { contact: ContactDetails }) => <Lines lines={addressLines(contact)} />;
-
-export const BillingAddress = ({ contact }: { contact: ContactDetails }) =>
-  contact.billing_same_as_delivery ? <span className="muted">Same as the delivery address</span> : <Lines lines={addressLines(billingOf(contact))} />;

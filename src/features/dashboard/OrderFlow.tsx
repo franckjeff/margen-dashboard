@@ -68,7 +68,7 @@ function FlowSection({ children }: { children: ReactNode }) {
   );
 }
 
-// The admin Dashboard's orders by status: every step an order moves through (Received, Accepted,
+// The admin Dashboard's orders by status: every step an order moves through (Received, Ready for prod,
 // In production, Shipped), with Cancelled beside them.
 export function OrderFlow() {
   // Counted by the database, leaving out archived orders.

@@ -219,7 +219,7 @@ export function useOrganizations() {
       const [rows, counts] = await Promise.all([
         supabase
           .from("organizations")
-          .select(`id, name, state, country, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT}))`)
+          .select(`id, name, recipient_name, recipient_phone, address_line1, address_line2, city, postal_code, state, country, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT}))`)
           .order("name")
           .then(unwrap),
         supabase.rpc("organization_counts").then(unwrap),

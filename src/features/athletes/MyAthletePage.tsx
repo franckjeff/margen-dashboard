@@ -3,7 +3,7 @@ import { FormButtons, PanelHead, QueryGate } from "../../components/ui";
 import { useNotice } from "../../components/Notice";
 import { saveAthlete, useDbAction, type AthleteSave } from "../../data/mutations";
 import { useAthletes, type Athlete } from "../../data/queries";
-import { fullName, place } from "../../lib/format";
+import { fullName, hasAddressPart, place } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { AthleteDetails, AthleteInputs, athleteRow } from "./athleteFields";
 import { AthleteRaces } from "../events/AthleteRaces";
@@ -87,6 +87,7 @@ function MyAthleteForm({ athlete }: { athlete: Athlete }) {
           const v = formValues(event);
           const row = athleteRow(v, false);
           if (!v.first_name?.trim() || !v.last_name?.trim()) return notify("error", "Your page needs a first and last name.");
+          if (hasAddressPart(v) && !v.phone?.trim()) return notify("error", "Add a phone number: an address always comes with a phone, for deliveries.");
           save.mutate(row, { onSuccess: () => navigate("/my-athlete") });
         }}
       >

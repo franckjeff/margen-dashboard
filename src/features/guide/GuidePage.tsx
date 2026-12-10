@@ -203,7 +203,7 @@ function AccountSection({ factory }: { factory: boolean }) {
           <h3>What stays with MARGEN</h3>
           <ul>
             <li>Creating, changing{factory ? ", importing" : ""} and deleting orders, and their items.</li>
-            <li>The order status (Received, Accepted, In production…).</li>
+            <li>The order status (Received, Ready for prod, In production…).</li>
             <li>Archiving orders.</li>
             {factory ? (
               <>
@@ -306,7 +306,7 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
       )}
       <ul>
         <li>
-          <strong>Open orders</strong>: orders that are <em>Received</em>, <em>Accepted</em> or <em>In production</em>,
+          <strong>Open orders</strong>: orders that are <em>Received</em>, <em>Ready for prod</em> or <em>In production</em>,
           meaning still being worked on. Archived orders don't count.
         </li>
         <li>
@@ -608,7 +608,7 @@ function StatusesSection({ audience }: { audience: Audience }) {
         happen on their own: assigning the order to a factory moves it to <em>In production</em>, and setting production to{" "}
         <em>Shipped</em> marks the order <em>Shipped</em> too (taking production back off Shipped puts it back to{" "}
         <em>In production</em>). Statuses follow the flow one step at a time, for everyone: a new order starts as{" "}
-        <em>Received</em>, MARGEN accepts it, then assigns a factory. An order can be cancelled until it ships; a shipped or
+        <em>Received</em>, MARGEN marks it <em>Ready for prod</em>, then assigns a factory. An order can be cancelled until it ships; a shipped or
         cancelled order's status doesn't change any more.
       </p>
       <div className="table-wrap">
@@ -711,7 +711,7 @@ function NewOrderSection() {
       </ol>
       <p>
         MARGEN confirms the order by email. Once they've turned your request into an order, it appears on <Ui>New</Ui> as{" "}
-        <em>Received</em> or <em>Accepted</em>.
+        <em>Received</em> or <em>Ready for prod</em>.
       </p>
     </>
   );
@@ -794,7 +794,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
         to another page. Also check that the search box is empty.{factory ? " Otherwise MARGEN may have assigned it to another factory; contact them if that's unexpected." : ""}
       </>,
     ],
-    ["An order moved to another page.", "MARGEN changed its order status, for example from Accepted to In production. Each status is listed on its own page."],
+    ["An order moved to another page.", "MARGEN changed its order status, for example from Ready for prod to In production. Each status is listed on its own page."],
     [
       `Nobody at ${yours} gets MARGEN's emails.`,
       <>

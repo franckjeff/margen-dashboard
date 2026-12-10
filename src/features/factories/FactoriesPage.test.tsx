@@ -74,14 +74,14 @@ describe("Factories page", () => {
 
   it("marks the ones without a contact with a warning sign", () => {
     renderPage("/factories");
-    expect(screen.getByTestId("factory-warning-f1")).toHaveAttribute("title", "No contacts: link one under Contacts.");
+    expect(screen.getByTestId("factory-warning-f1")).toHaveAttribute("title", "No contacts - Link one under Contacts.");
     expect(screen.getByTestId("factory-warning-f1")).toHaveClass("needed");
     expect(screen.queryByTestId("factory-warning-f2")).not.toBeInTheDocument();
   });
 
   it("says on its page what's missing, and nothing when it has it all", () => {
     const { unmount } = renderPage("/factories/f1");
-    expect(screen.getByRole("region", { name: "Missing information" })).toHaveTextContent("No contacts: link one under Contacts.");
+    expect(screen.getByRole("region", { name: "Missing information" })).toHaveTextContent("No contacts - Link one under Contacts.");
     unmount();
     renderPage("/factories/f2");
     expect(screen.queryByRole("region", { name: "Missing information" })).not.toBeInTheDocument();

@@ -301,7 +301,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   font: inherit;
   text-transform: none;
   letter-spacing: 0;
-  color: var(--accent);
+  color: var(--ocean);
   text-decoration: underline;
   white-space: normal;
 }
@@ -1276,6 +1276,8 @@ table.price-quote tfoot td { font-size: 1.05em; }
   --slot-both: #111111;
   --slot-meeting: #0476a8;
   --ocean: #0476a8;
+  --ocean-hover: #035f88;
+  --on-ocean: #ffffff;
 }
 :root[data-theme="dark"] {
   --bg: #111111;
@@ -1296,6 +1298,8 @@ table.price-quote tfoot td { font-size: 1.05em; }
   --success: #f8f7f3;
   --slot-meeting: #2ba3db;
   --ocean: #2ba3db;
+  --ocean-hover: #55b8e6;
+  --on-ocean: #111111;
 }
 /* The lime touches become the reef photo's blue. */
 .site-bar a { color: #2ba3db; }
@@ -1345,3 +1349,45 @@ img.logo-mark { filter: brightness(0) invert(1); }
 .upload.failed .small { color: var(--danger); }
 .upload.failed progress::-webkit-progress-value { background: var(--danger); }
 .upload.failed progress::-moz-progress-bar { background: var(--danger); }
+
+/* A drop-down you can type in (organizations on orders). */
+.search-select-field { display: grid; gap: 4px; }
+.search-select { position: relative; }
+.search-select input[role="combobox"] { padding-right: 32px; cursor: pointer; }
+.search-select input[role="combobox"]:focus { cursor: text; }
+.search-select input[role="combobox"]::placeholder { color: var(--muted); }
+.search-select-arrow { position: absolute; right: 12px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border: solid var(--text); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.search-select-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 2px); max-height: 280px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--surface); border: 1px solid var(--text); border-radius: var(--radius); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); font-weight: 400; }
+.search-select-list li[role="option"] { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; cursor: pointer; }
+.search-select-list li.active { background: var(--surface-dim); }
+.search-select-list li[aria-selected="true"] > span:first-child { font-weight: 600; }
+.search-select-none { padding: 7px 10px; }
+/* In a window, the open list may hang below it instead of making the window scroll. */
+.dialog:has(.search-select-list) { overflow: visible; }
+
+/* Organizations already named like the one being typed. */
+.name-check { padding: 10px 12px; border: 1px solid var(--border); background: var(--surface-dim); font-size: 0.875rem; }
+.name-check.duplicate { border-color: var(--danger); background: var(--danger-soft, #fbebeb); }
+.name-check ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.name-check li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* An order's two statuses next to its name. */
+.title-block h1:has(.title-statuses) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.title-statuses { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.title-statuses > span { display: inline-flex; }
+.title-block h1 .title-statuses .status { margin-left: 0; line-height: 1.5; }
+.status.status-outline { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong, var(--muted)); }
+
+/* A record's status-change buttons (Mark ready for prod, Start production, Complete…): blue, like the links. */
+.primary.step-button { background: var(--ocean); border-color: var(--ocean); color: var(--on-ocean); }
+.primary.step-button:hover { background: var(--ocean-hover); border-color: var(--ocean-hover); }
+
+/* A list of choices to pick one from, each a bordered row with its details (e.g. where an order ships). */
+.choice-list { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
+.choice-list legend { margin-bottom: 6px; }
+.choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); font-weight: 400; cursor: pointer; }
+.choice input { width: auto; margin: 3px 0 0; }
+.choice > span { display: grid; gap: 2px; }
+.choice-line { font-size: 0.9rem; }
+.choice:has(input:checked) { border-color: var(--ocean); box-shadow: inset 0 0 0 1px var(--ocean); }
+.choice.unavailable { cursor: default; opacity: 0.6; }

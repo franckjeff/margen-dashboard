@@ -398,7 +398,7 @@ function BugPage({ bug }: { bug: BugReport }) {
         </div>
         {isAdmin && !closed && (
           <>
-            <button type="button" className="primary" onClick={() => setClosing("fixed")}>
+            <button type="button" className="primary step-button" onClick={() => setClosing("fixed")}>
               Mark fixed
             </button>
             <StatusSelect
@@ -411,7 +411,7 @@ function BugPage({ bug }: { bug: BugReport }) {
           </>
         )}
         {closed && (isAdmin || mine) && (
-          <button type="button" className="primary" onClick={() => setReopening(true)}>
+          <button type="button" className="primary step-button" onClick={() => setReopening(true)}>
             Reopen
           </button>
         )}

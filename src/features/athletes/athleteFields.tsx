@@ -77,7 +77,7 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
       <PhoneInputs contact={athlete && { phone: athlete.phone ?? null, whatsapp: athlete.whatsapp ?? false }} />
       <fieldset className="stack">
         <legend>
-          Delivery address <span className="muted">(optional)</span>
+          Delivery address <span className="muted">(optional; with an address, the phone is needed)</span>
         </legend>
         <AddressInputs values={Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, athlete?.[f] ?? null]))} />
       </fieldset>

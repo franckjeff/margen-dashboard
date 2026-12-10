@@ -25,6 +25,11 @@ export const addressLines = (c: Address) =>
     c.country,
   ].filter((line): line is string => Boolean(line));
 
+// Whether a form has any part of an address filled in (address line 1 or 2, city or postal code: state and country
+// alone aren't an address). prefix: "delivery_" for an order's.
+export const hasAddressPart = (v: Record<string, string | null | undefined>, prefix = "") =>
+  ["address_line1", "address_line2", "city", "postal_code"].some((f) => Boolean(v[prefix + f]?.trim()));
+
 export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 export const byPerson = (a: Person, b: Person) =>
   a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name);
