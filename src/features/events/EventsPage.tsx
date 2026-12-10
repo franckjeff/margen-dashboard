@@ -5,7 +5,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, FormButtons, Missing, OrDash, Optional, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState } from "../../components/ui";
 import { useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { useAthletes, useEventAthletes, useEvents, type RaceEvent } from "../../data/queries";
 import { formatDay, fullName, place } from "../../lib/format";
@@ -70,7 +70,6 @@ function EventForm({ event }: { event?: RaceEvent }) {
   const back = event ? `/events/${event.id}` : "/events";
   return (
     <>
-      {event && <PanelHead title="Edit event" close={back} />}
       <form
         className="stack"
         onSubmit={(e) => {
@@ -214,6 +213,7 @@ export function EventsPage({ id, editing = false }: { id?: string; editing?: boo
 }
 
 function EventPage({ event, editing }: { event: RaceEvent; editing: boolean }) {
+  const navigate = useNavigate();
   const ask = useConfirm();
   const { canEdit, canDelete, seesAthletes } = useEventRights(event);
   const remove = useDeleteRecord("events");
@@ -228,12 +228,7 @@ function EventPage({ event, editing }: { event: RaceEvent; editing: boolean }) {
             {place(event) && ` · ${place(event)}`}
           </p>
         </div>
-        {!editing && canEdit && (
-          <Link to={`/events/${event.id}/edit`} className="button">
-            Edit
-          </Link>
-        )}
-        {!editing && canDelete && (
+        {canDelete && (
           <button
             type="button"
             className="danger"
@@ -246,40 +241,48 @@ function EventPage({ event, editing }: { event: RaceEvent; editing: boolean }) {
           </button>
         )}
       </div>
-      <div className="detail-grid stacked">
-        <section className="card section">
-          {editing && canEdit ? (
-            <EventForm event={event} />
-          ) : (
-            <>
-              <h2>Details</h2>
-              <dl className="details across">
-                <div>
-                  <dt>Date</dt>
-                  <dd>{formatDay(event.event_date)}</dd>
-                </div>
-                <div>
-                  <dt>State</dt>
-                  <dd>
-                    <OrDash>{event.state}</OrDash>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Country</dt>
-                  <dd>
-                    <OrDash>{event.country}</OrDash>
-                  </dd>
-                </div>
-              </dl>
-            </>
-          )}
+      <div className="detail-grid stacked titles-outside">
+        {/* Beside the athletes going, for those who see them; full width otherwise. */}
+        <section className={seesAthletes ? "card section half" : "card section"}>
+          {/* Edit sits on the section it changes and opens a window over the page. */}
+          <div className="section-head">
+            <h2>Details</h2>
+            {canEdit && (
+              <Link to={`/events/${event.id}/edit`} className="button small">
+                Edit
+              </Link>
+            )}
+          </div>
+          <dl className="details across">
+            <div>
+              <dt>Date</dt>
+              <dd>{formatDay(event.event_date)}</dd>
+            </div>
+            <div>
+              <dt>State</dt>
+              <dd>
+                <OrDash>{event.state}</OrDash>
+              </dd>
+            </div>
+            <div>
+              <dt>Country</dt>
+              <dd>
+                <OrDash>{event.country}</OrDash>
+              </dd>
+            </div>
+          </dl>
         </section>
-        {seesAthletes && !editing && (
-          <section className="card section">
+        {seesAthletes && (
+          <section className="card section half">
             <EventAthletes event={event} />
           </section>
         )}
       </div>
+      {editing && canEdit && (
+        <Dialog title="Edit event" onClose={() => navigate(`/events/${event.id}`)}>
+          <EventForm event={event} />
+        </Dialog>
+      )}
     </>
   );
 }

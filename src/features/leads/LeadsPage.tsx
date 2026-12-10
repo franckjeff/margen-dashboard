@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, EmailInput, FormButtons, LeadBadge, Missing, OrDash, Options, PanelHead, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { BackLink, EmailInput, FormButtons, LeadBadge, Missing, OrDash, Options, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useLeads, useNotesAbout, type Lead } from "../../data/queries";
 import { RecordHistory } from "../../components/RecordHistory";
@@ -32,7 +32,6 @@ function LeadForm({ lead }: { lead?: Lead }) {
   );
   return (
     <>
-      {lead && <PanelHead title="Edit lead" close={back} />}
       <form
         className="stack"
         onSubmit={(event) => {
@@ -171,6 +170,7 @@ export function LeadsPage({ id, editing = false }: { id?: string; editing?: bool
 
 // Full page for one lead. The status can be changed right from the header.
 function LeadPage({ lead, editing }: { lead: Lead; editing: boolean }) {
+  const navigate = useNavigate();
   const ask = useConfirm();
   const remove = useDeleteRecord("leads");
   const notes = useNotesAbout("lead_id", lead.id);
@@ -204,52 +204,45 @@ function LeadPage({ lead, editing }: { lead: Lead; editing: boolean }) {
           </h1>
           <p className="muted">{[lead.organization_name, place(lead)].filter(Boolean).join(" · ") || "No organization yet"}</p>
         </div>
-        {!editing && (
-          <>
-            {LEAD_NEXT[lead.status] && (
-              <button type="button" className="primary step-button" disabled={setStatus.isPending} onClick={() => setStatus.mutate(LEAD_NEXT[lead.status])}>
-                Mark {LEAD_STATUSES[LEAD_NEXT[lead.status]].toLowerCase()}
-              </button>
-            )}
-            <StatusSelect name="Lead status" value={lead.status} labels={LEAD_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
-            <Link to={`/leads/${lead.id}/edit`} className="button">
-              Edit
-            </Link>
-            <button
-              type="button"
-              className="danger"
-              disabled={remove.isPending}
-              onClick={async () =>
-                (await ask(deleteMessage(label, [noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`]))) &&
-                remove.mutate({ id: lead.id, label })
-              }
-            >
-              Delete
-            </button>
-          </>
+        {LEAD_NEXT[lead.status] && (
+          <button type="button" className="primary step-button" disabled={setStatus.isPending} onClick={() => setStatus.mutate(LEAD_NEXT[lead.status])}>
+            Mark {LEAD_STATUSES[LEAD_NEXT[lead.status]].toLowerCase()}
+          </button>
         )}
+        <StatusSelect name="Lead status" value={lead.status} labels={LEAD_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
+        <button
+          type="button"
+          className="danger"
+          disabled={remove.isPending}
+          onClick={async () =>
+            (await ask(deleteMessage(label, [noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`]))) &&
+            remove.mutate({ id: lead.id, label })
+          }
+        >
+          Delete
+        </button>
       </div>
       {/* Full-width blocks, one under the other, like every record page. */}
-      <div className="detail-grid stacked">
+      <div className="detail-grid stacked titles-outside">
         <section className="card section">
-          {editing ? (
-            <LeadForm lead={lead} />
-          ) : (
-            <>
-              <h2>Details</h2>
-              <dl className="details across">
-                {detail("Organization", <OrDash>{lead.organization_name}</OrDash>)}
-                {detail("Email", lead.email ? <a href={`mailto:${lead.email}`}>{lead.email}</a> : <OrDash />)}
-                {detail("Phone", lead.phone ? <a href={`tel:${lead.phone}`}>{lead.phone}</a> : <OrDash />)}
-                {detail("State", <OrDash>{lead.state}</OrDash>)}
-                {detail("Country", <OrDash>{lead.country}</OrDash>)}
-                {detail("Source", <OrDash>{lead.source}</OrDash>)}
-                {detail("Added", formatDate(lead.created_at))}
-                {/* What they wrote when they sent a quote request from the home page. */}
-                {lead.notes && detail("Message", <p className="notes">{lead.notes}</p>, true)}
-              </dl>
-            </>
-          )}
+          {/* Edit sits on the section it changes and opens a window over the page. */}
+          <div className="section-head">
+            <h2>Details</h2>
+            <Link to={`/leads/${lead.id}/edit`} className="button small">
+              Edit
+            </Link>
+          </div>
+          <dl className="details across">
+            {detail("Organization", <OrDash>{lead.organization_name}</OrDash>)}
+            {detail("Email", lead.email ? <a href={`mailto:${lead.email}`}>{lead.email}</a> : <OrDash />)}
+            {detail("Phone", lead.phone ? <a href={`tel:${lead.phone}`}>{lead.phone}</a> : <OrDash />)}
+            {detail("State", <OrDash>{lead.state}</OrDash>)}
+            {detail("Country", <OrDash>{lead.country}</OrDash>)}
+            {detail("Source", <OrDash>{lead.source}</OrDash>)}
+            {detail("Added", formatDate(lead.created_at))}
+            {/* What they wrote when they sent a quote request from the home page. */}
+            {lead.notes && detail("Message", <p className="notes">{lead.notes}</p>, true)}
+          </dl>
         </section>
         <section className="card section">
           <NotesSection subject={{ lead_id: lead.id }} />
@@ -258,6 +251,11 @@ function LeadPage({ lead, editing }: { lead: Lead; editing: boolean }) {
           <RecordHistory column="lead_id" id={lead.id} />
         </section>
       </div>
+      {editing && (
+        <Dialog title="Edit lead" onClose={() => navigate(`/leads/${lead.id}`)}>
+          <LeadForm lead={lead} />
+        </Dialog>
+      )}
     </>
   );
 }

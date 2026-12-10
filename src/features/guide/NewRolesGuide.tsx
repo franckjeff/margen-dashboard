@@ -123,7 +123,7 @@ function AthletesSection() {
         events they go to, and their <em>Athlete history</em>: every change to their details, with when and who made it.
       </p>
       <p>
-        To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit</Ui>. Athletes
+        To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit</Ui> on <em>Details</em>. Athletes
         can&apos;t be deleted from your account: ask a MARGEN admin.
       </p>
       <h3>Notes</h3>
@@ -149,7 +149,7 @@ function MyAthleteSection() {
         one you&apos;re no longer going to.
       </p>
       <p>
-        To change your details, click <Ui>Edit</Ui>, make your changes and click <Ui>Save changes</Ui>. MARGEN&apos;s team
+        To change your details, click <Ui>Edit</Ui> on <em>Details</em>, make your changes and click <Ui>Save changes</Ui>. MARGEN&apos;s team
         sees your page too, and may update it.
       </p>
     </>

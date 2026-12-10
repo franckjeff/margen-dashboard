@@ -32,7 +32,6 @@ import {
   canArchive,
   canChangeFactory,
   canRemoveFactory,
-  missingToShip,
   notStartedAllowed,
   orderStatusChoices,
   orderStatusLabels,
@@ -433,22 +432,13 @@ function OrdersBackLink({ order }: { order: Order }) {
 const archivedNote = (order: Order) => (order.archived_at ? ` · Archived ${formatDate(order.archived_at)}` : "");
 
 function useSetOrderField(order: Order) {
-  const { role } = useSignedIn();
   const factories = useFactories();
   const label = `order ${order.margen_order_id}`;
   const factoryName = (id: string) => factories.data?.find((f) => f.id === id)?.name ?? "the factory";
   return useDbAction({
     tables: ["orders"],
     run: async ({ field, value }: { field: QuickField; value: string }) => {
-      let changes = QUICK_CHANGES[field](value);
-      // A factory ships an order once it has a shipping method and a tracker; the actual shipping date becomes today
-      // if it's empty. The database holds them to it too.
-      if (role === "factory" && field === "production_status" && value === "shipped" && order.production_status !== "shipped") {
-        const missing = missingToShip(order);
-        if (missing.length)
-          throw new NotChanged(`Add ${missing.join(" and ")} to order ${order.margen_order_id} before marking it Shipped.`);
-        if (!order.actual_ship_date) changes = { ...changes, actual_ship_date: todayIso() };
-      }
+      const changes = QUICK_CHANGES[field](value);
       try {
         expectRows(
           unwrap(await supabase.from("orders").update(changes).eq("id", order.id).select("id")),
@@ -496,6 +486,7 @@ function OrderStatusActions({ order, admin }: { order: Order; admin: boolean }) 
   const ask = useConfirm();
   const { notify } = useNotice();
   const [starting, setStarting] = useState(false);
+  const [shipping, setShipping] = useState(false);
   const id = order.margen_order_id;
   const step = nextOrderStep(order, admin);
 
@@ -511,6 +502,8 @@ function OrderStatusActions({ order, admin }: { order: Order; admin: boolean }) 
   const go = (to: string) => {
     if (to === "accept" || to === "accepted") return accept();
     if (to === "start" || to === "in_production") return start();
+    // Shipping asks for the shipping details first.
+    if (to === "shipped" && order.production_status !== "shipped") return setShipping(true);
     return setField.mutate({ field: "production_status", value: to });
   };
   const changeStatus = async (to: string) => {
@@ -544,11 +537,62 @@ function OrderStatusActions({ order, admin }: { order: Order; admin: boolean }) 
           labels={productionLabels(order)}
           emptyLabel={notStartedAllowed(order) ? "Not started" : undefined}
           disabled={setField.isPending || productionChoices(order).length < 2}
-          onChange={(value) => setField.mutate({ field: "production_status", value })}
+          onChange={go}
         />
       )}
       {starting && <StartProduction order={order} onClose={() => setStarting(false)} setField={setField} />}
+      {shipping && <ShipOrder order={order} onClose={() => setShipping(false)} />}
     </>
+  );
+}
+
+// Marks an order Shipped with its shipping details, all needed: the actual shipping date (today to start with), the
+// shipping method and the tracker. The database refuses Shipped without them too, for admins and factories alike.
+function ShipOrder({ order, onClose }: { order: Order; onClose: () => void }) {
+  const id = order.margen_order_id;
+  const ship = useDbAction({
+    tables: ["orders"],
+    run: async (changes: TablesUpdate<"orders">) =>
+      expectRows(
+        unwrap(await supabase.from("orders").update(changes).eq("id", order.id).select("id")),
+        `Order ${id} wasn't changed. You may not have permission.`,
+      ),
+    success: () => `Order ${id} is now Shipped.`,
+    failure: () => `Couldn't mark order ${id} Shipped`,
+  });
+  return (
+    <Dialog title="Mark shipped" onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={(event) => {
+          const v = formValues(event);
+          ship.mutate(
+            {
+              production_status: "shipped",
+              actual_ship_date: v.actual_ship_date,
+              shipping_method: v.shipping_method.trim(),
+              tracking_number: v.tracking_number.trim(),
+            },
+            { onSuccess: onClose },
+          );
+        }}
+      >
+        <p className="muted small">How and when order {id} went. The club sees them on its order.</p>
+        <label>
+          Actual shipping date
+          <input type="date" name="actual_ship_date" required defaultValue={order.actual_ship_date ?? todayIso()} />
+        </label>
+        <label>
+          Shipping method
+          <input name="shipping_method" required autoComplete="off" defaultValue={order.shipping_method ?? ""} placeholder="e.g. DHL Express, sea freight" />
+        </label>
+        <label>
+          Tracker
+          <input name="tracking_number" required autoComplete="off" defaultValue={order.tracking_number ?? ""} placeholder="Tracking number or link" />
+        </label>
+        <FormButtons label="Mark shipped" cancel={onClose} busy={ship.isPending} />
+      </form>
+    </Dialog>
   );
 }
 
@@ -587,6 +631,7 @@ function StartProduction({ order, onClose, setField }: { order: Order; onClose: 
 // The factory's Production and Est. shipping cells in the Orders list, each saved as soon as it changes.
 function FactoryRowCells({ order }: { order: Order }) {
   const setField = useSetOrderField(order);
+  const [shipping, setShipping] = useState(false);
   const id = order.margen_order_id;
   return (
     <>
@@ -596,10 +641,15 @@ function FactoryRowCells({ order }: { order: Order }) {
           aria-label={`Production status of ${id}`}
           value={order.production_status ?? ""}
           disabled={setField.isPending}
-          onChange={(e) => setField.mutate({ field: "production_status", value: e.target.value })}
+          onChange={(e) =>
+            e.target.value === "shipped" && order.production_status !== "shipped"
+              ? setShipping(true)
+              : setField.mutate({ field: "production_status", value: e.target.value })
+          }
         >
           <Options labels={productionLabels(order)} emptyLabel={notStartedAllowed(order) ? "Not started" : undefined} />
         </select>
+        {shipping && <ShipOrder order={order} onClose={() => setShipping(false)} />}
       </td>
       <td>
         <DatePicker
@@ -771,8 +821,8 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
       </div>
       {order.order_status === "received" && !order.archived_at && <ReadinessBar order={order} />}
       {/* One full-width card per row: the details read across, the items and history below. */}
-      <div className="detail-grid stacked">
-        <section className="card section">
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
           <>
               {/* Edit sits on the section it changes, like Order delivery's, and opens a window over the page. */}
               <div className="section-head">
@@ -801,16 +851,16 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
               </dl>
           </>
         </section>
-        <section className="card section">
+        <section className="card section half">
           <OrderDelivery order={order} canEdit />
         </section>
-        <section className="card section">
+        <section className="card section half">
           <OrderFiles order={order} />
         </section>
         <section className="card section">
           <OrderLines order={order} canEdit />
         </section>
-        <section className="card section">
+        <section className="card section half">
           <OrderPrice order={order} canEdit />
         </section>
         <section className="card section">
@@ -865,8 +915,8 @@ function ShippingForm({ order }: { order: Order }) {
       >
         {order.production_status !== "shipped" && (
           <p className="muted small">
-            Fill in the shipping method and the tracker before setting production to Shipped. The actual shipping date
-            is set to the day you mark it Shipped, if it's empty.
+            Marking the order Shipped asks for the actual shipping date, the shipping method and the tracker. You can fill
+            them in here ahead of time.
           </p>
         )}
         <ShippingFields order={order} shipped={order.production_status === "shipped"} />
@@ -901,8 +951,8 @@ function FactoryOrderPage({ order }: { order: Order }) {
         <OrderStatusActions order={order} admin={false} />
       </div>
       {/* One full-width card per row: the details read across, the items and history below. */}
-      <div className="detail-grid stacked">
-        <section className="card section">
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
           <h2>Order details</h2>
           <dl className="details across">
             {detail("Margen order ID", order.margen_order_id, "mono")}
@@ -912,13 +962,13 @@ function FactoryOrderPage({ order }: { order: Order }) {
             {detail("Added", formatDate(order.created_at))}
           </dl>
         </section>
-        <section className="card section">
+        <section className="card section half">
           <OrderDelivery order={order} canEdit={false} />
         </section>
-        <section className="card section">
+        <section className="card section half">
           <OrderFiles order={order} />
         </section>
-        <section className="card section">
+        <section className="card section half">
           {/* Keyed so the form shows the saved values after each save. */}
           <ShippingForm key={shippingKey(order)} order={order} />
         </section>
@@ -950,8 +1000,8 @@ function ClubOrderPage({ order }: { order: Order }) {
         </div>
       </div>
       {/* One full-width card per row: the details read across, the items below. */}
-      <div className="detail-grid stacked">
-        <section className="card section">
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
           <h2>Order details</h2>
           <dl className="details across">
             {detail("Options", optionsText(order))}
@@ -959,16 +1009,16 @@ function ClubOrderPage({ order }: { order: Order }) {
             {shippingDetails(order)}
           </dl>
         </section>
-        <section className="card section">
+        <section className="card section half">
           <OrderDelivery order={order} canEdit={false} />
         </section>
-        <section className="card section">
+        <section className="card section half">
           <OrderFiles order={order} />
         </section>
         <section className="card section">
           <OrderLines order={order} canEdit={false} />
         </section>
-        <section className="card section">
+        <section className="card section half">
           <OrderPrice order={order} canEdit={false} />
         </section>
       </div>

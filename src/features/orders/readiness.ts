@@ -1,3 +1,4 @@
+import { andList } from "../../lib/format";
 import type { Order } from "../../data/queries";
 import { failing, type Check } from "../../lib/checks";
 import { deliveryMissing } from "./OrderDelivery";
@@ -50,9 +51,6 @@ export function readinessOf(order: Order): ReadinessCheck[] {
   ];
   return checks.filter((c): c is ReadinessCheck => Boolean(c));
 }
-
-// "phone", "phone and city", "recipient, phone and city".
-const andList = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words.join(""));
 
 export const isReady = (checks: ReadinessCheck[]) => checks.every((c) => c.ok || !c.needed);
 

@@ -30,6 +30,28 @@ export const addressLines = (c: Address) =>
 export const hasAddressPart = (v: Record<string, string | null | undefined>, prefix = "") =>
   ["address_line1", "address_line2", "city", "postal_code"].some((f) => Boolean(v[prefix + f]?.trim()));
 
+// "phone", "phone and city", "recipient, phone and city".
+export const andList = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words.join(""));
+
+// What an address in a form is missing, the same everywhere (organizations, order delivery, contacts, athletes):
+// once any part of it is filled in (or always, when required), the recipient, phone, address line 1, city and country.
+// recipient: the recipient's field, or null when the recipient is the person themselves (contacts, athletes).
+export function addressMissing(
+  v: Record<string, string | null | undefined>,
+  { prefix = "", recipient, phone, required = false }: { prefix?: string; recipient: string | null; phone: string; required?: boolean },
+) {
+  if (!required && !hasAddressPart(v, prefix)) return [];
+  const needed: [string | null, string][] = [
+    [recipient, "recipient"],
+    [phone, "phone"],
+    [prefix + "address_line1", "address line 1"],
+    [prefix + "city", "city"],
+    [prefix + "country", "country"],
+  ];
+  return needed.filter(([field]) => field && !v[field]?.trim()).map(([, label]) => label);
+}
+export const addressMessage = (missing: string[]) => `An address needs its ${andList(missing)}: add ${missing.length > 1 ? "them" : "it"}.`;
+
 export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 export const byPerson = (a: Person, b: Person) =>
   a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name);

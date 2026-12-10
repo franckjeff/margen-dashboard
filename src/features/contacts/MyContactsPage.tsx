@@ -2,10 +2,10 @@ import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
-import { Count, EmailInput, FormButtons, OrDash, PanelHead, loadingState } from "../../components/ui";
+import { Count, EmailInput, FormButtons, OrDash, loadingState } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useMyContacts, type MyContact } from "../../data/queries";
-import { fullName, hasAddressPart } from "../../lib/format";
+import { fullName, addressMissing, addressMessage } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/links";
@@ -47,7 +47,8 @@ function ContactForm({ contact }: { contact?: MyContact }) {
         const v = formValues(event);
         if (!v.first_name || !v.last_name) return notify("error", "The contact needs a first and last name.");
         if (!v.email?.trim()) return notify("error", "The contact needs an email: it's where the app sends their emails.");
-        if (hasAddressPart(v) && !v.phone?.trim()) return notify("error", "Add a phone number: an address always comes with a phone, for deliveries.");
+        const missing = addressMissing(v, { recipient: null, phone: "phone" });
+        if (missing.length) return notify("error", addressMessage(missing));
         save.mutate({ first_name: v.first_name, last_name: v.last_name, email: v.email.toLowerCase() || null, ...contactDetailsRow(v) });
       }}
     >
@@ -70,14 +71,9 @@ function ContactForm({ contact }: { contact?: MyContact }) {
     </form>
   );
 
-  // A new contact is added in a window over the list; an existing one is edited in a panel above it.
-  return contact ? (
-    <section className="card panel my-contact-form">
-      <PanelHead title={`Edit ${fullName(contact)}`} close="/my-contacts" />
-      {form}
-    </section>
-  ) : (
-    <Dialog title="Add contact" onClose={() => navigate("/my-contacts")}>
+  // Adding and editing a contact both happen in a window over the list.
+  return (
+    <Dialog title={contact ? `Edit ${fullName(contact)}` : "Add contact"} onClose={() => navigate("/my-contacts")}>
       {form}
     </Dialog>
   );

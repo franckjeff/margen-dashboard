@@ -5,8 +5,56 @@ import type { ContactDetails } from "./details";
 // The phone and address fields and views, shared by the admins' Contacts page and the factory and club
 // users' own Contacts page.
 
-// required: address line 1, city and country must be filled in (an order's delivery address).
-export function AddressInputs({ prefix = "", values, required = false }: { prefix?: "" | "delivery_"; values: Partial<Record<string, string | null>>; required?: boolean }) {
+// Every address in the Dashboard, the same everywhere: an organization's, an order's delivery details, a contact's and
+// an athlete's. The recipient and phone come first, then the address; once any part is filled in, the starred fields
+// are needed (addressMissing() checks them on save). For a contact or athlete the recipient is the person, at the phone
+// given above, so there's no recipient box. required: the whole address is needed (an order's delivery details).
+export function AddressFields({
+  prefix = "",
+  values,
+  recipient,
+  required = false,
+}: {
+  prefix?: "" | "delivery_";
+  values: Partial<Record<string, string | null>>;
+  recipient: { name: string; phone: string } | "person";
+  required?: boolean;
+}) {
+  return (
+    <fieldset className="stack address-fields">
+      <legend>
+        Address {!required && <span className="muted">(optional)</span>}
+      </legend>
+      {recipient === "person" ? (
+        <p className="muted small">Deliveries go to this person, at the phone number above.</p>
+      ) : (
+        <div className="field-row">
+          <label>
+            <Needed>Recipient</Needed>
+            <input name={recipient.name} required={required} maxLength={200} autoComplete="off" defaultValue={values[recipient.name] ?? ""} placeholder="Who receives deliveries" />
+          </label>
+          <label>
+            <Needed>Phone</Needed>
+            <input name={recipient.phone} required={required} type="tel" maxLength={50} autoComplete="off" defaultValue={values[recipient.phone] ?? ""} placeholder="With the country code" />
+          </label>
+        </div>
+      )}
+      <AddressInputs prefix={prefix} values={values} required={required} />
+      <p className="muted small">
+        * {required ? "Needed." : `Needed once there's an address${recipient === "person" ? ", with the phone above" : ""}.`}
+      </p>
+    </fieldset>
+  );
+}
+
+const Needed = ({ children }: { children: string }) => (
+  <span>
+    {children} <span className="muted">*</span>
+  </span>
+);
+
+// The address lines themselves, inside AddressFields. required: address line 1, city and country must be filled in.
+function AddressInputs({ prefix = "", values, required = false }: { prefix?: "" | "delivery_"; values: Partial<Record<string, string | null>>; required?: boolean }) {
   const field = (name: string) => ({
     name: `${prefix}${name}`,
     autoComplete: "off",
@@ -16,7 +64,7 @@ export function AddressInputs({ prefix = "", values, required = false }: { prefi
   return (
     <>
       <label>
-        Address line 1
+        <Needed>Address line 1</Needed>
         <input {...field("address_line1")} placeholder="Street and number" />
       </label>
       <label>
@@ -25,7 +73,7 @@ export function AddressInputs({ prefix = "", values, required = false }: { prefi
       </label>
       <div className="field-row">
         <label>
-          City
+          <Needed>City</Needed>
           <input {...field("city")} />
         </label>
         <label>
@@ -39,7 +87,7 @@ export function AddressInputs({ prefix = "", values, required = false }: { prefi
           <input {...field("state")} />
         </label>
         <label>
-          Country
+          <Needed>Country</Needed>
           <input {...field("country")} />
         </label>
       </div>
@@ -70,12 +118,7 @@ export function ContactDetailsFields({ contact }: { contact?: ContactDetails }) 
   return (
     <>
       <PhoneInputs contact={contact} />
-      <fieldset className="stack">
-        <legend>
-          Address <span className="muted">(optional; with an address, the phone is needed)</span>
-        </legend>
-        <AddressInputs values={values} />
-      </fieldset>
+      <AddressFields values={values} recipient="person" />
     </>
   );
 }

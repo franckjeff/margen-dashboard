@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
@@ -10,15 +11,14 @@ import {
   Missing,
   OrDash,
   OrderBadge,
-  PanelHead,
   ProductionBadge,
   QueryGate,
   loadingState,
 } from "../../components/ui";
 import { deleteRow, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { countNotes, useNotesAbout, useOrdersOf, useOrganizations, type Organization } from "../../data/queries";
-import { addressLines, formatDate, fullName, hasAddressPart, place, plural } from "../../lib/format";
-import { AddressInputs } from "../contacts/ContactDetails";
+import { addressLines, formatDate, fullName, addressMessage, addressMissing, place, plural } from "../../lib/format";
+import { AddressFields } from "../contacts/ContactDetails";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
@@ -36,7 +36,6 @@ function OrganizationForm({ org }: { org?: Organization }) {
   const back = org ? `/organizations/${org.id}` : "/organizations";
   return (
     <>
-      {org && <PanelHead title="Edit organization" close={back} />}
       <form
         className="stack"
         onSubmit={(event) => {
@@ -53,8 +52,8 @@ function OrganizationForm({ org }: { org?: Organization }) {
             country: orNull(v.country),
           };
           if (!row.name) return notify("error", "The organization needs a name.");
-          if (hasAddressPart(v) && (!row.recipient_name || !row.recipient_phone))
-            return notify("error", "An address needs a recipient and a phone number: who receives deliveries there.");
+          const missing = addressMissing(v, { recipient: "recipient_name", phone: "recipient_phone" });
+          if (missing.length) return notify("error", addressMessage(missing));
           const same = duplicateOf(row.name, organizations.data ?? [], org?.id);
           if (same) return notify("error", `${same.name} is already an organization, so ${row.name} can't be ${org ? "its name too" : "added again"}.`);
           save.mutate({ row, id: org?.id, label: row.name });
@@ -67,26 +66,21 @@ function OrganizationForm({ org }: { org?: Organization }) {
           autoFocus
           act={(o) => <Link to={`/organizations/${o.id}`}>Open it</Link>}
         />
-        {/* The club's address, optional, with who receives deliveries there: it can be chosen as an order's delivery
-            address. With any part of an address, the recipient and phone are needed (the database checks the same). */}
-        <fieldset className="stack">
-          <legend>
-            Address <span className="muted">(optional; with an address, the recipient and phone are needed)</span>
-          </legend>
-          <div className="field-row">
-            <label>
-              Recipient
-              <input name="recipient_name" maxLength={200} autoComplete="off" defaultValue={org?.recipient_name ?? ""} placeholder="Who receives deliveries there" />
-            </label>
-            <label>
-              Phone
-              <input name="recipient_phone" type="tel" maxLength={50} autoComplete="off" defaultValue={org?.recipient_phone ?? ""} placeholder="With the country code" />
-            </label>
-          </div>
-          <AddressInputs
-          values={{ address_line1: org?.address_line1, address_line2: org?.address_line2, city: org?.city, postal_code: org?.postal_code, state: org?.state, country: org?.country }}
-          />
-        </fieldset>
+        {/* The club's address, with who receives deliveries there: it can be chosen as an order's delivery address. The
+            database checks the same as the app. */}
+        <AddressFields
+          values={{
+            recipient_name: org?.recipient_name,
+            recipient_phone: org?.recipient_phone,
+            address_line1: org?.address_line1,
+            address_line2: org?.address_line2,
+            city: org?.city,
+            postal_code: org?.postal_code,
+            state: org?.state,
+            country: org?.country,
+          }}
+          recipient={{ name: "recipient_name", phone: "recipient_phone" }}
+        />
         <FormButtons label={org ? "Save changes" : "Add organization"} cancel={back} busy={save.isPending} />
       </form>
     </>
@@ -276,6 +270,9 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
   const notes = useNotesAbout("organization_id", org.id);
   const defaultContact = org.contacts.find((c) => c.is_default);
   const blocker = deleteBlocker(org);
+  const navigate = useNavigate();
+  // The contacts open for linking, unlinking and choosing the default from their own section's Edit.
+  const [contactsEditing, setContactsEditing] = useState(false);
 
   const confirmDelete = async () => {
     const noteCount = notes.data?.length ?? 0;
@@ -290,26 +287,22 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
           <h1>{org.name}</h1>
           <p className="muted">{place(org) || "No location yet"}</p>
         </div>
-        {!editing && (
-          <>
-            <Link to={`/organizations/${org.id}/edit`} className="button">
-              Edit
-            </Link>
-            <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending || Boolean(blocker)} title={blocker ?? undefined}>
-              Delete
-            </button>
-          </>
-        )}
+        <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending || Boolean(blocker)} title={blocker ?? undefined}>
+          Delete
+        </button>
       </div>
-      {!editing && <MissingInformation checks={organizationChecks(org)} />}
+      <MissingInformation checks={organizationChecks(org)} />
       {/* Full-width blocks, one under the other: details, contacts, orders, notes. */}
-      <div className="detail-grid stacked">
-        <section className="card section">
-          {editing ? (
-            <OrganizationForm org={org} />
-          ) : (
-            <>
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
+          <>
+            {/* Edit sits on the section it changes and opens a window over the page, like on an order. */}
+            <div className="section-head">
               <h2>Details</h2>
+              <Link to={`/organizations/${org.id}/edit`} className="button small">
+                Edit
+              </Link>
+            </div>
               {/* Every field is shown, empty ones as a dash, so it's clear what's missing. */}
               <dl className="details across">
                 <div>
@@ -343,11 +336,17 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
                   <dd>{formatDate(org.created_at)}</dd>
                 </div>
               </dl>
-            </>
-          )}
+          </>
         </section>
-        <section className="card section">
-          <LinkedContacts owner="organization" ownerId={org.id} contacts={org.contacts} who={org.name} editing={editing} />
+        <section className="card section half">
+          <LinkedContacts
+            owner="organization"
+            ownerId={org.id}
+            contacts={org.contacts}
+            who={org.name}
+            editing={contactsEditing}
+            onToggle={() => setContactsEditing((on) => !on)}
+          />
         </section>
         <section className="card section">
           <OrganizationOrders org={org} />
@@ -356,6 +355,11 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
           <NotesSection subject={{ organization_id: org.id }} />
         </section>
       </div>
+      {editing && (
+        <Dialog title="Edit organization" onClose={() => navigate(`/organizations/${org.id}`)}>
+          <OrganizationForm org={org} />
+        </Dialog>
+      )}
     </>
   );
 }

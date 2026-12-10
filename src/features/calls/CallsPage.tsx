@@ -6,7 +6,7 @@ import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage";
 import { RichText } from "../../components/RichText";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, Optional, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState } from "../../components/ui";
 import { useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { useCallLinkOwners, useCalls, useContactDirectory, type Call, type DirectoryContact } from "../../data/queries";
 import { formatDateTime, fullName, plural } from "../../lib/format";
@@ -38,7 +38,6 @@ function CallForm({ call }: { call?: Call }) {
   const back = call ? `/calls/${call.id}` : "/calls";
   return (
     <>
-      {call && <PanelHead title="Edit call" close={back} />}
       <form
         className="stack"
         onSubmit={(e) => {
@@ -213,6 +212,7 @@ export function CallsPage({ id, editing = false }: { id?: string; editing?: bool
 }
 
 function CallPage({ call, editing }: { call: Call; editing: boolean }) {
+  const navigate = useNavigate();
   const ask = useConfirm();
   const remove = useDeleteRecord("calls");
   return (
@@ -223,75 +223,80 @@ function CallPage({ call, editing }: { call: Call; editing: boolean }) {
           <h1>{call.title}</h1>
           <p className="muted">{formatDateTime(call.scheduled_at)}</p>
         </div>
-        {!editing && (
-          <>
-            <Link to={`/calls/${call.id}/edit`} className="button">
+        <button
+          type="button"
+          className="danger"
+          disabled={remove.isPending}
+          onClick={async () => {
+            if (await ask(deleteMessage(call.title, ["Its summary and transcript are deleted too. The people on it stay in contacts."])))
+              remove.mutate({ id: call.id, label: call.title });
+          }}
+        >
+          Delete
+        </button>
+      </div>
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
+          {/* Edit sits on the section it changes and opens a window over the page. */}
+          <div className="section-head">
+            <h2>Details</h2>
+            <Link to={`/calls/${call.id}/edit`} className="button small">
               Edit
             </Link>
-            <button
-              type="button"
-              className="danger"
-              disabled={remove.isPending}
-              onClick={async () => {
-                if (await ask(deleteMessage(call.title, ["Its summary and transcript are deleted too. The people on it stay in contacts."])))
-                  remove.mutate({ id: call.id, label: call.title });
-              }}
-            >
-              Delete
-            </button>
-          </>
-        )}
-      </div>
-      <div className="detail-grid stacked">
-        <section className="card section">
-          {editing ? (
-            <CallForm call={call} />
-          ) : (
-            <>
-              <h2>Details</h2>
-              <dl className="details across">
-                <div>
-                  <dt>Topic</dt>
-                  <dd>
-                    <OrDash>{call.topic}</OrDash>
-                  </dd>
-                </div>
-                <div>
-                  <dt>When</dt>
-                  <dd>{formatDateTime(call.scheduled_at)}</dd>
-                </div>
-                <div>
-                  <dt>Status</dt>
-                  <dd>
-                    <StatusBadge status={call.status} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Created by</dt>
-                  <dd>
-                    <OrDash>{call.created_by_name}</OrDash>
-                  </dd>
-                </div>
-              </dl>
-            </>
-          )}
+          </div>
+          <dl className="details across">
+            <div>
+              <dt>Topic</dt>
+              <dd>
+                <OrDash>{call.topic}</OrDash>
+              </dd>
+            </div>
+            <div>
+              <dt>When</dt>
+              <dd>{formatDateTime(call.scheduled_at)}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>
+                <StatusBadge status={call.status} />
+              </dd>
+            </div>
+            <div>
+              <dt>Created by</dt>
+              <dd>
+                <OrDash>{call.created_by_name}</OrDash>
+              </dd>
+            </div>
+          </dl>
         </section>
-        {!editing && (
-          <>
-            <section className="card section">
-              <CallPeople call={call} />
-            </section>
-            <section className="card section">
-              <h2>Summary</h2>
-              {call.summary ? <p className="pre-line">{call.summary}</p> : <p className="empty">No summary yet.</p>}
-            </section>
-            <section className="card section">
-              <h2>Transcript</h2>
-              {call.transcript ? <RichText value={call.transcript} /> : <p className="empty">No transcript yet. Paste one with Edit.</p>}
-            </section>
-          </>
-        )}
+        <section className="card section half">
+          <CallPeople call={call} />
+        </section>
+        <section className="card section">
+          {/* Summary and transcript are changed in the same window as the details. */}
+          <div className="section-head">
+            <h2>Summary</h2>
+            <Link to={`/calls/${call.id}/edit`} className="button small">
+              Edit
+            </Link>
+          </div>
+          {call.summary ? <p className="pre-line">{call.summary}</p> : <p className="empty">No summary yet.</p>}
+        </section>
+        <section className="card section">
+          <div className="section-head">
+            <h2>Transcript</h2>
+            <Link to={`/calls/${call.id}/edit`} className="button small">
+              Edit
+            </Link>
+          </div>
+          {call.transcript ? <RichText value={call.transcript} /> : <p className="empty">No transcript yet. Paste one with Edit on this section.</p>}
+        </section>
       </div>
+      {editing && (
+        <Dialog title="Edit call" onClose={() => navigate(`/calls/${call.id}`)}>
+          <CallForm call={call} />
+        </Dialog>
+      )}
     </>
   );
 }

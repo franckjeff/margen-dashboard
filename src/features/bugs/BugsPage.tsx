@@ -433,7 +433,7 @@ function BugPage({ bug }: { bug: BugReport }) {
       {bug.status === "waiting" && mine && (
         <p className="notice">MARGEN has a question for you: answer with a note below.</p>
       )}
-      <div className="detail-grid stacked">
+      <div className="detail-grid stacked titles-outside">
         {closed && bug.resolution && (
           <section className="card section bug-resolution">
             <h2>{bug.status === "fixed" ? "Fixed" : "Closed"}</h2>

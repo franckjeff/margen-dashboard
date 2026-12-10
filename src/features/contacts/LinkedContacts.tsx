@@ -34,12 +34,15 @@ export function LinkedContacts({
   contacts,
   who,
   editing,
+  onToggle,
 }: {
   owner: LinkOwner;
   ownerId: string;
   contacts: LinkedContact[];
   who: string;
   editing: boolean;
+  // When given, the section has its own Edit button (Done while editing), as on an organization's page.
+  onToggle?: () => void;
 }) {
   const all = useContacts();
   const { link, makeDefault, unlink } = useLinkActions();
@@ -48,9 +51,16 @@ export function LinkedContacts({
 
   return (
     <>
-      <h2>
-        Contacts <Count n={contacts.length} />
-      </h2>
+      <div className="section-head">
+        <h2>
+          Contacts <Count n={contacts.length} />
+        </h2>
+        {onToggle && (
+          <button type="button" className="small" onClick={onToggle}>
+            {editing ? "Done" : "Edit"}
+          </button>
+        )}
+      </div>
       {contacts.length ? (
         <div className="table-wrap">
           <table className="static">

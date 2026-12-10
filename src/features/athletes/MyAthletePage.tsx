@@ -1,9 +1,10 @@
 import { Link, useNavigate } from "react-router";
-import { FormButtons, PanelHead, QueryGate } from "../../components/ui";
+import { Dialog } from "../../components/Dialog";
+import { FormButtons, QueryGate } from "../../components/ui";
 import { useNotice } from "../../components/Notice";
 import { saveAthlete, useDbAction, type AthleteSave } from "../../data/mutations";
 import { useAthletes, type Athlete } from "../../data/queries";
-import { fullName, hasAddressPart, place } from "../../lib/format";
+import { fullName, addressMissing, addressMessage, place } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { AthleteDetails, AthleteInputs, athleteRow } from "./athleteFields";
 import { AthleteRaces } from "../events/AthleteRaces";
@@ -34,6 +35,7 @@ export function MyAthletePage({ editing = false }: { editing?: boolean }) {
 }
 
 function AthletePageBody({ athlete, editing }: { athlete: Athlete; editing: boolean }) {
+  const navigate = useNavigate();
   return (
     <>
       <div className="page-head">
@@ -41,30 +43,28 @@ function AthletePageBody({ athlete, editing }: { athlete: Athlete; editing: bool
           <h1>{fullName(athlete)}</h1>
           <p className="muted">{place(athlete) || "No location yet"}</p>
         </div>
-        {!editing && (
-          <Link to="/my-athlete/edit" className="button">
-            Edit
-          </Link>
-        )}
       </div>
-      <div className="detail-grid stacked">
+      <div className="detail-grid stacked titles-outside">
         <section className="card section">
-          {editing ? (
-            <MyAthleteForm athlete={athlete} />
-          ) : (
-            <>
-              <h2>Details</h2>
-              <AthleteDetails athlete={athlete} />
-              <p className="muted small">Your clubs, sponsors and status are set by MARGEN.</p>
-            </>
-          )}
+          {/* Edit sits on the section it changes and opens a window over the page. */}
+          <div className="section-head">
+            <h2>Details</h2>
+            <Link to="/my-athlete/edit" className="button small">
+              Edit
+            </Link>
+          </div>
+          <AthleteDetails athlete={athlete} />
+          <p className="muted small">Your clubs, sponsors and status are set by MARGEN.</p>
         </section>
-        {!editing && (
-          <section className="card section">
-            <AthleteRaces athleteId={athlete.id} />
-          </section>
-        )}
+        <section className="card section">
+          <AthleteRaces athleteId={athlete.id} />
+        </section>
       </div>
+      {editing && (
+        <Dialog title="Edit your details" onClose={() => navigate("/my-athlete")}>
+          <MyAthleteForm athlete={athlete} />
+        </Dialog>
+      )}
     </>
   );
 }
@@ -80,14 +80,14 @@ function MyAthleteForm({ athlete }: { athlete: Athlete }) {
   });
   return (
     <>
-      <PanelHead title="Edit your details" close="/my-athlete" />
       <form
         className="stack"
         onSubmit={(event) => {
           const v = formValues(event);
           const row = athleteRow(v, false);
           if (!v.first_name?.trim() || !v.last_name?.trim()) return notify("error", "Your page needs a first and last name.");
-          if (hasAddressPart(v) && !v.phone?.trim()) return notify("error", "Add a phone number: an address always comes with a phone, for deliveries.");
+          const missing = addressMissing(v, { recipient: null, phone: "phone" });
+          if (missing.length) return notify("error", addressMessage(missing));
           save.mutate(row, { onSuccess: () => navigate("/my-athlete") });
         }}
       >

@@ -65,6 +65,10 @@ export function AdminAccountSection() {
         that's greyed out can't be ticked: point at it to see why. Before anything is deleted, a window asks you to confirm
         and says what goes with it. On a phone each row shows as a card, and sorting by column isn't available.
       </p>
+      <p>
+        On a record's page, each section has its own <Ui>Edit</Ui>. On <em>Details</em> it opens a window over the page; on a
+        list such as <em>Contacts</em> or <em>Order items</em> it opens the list for changes, and <Ui>Done</Ui> closes it.
+      </p>
       <p className="guide-tip">
         <strong>The database has the last word.</strong> Who sees what, and how statuses may change, is enforced by the database
         itself, not just by the screens. If something is refused, the message says why.
@@ -242,7 +246,7 @@ export function AdminOrderSection() {
         phone, address line 1, city and country) before it can be marked Ready for prod, so no order reaches a factory
         without them. Every address in the Dashboard comes with a phone: a club's address also has the recipient who
         takes deliveries there, and a contact's address needs the contact's phone. The club's own address is on its
-        organization page, under <Ui>Edit</Ui>. The factory assigned to the order and the club read the delivery details;
+        organization page: <Ui>Edit</Ui> on its <em>Details</em>. The factory assigned to the order and the club read the delivery details;
         only admins change them. The order's history records each change.
       </p>
       <h3>Items</h3>
@@ -256,8 +260,9 @@ export function AdminOrderSection() {
       <h3>Shipping, cancelling and archiving</h3>
       <ul>
         <li>
-          When production is set to <em>Shipped</em>, the order becomes Shipped and the organization's default contact is told
-          it's on its way, with the shipping details.
+          <Ui>Mark shipped</Ui>, or choosing <em>Shipped</em> in the Production status menu, opens a window asking for the
+          actual shipping date (today to start with), the shipping method and the tracker: all three are needed. The order
+          then becomes Shipped and the organization's default contact is told it's on its way, with the shipping details.
         </li>
         <li>An order that won't go ahead can be set to Cancelled any time before it ships. This can't be undone.</li>
         <li>
@@ -308,7 +313,8 @@ export function AdminPeopleSection() {
       <p className="guide-tip">
         <strong>The default contact gets the emails.</strong> Each organization and factory has one default contact: the one
         the Dashboard emails about its orders. Without one, or without an email address, the email is skipped and the log says
-        why. Factory and club users can manage their own contacts and choose their default too.
+        why. On an organization's page, <Ui>Edit</Ui> on <em>Contacts</em> links, unlinks and chooses the default (<Ui>Done</Ui> when
+        finished). Factory and club users can manage their own contacts and choose their default too.
       </p>
       <p>
         Organizations, factories, contacts and athletes each have notes. A new note shows on the admins' Dashboards until each
@@ -374,7 +380,7 @@ export function AdminTasksSection() {
         </li>
         <li>
           A task's page has its details and its notes, where you and the person it's for can write updates. Change its status
-          there, or click <Ui>Edit</Ui> to change anything else.
+          there, or click <Ui>Edit</Ui> on <em>Details</em> or <em>Description</em> to change anything else.
         </li>
       </ul>
       <p>

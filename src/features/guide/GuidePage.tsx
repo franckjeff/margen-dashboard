@@ -182,6 +182,8 @@ function AccountSection({ factory }: { factory: boolean }) {
                 </li>
                 <li>
                   Update its <strong>shipping details</strong>: estimated and actual shipping dates, shipping method and tracker.
+                  Marking it Shipped asks for the actual shipping date (today to start with), the shipping method and the
+                  tracker.
                 </li>
               </>
             ) : (

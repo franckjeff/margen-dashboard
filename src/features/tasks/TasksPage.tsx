@@ -5,7 +5,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, PanelHead, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useFactories, useNotesAbout, useOpenOrders, useTaskGroups, useTasks, useUsers, type OrderChoice, type Task, type TaskGroup } from "../../data/queries";
 import { RecordHistory } from "../../components/RecordHistory";
@@ -60,7 +60,6 @@ function TaskForm({ task }: { task?: Task }) {
 
   return (
     <>
-      {task && <PanelHead title="Edit task" close={back} />}
       <form
         className="stack"
         onSubmit={(event) => {
@@ -527,6 +526,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
 // One task: what it is, who it's for, and its notes. Admins edit and delete it; the person it's for
 // changes its status.
 function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
+  const navigate = useNavigate();
   const ask = useConfirm();
   const { role, userId } = useSignedIn();
   const isAdmin = role === "admin";
@@ -567,65 +567,65 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
             {[`For ${assignee === "You" ? "you" : assignee}`, task.due_date && `due ${formatDay(task.due_date)}`].filter(Boolean).join(", ")}
           </p>
         </div>
-        {!editing && (
+        <button type="button" className="primary step-button" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
+          {task.status === "done" ? "Reopen" : "Mark done"}
+        </button>
+        <StatusSelect name="Task status" value={task.status} labels={TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
+        {isAdmin && (
           <>
-            <button type="button" className="primary step-button" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
-              {task.status === "done" ? "Reopen" : "Mark done"}
+            <button
+              type="button"
+              className="danger"
+              disabled={remove.isPending}
+              onClick={async () =>
+                (await ask(deleteMessage(label, [noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`]))) &&
+                remove.mutate({ id: task.id, label })
+              }
+            >
+              Delete
             </button>
-            <StatusSelect name="Task status" value={task.status} labels={TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
-            {isAdmin && (
-              <>
-                <Link to={`/tasks/${task.id}/edit`} className="button">
-                  Edit
-                </Link>
-                <button
-                  type="button"
-                  className="danger"
-                  disabled={remove.isPending}
-                  onClick={async () =>
-                    (await ask(deleteMessage(label, [noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`]))) &&
-                    remove.mutate({ id: task.id, label })
-                  }
-                >
-                  Delete
-                </button>
-              </>
-            )}
           </>
         )}
       </div>
-      <div className="detail-grid stacked">
-        <section className="card section">
-          {editing ? (
-            <TaskForm task={task} />
-          ) : (
-            <>
-              <h2>Details</h2>
-              <dl className="details across">
-                {detail("Assigned to", assignee)}
-                {detail("Due", <DueDate task={task} />)}
-                {detail(
-                  "Order",
-                  task.order && task.order_id ? <Link to={`/customs/${task.order_id}`}>{task.order.margen_order_id}</Link> : <Dash />,
-                )}
-                {detail("Created by", task.created_by === userId ? "You" : (task.created_by_name ?? <Dash />))}
-                {detail("Created", formatDate(task.created_at))}
-                {task.completed_at && detail("Completed", formatDateTime(task.completed_at))}
-                {detail(
-                  "My group",
-                  groups.data ? <GroupSelect taskId={task.id} title={task.title} groups={groups.data} current={groupOfTasks(groups.data).get(task.id)} /> : <Dash />,
-                )}
-              </dl>
-            </>
-          )}
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
+          {/* Edit sits on the section it changes and opens a window over the page. */}
+          <div className="section-head">
+            <h2>Details</h2>
+            {isAdmin && (
+              <Link to={`/tasks/${task.id}/edit`} className="button small">
+                Edit
+              </Link>
+            )}
+          </div>
+          <dl className="details across">
+            {detail("Assigned to", assignee)}
+            {detail("Due", <DueDate task={task} />)}
+            {detail(
+              "Order",
+              task.order && task.order_id ? <Link to={`/customs/${task.order_id}`}>{task.order.margen_order_id}</Link> : <Dash />,
+            )}
+            {detail("Created by", task.created_by === userId ? "You" : (task.created_by_name ?? <Dash />))}
+            {detail("Created", formatDate(task.created_at))}
+            {task.completed_at && detail("Completed", formatDateTime(task.completed_at))}
+            {detail(
+              "My group",
+              groups.data ? <GroupSelect taskId={task.id} title={task.title} groups={groups.data} current={groupOfTasks(groups.data).get(task.id)} /> : <Dash />,
+            )}
+          </dl>
         </section>
-        {/* The description in a section of its own; the form above has it while editing. */}
-        {!editing && (
-          <section className="card section">
+        {/* The description in a section of its own; its Edit opens the same window as the details'. */}
+        <section className="card section half">
+          <div className="section-head">
             <h2>Description</h2>
-            {task.description ? <RichText value={task.description} /> : <Dash />}
-          </section>
-        )}
+            {isAdmin && (
+              <Link to={`/tasks/${task.id}/edit`} className="button small">
+                Edit
+              </Link>
+            )}
+          </div>
+          {task.description ? <RichText value={task.description} /> : <Dash />}
+        </section>
         <section className="card section">
           <NotesSection subject={{ task_id: task.id }} placeholder="Add a note: an update, a question, what's left to do…" />
         </section>
@@ -633,6 +633,11 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           <RecordHistory column="task_id" id={task.id} />
         </section>
       </div>
+      {editing && (
+        <Dialog title="Edit task" onClose={() => navigate(`/tasks/${task.id}`)}>
+          <TaskForm task={task} />
+        </Dialog>
+      )}
     </>
   );
 }

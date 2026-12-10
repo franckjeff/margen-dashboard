@@ -6,10 +6,10 @@ import { Dash, FormButtons, OrDash, Optional } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import type { Order } from "../../data/queries";
 import type { Tables, TablesUpdate } from "../../lib/database.types";
-import { addressLines, fullName } from "../../lib/format";
+import { addressLines, addressMessage, addressMissing, fullName } from "../../lib/format";
 import { formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
-import { AddressInputs } from "../contacts/ContactDetails";
+import { AddressFields } from "../contacts/ContactDetails";
 
 // Where an order goes: who receives it, their phone, the delivery address and a shipping note. Admins fill them in;
 // the order's factory and club read them. The database lets nobody else change them.
@@ -211,7 +211,11 @@ function DeliveryDialog({ order, editing, onClose }: { order: Order; editing: bo
         className="stack"
         onSubmit={(event) => {
           const v = formValues(event);
-          if (showTyping) return save.mutate(row(v as Partial<Delivery>), { onSuccess: onClose });
+          if (showTyping) {
+            const missing = addressMissing(v, { prefix: "delivery_", recipient: "delivery_name", phone: "delivery_phone", required: true });
+            if (missing.length) return notify("error", addressMessage(missing));
+            return save.mutate(row(v as Partial<Delivery>), { onSuccess: onClose });
+          }
           const chosen = usable.find((source) => source.key === v.source);
           if (!chosen) return notify("error", "Choose an address from the list, or type one.");
           save.mutate(row({ ...chosen.values, delivery_note: note }), { onSuccess: onClose });
@@ -220,22 +224,11 @@ function DeliveryDialog({ order, editing, onClose }: { order: Order; editing: bo
         <p className="muted small">Where order {id} ships. The factory assigned to it sees these details, and so does the club.</p>
         {showTyping ? (
           <>
-            <div className="field-row">
-              <label>
-                Recipient
-                <input name="delivery_name" required maxLength={200} autoComplete="off" defaultValue={start.delivery_name ?? ""} placeholder="Who receives the parcel" />
-              </label>
-              <label>
-                Phone
-                <input name="delivery_phone" required type="tel" maxLength={50} autoComplete="off" defaultValue={start.delivery_phone ?? ""} placeholder="With the country code" />
-              </label>
-            </div>
-            <AddressInputs prefix="delivery_" values={start} required />
+            <AddressFields prefix="delivery_" values={start} recipient={{ name: "delivery_name", phone: "delivery_phone" }} required />
             <label>
               <Optional>Shipping note</Optional>
               <textarea name="delivery_note" rows={3} maxLength={1000} defaultValue={note} placeholder="e.g. Deliver to the boat shed, call before arriving" />
             </label>
-            <p className="muted small">The recipient, phone, address line 1, city and country are all needed.</p>
             {order.organization_id ? (
               usable.length > 0 ? (
                 <p className="small">

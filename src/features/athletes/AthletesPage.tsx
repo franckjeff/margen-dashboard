@@ -3,10 +3,10 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Dash, FormButtons, Missing, OrDash, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Dash, FormButtons, Missing, OrDash, QueryGate, loadingState } from "../../components/ui";
 import { saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord, type AthleteSave } from "../../data/mutations";
 import { countNotes, useAthletes, useNotesAbout, type Athlete } from "../../data/queries";
-import { fullName, hasAddressPart, place, plural } from "../../lib/format";
+import { fullName, addressMissing, addressMessage, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
 import { AthleteHistory } from "./AthleteHistory";
@@ -29,14 +29,14 @@ function AthleteForm({ athlete }: { athlete?: Athlete }) {
   const back = athlete ? `/athletes/${athlete.id}` : "/athletes";
   return (
     <>
-      {athlete && <PanelHead title="Edit athlete" close={back} />}
       <form
         className="stack"
         onSubmit={(event) => {
           const v = formValues(event);
           const row = athleteRow(v, true);
           if (!v.first_name?.trim() || !v.last_name?.trim()) return notify("error", "The athlete needs a first and last name.");
-          if (hasAddressPart(v) && !v.phone?.trim()) return notify("error", "Add a phone number: an address always comes with a phone, for deliveries.");
+          const missing = addressMissing(v, { recipient: null, phone: "phone" });
+          if (missing.length) return notify("error", addressMessage(missing));
           save.mutate({ row, id: athlete?.id, label: fullName({ first_name: v.first_name, last_name: v.last_name }) });
         }}
       >
@@ -165,6 +165,7 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
 
 // Full page for one athlete, laid out like the organization and contact pages.
 function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean }) {
+  const navigate = useNavigate();
   const ask = useConfirm();
   const canDelete = useSignedIn().role === "admin";
   const remove = useDeleteRecord("athletes");
@@ -185,35 +186,28 @@ function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean 
           <h1>{label}</h1>
           <p className="muted">{place(athlete) || "No location yet"}</p>
         </div>
-        {!editing && (
-          <>
-            <Link to={`/athletes/${athlete.id}/edit`} className="button">
-              Edit
-            </Link>
-            {canDelete && (
-              <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
-                Delete
-              </button>
-            )}
-          </>
+        {canDelete && (
+          <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
+            Delete
+          </button>
         )}
       </div>
       {/* Full-width blocks, one under the other, like every record page. */}
-      <div className="detail-grid stacked">
+      <div className="detail-grid stacked titles-outside">
         <section className="card section">
-          {editing ? (
-            <AthleteForm athlete={athlete} />
-          ) : (
-            <>
-              <h2>Details</h2>
-              <AthleteDetails athlete={athlete} />
-            </>
-          )}
+          {/* Edit sits on the section it changes and opens a window over the page. */}
+          <div className="section-head">
+            <h2>Details</h2>
+            <Link to={`/athletes/${athlete.id}/edit`} className="button small">
+              Edit
+            </Link>
+          </div>
+          <AthleteDetails athlete={athlete} />
         </section>
-        <section className="card section">
+        <section className="card section half">
           <AthleteRaces athleteId={athlete.id} />
         </section>
-        <section className="card section">
+        <section className="card section half">
           <ContactCalls contactId={athlete.contact_id} />
         </section>
         <section className="card section">
@@ -223,6 +217,11 @@ function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean 
           <AthleteHistory athleteId={athlete.id} />
         </section>
       </div>
+      {editing && (
+        <Dialog title="Edit athlete" onClose={() => navigate(`/athletes/${athlete.id}`)}>
+          <AthleteForm athlete={athlete} />
+        </Dialog>
+      )}
     </>
   );
 }

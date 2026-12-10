@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, FormButtons, Missing, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, FormButtons, Missing, QueryGate, loadingState } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { useItemLines, useItems, usePrices, type Item, type ItemLine } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
@@ -17,7 +17,6 @@ function ItemForm({ item }: { item?: Item }) {
   const back = item ? `/items/${item.id}` : "/items";
   return (
     <>
-      {item && <PanelHead title="Edit item" close={back} />}
       <form
         className="stack"
         onSubmit={(event) => {
@@ -145,6 +144,7 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
 }
 
 function ItemPage({ item, editing }: { item: Item; editing: boolean }) {
+  const navigate = useNavigate();
   const ask = useConfirm();
   const remove = useDeleteRecord("items");
   // Delete is greyed out, saying why.
@@ -162,50 +162,48 @@ function ItemPage({ item, editing }: { item: Item; editing: boolean }) {
           <h1>{item.name}</h1>
           <p className="muted mono">{item.item_code}</p>
         </div>
-        {!editing && (
-          <>
-            <Link to={`/items/${item.id}/edit`} className="button">
-              Edit
-            </Link>
-            <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending || Boolean(blocker)} title={blocker ?? undefined}>
-              Delete
-            </button>
-          </>
-        )}
+        <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending || Boolean(blocker)} title={blocker ?? undefined}>
+          Delete
+        </button>
       </div>
       {/* Full-width blocks, one under the other, like every record page. */}
-      <div className="detail-grid stacked">
+      <div className="detail-grid stacked titles-outside">
         <section className="card section">
-          {editing ? (
-            <ItemForm item={item} />
-          ) : (
-            <>
-              <h2>Details</h2>
-              <dl className="details across">
-                <div>
-                  <dt>Item ID</dt>
-                  <dd className="mono">{item.item_code}</dd>
-                </div>
-                <div>
-                  <dt>Name</dt>
-                  <dd>{item.name}</dd>
-                </div>
-                <div>
-                  <dt>Style</dt>
-                  <dd>{item.price_group ? <Link to="/prices">{item.price_group.name}</Link> : "None: not priced"}</dd>
-                </div>
-                <div>
-                  <dt>Added</dt>
-                  <dd>{formatDate(item.created_at)}</dd>
-                </div>
-              </dl>
-            </>
-          )}
+          {/* Edit sits on the section it changes and opens a window over the page. */}
+          <div className="section-head">
+            <h2>Details</h2>
+            <Link to={`/items/${item.id}/edit`} className="button small">
+              Edit
+            </Link>
+          </div>
+          <dl className="details across">
+            <div>
+              <dt>Item ID</dt>
+              <dd className="mono">{item.item_code}</dd>
+            </div>
+            <div>
+              <dt>Name</dt>
+              <dd>{item.name}</dd>
+            </div>
+            <div>
+              <dt>Style</dt>
+              <dd>{item.price_group ? <Link to="/prices">{item.price_group.name}</Link> : "None: not priced"}</dd>
+            </div>
+            <div>
+              <dt>Added</dt>
+              <dd>{formatDate(item.created_at)}</dd>
+            </div>
+          </dl>
         </section>
         <section className="card section">
           <ItemOrders item={item} />
         </section>
       </div>
+      {editing && (
+        <Dialog title="Edit item" onClose={() => navigate(`/items/${item.id}`)}>
+          <ItemForm item={item} />
+        </Dialog>
+      )}
     </>
   );
 }

@@ -4,7 +4,7 @@ import type { AthleteSave } from "../../data/mutations";
 import type { Athlete } from "../../data/queries";
 import { ADDRESS_FIELDS, ADULT_SIZES, JUNIOR_SIZES } from "../../lib/constants";
 import { addressLines, formatDate, place } from "../../lib/format";
-import { AddressInputs, Phone, PhoneInputs } from "../contacts/ContactDetails";
+import { AddressFields, Phone, PhoneInputs } from "../contacts/ContactDetails";
 import { orNull } from "../../lib/forms";
 
 // What MARGEN keeps about an athlete, shared by the Athletes pages (admins and Marketing users) and an Athlete
@@ -75,12 +75,7 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
         </label>
       </div>
       <PhoneInputs contact={athlete && { phone: athlete.phone ?? null, whatsapp: athlete.whatsapp ?? false }} />
-      <fieldset className="stack">
-        <legend>
-          Delivery address <span className="muted">(optional; with an address, the phone is needed)</span>
-        </legend>
-        <AddressInputs values={Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, athlete?.[f] ?? null]))} />
-      </fieldset>
+      <AddressFields values={Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, athlete?.[f] ?? null]))} recipient="person" />
       <h3>Kit</h3>
       <div className="field-row">
         <label>

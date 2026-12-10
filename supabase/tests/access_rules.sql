@@ -138,12 +138,16 @@ insert into public.app_errors (kind, message) values ('background', 'Access test
 -- the order request. All were queued above.
 update public.orders set production_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0001';
 
--- Steps an order's production, one status at a time, up to the target (statuses follow the flow).
+-- Steps an order's production, one status at a time, up to the target (statuses follow the flow). Going to Shipped,
+-- it first gets a shipping method and a tracker, which shipping needs.
 create function pg_temp.walk_production(order_id uuid, target text) returns void language plpgsql as $f$
 declare
   steps text[] := array['received', 'accepted', 'artwork_in_progress', 'in_printing_queue', 'sewing', 'trimming', 'shipped'];
   current_step int := coalesce(array_position(steps, (select production_status from public.orders where id = order_id)), 0);
 begin
+  if target = 'shipped' then
+    update public.orders set shipping_method = coalesce(shipping_method, 'Air'), tracking_number = coalesce(tracking_number, 'T1') where id = order_id;
+  end if;
   for i in current_step + 1 .. array_position(steps, target) loop
     update public.orders set production_status = steps[i] where id = order_id;
   end loop;
@@ -369,7 +373,7 @@ begin
   score := score + 10 * (select (order_status = 'shipped')::int from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001');
   return score;
 end $f$;
--- A factory ships order A: 1 when it's refused with no shipping method or tracker, 10 when refused with a blank
+-- The signed-in user (a factory or an admin) ships order A: 1 when it's refused with no shipping method or tracker, 10 when refused with a blank
 -- tracker, 100 when it ships once both are there and gets today as its actual shipping date, 1000 when the tracker
 -- then can't be removed.
 create function pg_temp.factory_ships_with_details() returns int language plpgsql as $f$
@@ -508,7 +512,8 @@ select pg_temp.check('orders: Done is no longer an order status', 'admin', $q$up
 select pg_temp.check('orders: On hold is no longer an order status', 'admin', $q$update public.orders set order_status = 'on_hold' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 select pg_temp.check('orders: shipping in production ships the order, and undoing it takes it back', 'factory', $q$select pg_temp.unship_and_ship(true)$q$, '11');
 select pg_temp.check('orders: a factory ships only with a shipping method and a tracker, and today''s date if none', 'factory', $q$select pg_temp.factory_ships_with_details()$q$, '1111');
-select pg_temp.check('orders: shipping in production ships the order for admins too, even without shipping details', 'admin', $q$select pg_temp.unship_and_ship()$q$, '11');
+select pg_temp.check('orders: shipping in production ships the order for admins too', 'admin', $q$select pg_temp.unship_and_ship(true)$q$, '11');
+select pg_temp.check('orders: an admin ships only with a shipping method and a tracker, and today''s date if none', 'admin', $q$select pg_temp.factory_ships_with_details()$q$, '1111');
 select pg_temp.check('orders: a shipped order''s status can''t change', 'admin', $q$update public.orders set order_status = 'received' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 select pg_temp.check('orders: a shipped order can''t be cancelled', 'admin', $q$update public.orders set order_status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 select pg_temp.check('orders: admin can''t mark an order Shipped by hand', 'admin', $q$update public.orders set order_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');

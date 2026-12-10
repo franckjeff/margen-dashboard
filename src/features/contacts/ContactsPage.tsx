@@ -1,14 +1,15 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, EmailInput, FormButtons, Missing, OrDash, PanelHead, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, EmailInput, FormButtons, Missing, OrDash, QueryGate, loadingState } from "../../components/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidate, saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { ADDRESS_FIELDS } from "../../lib/constants";
 import { messageOf } from "../../lib/supabase";
 import { countNotes, useContacts, useFactories, useNotesAbout, useOrganizations, type Contact } from "../../data/queries";
-import { addressLines, contactLocation, formatDate, fullName, hasAddressPart, place, plural } from "../../lib/format";
+import { addressLines, contactLocation, formatDate, fullName, addressMissing, addressMessage, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
 import { ContactCalls } from "../calls/CallsPage";
@@ -24,7 +25,6 @@ function ContactForm({ contact }: { contact?: Contact }) {
   const text = (name: "first_name" | "last_name" | "email") => contact?.[name] ?? "";
   return (
     <>
-      {contact && <PanelHead title="Edit contact" close={back} />}
       <form
         className="stack"
         onSubmit={(event) => {
@@ -37,7 +37,8 @@ function ContactForm({ contact }: { contact?: Contact }) {
           };
           if (!row.first_name || !row.last_name) return notify("error", "The contact needs a first and last name.");
           if (!row.email) return notify("error", "The contact needs an email: it's where the app sends their emails.");
-          if (hasAddressPart(v) && !v.phone?.trim()) return notify("error", "Add a phone number: an address always comes with a phone, for deliveries.");
+          const missing = addressMissing(v, { recipient: null, phone: "phone" });
+          if (missing.length) return notify("error", addressMessage(missing));
           save.mutate({ row, id: contact?.id, label: fullName(row) });
         }}
       >
@@ -167,6 +168,10 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
   const remove = useDeleteRecord("contacts");
   const notes = useNotesAbout("contact_id", contact.id);
   const label = fullName(contact);
+  const navigate = useNavigate();
+  // The organizations and factories open for linking, unlinking and choosing the default from their own section's Edit.
+  const [linksEditing, setLinksEditing] = useState<LinkOwner | null>(null);
+  const toggleLinks = (owner: LinkOwner) => setLinksEditing((open) => (open === owner ? null : owner));
 
   const confirmDelete = async () => {
     const links = contact.organizations.length + contact.factories.length;
@@ -188,28 +193,24 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
           <h1>{label}</h1>
           <p className="muted">{contactLocation(contact) || "No location yet"}</p>
         </div>
-        {!editing && (
-          <>
-            <Link to={`/contacts/${contact.id}/edit`} className="button">
-              Edit
-            </Link>
-            {/* An athlete's contact goes when the athlete is deleted, not on its own. */}
-            {!contact.athlete && (
-              <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
-                Delete
-              </button>
-            )}
-          </>
+        {/* An athlete's contact goes when the athlete is deleted, not on its own. */}
+        {!contact.athlete && (
+          <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
+            Delete
+          </button>
         )}
       </div>
       {/* Three full-width blocks: the contact's details, its organizations, then its factories. */}
-      <div className="detail-grid stacked">
-        <section className="card section">
-          {editing ? (
-            <ContactForm contact={contact} />
-          ) : (
-            <>
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
+          <>
+            {/* Edit sits on the section it changes and opens a window over the page, like on an organization. */}
+            <div className="section-head">
               <h2>Details</h2>
+              <Link to={`/contacts/${contact.id}/edit`} className="button small">
+                Edit
+              </Link>
+            </div>
               {/* Every field is shown, empty ones as a dash, so it's clear what's missing. */}
               <dl className="details across">
                 <div>
@@ -243,17 +244,16 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
                   <dd>{formatDate(contact.created_at)}</dd>
                 </div>
               </dl>
-            </>
-          )}
+          </>
         </section>
-        <section className="card section">
+        <section className="card section half">
           <ContactAthlete contact={contact} />
         </section>
-        <section className="card section">
-          <ContactOwners contact={contact} owner="organization" editing={editing} />
+        <section className="card section half">
+          <ContactOwners contact={contact} owner="organization" editing={linksEditing === "organization"} onToggle={() => toggleLinks("organization")} />
         </section>
-        <section className="card section">
-          <ContactOwners contact={contact} owner="factory" editing={editing} />
+        <section className="card section half">
+          <ContactOwners contact={contact} owner="factory" editing={linksEditing === "factory"} onToggle={() => toggleLinks("factory")} />
         </section>
         <section className="card section">
           <ContactCalls contactId={contact.id} />
@@ -262,6 +262,11 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
           <NotesSection subject={{ contact_id: contact.id }} />
         </section>
       </div>
+      {editing && (
+        <Dialog title="Edit contact" onClose={() => navigate(`/contacts/${contact.id}`)}>
+          <ContactForm contact={contact} />
+        </Dialog>
+      )}
     </>
   );
 }
@@ -317,8 +322,8 @@ function ContactAthlete({ contact }: { contact: Contact }) {
 }
 
 // The organizations or factories this contact is linked to. The default contact gets their emails.
-// Linking, unlinking and choosing the default only show in edit mode.
-function ContactOwners({ contact, owner, editing }: { contact: Contact; owner: LinkOwner; editing: boolean }) {
+// Linking, unlinking and choosing the default show once the section's Edit is clicked (Done closes them).
+function ContactOwners({ contact, owner, editing, onToggle }: { contact: Contact; owner: LinkOwner; editing: boolean; onToggle: () => void }) {
   const organizations = useOrganizations();
   const factories = useFactories();
   const { link, makeDefault, unlink } = useLinkActions();
@@ -334,9 +339,14 @@ function ContactOwners({ contact, owner, editing }: { contact: Contact; owner: L
 
   return (
     <>
-      <h2>
-        {isFactory ? "Factories" : "Organizations"} <Count n={linkedTo.length} />
-      </h2>
+      <div className="section-head">
+        <h2>
+          {isFactory ? "Factories" : "Organizations"} <Count n={linkedTo.length} />
+        </h2>
+        <button type="button" className="small" onClick={onToggle}>
+          {editing ? "Done" : "Edit"}
+        </button>
+      </div>
       {linkedTo.length ? (
         <div className="table-wrap">
           <table className="static">

@@ -153,7 +153,7 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
           Delete
         </button>
       </div>
-      <div className="detail-grid stacked">
+      <div className="detail-grid stacked titles-outside">
         <section className="card section">
           <h2>Details</h2>
           <dl className="details across">

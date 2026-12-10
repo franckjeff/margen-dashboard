@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
@@ -11,7 +12,6 @@ import {
   OrDash,
   OrderBadge,
   Optional,
-  PanelHead,
   ProductionBadge,
   QueryGate,
   loadingState,
@@ -33,7 +33,6 @@ function FactoryForm({ factory }: { factory?: Factory }) {
   const back = factory ? `/factories/${factory.id}` : "/factories";
   return (
     <>
-      {factory && <PanelHead title="Edit factory" close={back} />}
       <form
         className="stack"
         onSubmit={(event) => {
@@ -170,6 +169,9 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
 }
 
 function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean }) {
+  const navigate = useNavigate();
+  // The contacts open for linking, unlinking and choosing the default from their own section's Edit.
+  const [contactsEditing, setContactsEditing] = useState(false);
   const ask = useConfirm();
   const remove = useDeleteRecord("factories");
   const notes = useNotesAbout("factory_id", factory.id);
@@ -191,26 +193,22 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
           <h1>{factory.name}</h1>
           <p className="muted">{factory.country || "No country yet"}</p>
         </div>
-        {!editing && (
-          <>
-            <Link to={`/factories/${factory.id}/edit`} className="button">
-              Edit
-            </Link>
-            <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending || Boolean(blocker)} title={blocker ?? undefined}>
-              Delete
-            </button>
-          </>
-        )}
+        <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending || Boolean(blocker)} title={blocker ?? undefined}>
+          Delete
+        </button>
       </div>
-      {!editing && <MissingInformation checks={factoryChecks(factory)} />}
+      <MissingInformation checks={factoryChecks(factory)} />
       {/* Full-width blocks, one under the other: details, contacts, orders, notes. */}
-      <div className="detail-grid stacked">
-        <section className="card section">
-          {editing ? (
-            <FactoryForm factory={factory} />
-          ) : (
-            <>
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
+          <>
+            {/* Edit sits on the section it changes and opens a window over the page. */}
+            <div className="section-head">
               <h2>Details</h2>
+              <Link to={`/factories/${factory.id}/edit`} className="button small">
+                Edit
+              </Link>
+            </div>
               {/* Every field is shown, empty ones as a dash, so it's clear what's missing. */}
               <dl className="details across">
                 <div>
@@ -236,11 +234,17 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
                   <dd>{formatDate(factory.created_at)}</dd>
                 </div>
               </dl>
-            </>
-          )}
+          </>
         </section>
-        <section className="card section">
-          <LinkedContacts owner="factory" ownerId={factory.id} contacts={factory.contacts} who={factory.name} editing={editing} />
+        <section className="card section half">
+          <LinkedContacts
+            owner="factory"
+            ownerId={factory.id}
+            contacts={factory.contacts}
+            who={factory.name}
+            editing={contactsEditing}
+            onToggle={() => setContactsEditing((on) => !on)}
+          />
         </section>
         <section className="card section">
           <FactoryOrders factory={factory} />
@@ -249,6 +253,11 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
           <NotesSection subject={{ factory_id: factory.id }} />
         </section>
       </div>
+      {editing && (
+        <Dialog title="Edit factory" onClose={() => navigate(`/factories/${factory.id}`)}>
+          <FactoryForm factory={factory} />
+        </Dialog>
+      )}
     </>
   );
 }
