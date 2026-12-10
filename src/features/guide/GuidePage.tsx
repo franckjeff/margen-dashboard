@@ -512,7 +512,7 @@ function OrderPageSection({ factory }: { factory: boolean }) {
         </li>
         <li>
           <strong>Files</strong>: the order&apos;s <em>Artwork</em> from MARGEN, to download, and <em>Factory Files</em>, where
-          you add the job sheet and any templates with <Ui>Add files</Ui>. MARGEN checks the job sheet against the order and
+          you add the job sheet and any templates with <Ui>Add files</Ui>, or by dropping them on it (several at once is fine). MARGEN checks the job sheet against the order and
           approves it, which moves production to <em>Accepted</em>. Files can be large; keep the page open until they&apos;re added.
         </li>
         <li>

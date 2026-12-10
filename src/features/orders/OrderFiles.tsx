@@ -51,24 +51,46 @@ export const fileSize = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 // Sends a file to the upload link the function gave, in pieces of 10 MB (OneDrive wants multiples of 320 KB), and
-// gives back OneDrive's id for it.
+// gives back OneDrive's id for it. progress gets the bytes sent so far as they go (fetch can't report that, hence XHR).
 const PIECE = 32 * 320 * 1024;
-async function sendFile(url: string, file: File, progress: (done: number) => void): Promise<string | null> {
-  let last: Response | null = null;
+function sendPiece(url: string, file: File, start: number, end: number, progress: (sent: number) => void) {
+  return new Promise<string>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("Content-Range", `bytes ${start}-${end - 1}/${file.size}`);
+    xhr.upload.onprogress = (e) => progress(start + e.loaded);
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300 ? resolve(xhr.responseText) : reject(new Error(`OneDrive stopped the upload (${xhr.status}).`));
+    xhr.onerror = () => reject(new Error("The connection dropped during the upload."));
+    xhr.send(file.slice(start, end));
+  });
+}
+async function sendFile(url: string, file: File, progress: (sent: number) => void): Promise<string | null> {
+  let answer = "";
   for (let start = 0; start < file.size; start += PIECE) {
     const end = Math.min(start + PIECE, file.size);
-    const res = await fetch(url, {
-      method: "PUT",
-      headers: { "Content-Range": `bytes ${start}-${end - 1}/${file.size}` },
-      body: file.slice(start, end),
-    });
-    if (!res.ok) throw new Error(`OneDrive stopped the upload (${res.status}). Try again.`);
-    progress(end / file.size);
-    last = res;
+    answer = await sendPiece(url, file, start, end, progress);
+    progress(end);
   }
   // The last piece's answer is the file itself.
-  const item = (await last?.json().catch(() => null)) as { id?: string } | null;
-  return item?.id ?? null;
+  try {
+    return (JSON.parse(answer) as { id?: string }).id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// One file being added: its bytes sent so far, and how it ended.
+type Upload = { key: string; name: string; size: number; sent: number; state: "waiting" | "sending" | "done" | "failed"; error?: string };
+// How many files go up at the same time: more doesn't make a home or office connection faster.
+const AT_ONCE = 3;
+
+// Runs each job, AT_ONCE at a time, until all are done.
+async function inParallel(jobs: (() => Promise<void>)[]) {
+  const queue = [...jobs];
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) await job();
+  }));
 }
 
 const filesKey = (orderId: string) => ["orderFiles", orderId] as const;
@@ -224,7 +246,9 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   const ask = useConfirm();
-  const [uploading, setUploading] = useState<{ name: string; done: number } | null>(null);
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [over, setOver] = useState(false);
+  const busyUploading = uploads.some((u) => u.state === "waiting" || u.state === "sending");
   const [busy, setBusy] = useState<string | null>(null);
   // The files, and the order's history, which lists files added and deleted here.
   const refresh = () =>
@@ -233,30 +257,44 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
       queryClient.invalidateQueries({ queryKey: ["orderEvents", order.id] }),
     ]);
 
-  const upload = async (chosen: FileList | null) => {
-    if (!chosen?.length) return;
-    const list = [...chosen];
-    try {
-      for (const file of list) {
-        setUploading({ name: file.name, done: 0 });
-        const { upload_url } = await call<{ upload_url: string }>({
-          action: "upload",
-          order_id: order.id,
-          part: part.key,
-          name: file.name,
-          size: file.size,
-        });
-        const itemId = await sendFile(upload_url, file, (done) => setUploading({ name: file.name, done }));
-        // Records who added it (OneDrive only knows the app). The file is there either way.
-        if (itemId) await call({ action: "uploaded", order_id: order.id, part: part.key, item_id: itemId }).catch(() => null);
-      }
-      notify("success", `Added ${list.length === 1 ? list[0].name : plural(list.length, "file")} to ${part.title}.`);
-    } catch (e) {
-      notify("error", `Couldn't add the file: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      setUploading(null);
-      await refresh();
-    }
+  const change = (key: string, patch: Partial<Upload>) => setUploads((all) => all.map((u) => (u.key === key ? { ...u, ...patch } : u)));
+
+  // Adds the files, AT_ONCE at a time, each with its own progress. One that fails doesn't stop the others.
+  const upload = async (chosen: FileList | File[] | null) => {
+    const list = [...(chosen ?? [])].filter((f) => f.size > 0);
+    if (!list.length) return;
+    const batch: Upload[] = list.map((f, n) => ({ key: `${Date.now()}-${n}-${f.name}`, name: f.name, size: f.size, sent: 0, state: "waiting" }));
+    // Finished rows from an earlier batch make way for the new one.
+    setUploads((all) => [...all.filter((u) => u.state === "waiting" || u.state === "sending"), ...batch]);
+    let failed = 0;
+    await inParallel(
+      list.map((file, n) => async () => {
+        const key = batch[n].key;
+        change(key, { state: "sending" });
+        try {
+          const { upload_url } = await call<{ upload_url: string }>({
+            action: "upload",
+            order_id: order.id,
+            part: part.key,
+            name: file.name,
+            size: file.size,
+          });
+          const itemId = await sendFile(upload_url, file, (sent) => change(key, { sent }));
+          // Records who added it (OneDrive only knows the app). The file is there either way.
+          if (itemId) await call({ action: "uploaded", order_id: order.id, part: part.key, item_id: itemId }).catch(() => null);
+          change(key, { state: "done", sent: file.size });
+        } catch (e) {
+          failed += 1;
+          change(key, { state: "failed", error: e instanceof Error ? e.message : String(e) });
+        }
+      }),
+    );
+    await refresh();
+    const added = list.length - failed;
+    if (failed) notify("error", `Added ${plural(added, "file")} to ${part.title}; ${plural(failed, "file")} couldn't be added. Try those again.`);
+    else notify("success", `Added ${added === 1 ? list[0].name : plural(added, "file")} to ${part.title}.`);
+    // Done files leave the list (they're in the files below now); failed ones stay, with why.
+    setUploads((all) => all.filter((u) => u.state !== "done"));
   };
 
   const download = async (file: OrderFile) => {
@@ -286,18 +324,33 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
   };
 
   return (
-    <div className="file-part">
+    <div
+      className={`file-part${part.can_add ? " can-drop" : ""}${over ? " drop-over" : ""}`}
+      onDragOver={(e) => {
+        if (!part.can_add || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        if (!part.can_add) return;
+        e.preventDefault();
+        setOver(false);
+        void upload(e.dataTransfer.files);
+      }}
+    >
       <div className="section-head">
         <h3>{part.title}</h3>
         {part.key === "factory" && admin && part.files.length > 0 && <ApproveJobSheet order={order} />}
         {part.can_add && (
-          <label className={`button small${uploading ? " disabled" : ""}`}>
-            {uploading ? `Adding ${uploading.name}… ${Math.round(uploading.done * 100)}%` : "Add files"}
+          <label className="button small">
+            Add files
             <input
               type="file"
               multiple
               hidden
-              disabled={Boolean(uploading)}
               onChange={(e) => {
                 void upload(e.target.files);
                 e.target.value = "";
@@ -307,6 +360,10 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
         )}
       </div>
       {admin && <p className="muted small">{HINTS[part.key]}</p>}
+      {part.can_add && (
+        <p className={`drop-hint small${over ? "" : " muted"}`}>{over ? `Drop to add to ${part.title}` : "Or drop files here."}</p>
+      )}
+      {uploads.length > 0 && <UploadList uploads={uploads} sending={busyUploading} />}
       {part.files.length === 0 ? (
         <p className="muted small">No files.</p>
       ) : (
@@ -342,6 +399,45 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+// The files being added, each with a bar that fills as its bytes go up, and the whole batch's total above.
+function UploadList({ uploads, sending }: { uploads: Upload[]; sending: boolean }) {
+  const total = uploads.reduce((n, u) => n + u.size, 0);
+  const sent = uploads.reduce((n, u) => n + u.sent, 0);
+  return (
+    <div className="upload-list" aria-live="polite">
+      {sending && uploads.length > 1 && (
+        <p className="muted small">
+          Adding {plural(uploads.length, "file")}: {fileSize(sent)} of {fileSize(total)}. Keep this page open until they&apos;re done.
+        </p>
+      )}
+      <ul>
+        {uploads.map((u) => {
+          const share = u.size ? u.sent / u.size : 0;
+          return (
+            <li key={u.key} className={`upload ${u.state}`}>
+              <div className="upload-line">
+                <span className="file-name">{u.name}</span>
+                <span className="muted small">
+                  {u.state === "waiting"
+                    ? "Waiting…"
+                    : u.state === "failed"
+                      ? (u.error ?? "Couldn't be added.")
+                      : u.state === "done"
+                        ? "Added"
+                        : u.sent === 0
+                          ? "Starting…"
+                          : `${fileSize(u.sent)} of ${fileSize(u.size)} · ${Math.floor(share * 100)}%`}
+                </span>
+              </div>
+              <progress value={u.state === "waiting" ? 0 : u.sent} max={u.size || 1} aria-label={`${u.name} upload`} />
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

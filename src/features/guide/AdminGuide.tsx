@@ -196,7 +196,7 @@ export function AdminNewOrdersSection() {
         </li>
       </ul>
       <p>
-        Files added or changed straight in OneDrive show up on the order too. Deleting a file here sends it to the OneDrive
+        Add files with <Ui>Add files</Ui> or by dropping them on a part; several go up at once, each with its own progress bar. Files added or changed straight in OneDrive show up on the order too. Deleting a file here sends it to the OneDrive
         recycle bin.
       </p>
       <h3>For a club</h3>
