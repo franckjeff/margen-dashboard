@@ -5,14 +5,11 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import {
   BackLink,
-  Count,
   Dash,
   FormButtons,
   Missing,
   OrDash,
-  OrderBadge,
   Optional,
-  ProductionBadge,
   QueryGate,
   loadingState,
 } from "../../components/ui";
@@ -26,6 +23,7 @@ import { useConfirm } from "../../components/Confirm";
 import { MissingInformation, WarningSign } from "../../components/Checks";
 import { failing } from "../../lib/checks";
 import { factoryChecks } from "./checks";
+import { FactoryRecordFlow } from "../dashboard/OrderFlow";
 
 function FactoryForm({ factory }: { factory?: Factory }) {
   const save = useSaveRecord("factories");
@@ -262,7 +260,8 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
   );
 }
 
-// The orders assigned to this factory, newest first.
+// How many of this factory's orders are at each status, like the Dashboard's Orders by status, counting only the
+// orders assigned to it.
 function FactoryOrders({ factory }: { factory: Factory }) {
   const orders = useOrdersOf("factory_id", factory.id);
   const waiting = loadingState([orders]);
@@ -270,46 +269,11 @@ function FactoryOrders({ factory }: { factory: Factory }) {
 
   return (
     <>
-      <h2>
-        Orders <Count n={own.length} />
-      </h2>
-      {waiting ??
-        (own.length ? (
-          <div className="table-wrap">
-            <table className="static">
-              <thead>
-                <tr>
-                  <th>Order</th>
-                  <th className="hide-sm">Factory order ID</th>
-                  <th>Order status</th>
-                  <th>Production</th>
-                </tr>
-              </thead>
-              <tbody>
-                {own.map((o) => (
-                  <tr key={o.id}>
-                    <td>
-                      <Link to={`/customs/${o.id}`} className="strong mono">
-                        {o.margen_order_id}
-                      </Link>
-                    </td>
-                    <td className="mono hide-sm">
-                      <OrDash>{o.factory_order_id}</OrDash>
-                    </td>
-                    <td>
-                      <OrderBadge status={o.order_status} />
-                    </td>
-                    <td>
-                      <ProductionBadge status={o.production_status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="empty">No orders yet.</p>
-        ))}
+      <div className="section-head">
+        <h2>Orders by status</h2>
+        <span className="muted small">Archived orders aren&apos;t counted.</span>
+      </div>
+      {waiting ?? (own.length ? <FactoryRecordFlow factoryId={factory.id} orders={own} /> : <p className="empty">No orders yet.</p>)}
     </>
   );
 }

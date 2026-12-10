@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { loadingState, OrderBadge } from "../../components/ui";
-import { useDashboardCounts, useMyOrderCounts, type OrderCounts } from "../../data/queries";
+import { useDashboardCounts, useMyOrderCounts, type Order, type OrderCounts } from "../../data/queries";
 import { orderListOf, PRODUCTION_STATUSES } from "../../lib/constants";
-import { FACTORY_FLOW_STATUSES, FLOW_STATUSES, SIDE_STATUSES } from "./statusCounts";
+import { FACTORY_FLOW_STATUSES, FACTORY_RECORD_STATUSES, FLOW_STATUSES, SIDE_STATUSES } from "./statusCounts";
 
 // The production steps shown inside In production, in order: orders the factory hasn't started first.
 export const PRODUCTION_STEPS = [
@@ -37,17 +37,26 @@ function ProductionSteps({ counts }: { counts: Record<string, number> }) {
 type FlowCounts = Pick<OrderCounts, "order_statuses" | "production_statuses">;
 
 // A card for each status with the number of orders in it now, In production broken down by production step.
-// side sits beside the main ones. Each card opens the page that lists its orders.
-function Flow({ counts, main, side, className }: { counts?: FlowCounts; main: string[]; side?: string[]; className?: string }) {
-  const stage = (status: string) => (
-    <Link to={`/${orderListOf({ order_status: status, archived_at: null })}`} className="card pipe-stage" key={status}>
-      <OrderBadge status={status} />
-      <span className="pipe-count" data-testid={`flow-count-${status}`}>
-        {counts?.order_statuses[status] ?? 0}
-      </span>
-      {status === "in_production" && <ProductionSteps counts={counts?.production_statuses ?? {}} />}
-    </Link>
-  );
+// side sits beside the main ones. Each card opens the page that lists its orders; with factoryId, only that
+// factory's orders on it.
+function Flow({ counts, main, side, className, factoryId }: { counts?: FlowCounts; main: string[]; side?: string[]; className?: string; factoryId?: string }) {
+  const stage = (status: string) => {
+    const content = (
+      <>
+        <OrderBadge status={status} />
+        <span className="pipe-count" data-testid={`flow-count-${status}`}>
+          {counts?.order_statuses[status] ?? 0}
+        </span>
+        {status === "in_production" && <ProductionSteps counts={counts?.production_statuses ?? {}} />}
+      </>
+    );
+    const list = `/${orderListOf({ order_status: status, archived_at: null })}`;
+    return (
+      <Link to={factoryId ? `${list}?factory=${factoryId}` : list} className="card pipe-stage" key={status}>
+        {content}
+      </Link>
+    );
+  };
   return (
     <div className="pipeline">
       <div className={className ? `pipe-main ${className}` : "pipe-main"}>{main.map(stage)}</div>
@@ -83,4 +92,27 @@ export function FactoryOrderFlow() {
   const counts = useMyOrderCounts();
   const waiting = loadingState([counts]);
   return <FlowSection>{waiting ?? <Flow counts={counts.data} main={FACTORY_FLOW_STATUSES} className="pipe-two" />}</FlowSection>;
+}
+
+// Counts a record's own orders (e.g. a factory's) the way the Dashboard does: by order status and, for orders in
+// production, by production step. Archived orders aren't counted.
+export function countOrders(orders: Pick<Order, "order_status" | "production_status" | "archived_at">[]): FlowCounts {
+  const order_statuses: Record<string, number> = {};
+  const production_statuses: Record<string, number> = {};
+  for (const o of orders) {
+    if (o.archived_at) continue;
+    order_statuses[o.order_status] = (order_statuses[o.order_status] ?? 0) + 1;
+    if (o.order_status === "in_production") {
+      const step = o.production_status ?? "not_started";
+      production_statuses[step] = (production_statuses[step] ?? 0) + 1;
+    }
+  }
+  return { order_statuses, production_statuses };
+}
+
+// A factory's orders by status, on its page: Ready for prod, In production (by step) and Shipped, with Cancelled
+// beside them. Received isn't shown: an order gets its factory once it's Ready for prod.
+// Each card opens that list with only this factory's orders.
+export function FactoryRecordFlow({ factoryId, orders }: { factoryId: string; orders: Order[] }) {
+  return <Flow counts={countOrders(orders)} main={FACTORY_RECORD_STATUSES} side={["cancelled"]} className="pipe-three" factoryId={factoryId} />;
 }

@@ -1,7 +1,7 @@
 import { AddOrderOrganization } from "./AddOrderOrganization";
 import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
 import { useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, useRemoteList } from "../../components/ListPage";
@@ -269,8 +269,13 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
   const archived = list === "archived-orders";
   const title = PAGES.find((p) => p.name === list)!.label;
   const remote = useRemoteList(title);
-  const orders = useOrderList(list, remote.search, remote.sort);
   const { role, userId } = useSignedIn();
+  // Admins can show one factory's orders; the factory page's Orders by status opens the lists this way
+  // (e.g. #/production-orders?factory=<id>). Factory users only ever see their own.
+  const [params, setParams] = useSearchParams();
+  const factoryId = role === "admin" ? (params.get("factory") ?? "") : "";
+  const factories = useFactories();
+  const orders = useOrderList(list, remote.search, remote.sort, factoryId);
   // The menu's count: every order on the list, whatever the search.
   const total = useMenuCount(list, role, userId);
   const adminView = role === "admin";
@@ -286,7 +291,24 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
       {adding && <AddOrder />}
       <ListPage
         title={title}
-        count={total.data ?? matching}
+        count={factoryId ? matching : (total.data ?? matching)}
+        filters={
+          adminView && (
+            <select
+              className="filter"
+              aria-label="Filter by factory"
+              value={factoryId}
+              onChange={(e) => setParams(e.target.value ? { factory: e.target.value } : {}, { replace: true })}
+            >
+              <option value="">All factories</option>
+              {(factories.data ?? []).map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          )
+        }
         remote={{
           ...remote.list,
           more: orders.hasNextPage && (

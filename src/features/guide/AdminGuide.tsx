@@ -297,7 +297,7 @@ export function AdminPeopleSection() {
           by it. Its contact links and notes are removed.
         </li>
         <li>
-          <Link to="/factories">Factories</Link> make the orders. Add one with <Ui>Add</Ui>. A factory's page lists its orders.
+          <Link to="/factories">Factories</Link> make the orders. Add one with <Ui>Add</Ui>. A factory's page shows its orders by status, like the Dashboard; each card opens that order list with only this factory's orders. The order lists' <Ui>All factories</Ui> menu does the same for any factory.
           A factory with orders assigned to it can't be deleted.
         </li>
       </ul>

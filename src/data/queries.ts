@@ -24,7 +24,8 @@ export const keys = {
   orders: ["orders"] as const,
   order: (id: string) => ["orders", id] as const,
   ordersOf: (column: "organization_id" | "factory_id", id: string) => ["orders", column, id] as const,
-  orderList: (list: OrderList | "archived-orders", search: string, sort: OrderSort) => ["orders", "list", list, search, sort.column, sort.descending] as const,
+  orderList: (list: OrderList | "archived-orders", search: string, sort: OrderSort, factoryId = "") =>
+    ["orders", "list", list, search, sort.column, sort.descending, factoryId] as const,
   openOrders: ["orders", "open"] as const,
   reportCount: (match: OrderMatch) => ["orders", "report", match] as const,
   orderIdSuggestions: (text: string) => ["orders", "idSuggestions", text] as const,
@@ -369,10 +370,11 @@ function listAfter(last: ListKey, column: string | undefined, descending: boolea
 // Each next page asks for the orders after the last one loaded, rather than skipping the ones before, so a page
 // deep in the list costs no more than the first. The first page also says how many orders match, for "Show more".
 // While a new search or sort loads, the list keeps showing the previous one.
-export function useOrderList(list: OrderList | "archived-orders", search: string, sort: OrderSort) {
+// factoryId: only that factory's orders ("" for every order).
+export function useOrderList(list: OrderList | "archived-orders", search: string, sort: OrderSort, factoryId = "") {
   const column: string | undefined = ORDER_SORTS[sort.column as keyof typeof ORDER_SORTS];
   return useInfiniteQuery({
-    queryKey: keys.orderList(list, search, sort),
+    queryKey: keys.orderList(list, search, sort, factoryId),
     initialPageParam: null as ListKey | null,
     placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }): Promise<{ orders: (Order & ListKey)[]; total: number }> => {
@@ -381,6 +383,7 @@ export function useOrderList(list: OrderList | "archived-orders", search: string
       // The database takes a single "or" filter, so the list's and the next page's are joined into one.
       query = pageParam ? query.or(`and(or(${orderListFilter(list)}),or(${listAfter(pageParam, column, sort.descending)}))`) : query.or(orderListFilter(list));
       if (search) query = query.ilike("search_text", likeText(search));
+      if (factoryId) query = query.eq("factory_id", factoryId);
       if (column) query = query.order(column, { ascending: !sort.descending, nullsFirst: false });
       const { data, count, error } = await query
         .order("created_at", { ascending: false })
