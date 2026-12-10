@@ -15,6 +15,36 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.11.0",
+    date: "2026-12-11",
+    summary: "Ready for prod, delivery details before production, and simpler order pages.",
+    notes: {
+      admin: [
+        { title: "Ready for prod", text: "The Accepted order status is now called Ready for prod, and its button is Mark ready for prod. An order needs an organization and complete delivery details (recipient, phone and address) before it can be marked Ready for prod, so no order reaches a factory without them." },
+        { title: "Delivery details in a window", text: "Add delivery details opens a window: choose the club's address or one of its contacts', or type an address for this order." },
+        { title: "Clubs have an address", text: "An organization's Edit now has an address, with the recipient who takes deliveries there and their phone. You can choose it as an order's delivery address." },
+        { title: "Organizations, easier to pick", text: "The Organization field searches as you type. An order without one shows Add organization, to pick a club or add a new one. Adding a club that's already there is refused, and similar names are suggested." },
+        { title: "Simpler order pages", text: "Both statuses sit next to the order's name. Each section has its own Edit, and Order details opens in a window. Fields that are always empty before production are hidden until then. Links and status buttons are blue." },
+        { title: "Smaller improvements", text: "Drop several files at once on an order's Files card, with a progress bar for each. A contact needs an email, and a phone once it has an address. The billing address is no longer asked for." },
+      ],
+      factory: [
+        { title: "Delivery details on every order", text: "Every order you get now has its recipient, their phone and the delivery address under Order delivery." },
+        { title: "Drop your files in", text: "Drop job sheets and templates straight onto Factory Files, several at once, with a progress bar for each." },
+        { title: "Smaller improvements", text: "An order's statuses sit next to its name, and status buttons are blue. A contact needs an email, and a phone once it has an address." },
+      ],
+      club: [
+        { title: "Ready for prod", text: "Your order's status reads Ready for prod once MARGEN has checked it and it's ready to go to the factory." },
+        { title: "Smaller improvements", text: "Your order's statuses sit next to its name. A contact needs an email, and a phone once it has an address. The billing address is no longer asked for, and buttons that change a status are blue." },
+      ],
+      marketing: [
+        { title: "Smaller improvements", text: "Buttons that change a status, such as Mark done on a task, are now blue." },
+      ],
+      athlete: [
+        { title: "Smaller improvements", text: "If you give an address on your page, it now needs a phone number too, for deliveries." },
+      ],
+    },
+  },
+  {
     version: "1.10.0",
     date: "2026-12-10",
     summary: "Order files in OneDrive, Needed by and the race on orders, and a history on tasks, leads and bug reports.",
