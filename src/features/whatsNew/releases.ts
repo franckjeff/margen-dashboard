@@ -15,6 +15,39 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.12.0",
+    date: "2026-12-11",
+    summary: "Projects for shared work, Mark shipped asks for the shipping details, and clearer record pages.",
+    notes: {
+      admin: [
+        { title: "Projects", text: "A project gathers the tasks, notes, orders and calls of one piece of work, with an owner and a due date. Projects replace task groups, and your groups are now projects you own." },
+        { title: "Who sees a project", text: "Marketing users run the projects they own or are a Delegate Admin of. Anyone given a task in one sees only its details and their own tasks. Only you and the order's factory see its orders." },
+        { title: "Mark shipped asks for the details", text: "Marking an order shipped opens a window for the ship date, tracker and shipping method, with the date set to today." },
+        { title: "Upload items", text: "Order items has an Upload items button. It reads a filled-in order template, adds or replaces the lines, and saves the file to the order's MARGEN Files." },
+        { title: "A factory's orders at a glance", text: "A factory's page shows its orders by status, and each card opens that list for that factory. The order lists also have a factory filter." },
+        { title: "Smaller improvements", text: "Each section has its own Edit, with its title above it, and short sections sit side by side on wide screens. Details sections are named after the record, such as Task details. Pictures can go in a new task or call before saving, and order IDs use the regular font." },
+      ],
+      factory: [
+        { title: "Projects", text: "When MARGEN gives you a task in a project, Projects in the menu shows it, with its details, your tasks and your factory's orders in it." },
+        { title: "Mark shipped asks for the details", text: "Marking an order shipped opens a window for the ship date, tracker and shipping method, with the date set to today." },
+        { title: "Smaller improvements", text: "Each section's title sits above it, and short sections sit side by side on wide screens. Order IDs use the regular font." },
+      ],
+      club: [
+        { title: "Clearer order pages", text: "Each section's title sits above it, and short sections sit side by side on wide screens." },
+        { title: "Smaller improvements", text: "Order IDs use the regular font." },
+      ],
+      marketing: [
+        { title: "Projects", text: "Start a project from Projects in the menu. You run the projects you own, and those you're made a Delegate Admin of: details, tasks, notes, history and calls." },
+        { title: "Tasks by project", text: "My tasks can group your tasks by project. Your Dashboard shows My projects, then others due soon." },
+        { title: "Project emails", text: "You get an email when you're made a project's owner or Delegate Admin, when someone adds a note to a project you run, and 3 days before it's due." },
+        { title: "Smaller improvements", text: "Each section has its own Edit, with its title above it. Pictures can go in a new call's transcript before saving." },
+      ],
+      athlete: [
+        { title: "Smaller improvements", text: "Edit sits on your Athlete details, and each section's title is above it." },
+      ],
+    },
+  },
+  {
     version: "1.11.0",
     date: "2026-12-11",
     summary: "Ready for prod, delivery details before production, and simpler order pages.",
