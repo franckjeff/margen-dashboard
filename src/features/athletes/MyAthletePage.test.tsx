@@ -67,7 +67,10 @@ describe("My athlete page", () => {
     show();
     expect(screen.getByRole("heading", { name: "Kai Lenny" })).toBeInTheDocument();
     expect(screen.getAllByText("Hawaii, United States")).not.toHaveLength(0);
-    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/my-athlete/edit");
+    // Each section has its own Edit, opening the same window; Clubs & sponsors has none, since MARGEN sets it.
+    for (const section of ["athlete details", "contact", "kit"])
+      expect(screen.getByRole("link", { name: `Edit ${section}` })).toHaveAttribute("href", "/my-athlete/edit");
+    expect(screen.queryByRole("link", { name: "Edit clubs & sponsors" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByText(/notes/i)).not.toBeInTheDocument();
     for (const text of ["Hawaiian Canoe Club", "Red Bull, Naish", "OC1, SUP", "+1 808 555 0100", "KAI"]) expect(screen.getByText(text)).toBeInTheDocument();

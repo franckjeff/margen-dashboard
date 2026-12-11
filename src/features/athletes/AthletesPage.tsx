@@ -13,7 +13,7 @@ import { AthleteHistory } from "./AthleteHistory";
 import { AthleteRaces } from "../events/AthleteRaces";
 import { ContactCalls } from "../calls/CallsPage";
 import { useConfirm } from "../../components/Confirm";
-import { AthleteDetails, AthleteInputs, HomeFlag, STATUS_LABELS, ageOn, athleteRow, homeOf } from "./athleteFields";
+import { AthleteInputs, AthleteSections, HomeFlag, STATUS_LABELS, ageOn, athleteRow, homeOf } from "./athleteFields";
 
 // The list's sections, by where athletes are from: Hawaii, then Tahiti, then the rest of the United States.
 const HOME_GROUPS: ListGroup[] = [
@@ -194,16 +194,8 @@ function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean 
       </div>
       {/* Full-width blocks, one under the other, like every record page. */}
       <div className="detail-grid stacked titles-outside">
-        <section className="card section">
-          {/* Edit sits on the section it changes and opens a window over the page. */}
-          <div className="section-head">
-            <h2>Athlete details</h2>
-            <Link to={`/athletes/${athlete.id}/edit`} className="button small">
-              Edit
-            </Link>
-          </div>
-          <AthleteDetails athlete={athlete} />
-        </section>
+        {/* Each section's Edit opens a window over the page. */}
+        <AthleteSections athlete={athlete} editTo={`/athletes/${athlete.id}/edit`} />
         <section className="card section half">
           <AthleteRaces athleteId={athlete.id} />
         </section>

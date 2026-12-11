@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { FormButtons, QueryGate } from "../../components/ui";
 import { useNotice } from "../../components/Notice";
@@ -6,7 +6,7 @@ import { saveAthlete, useDbAction, type AthleteSave } from "../../data/mutations
 import { useAthletes, type Athlete } from "../../data/queries";
 import { fullName, addressMissing, addressMessage, place } from "../../lib/format";
 import { formValues } from "../../lib/forms";
-import { AthleteDetails, AthleteInputs, athleteRow } from "./athleteFields";
+import { AthleteInputs, AthleteSections, athleteRow } from "./athleteFields";
 import { AthleteRaces } from "../events/AthleteRaces";
 
 // An Athlete account's own page (#/my-athlete): the athlete an admin linked it to on the Users page. The database
@@ -45,17 +45,12 @@ function AthletePageBody({ athlete, editing }: { athlete: Athlete; editing: bool
         </div>
       </div>
       <div className="detail-grid stacked titles-outside">
-        <section className="card section">
-          {/* Edit sits on the section it changes and opens a window over the page. */}
-          <div className="section-head">
-            <h2>Athlete details</h2>
-            <Link to="/my-athlete/edit" className="button small">
-              Edit
-            </Link>
-          </div>
-          <AthleteDetails athlete={athlete} />
-          <p className="muted small">Your clubs, sponsors and status are set by MARGEN.</p>
-        </section>
+        {/* Each section's Edit opens a window over the page. */}
+        <AthleteSections
+          athlete={athlete}
+          editTo="/my-athlete/edit"
+          marginNote={<p className="muted small">Your clubs, sponsors and status are set by MARGEN.</p>}
+        />
         <section className="card section">
           <AthleteRaces athleteId={athlete.id} />
         </section>

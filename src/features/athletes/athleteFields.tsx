@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Dash, OrDash, Optional } from "../../components/ui";
 import type { AthleteSave } from "../../data/mutations";
 import type { Athlete } from "../../data/queries";
@@ -111,7 +112,7 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
       </div>
       {margen && (
         <>
-          <h3>With MARGEN</h3>
+          <h3>Clubs &amp; sponsors</h3>
           <div className="field-row">
             <label>
               <Optional>Clubs, one per line</Optional>
@@ -144,20 +145,53 @@ const list = (items: string[]) => (items.length ? items.join(", ") : <Dash />);
 const multiline = (text: string | null) => (text ? <span className="pre-line">{text}</span> : <Dash />);
 const AddressLines = ({ lines }: { lines: string[] }) => (lines.length ? <span className="pre-line">{lines.join("\n")}</span> : <Dash />);
 
-// Every field, empty ones as a dash, so it's clear what's missing.
-export function AthleteDetails({ athlete }: { athlete: Athlete }) {
+// An athlete's details as four sections, two by two on wide screens: who they are beside who they're with, then
+// how to reach them beside their kit. Every field shows, empty ones as a dash, so it's clear what's missing. Each
+// section's Edit opens the same window, at editTo; an athlete's own page passes marginNote, and its Clubs & sponsors
+// section has no Edit, since MARGEN sets those.
+export function AthleteSections({ athlete, editTo, marginNote }: { athlete: Athlete; editTo: string; marginNote?: ReactNode }) {
+  const section = (title: string, body: ReactNode, editable = true) => (
+    <section className="card section half">
+      <div className="section-head">
+        <h2>{title}</h2>
+        {editable && (
+          <Link to={editTo} className="button small" aria-label={`Edit ${title.toLowerCase()}`}>
+            Edit
+          </Link>
+        )}
+      </div>
+      {body}
+    </section>
+  );
   return (
     <>
-      <dl className="details across">
+      {section(
+        "Athlete details",
+        <dl className="details across">
+        <Field label="First name">{athlete.first_name}</Field>
+        <Field label="Last name">{athlete.last_name}</Field>
         <Field label="Date of birth">{athlete.date_of_birth ? formatDate(athlete.date_of_birth) : <Dash />}</Field>
         <Field label="From">
           <OrDash>{place(athlete)}</OrDash>
         </Field>
         <Field label="Disciplines">{list(athlete.disciplines)}</Field>
         <Field label="Status">{STATUS_LABELS[athlete.status] ?? athlete.status}</Field>
-      </dl>
-      <h3>Contact</h3>
-      <dl className="details across">
+        </dl>,
+      )}
+      {section(
+        "Clubs & sponsors",
+        <>
+          <dl className="details across">
+            <Field label="Clubs">{list(athlete.clubs)}</Field>
+            <Field label="Sponsors">{list(athlete.sponsors)}</Field>
+          </dl>
+          {marginNote}
+        </>,
+        !marginNote,
+      )}
+      {section(
+        "Contact",
+        <dl className="details across">
         <Field label="Email">{athlete.email ? <a href={`mailto:${athlete.email}`}>{athlete.email}</a> : <Dash />}</Field>
         <Field label="Phone">
           <Phone contact={athlete} />
@@ -168,9 +202,11 @@ export function AthleteDetails({ athlete }: { athlete: Athlete }) {
         <Field label="Delivery address">
           <AddressLines lines={addressLines(athlete)} />
         </Field>
-      </dl>
-      <h3>Kit</h3>
-      <dl className="details across">
+        </dl>,
+      )}
+      {section(
+        "Kit",
+        <dl className="details across">
         <Field label="Top size">
           <OrDash>{athlete.top_size}</OrDash>
         </Field>
@@ -181,12 +217,8 @@ export function AthleteDetails({ athlete }: { athlete: Athlete }) {
         <Field label="Jersey colors">
           <OrDash>{athlete.jersey_colors}</OrDash>
         </Field>
-      </dl>
-      <h3>With MARGEN</h3>
-      <dl className="details across">
-        <Field label="Clubs">{list(athlete.clubs)}</Field>
-        <Field label="Sponsors">{list(athlete.sponsors)}</Field>
-      </dl>
+        </dl>,
+      )}
     </>
   );
 }
