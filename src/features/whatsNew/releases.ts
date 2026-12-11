@@ -15,6 +15,37 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.12.1",
+    date: "2026-12-11",
+    summary: "A simpler Dashboard, tidier pages, and athlete pages in clear sections.",
+    notes: {
+      admin: [
+        { title: "Simpler Dashboard", text: "The counters are gone. My projects and Upcoming tasks now sit side by side; if you saved your own layout, use Customize, then Reset to usual, to get it." },
+        { title: "Reports search when you ask", text: "Choose your filters, then click Search to see how many orders match. Nothing is looked up until you do." },
+        { title: "Athlete pages in sections", text: "An athlete's page now has Athlete details (with first and last name), Clubs & sponsors, Contact and Kit, each with its own Edit." },
+        { title: "Access levels explained", text: "The Users page now explains what a user is and what each access level sees." },
+        { title: "Fewer buttons", text: "Import from Excel and Upload an order are gone, and so is Try the kit designer on the homepage." },
+        { title: "Smaller improvements", text: "Section titles sit above their cards on every page, Status colors uses the full width, tables inside a card no longer have a second border, and Active badges are fluro green again." },
+      ],
+      factory: [
+        { title: "Simpler Dashboard", text: "The counters are gone; Upcoming tasks and Orders by status stay." },
+        { title: "Tidier pages", text: "Section titles sit above their cards, and tables inside a card no longer have a second border." },
+      ],
+      club: [
+        { title: "Simpler Dashboard", text: "The counters are gone; Submit an order and the Scrapbook stay." },
+        { title: "Tidier pages", text: "Section titles sit above their cards, including on Submit an order." },
+      ],
+      marketing: [
+        { title: "Projects beside tasks", text: "Your Dashboard shows My projects and Upcoming tasks side by side." },
+        { title: "Athlete pages in sections", text: "An athlete's page now has Athlete details (with first and last name), Clubs & sponsors, Contact and Kit, each with its own Edit." },
+        { title: "Smaller improvements", text: "Section titles sit above their cards, and Active badges are fluro green again." },
+      ],
+      athlete: [
+        { title: "Your page in sections", text: "Your page now has Athlete details, Clubs & sponsors, Contact and Kit. Each section you can change has its own Edit." },
+      ],
+    },
+  },
+  {
     version: "1.12.0",
     date: "2026-12-11",
     summary: "Projects for shared work, Mark shipped asks for the shipping details, and clearer record pages.",
