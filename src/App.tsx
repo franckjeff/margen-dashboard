@@ -20,8 +20,6 @@ const EmailsPage = lazy(() => import("./features/emails/EmailsPage").then((m) =>
 const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const MyContactsPage = lazy(() => import("./features/contacts/MyContactsPage").then((m) => ({ default: m.MyContactsPage })));
 const FactoriesPage = lazy(() => import("./features/factories/FactoriesPage").then((m) => ({ default: m.FactoriesPage })));
-// DEMO kit designer: remove this line, the "design" route below and the src/features/designer folder to take it out.
-const DesignerPage = lazy(() => import("./features/designer/DesignerPage").then((m) => ({ default: m.DesignerPage })));
 const QuotePage = lazy(() => import("./features/quote/QuotePage").then((m) => ({ default: m.QuotePage })));
 const OrderEntryPage = lazy(() => import("./features/orderEntry/OrderEntryPage").then((m) => ({ default: m.OrderEntryPage })));
 const OrderRequestsPage = lazy(() =>
@@ -49,7 +47,7 @@ import { messageOf } from "./lib/supabase";
 
 const Loading = () => <p className="loading">Loading…</p>;
 
-// :id is a record's id, or "new" (the list with its new-record panel), or "import" on Orders.
+// :id is a record's id, or "new" (the list with its new-record panel).
 function RecordRoute({ render, editing = false }: { render: (id?: string, editing?: boolean) => ReactNode; editing?: boolean }) {
   const { id } = useParams();
   return <>{render(id, editing)}</>;
@@ -69,15 +67,6 @@ export function App() {
           element={
             <Suspense fallback={<Loading />}>
               <QuotePage />
-            </Suspense>
-          }
-        />
-        {/* DEMO kit designer, public. */}
-        <Route
-          path="design"
-          element={
-            <Suspense fallback={<Loading />}>
-              <DesignerPage />
             </Suspense>
           }
         />

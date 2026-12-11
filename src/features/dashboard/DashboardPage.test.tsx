@@ -28,16 +28,10 @@ vi.mock("./Upcoming", () => ({
 vi.mock("./OrderFlow", () => ({ OrderFlow: () => <section>Flow section</section>, FactoryOrderFlow: () => <section>Flow section</section> }));
 vi.mock("./Scrapbook", () => ({ Scrapbook: () => <section>Scrapbook section</section> }));
 vi.mock("./AppErrors", () => ({ AppErrors: () => <section>Errors section</section> }));
-const none = { data: [], isPending: false, isError: false };
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useDashboardLayout: () => ({ data: saved.layout, isPending: false, isError: false }),
-  useDashboardCounts: () => ({ data: { orders: 12, open_leads: 3 } }),
-  useMenuCount: () => ({ data: 7 }),
   useDashboardNotes: () => ({ data: { notes: [], total: 0 }, isPending: false, isError: false }),
-  useMyOrderCounts: () => ({ data: { orders: 4, order_statuses: { received: 1, in_production: 2 }, production_statuses: {} } }),
-  useFactories: () => ({ data: [{ id: "f", name: "Sample Factory" }], isPending: false, isError: false }),
-  useOrganizations: () => none,
 }));
 
 const renderPage = () =>
@@ -55,7 +49,7 @@ const renderPage = () =>
 const order = () =>
   Array.from(document.querySelectorAll(".dash-block"), (b) => {
     const text = b.textContent ?? "";
-    return ["Tasks", "Projects", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : "Counts");
+    return ["Tasks", "Projects", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : text.includes("Submit an order") ? "Actions" : "?");
   });
 
 beforeEach(() => {
@@ -67,22 +61,31 @@ beforeEach(() => {
 describe("Dashboard layout", () => {
   it("shows the usual layout when nothing is saved", () => {
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Tasks", "Projects", "Meetings", "Flow", "Counts", "Scrapbook", "Notes", "Errors"]);
-    // The action bar's buttons do what Add and Import from Excel do on New.
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
+    // The action bar's button does what Add does on New.
     expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/customs/new");
-    expect(screen.getByRole("link", { name: "Upload an order" })).toHaveAttribute("href", "/customs/import");
+    expect(screen.queryByRole("link", { name: "Upload an order" })).not.toBeInTheDocument();
     // Welcome back and the quote sit side by side.
     expect(screen.getByText("Quote of the day").closest(".dash-block")).toHaveClass("half");
-    expect(screen.getByText("Tasks section").closest(".dash-block")).not.toHaveClass("half");
+    // So do My projects and Upcoming tasks.
+    expect(screen.getByText("Tasks section").closest(".dash-block")).toHaveClass("half");
+    expect(screen.getByText("Projects section").closest(".dash-block")).toHaveClass("half");
+    expect(screen.getByText("Flow section").closest(".dash-block")).not.toHaveClass("half");
   });
 
   it("follows the saved layout: order, hidden sections and half widths", () => {
     saved.layout = [{ id: "notes", half: true }, { id: "tasks", half: true }, { id: "welcome", hidden: true }, { id: "errors", hidden: true }];
     renderPage();
     // The quote and the actions weren't in the saved layout: they go where they usually are, after Welcome back.
-    expect(order()).toEqual(["Notes", "Tasks", "Quote", "Actions", "Projects", "Meetings", "Flow", "Counts", "Scrapbook"]);
+    expect(order()).toEqual(["Notes", "Tasks", "Quote", "Actions", "Projects", "Meetings", "Flow", "Scrapbook"]);
     expect(screen.getByText("Tasks section").closest(".dash-block")).toHaveClass("half");
     expect(screen.queryByText("Welcome back")).not.toBeInTheDocument();
+  });
+
+  it("drops the old Counts section from a layout saved before it was removed", () => {
+    saved.layout = [{ id: "counts", tiles: ["orders", "open_leads"] }, { id: "notes" }];
+    renderPage();
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
   });
 
   it("customizes it: moves, hides and halves sections, then saves", async () => {
@@ -101,17 +104,11 @@ describe("Dashboard layout", () => {
         { id: "welcome", hidden: false, half: true },
         { id: "quote", hidden: false, half: false },
         { id: "actions", hidden: false, half: false },
-        { id: "tasks", hidden: false, half: false },
-        { id: "projects", hidden: false, half: false },
+        { id: "projects", hidden: false, half: true },
+        { id: "tasks", hidden: false, half: true },
         { id: "meetings", hidden: false, half: true },
-        { id: "flow", hidden: false, half: false },
         { id: "scrapbook", hidden: false, half: false },
-        {
-          id: "counts",
-          hidden: false,
-          half: false,
-          tiles: ["orders", "new_order_requests", "open_leads", "athletes", "organizations", "contacts", "links", "contacts_without_organization", "open_bugs"],
-        },
+        { id: "flow", hidden: false, half: false },
         { id: "notes", hidden: false, half: false },
         { id: "errors", hidden: true, half: false },
       ],
@@ -137,6 +134,7 @@ describe("Dashboard layout", () => {
   it("gives club users a Submit an order button under Welcome back and the quote", () => {
     signedIn.role = "club";
     renderPage();
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Scrapbook"]);
     expect(screen.getByRole("link", { name: "Submit an order" })).toHaveAttribute("href", "/order");
     expect(screen.queryByRole("link", { name: "Create an order" })).not.toBeInTheDocument();
   });
@@ -145,39 +143,9 @@ describe("Dashboard layout", () => {
     signedIn.role = "factory";
     const user = userEvent.setup();
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Flow", "Counts", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Flow", "Scrapbook"]);
     await user.click(screen.getByRole("button", { name: "Customize" }));
     const bars = within(document.querySelector(".dashboard-layout") as HTMLElement).getAllByRole("button", { name: /^Hide / });
-    expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders by status", "Hide Orders", "Hide Scrapbook"]);
-  });
-
-  it("counts a factory user's own orders from the database's counts", () => {
-    signedIn.role = "factory";
-    renderPage();
-    const tiles = Array.from(document.querySelectorAll(".stat"), (s) => s.textContent);
-    // Open: received, accepted and in production, which leave out archived orders.
-    expect(tiles).toEqual(["Open orders3", "In production2", "All orders4"]);
-  });
-
-  it("shows the count blocks I chose, in my order", () => {
-    saved.layout = [{ id: "counts", tiles: ["open_leads", "users", "gone", "orders"] }];
-    renderPage();
-    const tiles = Array.from(document.querySelectorAll(".stat"), (s) => s.textContent);
-    expect(tiles).toEqual(["Open leads3", "Users7", "Orders12"]);
-  });
-
-  it("moves, removes and adds count blocks while customizing", async () => {
-    saved.layout = [{ id: "counts", tiles: ["orders", "open_leads"] }];
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "Customize" }));
-    const blocks = screen.getByRole("list", { name: "Counts blocks" });
-    expect(within(blocks).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["⠿Orders←→×", "⠿Open leads←→×"]);
-    await user.click(screen.getByRole("button", { name: "Move Open leads back" }));
-    await user.click(screen.getByRole("button", { name: "Remove Orders" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Add a block" }), "Users");
-    await user.click(screen.getByRole("button", { name: "Done" }));
-    const counts = rpc.mock.calls[0][1].layout.find((b: { id: string }) => b.id === "counts");
-    expect(counts.tiles).toEqual(["open_leads", "users"]);
+    expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders by status", "Hide Scrapbook"]);
   });
 });

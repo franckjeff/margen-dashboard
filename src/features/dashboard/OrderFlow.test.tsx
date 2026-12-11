@@ -14,10 +14,15 @@ const own = vi.hoisted(() => ({
   production_statuses: { not_started: 1, sewing: 2 },
 }));
 
+// Whose counts the database returns: an admin's (every order) or a factory user's (their own).
+const as = vi.hoisted(() => ({ factory: false }));
+beforeEach(() => {
+  as.factory = false;
+});
+
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
-  useDashboardCounts: () => ({ data: counts, isPending: false, isError: false }),
-  useMyOrderCounts: () => ({ data: own, isPending: false, isError: false }),
+  useMyOrderCounts: () => ({ data: as.factory ? own : counts, isPending: false, isError: false }),
   useStatusColors: () => ({ data: {} }),
 }));
 
@@ -55,6 +60,7 @@ describe("OrderFlow", () => {
 
 describe("FactoryOrderFlow", () => {
   it("shows only In production and Shipped, from the factory's own counts", () => {
+    as.factory = true;
     render(
       <MemoryRouter>
         <FactoryOrderFlow />

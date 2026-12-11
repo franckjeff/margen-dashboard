@@ -76,7 +76,6 @@ begin
         'order by' || newest || 'limit 100', false),
       ('admin', 'Cancelled & Archived: search "123"', '{{LIST}} where' || archived_list || $q$ and o.search_text ilike '%123%' order by $q$ || newest || 'limit 100', false),
       ('admin', 'Cancelled & Archived: search count', 'select count(*) from public.order_list o where' || archived_list || $q$ and o.search_text ilike '%123%' $q$, false),
-      ('admin', 'Dashboard: counts', 'select public.dashboard_counts()', false),
       ('admin', 'Dashboard: order counts by status', 'select public.my_order_counts()', false),
       ('admin', 'Dashboard: newest 50 notes', $q$
         select n.*, (select json_build_object('email', p.email) from public.profiles p where p.id = n.created_by) as author,

@@ -65,7 +65,7 @@ function QuoteForm({ onSent }: { onSent: (email: string) => void }) {
   }
 
   return (
-    <form className="stack" onSubmit={send}>
+    <form className="stack titles-outside" onSubmit={send}>
       <div>
         <h1>Request a quote</h1>
         <p className="muted">Tell us about your team and what you have in mind. We'll come back to you with a quote.</p>

@@ -66,7 +66,8 @@ const renderPage = () =>
     </QueryClientProvider>,
   );
 
-const order = () => screen.getAllByRole("row").slice(1).map((r) => within(r).getByLabelText(/^Select /).getAttribute("aria-label")!.replace("Select ", "").replace("@example.com", ""));
+// The users list's rows, not the access levels table above it.
+const order = () => within(document.querySelector(".users-table") as HTMLElement).getAllByRole("row").slice(1).map((r) => within(r).getByLabelText(/^Select /).getAttribute("aria-label")!.replace("Select ", "").replace("@example.com", ""));
 const row = (email: string) => screen.getByText(email).closest("tr")!;
 
 describe("Users page", () => {

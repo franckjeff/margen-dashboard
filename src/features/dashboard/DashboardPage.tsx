@@ -1,10 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useNotice } from "../../components/Notice";
 import { Count, loadingState } from "../../components/ui";
-import { keys, useDashboardNotes, useFactories, useOrganizations, type Note } from "../../data/queries";
+import { keys, useDashboardNotes, type Note } from "../../data/queries";
 import { ROLE_LABELS } from "../../lib/constants";
 import { fullName } from "../../lib/format";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
@@ -12,7 +11,6 @@ import { NoteMeta } from "../notes/NotesSection";
 import { AppErrors } from "./AppErrors";
 import { FactoryOrderFlow, OrderFlow } from "./OrderFlow";
 import { ArrangedDashboard, type DashboardSection } from "./Arranged";
-import { ADMIN_TILES, ADMIN_USUAL, CLUB_TILES, CLUB_USUAL, CountTiles, FACTORY_TILES, FACTORY_USUAL, tileLabels, type CountTile } from "./Counts";
 import { Scrapbook } from "./Scrapbook";
 import { UpcomingMeetings, UpcomingProjects, UpcomingTasks } from "./Upcoming";
 import { dailyLine, greeting, quoteOfTheDay } from "./welcome";
@@ -45,7 +43,7 @@ function QuoteOfTheDay() {
 }
 
 // Buttons for what the user starts most often, under Welcome back and the quote. Admins add an order or upload one
-// (the same as Add and Import from Excel on New); clubs submit an order, which is no longer in the menu.
+// (the same as Add on New); clubs submit an order, which is no longer in the menu.
 function ActionBar() {
   const { role } = useSignedIn();
   return (
@@ -54,9 +52,6 @@ function ActionBar() {
         <>
           <Link to="/customs/new" className="button primary">
             Create an order
-          </Link>
-          <Link to="/customs/import" className="button primary">
-            Upload an order
           </Link>
         </>
       ) : (
@@ -69,45 +64,32 @@ function ActionBar() {
 }
 
 // Each role's Dashboard sections, in their usual order. Each user can rearrange theirs (see Arranged.tsx).
-// Welcome back and the quote sit side by side unless moved. Each user also picks the blocks of their Counts.
+// Welcome back and the quote sit side by side unless moved.
 const welcome: DashboardSection = { id: "welcome", label: "Welcome back", half: true, render: () => <Welcome /> };
 const quote: DashboardSection = { id: "quote", label: "Quote of the day", half: true, render: () => <QuoteOfTheDay /> };
 const actions: DashboardSection = { id: "actions", label: "Actions", render: () => <ActionBar /> };
 const tasks: DashboardSection = { id: "tasks", label: "Upcoming tasks", render: () => <UpcomingTasks /> };
 const projects: DashboardSection = { id: "projects", label: "My projects", render: () => <UpcomingProjects /> };
+// Admins and Marketing see their projects and upcoming tasks side by side.
+const projectsHalf: DashboardSection = { ...projects, half: true };
+const tasksHalf: DashboardSection = { ...tasks, half: true };
 const scrapbook: DashboardSection = { id: "scrapbook", label: "Scrapbook", render: () => <Scrapbook /> };
-const counts = (label: string, usual: string[], choices: CountTile[], Stats: (props: { tiles: string[] }) => ReactNode): DashboardSection => ({
-  id: "counts",
-  label,
-  tiles: usual,
-  tileChoices: choices.map((c) => c.id),
-  tileLabels: tileLabels(choices),
-  render: (tiles) => <Stats tiles={tiles} />,
-});
 const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
   admin: [
     welcome,
     quote,
     actions,
-    tasks,
-    projects,
+    projectsHalf,
+    tasksHalf,
     { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> },
     { id: "flow", label: "Orders by status", render: () => <OrderFlow /> },
-    counts("Counts", ADMIN_USUAL, ADMIN_TILES, ({ tiles }) => <CountTiles tiles={tiles} choices={ADMIN_TILES} />),
     scrapbook,
     { id: "notes", label: "Notes", render: () => <DashboardNotes /> },
     { id: "errors", label: "App errors", render: () => <AppErrors /> },
   ],
-  factory: [
-    welcome,
-    quote,
-    tasks,
-    { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> },
-    counts("Orders", FACTORY_USUAL, FACTORY_TILES, FactoryStats),
-    scrapbook,
-  ],
-  club: [welcome, quote, actions, counts("Orders", CLUB_USUAL, CLUB_TILES, ClubStats), scrapbook],
-  marketing: [welcome, quote, tasks, projects, scrapbook],
+  factory: [welcome, quote, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, scrapbook],
+  club: [welcome, quote, actions, scrapbook],
+  marketing: [welcome, quote, projectsHalf, tasksHalf, scrapbook],
   designer: [welcome, quote, tasks, scrapbook],
 };
 
@@ -120,40 +102,6 @@ export function DashboardPage() {
     scrapbook,
   ];
   return <ArrangedDashboard sections={sections} />;
-}
-
-// A factory user's own factory and the counts they chose; the database returns nothing else to them.
-function FactoryStats({ tiles }: { tiles: string[] }) {
-  const factories = useFactories();
-  const waiting = loadingState([factories]);
-  if (waiting) return waiting;
-  const factory = factories.data![0];
-  if (!factory) {
-    return <p className="muted">Your account isn't linked to a factory yet. Ask a MARGEN admin to link it on the Users page.</p>;
-  }
-  return (
-    <>
-      <p className="muted">Orders assigned to {factory.name}.</p>
-      <CountTiles tiles={tiles} choices={FACTORY_TILES} />
-    </>
-  );
-}
-
-// A club user's own organization and the counts they chose; the database returns nothing else to them.
-function ClubStats({ tiles }: { tiles: string[] }) {
-  const organizations = useOrganizations();
-  const waiting = loadingState([organizations]);
-  if (waiting) return waiting;
-  const organization = organizations.data![0];
-  if (!organization) {
-    return <p className="muted">Your account isn't linked to an organization yet. Ask a MARGEN admin to link it on the Users page.</p>;
-  }
-  return (
-    <>
-      <p className="muted">Orders for {organization.name}.</p>
-      <CountTiles tiles={tiles} choices={CLUB_TILES} />
-    </>
-  );
 }
 
 // Notes this user hasn't hidden yet, newest first, each with the contact, organization, athlete, factory, order, lead or task

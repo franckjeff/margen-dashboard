@@ -136,7 +136,7 @@ export function EmailSettingsPage() {
       </div>
       {loadingState([settings]) ??
         (settings.data && (
-          <div className="email-admin">
+          <div className="email-admin titles-outside">
             <SendingControls settings={settings.data} />
             <SenderSettings settings={settings.data} />
             <AdminEmails settings={settings.data} />

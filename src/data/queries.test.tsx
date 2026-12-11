@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { invalidate } from "./mutations";
-import { countNotes, loadReportOrders, useDashboardNotes, useItemLines, useOrderIdSuggestions, useOrganizations, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersNamed, useOrdersOf } from "./queries";
+import { countNotes, loadReportOrders, useDashboardNotes, useItemLines, useOrderIdSuggestions, useOrganizations, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersOf } from "./queries";
 
 // Records each request's table and filters. Each request answers with the next of `pages`, or with no rows.
 const requests = vi.hoisted(() => [] as { table: string; filters: string[] }[]);
@@ -195,19 +195,6 @@ describe("other pages ask only for the orders they need", () => {
   it("the task form loads only open orders", async () => {
     await open(() => [useOpenOrders()]);
     expect(requests).toEqual([{ table: "orders", filters: ["archived_at is null", "order_status in received,accepted,in_production", "order created_at desc"] }]);
-  });
-
-  it("an import loads only the orders its rows name", async () => {
-    await open(() => [useOrdersNamed(["2026_1", "2026_2"], ["RKU-1"])]);
-    expect(requests).toEqual([
-      { table: "orders", filters: ["margen_order_id in 2026_1,2026_2"] },
-      { table: "orders", filters: ["factory_order_id in RKU-1"] },
-    ]);
-  });
-
-  it("an import with no factory order IDs doesn't ask for them", async () => {
-    await open(() => [useOrdersNamed(["2026_1"], [])]);
-    expect(requests).toEqual([{ table: "orders", filters: ["margen_order_id in 2026_1"] }]);
   });
 });
 

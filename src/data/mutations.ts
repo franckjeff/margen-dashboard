@@ -13,12 +13,12 @@ type TableName = keyof Database["public"]["Tables"];
 // a factory's orders), so those are refetched too, as are the admin Dashboard's counts. Add a line here when a
 // new table, embed or count is added.
 const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
-  organizations: [keys.organizations, keys.contacts, keys.orders, keys.notes, keys.dashboardCounts],
+  organizations: [keys.organizations, keys.contacts, keys.orders, keys.notes],
   // A contact can be an athlete's, whose name and details the athlete pages show.
-  contacts: [keys.contacts, keys.organizations, keys.factories, keys.orders, keys.myContacts, keys.notes, keys.dashboardCounts, keys.athletes, keys.athleteEvents, keys.calls],
-  organization_contacts: [keys.organizations, keys.contacts, keys.orders, keys.myContacts, keys.dashboardCounts, keys.calls],
+  contacts: [keys.contacts, keys.organizations, keys.factories, keys.orders, keys.myContacts, keys.notes, keys.athletes, keys.athleteEvents, keys.calls],
+  organization_contacts: [keys.organizations, keys.contacts, keys.orders, keys.myContacts, keys.calls],
   factory_contacts: [keys.factories, keys.contacts, keys.myContacts, keys.calls],
-  athletes: [keys.athletes, keys.athleteEvents, keys.contacts, keys.notes, keys.emails, keys.dashboardCounts, keys.calls],
+  athletes: [keys.athletes, keys.athleteEvents, keys.contacts, keys.notes, keys.emails, keys.calls],
   athlete_events: [keys.athleteEvents],
   // An event's name and date are copied onto the orders for it.
   events: [keys.events, keys.orders],
@@ -26,9 +26,9 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   calls: [keys.calls, keys.recordEvents],
   // Pictures in formatted text: their links are kept by lib/pictures.ts, not in a query.
   files: [],
-  call_contacts: [keys.calls, keys.contacts, keys.organizations, keys.factories, keys.dashboardCounts],
+  call_contacts: [keys.calls, keys.contacts, keys.organizations, keys.factories],
   event_athletes: [keys.events],
-  leads: [keys.leads, keys.notes, keys.dashboardCounts, keys.recordEvents],
+  leads: [keys.leads, keys.notes, keys.recordEvents],
   orders: [
     keys.orders,
     keys.orderItems,
@@ -38,7 +38,6 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
     keys.factories,
     keys.orderRequests,
     keys.emails,
-    keys.dashboardCounts,
     keys.tasks,
     keys.projects,
   ],
@@ -62,7 +61,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   meeting_proposals: [keys.meetings, keys.emails],
   note_dismissals: [keys.dashboardNotes],
   scrapbooks: [keys.scrapbook],
-  order_requests: [keys.orderRequests, keys.emails, keys.dashboardCounts, keys.leads],
+  order_requests: [keys.orderRequests, keys.emails, keys.leads],
   order_request_lines: [keys.orderRequests],
   profiles: [keys.users, ["profile"], keys.organizations, keys.tasks],
   app_errors: [keys.appErrors],

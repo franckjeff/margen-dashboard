@@ -271,7 +271,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   .home-section { padding-top: 48px; }
 }
 
-/* ---------- public pages (#/quote, #/design) and the order entry page (#/order) ---------- */
+/* ---------- public pages (#/quote) and the order entry page (#/order) ---------- */
 
 .public-head {
   display: flex;
@@ -556,11 +556,6 @@ td .cell-input { width: auto; min-width: 0; padding: 4px 8px; font-size: 0.85rem
   .pipe-side { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.stat { display: grid; gap: 6px; padding: 20px 22px; color: var(--text); border-top: 3px solid var(--line); }
-.stat:hover { border-color: var(--text); text-decoration: none; }
-.stat-label { font: 500 0.7rem var(--heading); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-.stat-value { font: 400 2.2rem/1.1 var(--heading); font-variant-numeric: tabular-nums; }
 
 /* width: 100% stops the auto margins from shrinking the page to its content inside the shell grid. */
 .page { width: 100%; max-width: 1200px; margin: 0 auto; padding: 28px 32px; }
@@ -655,6 +650,8 @@ h1.mono { font-size: 1.4rem; font-weight: 500; }
 .details dd { margin: 3px 0 0; font-weight: 400; color: var(--muted); }
 .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; margin-bottom: 14px; }
 .table-wrap td { padding: 8px 12px; vertical-align: middle; }
+/* A table inside a card uses the card as its frame: no second border around it. */
+.card.section .table-wrap { border: 0; border-radius: 0; }
 .section .empty { padding: 0 0 14px; }
 .search { width: 240px; }
 .filter { width: auto; min-width: 150px; }
@@ -747,14 +744,10 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .selection-bar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface-2); }
 .list-more { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--border); }
-.import-help { margin: 10px 0 0; }
 .report-description { margin: 6px 0 18px; }
 .report-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .report-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .error-text { color: var(--danger); }
-.row-error td { background: var(--danger-soft); }
-.import-actions { justify-content: flex-start; }
-.import-actions .primary { flex: 0 1 auto; }
 
 /* Notes: one card per entry, newest first, stamped with time and author. */
 .note-form textarea { min-height: 64px; }
@@ -805,14 +798,6 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .dash-block-bar button.small { padding: 4px 10px; font-size: 0.85rem; }
 .dash-block-bar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 /* While customizing, a section made of blocks (Counts) lists them as chips to drag, move with arrows or remove. */
-.tile-editor { display: grid; gap: 12px; padding: 4px 6px 6px; }
-.tile-editor p { margin: 0; }
-.tile-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-.tile-chip { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--line); cursor: grab; }
-.tile-chip.dragging { opacity: 0.5; }
-.tile-chip-label { flex: 1; min-width: 0; font-weight: 600; font-size: 0.9rem; }
-.tile-chip .icon-btn { width: 26px; height: 26px; }
-.tile-editor .inline-select { justify-self: start; }
 .upcoming .empty { padding: 0; }
 .upcoming-more { margin: 10px 0 0; }
 .dashboard-notes, .scrapbook { margin-top: 20px; }
@@ -858,7 +843,6 @@ input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
 
 /* ---------- status colors ---------- */
 
-.status-colors { max-width: 760px; }
 .status-colors .form-actions { align-items: center; }
 .status-colors .form-actions .primary { flex: 0 0 auto; }
 .color-input { width: 48px; height: 32px; padding: 2px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
@@ -1039,6 +1023,12 @@ input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
 .check-cell input { margin: 0; }
 /* Active and Disabled in every list: the logo's fluo green, and red. Solid fills, the same in light and dark mode. */
 .active-badge { background: #7cf74e; color: #1b2a10; }
+/* The Users page's description of the access levels. */
+.access-levels { margin-bottom: 18px; }
+.access-levels p { margin: 0 0 12px; max-width: 80ch; }
+.access-levels table { width: 100%; }
+.access-levels td { white-space: normal; }
+.access-levels td:first-child, .access-levels td:nth-child(2) { white-space: nowrap; }
 .disabled-badge { background: #e5484d; color: #ffffff; }
 tr.disabled-user td { opacity: 0.6; }
 tr.disabled-user td.check-cell, tr.disabled-user td:nth-child(7) { opacity: 1; }
@@ -1188,20 +1178,15 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 }
 .titles-outside > .card.section > h2:first-child,
 .titles-outside > .card.section > .stack:first-child > h2:first-child,
-.titles-outside > .card.section > .section-head:first-child {
+.titles-outside > .card.section > .section-head:first-child,
+.titles-outside > .card.section > .section-title:first-child,
+.titles-outside > .card.section > .panel-head:first-child {
   margin: -23px -23px 20px;
   padding: 0 0 10px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
-.task-groups-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.task-groups-head p { margin: 0; }
-.task-group-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.task-group-title h2 { margin-right: auto; }
-.group-actions { display: inline-flex; gap: 4px; }
-.group-name-form input { flex: 1 1 200px; max-width: 320px; }
 .task-group-mine > .muted.small { margin: 0 0 4px; padding: 6px 4px; }
-.group-select { font-size: 0.85rem; padding: 3px 6px; max-width: 160px; }
 .task-title-link { color: var(--text); }
 
 /* ---------- formatted text (task descriptions) ---------- */
@@ -1335,7 +1320,7 @@ table.price-quote tfoot td { font-size: 1.05em; }
 .sidebar .menu-icon { color: #2ba3db; }
 .sidebar .role { background: #0476a8; color: #ffffff; }
 .phone-menu-toggle svg { color: #2ba3db; }
-.active-badge { background: #111111; color: #ffffff; }
+/* Active badges keep the logo's fluro green (set above). */
 /* The green Customs logo in white, like the Da Hui logo. */
 img.logo { filter: brightness(0) invert(1); }
 /* The logo's three strokes, shown when the menu is folded, in white too. */

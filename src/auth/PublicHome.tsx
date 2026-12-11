@@ -104,10 +104,6 @@ export function PublicHome({ signIn }: { signIn: ReactNode }) {
             <Link to="/quote" className="button primary home-cta">
               {QUOTE.button}
             </Link>
-            {/* DEMO kit designer link: remove with the src/features/designer folder. */}
-            <Link to="/design" className="button">
-              Try the kit designer
-            </Link>
           </div>
           <p className="home-orders-note">{QUOTE.ordersNote}</p>
           <button type="button" onClick={goTo("sign-in")}>

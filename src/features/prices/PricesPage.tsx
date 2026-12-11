@@ -30,7 +30,7 @@ export function PricesPage() {
       </div>
       <QueryGate queries={[prices, items]}>
         {() => (
-          <div className="detail-grid stacked">
+          <div className="detail-grid stacked titles-outside">
             <section className="card section">
               <TierTable prices={prices.data!} />
             </section>

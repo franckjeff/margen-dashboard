@@ -32,7 +32,6 @@ export const keys = {
   // Under the orders' key, so any order change refreshes them.
   myOrderCounts: ["orders", "myCounts"] as const,
   factoryOrderCounts: (factoryId: string) => ["orders", "factoryCounts", factoryId] as const,
-  ordersNamed: (margenIds: string[], factoryIds: string[]) => ["orders", "named", margenIds, factoryIds] as const,
   orderEvents: ["orderEvents"] as const,
   orderHistory: (orderId: string) => ["orderEvents", orderId] as const,
   athleteEvents: ["athleteEvents"] as const,
@@ -69,7 +68,6 @@ export const keys = {
   myContacts: ["myContacts"] as const,
   users: ["users"] as const,
   statusColors: ["statusColors"] as const,
-  dashboardCounts: ["dashboardCounts"] as const,
   tasks: ["tasks"] as const,
   // Under the projects key: a project's orders refresh with it.
   projects: ["projects"] as const,
@@ -469,11 +467,13 @@ function matching<Q extends OrderFilters<Q>>(query: Q, match: OrderMatch, afterO
 }
 
 // How many orders a report covers.
-export function useReportCount(match: OrderMatch) {
+// Asked only once a report's search has run (match is null until then), so opening Reports asks nothing about orders.
+export function useReportCount(match: OrderMatch | null) {
   return useQuery({
-    queryKey: keys.reportCount(match),
+    enabled: match !== null,
+    queryKey: keys.reportCount(match ?? {}),
     queryFn: async (): Promise<number> => {
-      const { count, error } = await matching(supabase.from("orders").select("id", { count: "exact", head: true }), match);
+      const { count, error } = await matching(supabase.from("orders").select("id", { count: "exact", head: true }), match!);
       if (error) throw new DbError(error);
       return count ?? 0;
     },
@@ -503,13 +503,14 @@ export async function loadReportOrders(match: OrderMatch, withLines: boolean): P
 }
 
 // Up to 20 Margen order IDs containing the text, newest first, to suggest while typing one.
+// Looked up only once something is typed, so an empty box asks nothing.
 export function useOrderIdSuggestions(text: string) {
   return useQuery({
+    enabled: text !== "",
     queryKey: keys.orderIdSuggestions(text),
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<string[]> => {
-      let query = supabase.from("orders").select("margen_order_id");
-      if (text) query = query.ilike("margen_order_id", likeText(text));
+      const query = supabase.from("orders").select("margen_order_id").ilike("margen_order_id", likeText(text));
       return unwrap(await query.order("created_at", { ascending: false }).limit(20)).map((o) => o.margen_order_id);
     },
   });
@@ -529,19 +530,6 @@ export function useOpenOrders() {
           .in("order_status", OPEN_ORDER_STATUSES)
           .order("created_at", { ascending: false }),
       ),
-  });
-}
-
-// The orders with any of these Margen or factory order IDs: what an import's rows update or clash with.
-export function useOrdersNamed(margenIds: string[], factoryIds: string[]) {
-  return useQuery({
-    queryKey: keys.ordersNamed(margenIds, factoryIds),
-    queryFn: async (): Promise<Order[]> => {
-      const matching = async (column: "margen_order_id" | "factory_order_id", ids: string[]) =>
-        ids.length ? unwrap(await supabase.from("orders").select(ORDER_COLUMNS).in(column, ids).overrideTypes<Order[], { merge: false }>()) : [];
-      const [byMargenId, byFactoryId] = await Promise.all([matching("margen_order_id", margenIds), matching("factory_order_id", factoryIds)]);
-      return [...new Map([...byMargenId, ...byFactoryId].map((o) => [o.id, o])).values()];
-    },
   });
 }
 
@@ -1051,31 +1039,14 @@ export function useEmailSettings() {
   });
 }
 
-// The admin Dashboard's numbers, counted by the database (see the dashboard_counts migration)
-// so the Dashboard doesn't load whole tables to count them.
-export type DashboardCounts = {
+// The orders the signed-in user can see, counted by the database (see the my_order_counts migration) so the
+// Dashboard doesn't load every order: every order for admins, their own for factories and clubs.
+export type OrderCounts = {
   orders: number;
   order_statuses: Record<string, number>;
   // Orders in production at each production step; not_started when none is set.
   production_statuses: Record<string, number>;
-  new_order_requests: number;
-  open_leads: number;
-  athletes: number;
-  organizations: number;
-  contacts: number;
-  links: number;
-  contacts_without_organization: number;
 };
-
-export function useDashboardCounts() {
-  return useQuery({
-    queryKey: keys.dashboardCounts,
-    queryFn: async () => unwrap(await supabase.rpc("dashboard_counts")) as DashboardCounts,
-  });
-}
-
-// A factory or club user's own orders, counted the same way by the database (see the my_order_counts migration).
-export type OrderCounts = Pick<DashboardCounts, "orders" | "order_statuses" | "production_statuses">;
 export function useMyOrderCounts() {
   return useQuery({
     queryKey: keys.myOrderCounts,

@@ -38,7 +38,7 @@ export function WhatsNewPage() {
   const releases = releasesFor(audience);
 
   return (
-    <div className="whats-new">
+    <div className="whats-new titles-outside">
       <div className="page-head">
         <div className="title-block">
           <h1>What's new</h1>

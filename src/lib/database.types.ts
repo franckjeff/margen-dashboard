@@ -2322,7 +2322,6 @@ export type Database = {
         }
         Returns: string
       }
-      dashboard_counts: { Args: Record<PropertyKey, never>; Returns: Json }
       factory_open_order_count: {
         Args: {
           f: Omit<

@@ -297,42 +297,29 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
   return (
     <>
       <p>
-        The Dashboard opens when you sign in. It greets you, shows the name of {yours} and gives you three counts. Click any of
-        them to open your orders.
+        The Dashboard opens when you sign in. It greets you with a line for the day and a quote
+        {factory ? "" : ", and its Submit an order button starts a new order"}.
       </p>
       {factory && (
-        <p>
-          Above the counts are your <strong>Upcoming tasks</strong>: the 10 tasks MARGEN gave you that are due soonest. Tick a
-          task's circle to mark it done, or click its title to open it.
-        </p>
+        <>
+          <p>
+            Below are your <strong>Upcoming tasks</strong>: the 10 tasks MARGEN gave you that are due soonest. Tick a task's
+            circle to mark it done, or click its title to open it.
+          </p>
+          <p>
+            <strong>Orders by status</strong> shows how many of {yours}&apos;s orders are <em>In production</em>, at each
+            production step, and <em>Shipped</em>. Click one to open those orders.
+          </p>
+        </>
       )}
-      <ul>
-        <li>
-          <strong>Open orders</strong>: orders that are <em>Received</em>, <em>Ready for prod</em> or <em>In production</em>,
-          meaning still being worked on. Archived orders don't count.
-        </li>
-        <li>
-          <strong>In production</strong>: orders whose order status is <em>In production</em>, the ones on <Ui>In production</Ui>.
-        </li>
-        <li>
-          <strong>All orders</strong>: every order {factory ? "ever assigned to your factory" : "of your organization"}, including
-          shipped, cancelled and archived ones.
-        </li>
-      </ul>
       <p>
-        Below them is your <strong>Scrapbook</strong>: a private page for notes and reminders. It saves itself a moment after you
+        Last comes your <strong>Scrapbook</strong>: a private page for notes and reminders. It saves itself a moment after you
         stop typing. Nobody else can read it, not even MARGEN admins.
       </p>
       <p>
         To arrange your Dashboard your way, click <Ui>Customize</Ui> at the top. Drag each section by its bar, or use the arrows;
-        hide the ones you don't need; set any to <Ui>Half width</Ui> so two sit side by side. In the Orders section you can
-        also move or remove its counts, and add others such as <em>Shipped</em> with <Ui>Add a block</Ui>. Click{" "}
-        <Ui>Done</Ui> to keep it.
-        Your layout follows you to any device, and <Ui>Reset to usual</Ui> brings back the usual one.
-      </p>
-      <p className="guide-tip warn">
-        <strong>“Your account isn't linked to {factory ? "a factory" : "an organization"} yet”.</strong> If you see this instead
-        of the counts, ask your MARGEN contact to link your account to {yours}. You'll see your orders after that.
+        hide the ones you don&apos;t need; set any to <Ui>Half width</Ui> so two sit side by side. Click <Ui>Done</Ui> to keep
+        it. Your layout follows you to any device, and <Ui>Reset to usual</Ui> brings back the usual one.
       </p>
     </>
   );

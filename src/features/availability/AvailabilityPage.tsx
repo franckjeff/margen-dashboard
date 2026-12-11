@@ -195,7 +195,7 @@ export function AvailabilityPage() {
         )}
       </div>
       {waiting ?? (
-        <div className="availability">
+        <div className="availability titles-outside">
           <section className="card section">
             <div className="section-title">
               <h2>
@@ -272,7 +272,7 @@ export function AvailabilityPage() {
               </div>
             </div>
           </section>
-          <div className="availability-side">
+          <div className="availability-side titles-outside">
             {proposing && other && <ProposeDialog span={proposing} other={other} onClose={() => setProposing(null)} />}
             <section className="card section availability-matches">
               <h2>Times that work</h2>

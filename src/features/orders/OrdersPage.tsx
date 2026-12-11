@@ -39,7 +39,6 @@ import {
   productionLabels,
 } from "../../lib/statusFlow";
 import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
-import { ImportPage } from "./ImportPage";
 import { OrderDelivery } from "./OrderDelivery";
 import { NeededByAndRaceFields, neededByAndRace, neededByAndRaceRow } from "./OrderRace";
 import { NotesSection } from "../notes/NotesSection";
@@ -265,7 +264,6 @@ function AddOrder() {
 export function OrdersPage({ id, editing = false, list = "customs" }: { id?: string; editing?: boolean; list?: OrderList | "archived-orders" }) {
   const { role } = useSignedIn();
   if (role !== "admin" && (id === "import" || id === "new" || editing)) return <Navigate to={id === "import" || id === "new" ? "/customs" : `/customs/${id}`} replace />;
-  if (id === "import") return <ImportPage />;
   if (id && id !== "new") return <OrderRecord id={id} editing={editing} />;
   return <OrdersList list={list} adding={id === "new"} />;
 }
@@ -352,14 +350,6 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
           noun: "order",
           summary: (ids) => plural(all.filter((o) => ids.includes(o.id)).reduce((sum, o) => sum + o.pieces, 0), "piece"),
         }}
-        actions={
-          adminView &&
-          isNew && (
-            <Link to="/customs/import" className="button">
-              Import from Excel
-            </Link>
-          )
-        }
         head={
           <>
             <SortHeader column="id">Margen order ID</SortHeader>

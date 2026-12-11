@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { loadingState, OrderBadge } from "../../components/ui";
-import { useDashboardCounts, useMyOrderCounts, type OrderCounts } from "../../data/queries";
+import { useMyOrderCounts, type OrderCounts } from "../../data/queries";
 import { orderListOf, PRODUCTION_STATUSES } from "../../lib/constants";
 import { FACTORY_FLOW_STATUSES, FACTORY_RECORD_STATUSES, FLOW_STATUSES, SIDE_STATUSES } from "./statusCounts";
 
@@ -80,8 +80,8 @@ function FlowSection({ children }: { children: ReactNode }) {
 // The admin Dashboard's orders by status: every step an order moves through (Received, Ready for prod,
 // In production, Shipped), with Cancelled beside them.
 export function OrderFlow() {
-  // Counted by the database, leaving out archived orders.
-  const counts = useDashboardCounts();
+  // Counted by the database, leaving out archived orders; an admin's count covers every order.
+  const counts = useMyOrderCounts();
   const waiting = loadingState([counts]);
   return <FlowSection>{waiting ?? <Flow counts={counts.data} main={FLOW_STATUSES} side={SIDE_STATUSES} />}</FlowSection>;
 }

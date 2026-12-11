@@ -74,7 +74,7 @@ function ColorsForm({ saved }: { saved: StatusColors }) {
 
   return (
     <form
-      className="stack status-colors"
+      className="stack status-colors titles-outside"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(draft, { onSuccess: () => setDraft({}) });
@@ -83,7 +83,7 @@ function ColorsForm({ saved }: { saved: StatusColors }) {
       {SECTIONS.map(({ kind, title, statuses, tone }) => (
         <section key={kind} className="card section">
           <h2>{title}</h2>
-          <div className="table-wrap">
+          <div className="table-scroll">
             <table className="static">
               <thead>
                 <tr>

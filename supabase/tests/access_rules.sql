@@ -913,12 +913,10 @@ select pg_temp.check('status_colors: factory can''t set one', 'factory', $q$inse
 select pg_temp.check('status_colors: club can''t change them', 'club', $q$with x as (update public.status_colors set background = '#000000' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('status_colors: factory can''t reset them', 'factory', $q$with x as (delete from public.status_colors returning 1) select count(*) from x$q$, '0');
 
--- dashboard_counts: the admin Dashboard's numbers. Admins only; it counts what the admin can see.
-select pg_temp.check('dashboard_counts: admin gets the counts', 'admin', $q$select ((public.dashboard_counts()->>'orders')::int = (select count(*) from public.orders) and (public.dashboard_counts()->>'contacts')::int = (select count(*) from public.contacts))::int$q$, '1');
-select pg_temp.check('dashboard_counts: production steps count the orders in production', 'admin', $q$select ((select coalesce(sum(v::int), 0) from jsonb_each_text(public.dashboard_counts()->'production_statuses') t(k, v)) = (select count(*) from public.orders where archived_at is null and order_status = 'in_production'))::int$q$, '1');
-select pg_temp.check('dashboard_counts: factory is refused', 'factory', $q$select public.dashboard_counts()$q$, 'denied');
-select pg_temp.check('dashboard_counts: club is refused', 'club', $q$select public.dashboard_counts()$q$, 'denied');
-select pg_temp.check('dashboard_counts: the public is refused', 'anon', $q$select public.dashboard_counts()$q$, 'denied');
+-- The admin Dashboard's Orders by status: my_order_counts counts every order for an admin. dashboard_counts is gone.
+select pg_temp.check('order counts: an admin counts every order', 'admin', $q$select ((public.my_order_counts()->>'orders')::int = (select count(*) from public.orders))::int$q$, '1');
+select pg_temp.check('order counts: production steps count the orders in production', 'admin', $q$select ((select coalesce(sum(v::int), 0) from jsonb_each_text(public.my_order_counts()->'production_statuses') t(k, v)) = (select count(*) from public.orders where archived_at is null and order_status = 'in_production'))::int$q$, '1');
+select pg_temp.check('dashboard_counts: removed', 'admin', $q$select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'dashboard_counts'$q$, '0');
 
 -- Disabled accounts (profiles.disabled_at, set only by the manage-user function with the secret key).
 -- Nobody signed in can disable or enable an account, and a disabled account can't be made an admin.

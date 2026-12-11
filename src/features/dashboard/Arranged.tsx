@@ -6,83 +6,9 @@ import { useDbAction } from "../../data/mutations";
 import { keys, useDashboardLayout } from "../../data/queries";
 import type { Json } from "../../lib/database.types";
 import { supabase, unwrap } from "../../lib/supabase";
-import { arrange, change, isUsual, moveBy, moveTo, reorder, setTiles, step, type Block, type Section } from "./layout";
+import { arrange, change, isUsual, moveBy, moveTo, type Block, type Section } from "./layout";
 
-// render gets the blocks chosen for a section made of blocks (tiles), named by tileLabels.
-export type DashboardSection = Section & { render: (tiles: string[]) => ReactNode; tileLabels?: Record<string, string> };
-
-const same = (t: string) => t;
-
-// While customizing, a section made of blocks lists them to move (drag or arrows) and remove, and offers the others.
-function TileEditor({ block, section, edit }: { block: Block; section: DashboardSection; edit: (change: (tiles: string[]) => string[]) => void }) {
-  const [dragging, setDragging] = useState<string | null>(null);
-  const tiles = block.tiles ?? [];
-  const labels = section.tileLabels ?? {};
-  const others = (section.tileChoices ?? []).filter((t) => !tiles.includes(t));
-  return (
-    <div className="tile-editor">
-      {tiles.length ? (
-        <ol className="tile-list" aria-label={`${section.label} blocks`}>
-          {tiles.map((t, i) => (
-            <li
-              key={t}
-              className={dragging === t ? "tile-chip dragging" : "tile-chip"}
-              draggable
-              onDragStart={(e) => {
-                e.stopPropagation();
-                e.dataTransfer.effectAllowed = "move";
-                e.dataTransfer.setData("text/plain", t);
-                setDragging(t);
-              }}
-              onDragOver={(e) => {
-                if (!dragging) return;
-                e.preventDefault();
-                e.stopPropagation();
-                if (dragging !== t) edit((list) => reorder(list, same, dragging, t));
-              }}
-              onDragEnd={() => setDragging(null)}
-            >
-              <span className="dash-block-handle" aria-hidden="true">
-                ⠿
-              </span>
-              <span className="tile-chip-label">{labels[t] ?? t}</span>
-              <button type="button" className="icon-btn" aria-label={`Move ${labels[t]} back`} disabled={i === 0} onClick={() => edit((list) => step(list, same, t, -1))}>
-                ←
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`Move ${labels[t]} forward`}
-                disabled={i === tiles.length - 1}
-                onClick={() => edit((list) => step(list, same, t, 1))}
-              >
-                →
-              </button>
-              <button type="button" className="icon-btn" aria-label={`Remove ${labels[t]}`} onClick={() => edit((list) => list.filter((x) => x !== t))}>
-                ×
-              </button>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="muted">No blocks. Add some below.</p>
-      )}
-      {others.length > 0 && (
-        <label className="inline-select">
-          Add a block
-          <select value="" onChange={(e) => e.target.value && edit((list) => [...list, e.target.value])}>
-            <option value="">Choose…</option>
-            {others.map((t) => (
-              <option key={t} value={t}>
-                {labels[t] ?? t}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-    </div>
-  );
-}
+export type DashboardSection = Section & { render: () => ReactNode };
 
 function useSaveLayout() {
   return useDbAction({
@@ -206,16 +132,11 @@ export function ArrangedDashboard({ sections }: { sections: DashboardSection[] }
                   </button>
                 </div>
               )}
-              {/* While arranging, the sections can't be clicked or typed in; hidden ones show only their bar, and
-                  sections made of blocks list their blocks to change. */}
-              {editing && !b.hidden && b.tiles ? (
-                <TileEditor block={b} section={section} edit={(edit) => setDraft((d) => d && setTiles(d, b.id, edit))} />
-              ) : (
-                !(editing && b.hidden) && (
-                  <div className="dash-block-body" inert={editing}>
-                    {section.render(b.tiles ?? [])}
-                  </div>
-                )
+              {/* While arranging, the sections can't be clicked or typed in; hidden ones show only their bar. */}
+              {!(editing && b.hidden) && (
+                <div className="dash-block-body" inert={editing}>
+                  {section.render()}
+                </div>
               )}
             </div>
           );

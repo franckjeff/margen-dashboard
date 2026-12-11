@@ -20,12 +20,10 @@ export function AdminAccountSection() {
       <ul>
         <li>
           <Ui>Dashboard</Ui>: your next 10 tasks, the meetings you've agreed on with other admins, how many orders are at each status (and, for those in
-          production, at each production step), counts across the app, and
-          the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
+          production, at each production step), and the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
           stays on the page it was added to. Click <Ui>Customize</Ui> to arrange the Dashboard your way: drag sections by their
-          bar (or use the arrows), hide the ones you don't use, set any to <Ui>Half width</Ui> so two sit side by side, and
-          pick the blocks of the Counts section (move them, remove them, or add others with <Ui>Add a block</Ui>), then click{" "}
-          <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
+          bar (or use the arrows), hide the ones you don't use, and set any to <Ui>Half width</Ui> so two sit side by side,
+          then click <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
         </li>
         <li>
           <em>My work</em>: <Ui>Projects</Ui>, <Ui>My tasks</Ui>, your to-dos and the ones you give other people (the number
@@ -34,8 +32,7 @@ export function AdminAccountSection() {
         <li>
           <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>New</Ui>,{" "}
           <Ui>In production</Ui>, <Ui>Shipped</Ui> and <Ui>Cancelled &amp; archived</Ui>. The Dashboard's{" "}
-          <Ui>Create an order</Ui> and <Ui>Upload an order</Ui> buttons do the same as <Ui>Add</Ui> and{" "}
-          <Ui>Import from Excel</Ui> on New.
+          <Ui>Create an order</Ui> button does the same as <Ui>Add</Ui> on New.
         </li>
         <li>
           <em>Clients</em>: <Ui>Leads</Ui>, <Ui>Organizations</Ui> and <Ui>Contacts</Ui>.
@@ -207,13 +204,6 @@ export function AdminNewOrdersSection() {
       <p>
         You can also fill in <Link to="/order">Submit an order</Link> yourself on a club's behalf (it's no longer in the
         menu: open it from <Ui>Requests</Ui>), typing the items or uploading the order template. It becomes an order request like any other.
-      </p>
-      <h3>From a spreadsheet</h3>
-      <p>
-        On <Link to="/customs">New</Link>, <Ui>Import from Excel</Ui> (or <Ui>Upload an order</Ui> on the Dashboard) reads an Excel or CSV file with a column per field (download the
-        template to see them). Each row adds an order, or updates the one with the same Margen order ID. Before anything is
-        saved you see what each row will do; rows with a problem, such as an unknown organization or a status that skips a
-        step, are listed with the reason and left out.
       </p>
     </>
   );
@@ -653,8 +643,8 @@ export function AdminMoreSection() {
         the <em>Shipping</em> once it's known and click <Ui>Save</Ui>: the total adds it. Clubs see their orders' price; factories never do. The order report has the price, shipping and total.
       </li>
       <li>
-        <Link to="/reports">Reports</Link> builds order reports with filters, such as organization, factory, status and dates,
-        and downloads them as Excel files.
+        <Link to="/reports">Reports</Link> builds order reports with filters, such as organization, factory, status and dates.
+        Click <Ui>Search</Ui> to see how many orders match, then <Ui>Download Excel</Ui>. Nothing is looked up until you search.
       </li>
       <li>
         <Link to="/status-colors">Status colors</Link> sets the color of each status badge, for everyone.

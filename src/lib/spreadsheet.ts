@@ -2,13 +2,6 @@
 // the dynamic import puts it in its own chunk, outside the app's first load.
 export const loadSheetJS = () => import("xlsx");
 
-// The first sheet of an Excel or CSV file, as rows of cell text.
-export async function readFirstSheet(file: File): Promise<string[][]> {
-  const XLSX = await loadSheetJS();
-  const book = XLSX.read(await file.arrayBuffer());
-  return XLSX.utils.sheet_to_json<string[]>(book.Sheets[book.SheetNames[0]], { header: 1, raw: false, defval: "" });
-}
-
 // Every sheet of an Excel file (a CSV file has one), with its name and rows of cell text.
 export async function readSheets(file: File): Promise<{ name: string; rows: string[][] }[]> {
   const XLSX = await loadSheetJS();
