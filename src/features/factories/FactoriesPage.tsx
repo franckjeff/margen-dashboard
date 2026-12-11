@@ -202,7 +202,7 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
           <>
             {/* Edit sits on the section it changes and opens a window over the page. */}
             <div className="section-head">
-              <h2>Details</h2>
+              <h2>Factory details</h2>
               <Link to={`/factories/${factory.id}/edit`} className="button small">
                 Edit
               </Link>

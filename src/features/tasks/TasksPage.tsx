@@ -1,13 +1,14 @@
-import { Suspense, lazy, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Suspense, lazy, type ReactNode } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState } from "../../components/ui";
-import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { countNotes, useFactories, useNotesAbout, useOpenOrders, useTaskGroups, useTasks, useUsers, type OrderChoice, type Task, type TaskGroup } from "../../data/queries";
+import { expectRows, saveRow, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
+import { storeHeldPictures } from "../../lib/pictures";
+import { countNotes, useNotesAbout, useOpenOrders, useProjectPeople, useProjects, useTasks, type OrderChoice, type Project, type Task } from "../../data/queries";
 import { RecordHistory } from "../../components/RecordHistory";
 import { TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES } from "../../lib/constants";
 import { ROLE_LABELS, type Role } from "../../lib/roles";
@@ -18,12 +19,31 @@ import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { RichText } from "../../components/RichText";
 import { NotesSection } from "../notes/NotesSection";
-import { AddGroup, GroupActions, GroupSelect, NewTaskGroupField, RenameGroup, groupOfTasks, saveNewTaskGroup } from "./TaskGroups";
+import { managesProject, projectPersonName } from "../projects/projects";
 import { DUE_GROUPS, groupTasks, personName } from "./tasks";
 
-// Tasks, Asana style: admins give tasks to each other and to factory, Marketing and Designer users. My tasks lists
-// the signed-in user's own, grouped by when they're due; admins also have All tasks. Anyone else only sees and works
-// on their own: they change the status and add notes, nothing else (the database enforces it).
+// Tasks, Asana style: admins give tasks to each other and to factory, Marketing and Designer users, and Marketing users
+// give tasks in the projects they manage. My tasks lists the signed-in user's own, grouped by when they're due or by
+// project; admins also have All tasks. Anyone else only sees and works on their own: they change the status and add
+// notes, nothing else (the database enforces it).
+
+// Whether this user adds, edits and deletes the task: admins, and the Marketing users managing its project.
+function useManagesTask() {
+  const { role, userId } = useSignedIn();
+  const projects = useProjects();
+  return (task: Pick<Task, "project_id"> | null) => {
+    if (role === "admin") return true;
+    const project = task?.project_id ? projects.data?.find((p) => p.id === task.project_id) : undefined;
+    return Boolean(project && managesProject(project, role, userId));
+  };
+}
+
+// The projects this user can put a task in: every active one for admins, those they manage for Marketing users.
+function useTaskProjects() {
+  const { role, userId } = useSignedIn();
+  const projects = useProjects();
+  return { ...projects, data: (projects.data ?? []).filter((p) => p.status === "active" && managesProject(p, role, userId)) };
+}
 
 // The description's formatting toolbar, loaded when the form opens.
 const RichTextEditor = lazy(() => import("../../components/RichTextEditor"));
@@ -32,23 +52,29 @@ export const TaskBadge = ({ status }: { status: string }) => (
   <span className={`status tone-${TASK_TONES[status]}`}>{TASK_STATUSES[status]}</span>
 );
 
-function TaskForm({ task }: { task?: Task }) {
-  const { userId } = useSignedIn();
+function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
+  const { role, userId } = useSignedIn();
+  const isAdmin = role === "admin";
   const save = useSaveRecord("tasks");
   const { notify } = useNotice();
-  const users = useUsers();
-  const factories = useFactories();
+  const users = useProjectPeople();
   const orders = useOpenOrders();
-  const groups = useTaskGroups();
-  const back = task ? `/tasks/${task.id}` : "/tasks";
+  const projects = useTaskProjects();
+  // A task added from a project's page has no Order field: the project already holds its orders.
+  const asksOrder = isAdmin && !(projectId && !task);
+  const back = task ? `/tasks/${task.id}` : projectId ? `/projects/${projectId}` : "/tasks";
+  // The project it's in now stays in the list, even if it's done.
+  const projectChoices: Pick<Project, "id" | "name">[] = [
+    ...(task?.project_id && task.project && !projects.data.some((p) => p.id === task.project_id) ? [{ id: task.project_id, name: task.project.name }] : []),
+    ...projects.data,
+  ];
 
-  // Admins, factory, Marketing and Designer users with an active account; the one it's given to now stays in the list.
-  const people = (users.data ?? []).filter(
-    (u) => (TASK_ROLES as readonly string[]).includes(u.role) && (!u.disabled_at || u.id === task?.assignee_id),
-  );
-  const factoryName = (id: string | null) => factories.data?.find((f) => f.id === id)?.name;
+  // Admins, factory, Marketing and Designer users with an active account (the database lists them).
+  const people = (users.data ?? []).filter((u) => (TASK_ROLES as readonly string[]).includes(u.role));
   const label = (u: (typeof people)[number]) =>
-    `${personName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "factory" ? (factoryName(u.factory_id) ?? "Factory") : ROLE_LABELS[u.role as Role]}`;
+    `${projectPersonName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "factory" ? (u.factory_name ?? "Factory") : ROLE_LABELS[u.role as Role]}`;
+  // Whoever has it now stays in the list, even if their account was disabled since.
+  const gone = task?.assignee_id && !users.isPending && !people.some((u) => u.id === task.assignee_id);
   const admins = people.filter((u) => u.role === "admin");
   // The other kinds of account, each under its own heading when it has someone.
   const others = TASK_ROLES.filter((r) => r !== "admin").map((r) => ({ role: r, people: people.filter((u) => u.role === r) }));
@@ -65,15 +91,28 @@ function TaskForm({ task }: { task?: Task }) {
         onSubmit={(event) => {
           const v = formValues(event);
           if (!v.title) return notify("error", "The task needs a title.");
+          if (!isAdmin && !v.project_id) return notify("error", "Choose the project the task is for.");
           const row = {
             title: v.title,
             description: orNull(v.description),
             assignee_id: orNull(v.assignee_id),
             due_date: orNull(v.due_date),
-            order_id: orNull(v.order_id),
+            project_id: orNull(v.project_id),
+            ...(asksOrder ? { order_id: orNull(v.order_id) } : {}),
             ...(task ? { status: v.status } : {}),
           };
-          save.mutate({ row, id: task?.id, label: `"${v.title}"`, after: task ? undefined : (id) => saveNewTaskGroup(userId, id, v) });
+          save.mutate({
+            row,
+            id: task?.id,
+            label: `"${v.title}"`,
+            // Pictures added before the task existed are stored now that it does.
+            after: async (savedId) => {
+              const stored = await storeHeldPictures(row.description, { task_id: savedId });
+              if (!stored) return;
+              await saveRow("tasks", { description: stored.html }, savedId);
+              if (stored.failed) notify("error", `${stored.failed === 1 ? "A picture" : `${stored.failed} pictures`} couldn't be stored. Add it again with Edit.`);
+            },
+          });
         }}
       >
         <label>
@@ -91,6 +130,7 @@ function TaskForm({ task }: { task?: Task }) {
               disabled={users.isPending}
             >
               <option value="">Nobody yet</option>
+              {gone && <option value={task.assignee_id!}>{task.assignee_name ?? "Current person"} (account disabled)</option>}
               <optgroup label="Admins">
                 {admins.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -119,17 +159,38 @@ function TaskForm({ task }: { task?: Task }) {
         </div>
         <div className="field-row">
           <label>
-            <Optional>Order</Optional>
-            <select key={orders.isPending ? "loading" : "ready"} name="order_id" defaultValue={task?.order_id ?? ""} disabled={orders.isPending}>
-              <option value="">Not about an order</option>
-              {orderChoices.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.margen_order_id}
-                  {o.factory ? ` · ${o.factory.name}` : ""}
+            {isAdmin ? <Optional>Project</Optional> : "Project"}
+            <select
+              key={projects.isPending ? "loading" : "ready"}
+              name="project_id"
+              defaultValue={task ? (task.project_id ?? "") : (projectId ?? "")}
+              disabled={projects.isPending}
+              required={!isAdmin}
+            >
+              <option value="">{isAdmin ? "Not in a project" : "Choose a project"}</option>
+              {projectChoices.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
                 </option>
               ))}
             </select>
           </label>
+          {asksOrder && (
+            <label>
+              <Optional>Order</Optional>
+              <select key={orders.isPending ? "loading" : "ready"} name="order_id" defaultValue={task?.order_id ?? ""} disabled={orders.isPending}>
+                <option value="">Not about an order</option>
+                {orderChoices.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.margen_order_id}
+                    {o.factory ? ` · ${o.factory.name}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        <div className="field-row">
           {task && (
             <label>
               Status
@@ -148,7 +209,6 @@ function TaskForm({ task }: { task?: Task }) {
             pictures={task ? { task_id: task.id } : undefined}
           />
         </Suspense>
-        {!task && <NewTaskGroupField groups={groups.data ?? []} />}
         <p className="muted small">The person you give it to gets an email, unless it's you.</p>
         <FormButtons label={task ? "Save changes" : "Add task"} cancel={back} busy={save.isPending} />
       </form>
@@ -156,33 +216,45 @@ function TaskForm({ task }: { task?: Task }) {
   );
 }
 
-// Adding a task happens in a window over the list (#/tasks/new); it opens the new one's page.
+// Adding a task happens in a window over the list (#/tasks/new), or over a project's page (#/tasks/new?project=<id>,
+// where the project is chosen already); it opens the new one's page.
 function AddTask() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const projectId = params.get("project") ?? undefined;
   return (
-    <Dialog title="Add task" onClose={() => navigate("/tasks")}>
-      <TaskForm />
+    <Dialog title="Add task" onClose={() => navigate(projectId ? `/projects/${projectId}` : "/tasks")}>
+      <TaskForm projectId={projectId} />
     </Dialog>
   );
 }
 
+// Admins add tasks anywhere; Marketing users in the projects they manage.
+function useAddsTasks() {
+  const { role } = useSignedIn();
+  const projects = useTaskProjects();
+  return role === "admin" || (role === "marketing" && projects.data.length > 0);
+}
+
 export function TasksPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const tasks = useTasks();
-  const { role } = useSignedIn();
+  const projects = useProjects();
+  const manages = useManagesTask();
+  const addsTasks = useAddsTasks();
 
   if (id && id !== "new") {
     return (
-      <QueryGate queries={[tasks]}>
+      <QueryGate queries={[tasks, projects]}>
         {() => {
           const task = tasks.data!.find((t) => t.id === id);
-          return task ? <TaskPage task={task} editing={editing && role === "admin"} /> : <Missing back="/tasks" backLabel="My tasks" what="task" />;
+          return task ? <TaskPage task={task} editing={editing && manages(task)} /> : <Missing back="/tasks" backLabel="My tasks" what="task" />;
         }}
       </QueryGate>
     );
   }
   return (
     <>
-      {id === "new" && role === "admin" && <AddTask />}
+      {id === "new" && addsTasks && <AddTask />}
       <TaskLists />
     </>
   );
@@ -275,10 +347,10 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
   );
 }
 
-type Arrange = "due" | "groups";
+type Arrange = "due" | "projects";
 
-// One of the user's own tasks in My tasks; in the My groups view, with the group it's in, to move it.
-function TaskRow({ task: t, groups }: { task: Task; groups?: { all: TaskGroup[]; current?: TaskGroup } }) {
+// One of the user's own tasks in My tasks, with its project unless the list is by project already.
+function TaskRow({ task: t, byProject = false }: { task: Task; byProject?: boolean }) {
   const { userId } = useSignedIn();
   const toggle = useToggleDone();
   return (
@@ -289,10 +361,10 @@ function TaskRow({ task: t, groups }: { task: Task; groups?: { all: TaskGroup[];
       </Link>
       <span className="task-meta">
         {t.status === "in_progress" && <TaskBadge status={t.status} />}
+        {t.project && !byProject && <span className="muted">{t.project.name}</span>}
         {t.order && <span className="muted">{t.order.margen_order_id}</span>}
         {t.created_by !== userId && t.created_by_name && <span className="muted">from {t.created_by_name}</span>}
         {t.due_date && <DueDate task={t} />}
-        {groups && <GroupSelect taskId={t.id} title={t.title} groups={groups.all} current={groups.current} />}
       </span>
     </li>
   );
@@ -309,16 +381,18 @@ function CompletedHeading({ n, folded, toggle }: { n: number; folded: boolean; t
   );
 }
 
-// The signed-in user's tasks, grouped by when they're due, or by their own groups. Completed ones are folded away.
+// The signed-in user's tasks, grouped by when they're due, or by project. Completed ones are folded away.
 function MyTasks({ switcher }: { switcher: ReactNode }) {
-  const { role, userId } = useSignedIn();
+  const { userId } = useSignedIn();
   const tasks = useTasks();
-  const groups = useTaskGroups();
-  const [arrange, setArrange] = useUiState<Arrange>("tasksArrange", "due");
+  const addsTasks = useAddsTasks();
+  const [chosen, setArrange] = useUiState<Arrange | "groups">("tasksArrange", "due");
+  // "groups" was the arrangement before projects replaced task groups.
+  const arrange: Arrange = chosen === "due" ? "due" : "projects";
   const [showDone, setShowDone] = useUiState("tasksShowDone", false);
   const mine = (tasks.data ?? []).filter((t) => t.assignee_id === userId);
   const open = mine.filter((t) => t.status !== "done").length;
-  const waiting = loadingState(arrange === "groups" ? [tasks, groups] : [tasks]);
+  const waiting = loadingState([tasks]);
 
   return (
     <>
@@ -328,13 +402,13 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
         </h1>
         {switcher}
         <div className="view-switch" role="group" aria-label="Group by">
-          {(["due", "groups"] as const).map((a) => (
+          {(["due", "projects"] as const).map((a) => (
             <button key={a} type="button" aria-pressed={arrange === a} onClick={() => setArrange(a)}>
-              {a === "due" ? "Due date" : "My groups"}
+              {a === "due" ? "Due date" : "Project"}
             </button>
           ))}
         </div>
-        {role === "admin" && (
+        {addsTasks && (
           <Link to="/tasks/new" className="button primary">
             Add
           </Link>
@@ -343,10 +417,10 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
       {waiting ?? (
         <section className="card section my-tasks">
           {mine.length === 0 && (
-            <p className="empty">{role === "admin" ? "No tasks for you. Add one, or give one to someone else." : "No tasks for you yet."}</p>
+            <p className="empty">{addsTasks ? "No tasks for you. Add one, or give one to someone else." : "No tasks for you yet."}</p>
           )}
-          {arrange === "groups" ? (
-            <ByGroup tasks={mine} groups={groups.data ?? []} showDone={showDone} toggleDone={() => setShowDone(!showDone)} />
+          {arrange === "projects" ? (
+            <ByProject tasks={mine} showDone={showDone} toggleDone={() => setShowDone(!showDone)} />
           ) : (
             groupTasks(mine).map(({ group, tasks: inGroup }) => {
               if (!inGroup.length) return null;
@@ -377,46 +451,35 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
   );
 }
 
-// My tasks by the user's own groups, A to Z, then the tasks in none; the ones done under Completed, folded away.
-// Each group can be renamed or deleted, and each task moved to another group.
-function ByGroup({ tasks, groups, showDone, toggleDone }: { tasks: Task[]; groups: TaskGroup[]; showDone: boolean; toggleDone: () => void }) {
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const groupOf = groupOfTasks(groups);
+// My tasks by project, A to Z, then the tasks in none; the ones done under Completed, folded away.
+function ByProject({ tasks, showDone, toggleDone }: { tasks: Task[]; showDone: boolean; toggleDone: () => void }) {
   const open = tasks.filter((t) => t.status !== "done");
   const done = tasks.filter((t) => t.status === "done");
-  const ungrouped = open.filter((t) => !groupOf.has(t.id));
-  const row = (t: Task) => <TaskRow key={t.id} task={t} groups={{ all: groups, current: groupOf.get(t.id) }} />;
+  const projects = [...new Map(open.filter((t) => t.project_id && t.project).map((t) => [t.project_id!, t.project!.name])).entries()].sort((a, b) =>
+    a[1].localeCompare(b[1]),
+  );
+  const loose = open.filter((t) => !t.project_id);
+  const row = (t: Task) => <TaskRow key={t.id} task={t} byProject />;
 
   return (
     <>
-      <div className="task-groups-head">
-        <p className="muted small">Your groups are yours alone: nobody else sees them, or which group you put a task in.</p>
-        <AddGroup />
-      </div>
-      {groups.map((g) => {
-        const inGroup = open.filter((t) => groupOf.get(t.id)?.id === g.id);
+      {projects.map(([id, name]) => {
+        const inProject = open.filter((t) => t.project_id === id);
         return (
-          <div key={g.id} className="task-group task-group-mine">
-            {renaming === g.id ? (
-              <RenameGroup group={g} onDone={() => setRenaming(null)} />
-            ) : (
-              <div className="task-group-title">
-                <h2>
-                  {g.name} <Count n={inGroup.length} />
-                </h2>
-                <GroupActions group={g} onRename={(on) => setRenaming(on ? g.id : null)} />
-              </div>
-            )}
-            {inGroup.length ? <ul className="task-list">{inGroup.map(row)}</ul> : <p className="muted small">No tasks to do in this group.</p>}
+          <div key={id} className="task-group task-group-mine">
+            <h2>
+              <Link to={`/projects/${id}`}>{name}</Link> <Count n={inProject.length} />
+            </h2>
+            <ul className="task-list">{inProject.map(row)}</ul>
           </div>
         );
       })}
-      {ungrouped.length > 0 && (
+      {loose.length > 0 && (
         <div className="task-group task-group-ungrouped">
           <h2>
-            {groups.length ? "Not in a group" : "Your tasks"} <Count n={ungrouped.length} />
+            {projects.length ? "No project" : "Your tasks"} <Count n={loose.length} />
           </h2>
-          <ul className="task-list">{ungrouped.map(row)}</ul>
+          <ul className="task-list">{loose.map(row)}</ul>
         </div>
       )}
       {done.length > 0 && (
@@ -480,6 +543,9 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
           <SortHeader column="assignee">Assigned to</SortHeader>
           <SortHeader column="status">Status</SortHeader>
           <SortHeader column="due">Due</SortHeader>
+          <SortHeader column="project" className="hide-sm">
+            Project
+          </SortHeader>
           <SortHeader column="order" className="hide-sm">
             Order
           </SortHeader>
@@ -495,9 +561,10 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
           assignee: personName(t.assignee),
           status: Object.keys(TASK_STATUSES).indexOf(t.status),
           due: t.due_date,
+          project: t.project?.name ?? null,
           order: t.order?.margen_order_id ?? null,
         },
-        search: `${t.title} ${personName(t.assignee)} ${t.order?.margen_order_id ?? ""} ${TASK_STATUSES[t.status]}`.toLowerCase(),
+        search: `${t.title} ${personName(t.assignee)} ${t.project?.name ?? ""} ${t.order?.margen_order_id ?? ""} ${TASK_STATUSES[t.status]}`.toLowerCase(),
         cells: (
           <>
             <td className="tick-cell">
@@ -515,6 +582,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
             <td>
               <DueDate task={t} />
             </td>
+            <td className="hide-sm">{t.project ? t.project.name : <Dash />}</td>
             <td className="hide-sm">{t.order ? t.order.margen_order_id : <Dash />}</td>
           </>
         ),
@@ -523,17 +591,16 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
   );
 }
 
-// One task: what it is, who it's for, and its notes. Admins edit and delete it; the person it's for
-// changes its status.
+// One task: what it is, who it's for, and its notes. Admins and the Marketing users managing its project edit and
+// delete it; the person it's for changes its status.
 function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   const navigate = useNavigate();
   const ask = useConfirm();
-  const { role, userId } = useSignedIn();
-  const isAdmin = role === "admin";
+  const { userId } = useSignedIn();
+  const isAdmin = useManagesTask()(task);
   const remove = useDeleteRecord("tasks");
   const toggle = useToggleDone();
   const notes = useNotesAbout("task_id", task.id);
-  const groups = useTaskGroups();
   const noteCount = notes.data?.length ?? 0;
   const label = `"${task.title}"`;
   const setStatus = useDbAction({
@@ -553,7 +620,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
       <dd>{value}</dd>
     </div>
   );
-  const assignee = task.assignee_id === userId ? "You" : task.assignee ? personName(task.assignee) : "Nobody yet";
+  const assignee = task.assignee_id === userId ? "You" : task.assignee ? personName(task.assignee) : (task.assignee_name ?? "Nobody yet");
 
   return (
     <>
@@ -591,7 +658,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
         <section className="card section half">
           {/* Edit sits on the section it changes and opens a window over the page. */}
           <div className="section-head">
-            <h2>Details</h2>
+            <h2>Task details</h2>
             {isAdmin && (
               <Link to={`/tasks/${task.id}/edit`} className="button small">
                 Edit
@@ -601,6 +668,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           <dl className="details across">
             {detail("Assigned to", assignee)}
             {detail("Due", <DueDate task={task} />)}
+            {detail("Project", task.project && task.project_id ? <Link to={`/projects/${task.project_id}`}>{task.project.name}</Link> : <Dash />)}
             {detail(
               "Order",
               task.order && task.order_id ? <Link to={`/customs/${task.order_id}`}>{task.order.margen_order_id}</Link> : <Dash />,
@@ -608,10 +676,6 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
             {detail("Created by", task.created_by === userId ? "You" : (task.created_by_name ?? <Dash />))}
             {detail("Created", formatDate(task.created_at))}
             {task.completed_at && detail("Completed", formatDateTime(task.completed_at))}
-            {detail(
-              "My group",
-              groups.data ? <GroupSelect taskId={task.id} title={task.title} groups={groups.data} current={groupOfTasks(groups.data).get(task.id)} /> : <Dash />,
-            )}
           </dl>
         </section>
         {/* The description in a section of its own; its Edit opens the same window as the details'. */}

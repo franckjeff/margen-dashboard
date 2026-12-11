@@ -23,7 +23,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   // An event's name and date are copied onto the orders for it.
   events: [keys.events, keys.orders],
   // A call's people come from the contact directory, under the calls' key; adding one makes a contact.
-  calls: [keys.calls],
+  calls: [keys.calls, keys.recordEvents],
   // Pictures in formatted text: their links are kept by lib/pictures.ts, not in a query.
   files: [],
   call_contacts: [keys.calls, keys.contacts, keys.organizations, keys.factories, keys.dashboardCounts],
@@ -40,6 +40,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
     keys.emails,
     keys.dashboardCounts,
     keys.tasks,
+    keys.projects,
   ],
   order_items: [keys.orderItems, keys.orderEvents, keys.orders, keys.items],
   order_events: [keys.orderEvents],
@@ -53,10 +54,10 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   factories: [keys.factories, keys.orders, keys.notes],
   // A note on a bug report can move the report on (waiting for an answer, back in progress).
   notes: [keys.notes, keys.emails, keys.bugReports, keys.recordEvents],
-  tasks: [keys.tasks, keys.notes, keys.emails, keys.taskGroups, keys.recordEvents],
+  tasks: [keys.tasks, keys.notes, keys.emails, keys.projects, keys.recordEvents],
   record_events: [keys.recordEvents],
-  task_groups: [keys.taskGroups],
-  task_group_tasks: [keys.taskGroups],
+  projects: [keys.projects, keys.tasks, keys.orders, keys.calls, keys.recordEvents, keys.emails],
+  project_delegates: [keys.projects, keys.recordEvents, keys.emails],
   availability_blocks: [keys.availability],
   meeting_proposals: [keys.meetings, keys.emails],
   note_dismissals: [keys.dashboardNotes],
@@ -82,7 +83,7 @@ export function expectRows(rows: unknown[], message: string) {
 }
 
 // Tables edited through a record's own form, and the menu page each one lives under.
-export type RecordTable = "organizations" | "contacts" | "athletes" | "events" | "calls" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks" | "bug_reports";
+export type RecordTable = "organizations" | "contacts" | "athletes" | "events" | "calls" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks" | "bug_reports" | "projects";
 const ROUTES: Record<RecordTable, string> = {
   organizations: "organizations",
   contacts: "contacts",
@@ -96,6 +97,7 @@ const ROUTES: Record<RecordTable, string> = {
   order_requests: "order-requests",
   tasks: "tasks",
   bug_reports: "bugs",
+  projects: "projects",
 };
 export const routeFor = (table: RecordTable) => `/${ROUTES[table]}`;
 
@@ -156,7 +158,7 @@ export function useSaveRecord(name: RecordTable, write?: (row: object, id?: stri
       notify(
         "error",
         isDuplicate(error)
-          ? `Couldn't save ${label}: ${name === "organizations" ? "another organization already has that name" : "that ID is already used by another record"}.`
+          ? `Couldn't save ${label}: ${name === "organizations" ? "another organization already has that name" : name === "projects" ? "another project already has that name" : "that ID is already used by another record"}.`
           : `Couldn't save ${label}: ${messageOf(error)}`,
       ),
   });

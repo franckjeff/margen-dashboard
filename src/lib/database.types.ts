@@ -301,6 +301,7 @@ export type Database = {
           created_by: string | null
           created_by_name: string | null
           id: string
+          project_id: string | null
           scheduled_at: string
           status: string
           summary: string | null
@@ -314,6 +315,7 @@ export type Database = {
           created_by?: string | null
           created_by_name?: string | null
           id?: string
+          project_id?: string | null
           scheduled_at: string
           status?: string
           summary?: string | null
@@ -326,6 +328,7 @@ export type Database = {
           created_by?: string | null
           created_by_name?: string | null
           id?: string
+          project_id?: string | null
           scheduled_at?: string
           status?: string
           summary?: string | null
@@ -339,6 +342,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calls_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -428,6 +438,7 @@ export type Database = {
           note_id: string | null
           order_id: string | null
           order_request_id: string | null
+          project_id: string | null
           provider_id: string | null
           recipient_email: string | null
           recipient_id: string | null
@@ -453,6 +464,7 @@ export type Database = {
           note_id?: string | null
           order_id?: string | null
           order_request_id?: string | null
+          project_id?: string | null
           provider_id?: string | null
           recipient_email?: string | null
           recipient_id?: string | null
@@ -477,6 +489,7 @@ export type Database = {
           note_id?: string | null
           order_id?: string | null
           order_request_id?: string | null
+          project_id?: string | null
           provider_id?: string | null
           recipient_email?: string | null
           recipient_id?: string | null
@@ -542,6 +555,13 @@ export type Database = {
             columns: ["order_request_id"]
             isOneToOne: false
             referencedRelation: "order_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
@@ -989,6 +1009,7 @@ export type Database = {
           lead_id: string | null
           order_id: string | null
           organization_id: string | null
+          project_id: string | null
           task_id: string | null
         }
         ComputedFields: never
@@ -1007,6 +1028,7 @@ export type Database = {
           lead_id?: string | null
           order_id?: string | null
           organization_id?: string | null
+          project_id?: string | null
           task_id?: string | null
         }
         Update: {
@@ -1024,6 +1046,7 @@ export type Database = {
           lead_id?: string | null
           order_id?: string | null
           organization_id?: string | null
+          project_id?: string | null
           task_id?: string | null
         }
         Relationships: [
@@ -1088,6 +1111,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
@@ -1445,6 +1475,7 @@ export type Database = {
           organization_name: string | null
           pieces: number
           production_status: string | null
+          project_id: string | null
           race_date: string | null
           race_name: string | null
           shipping_method: string | null
@@ -1481,6 +1512,7 @@ export type Database = {
           organization_name?: string | null
           pieces?: number
           production_status?: string | null
+          project_id?: string | null
           race_date?: string | null
           race_name?: string | null
           shipping_method?: string | null
@@ -1515,6 +1547,7 @@ export type Database = {
           organization_name?: string | null
           pieces?: number
           production_status?: string | null
+          project_id?: string | null
           race_date?: string | null
           race_name?: string | null
           shipping_method?: string | null
@@ -1540,6 +1573,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -1826,6 +1866,101 @@ export type Database = {
           },
         ]
       }
+      project_delegates: {
+        Row: {
+          added_at: string
+          project_id: string
+          user_id: string
+          user_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          project_id: string
+          user_id: string
+          user_name?: string | null
+        }
+        Update: {
+          added_at?: string
+          project_id?: string
+          user_id?: string
+          user_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_delegates_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_delegates_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          name: string
+          owner_id: string | null
+          owner_name: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          name: string
+          owner_id?: string | null
+          owner_name?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          name?: string
+          owner_id?: string | null
+          owner_name?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       record_events: {
         Row: {
           action: string
@@ -1836,6 +1971,7 @@ export type Database = {
           changes: NonNullable<Json>
           id: string
           lead_id: string | null
+          project_id: string | null
           task_id: string | null
         }
         ComputedFields: never
@@ -1848,6 +1984,7 @@ export type Database = {
           changes?: NonNullable<Json>
           id?: string
           lead_id?: string | null
+          project_id?: string | null
           task_id?: string | null
         }
         Update: {
@@ -1859,6 +1996,7 @@ export type Database = {
           changes?: NonNullable<Json>
           id?: string
           lead_id?: string | null
+          project_id?: string | null
           task_id?: string | null
         }
         Relationships: [
@@ -1881,6 +2019,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "record_events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
@@ -1941,76 +2086,10 @@ export type Database = {
         }
         Relationships: []
       }
-      task_group_tasks: {
-        Row: {
-          created_at: string
-          group_id: string
-          task_id: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          group_id: string
-          task_id: string
-          user_id?: string
-        }
-        Update: {
-          created_at?: string
-          group_id?: string
-          task_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "task_group_tasks_group_id_user_id_fkey"
-            columns: ["group_id", "user_id"]
-            isOneToOne: false
-            referencedRelation: "task_groups"
-            referencedColumns: ["id", "user_id"]
-          },
-          {
-            foreignKeyName: "task_group_tasks_task_id_fkey"
-            columns: ["task_id"]
-            isOneToOne: false
-            referencedRelation: "tasks"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      task_groups: {
-        Row: {
-          created_at: string
-          id: string
-          name: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          name: string
-          user_id?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          name?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "task_groups_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       tasks: {
         Row: {
           assignee_id: string | null
+          assignee_name: string | null
           completed_at: string | null
           created_at: string
           created_by: string | null
@@ -2019,6 +2098,7 @@ export type Database = {
           due_date: string | null
           id: string
           order_id: string | null
+          project_id: string | null
           status: string
           title: string
           updated_at: string
@@ -2026,6 +2106,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assignee_id?: string | null
+          assignee_name?: string | null
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -2034,12 +2115,14 @@ export type Database = {
           due_date?: string | null
           id?: string
           order_id?: string | null
+          project_id?: string | null
           status?: string
           title: string
           updated_at?: string
         }
         Update: {
           assignee_id?: string | null
+          assignee_name?: string | null
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -2048,6 +2131,7 @@ export type Database = {
           due_date?: string | null
           id?: string
           order_id?: string | null
+          project_id?: string | null
           status?: string
           title?: string
           updated_at?: string
@@ -2079,6 +2163,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -2346,6 +2437,18 @@ export type Database = {
       }
       password_changed: { Args: Record<PropertyKey, never>; Returns: undefined }
       price_order: { Args: { order_id: string }; Returns: undefined }
+      project_people: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          factory_id: string
+          factory_name: string
+          first_name: string
+          id: string
+          last_name: string
+          role: string
+        }[]
+      }
       save_athlete: {
         Args: {
           athlete_id: string

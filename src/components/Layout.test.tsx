@@ -116,7 +116,6 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
   it.each([
     ["dealer", ["Events"], []],
     ["athlete", ["My athlete page", "Events"], ["What's new"]],
-    ["designer", ["My tasks"], []],
   ])("gives %s users the Dashboard, %j, the User guide, %j and Bug reports", (r, pages, about) => {
     role = r;
     markVersionSeen(); // so What's new reads plainly, without its New mark, whatever the newest release says
@@ -128,14 +127,23 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     expect(document.querySelector(".tab-group")).toBeNull();
   });
 
-  it("gives marketing users My tasks, Calls, Athletes and Events under Marketing, and What's new", () => {
+  it("gives designer users My tasks and Projects under My work", () => {
+    role = "designer";
+    markVersionSeen();
+    renderLayout("/dashboard");
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks"]);
+    expect(linksIn("Help")).toEqual(["User guide", "Bug reports"]);
+  });
+
+  it("gives marketing users My tasks and Projects, then Calls, Athletes and Events under Marketing, and What's new", () => {
     role = "marketing";
     markVersionSeen();
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "My tasks", "Calls", "Athletes", "Events"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks", "Calls", "Athletes", "Events"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bug reports"]);
-    // My tasks is alone in its group for marketing users, so it stands on its own.
-    expect(screen.queryByRole("button", { name: /My work|Clients/ })).not.toBeInTheDocument();
+    // My tasks and Projects share My work; marketing users have no Clients pages.
+    expect(screen.getByRole("button", { name: "My work" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Clients/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Marketing" })).toBeInTheDocument();
   });
 });
@@ -155,7 +163,7 @@ describe("the admin menu", () => {
     expect(groups.map((b) => b.textContent?.replace(/\(\d+\)$/, "")).sort()).toEqual(
       ["Clients", "Marketing", "My work", "Orders", "Production", "Settings"],
     );
-    expect(namesIn("My work")).toEqual(["My tasks", "Availability"]);
+    expect(namesIn("My work")).toEqual(["Projects", "My tasks", "Availability"]);
     expect(namesIn("Orders")).toEqual(["Requests", "New", "In production", "Shipped", "Cancelled & archived"]);
     expect(namesIn("Clients")).toEqual(["Leads", "Organizations", "Contacts"]);
     expect(namesIn("Marketing")).toEqual(["Calls", "Athletes", "Events"]);

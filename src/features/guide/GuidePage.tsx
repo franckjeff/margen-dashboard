@@ -238,7 +238,7 @@ function AccountSection({ factory }: { factory: boolean }) {
       <h3>The menu</h3>
       <p>
         Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>New</Ui>, <Ui>In production</Ui>, <Ui>Shipped</Ui> and{" "}
-        <Ui>Cancelled &amp; archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
+        <Ui>Cancelled &amp; archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>Projects</Ui>, the projects your tasks are part of, and <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
         and <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}. Click <em>Orders</em> to open
         or close its group. At the foot of the menu, under <em>Help</em>, are this <Ui>User guide</Ui>,{" "}
         <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bug reports</Ui>, to tell MARGEN when something in
@@ -733,6 +733,10 @@ function TasksSection() {
           Click a task to open its page: what MARGEN asked, the order it's about, and its notes. Set it to{" "}
           <em>In progress</em> while you work on it, and add a note to answer a question or say what's left. MARGEN sees it
           straight away. <em>History</em> at the bottom shows every change to the task, such as its status or due date, and who made it.
+        </li>
+        <li>
+          Some tasks are part of a MARGEN project. <Ui>Projects</Ui> in the menu lists the projects you have a task in: open one
+          to see what it&apos;s about, your tasks in it, and your factory&apos;s orders in it.
         </li>
       </ul>
     </>

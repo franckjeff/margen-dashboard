@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, DateTime } from "../../components/ui";
 import { useOrderHistory, type OrderEvent } from "../../data/queries";
 import { ORDER_STATUSES, PRODUCTION_STATUSES } from "../../lib/constants";
@@ -11,6 +12,8 @@ const AUDIT_FIELDS: Record<string, string> = {
   factory_order_id: "Factory order ID",
   organization: "Organization",
   factory: "Factory",
+  // Admins only: a project's name is no one else's business.
+  project: "Project",
   order_status: "Order status",
   production_status: "Production status",
   estimated_ship_date: "Estimated shipping date",
@@ -100,9 +103,9 @@ function lineChanges(e: OrderEvent): ReactNode {
   );
 }
 
-function fieldChanges(e: OrderEvent): ReactNode[] {
+function fieldChanges(e: OrderEvent, isAdmin: boolean): ReactNode[] {
   return Object.keys(AUDIT_FIELDS)
-    .filter((field) => field in e.changes)
+    .filter((field) => field in e.changes && (isAdmin || field !== "project"))
     .map((field) => {
       const { from, to } = e.changes[field];
       return (
@@ -122,6 +125,7 @@ function fieldChanges(e: OrderEvent): ReactNode[] {
 
 // Every change to the order, newest first, with who made it. Written by database triggers.
 export function OrderHistory({ orderId }: { orderId: string }) {
+  const isAdmin = useSignedIn().role === "admin";
   const events = useOrderHistory(orderId);
   const own = events.data ?? [];
   return (
@@ -141,7 +145,7 @@ export function OrderHistory({ orderId }: { orderId: string }) {
                       {String(e.changes.name?.to)}
                     </li>
                   )
-                : fieldChanges(e);
+                : fieldChanges(e, isAdmin);
             const hasChanges = Array.isArray(changes) ? changes.length > 0 : true;
             return (
               <li key={e.id} className="note audit-event">

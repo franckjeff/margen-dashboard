@@ -1089,6 +1089,12 @@ th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { 
 .task-row.done .task-title, .task-done-title { color: var(--muted); text-decoration: line-through; font-weight: 400; }
 .task-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; font-size: 0.85rem; }
 .due.overdue { color: var(--danger); font-weight: 600; }
+/* A project's Delegate Admins, calls and orders: one per line, its details, then the button that takes it out. */
+.link-list { list-style: none; margin: 0 0 12px; padding: 0; border-top: 1px solid var(--border); }
+.link-list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+.link-list li > :first-child { flex: 1; min-width: 0; }
+.link-list .icon-btn { margin-left: auto; }
+.upcoming-sub { margin: 16px 0 6px; font-size: 0.9rem; }
 /* The round tick: an empty circle, filled with a tick when done. */
 .task-tick { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 1.5px solid var(--muted); border-radius: 50%; background: transparent; display: inline-grid; place-items: center; }
 .task-tick svg { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }

@@ -71,7 +71,10 @@ export const keys = {
   statusColors: ["statusColors"] as const,
   dashboardCounts: ["dashboardCounts"] as const,
   tasks: ["tasks"] as const,
-  taskGroups: ["taskGroups"] as const,
+  // Under the projects key: a project's orders refresh with it.
+  projects: ["projects"] as const,
+  projectPeople: ["projects", "people"] as const,
+  projectOrders: (projectId: string) => ["projects", projectId, "orders"] as const,
   availability: ["availability"] as const,
   meetings: ["meetings"] as const,
   bugReports: ["bugReports"] as const,
@@ -117,7 +120,7 @@ export type Lead = Tables<"leads">;
 // Only the order page fetches the delivery details (useOrder), so lists and reports don't have them.
 type DeliveryField = Extract<keyof Tables<"orders">, `delivery_${string}`>;
 // Only an order's own page reads these and the delivery details.
-type PageField = DeliveryField | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id";
+type PageField = DeliveryField | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id" | "project_id";
 export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
   Partial<Pick<Tables<"orders">, PageField>> & {
   created_at: string;
@@ -149,7 +152,7 @@ export type AthleteEvent = Pick<Tables<"athlete_events">, "id" | "athlete_id" | 
   author: { email: string | null } | null;
 };
 // The records whose changes are kept in record_events: one column each.
-export type HistorySubject = "lead_id" | "task_id" | "bug_report_id";
+export type HistorySubject = "lead_id" | "task_id" | "bug_report_id" | "project_id";
 export type RecordEvent = Pick<Tables<"record_events">, "id" | "action" | "changed_at" | "changed_by_name"> & {
   changes: Record<string, { from?: unknown; to?: unknown }>;
   author: { email: string | null } | null;
@@ -170,7 +173,16 @@ export type Note = Pick<
   bug: { title: string } | null;
 };
 // The columns that say what a note is about; a note has exactly one of them.
-export type NoteSubject = "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "bug_report_id";
+export type NoteSubject =
+  | "contact_id"
+  | "athlete_id"
+  | "factory_id"
+  | "organization_id"
+  | "order_id"
+  | "lead_id"
+  | "task_id"
+  | "bug_report_id"
+  | "project_id";
 export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "athlete_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
@@ -310,7 +322,7 @@ const DELIVERY_COLUMNS =
   "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note";
 
 // When the club needs the order, and the race it's for. Only the order's page reads them.
-const RACE_COLUMNS = "needed_by, event_id, race_date, race_name";
+const RACE_COLUMNS = "needed_by, event_id, race_date, race_name, project_id";
 
 // One order, for its page, with its delivery details; null when it doesn't exist or the user can't see it.
 export function useOrder(id: string) {
@@ -504,7 +516,7 @@ export function useOrderIdSuggestions(text: string) {
 }
 
 // The orders a task can be about: those not shipped, cancelled or archived yet, newest first.
-export type OrderChoice = Pick<Order, "id" | "margen_order_id"> & { factory: { name: string } | null };
+export type OrderChoice = Pick<Order, "id" | "margen_order_id"> & { factory: { name: string } | null; project_id?: string | null };
 export function useOpenOrders() {
   return useQuery({
     queryKey: keys.openOrders,
@@ -512,7 +524,7 @@ export function useOpenOrders() {
       unwrap(
         await supabase
           .from("orders")
-          .select("id, margen_order_id, factory:factories(name)")
+          .select("id, margen_order_id, factory:factories(name), project_id")
           .is("archived_at", null)
           .in("order_status", OPEN_ORDER_STATUSES)
           .order("created_at", { ascending: false }),
@@ -533,11 +545,12 @@ export function useOrdersNamed(margenIds: string[], factoryIds: string[]) {
   });
 }
 
-// A task, with who it's for and the order it's about. Factory users get only their own tasks, and can't read
-// admins' profiles: who created it is kept on the task (created_by_name).
+// A task, with who it's for, the order it's about and its project. Factory users get only their own tasks, and can't
+// read admins' profiles: who created it and who it's for are kept on the task (created_by_name, assignee_name).
 export type Task = Tables<"tasks"> & {
   assignee: { first_name: string | null; last_name: string | null; email: string | null } | null;
   order: { margen_order_id: string } | null;
+  project: { name: string } | null;
 };
 
 // Bug reports, newest first: every one for admins, their own for everyone else.
@@ -579,21 +592,52 @@ export function useTasks() {
       unwrap(
         await supabase
           .from("tasks")
-          .select("*, assignee:profiles!tasks_assignee_id_fkey(first_name, last_name, email), order:orders(margen_order_id)")
+          .select("*, assignee:profiles!tasks_assignee_id_fkey(first_name, last_name, email), order:orders(margen_order_id), project:projects(name)")
           .order("due_date", { ascending: true, nullsFirst: false })
           .order("created_at", { ascending: false }),
       ),
   });
 }
 
-// The signed-in user's own task groups, A to Z, with the tasks they put in each. The database shows each person only
-// their own.
-export type TaskGroup = Pick<Tables<"task_groups">, "id" | "name"> & { tasks: { task_id: string }[] };
-export function useTaskGroups() {
+// The projects this user can see, A to Z, with their Delegate Admins: every project for admins; for Marketing those they
+// own, made or are a Delegate Admin of, and those with a task of theirs; for anyone else those with a task of theirs.
+// Only the people managing a project read its Delegate Admins (the list is empty for anyone else).
+export type Project = Tables<"projects"> & { delegates: { user_id: string; user_name: string | null }[] };
+export function useProjects() {
   return useQuery({
-    queryKey: keys.taskGroups,
-    queryFn: async (): Promise<TaskGroup[]> =>
-      unwrap(await supabase.from("task_groups").select("id, name, tasks:task_group_tasks(task_id)").order("name")),
+    queryKey: keys.projects,
+    queryFn: async (): Promise<Project[]> =>
+      unwrap(await supabase.from("projects").select("*, delegates:project_delegates(user_id, user_name)").order("name")),
+  });
+}
+
+// The people a project's tasks can be given to, and who can own or help manage one: active admin, Marketing, Designer
+// and factory users. Only admins and Marketing users get them.
+export type ProjectPerson = Database["public"]["Functions"]["project_people"]["Returns"][number];
+export function useProjectPeople(enabled = true) {
+  return useQuery({
+    queryKey: keys.projectPeople,
+    enabled,
+    queryFn: async (): Promise<ProjectPerson[]> => unwrap(await supabase.rpc("project_people")),
+  });
+}
+
+// A project's orders: all of them for admins, a factory's own for factory users, none for anyone else.
+export type ProjectOrder = Pick<Tables<"orders">, "id" | "margen_order_id" | "order_status" | "production_status"> & {
+  organization: { name: string } | null;
+};
+export function useProjectOrders(projectId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.projectOrders(projectId),
+    enabled,
+    queryFn: async (): Promise<ProjectOrder[]> =>
+      unwrap(
+        await supabase
+          .from("orders")
+          .select("id, margen_order_id, order_status, production_status, organization:organizations(name)")
+          .eq("project_id", projectId)
+          .order("margen_order_id"),
+      ),
   });
 }
 

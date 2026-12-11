@@ -3,7 +3,7 @@ import { Node } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
-import { PICTURE_TYPES, uploadPicture, type PictureOwner } from "../lib/pictures";
+import { PICTURE_TYPES, holdPicture, uploadPicture, type PictureOwner } from "../lib/pictures";
 import { messageOf } from "../lib/supabase";
 import { useNotice } from "./Notice";
 import { cleanHtml, isHtml, plainToHtml, showPictures } from "./RichText";
@@ -156,7 +156,8 @@ function Toolbar({ editor, onPictures, adding }: { editor: Editor; onPictures: (
 }
 
 // A formatted text box for a form: what's typed goes in the form as `name`, as HTML, or empty. `pictures` is the call
-// or task pictures belong to; without it (a record not saved yet), pictures wait until it's saved.
+// or task pictures belong to; without it (a record not saved yet), pictures show at once and wait, to be stored with
+// storeHeldPictures once the record is saved.
 export default function RichTextEditor({
   name,
   label,
@@ -207,7 +208,16 @@ export default function RichTextEditor({
   useEffect(() => {
     addPictures.current = async (files: File[]) => {
       if (!files.length || !editor) return;
-      if (!pictures) return notify("error", "Save it first, then add pictures with Edit.");
+      if (!pictures) {
+        for (const file of files) {
+          try {
+            editor.chain().focus().insertContent({ type: "picture", attrs: { file: holdPicture(file) } }).run();
+          } catch (error) {
+            notify("error", `Couldn't add the picture: ${messageOf(error)}`);
+          }
+        }
+        return;
+      }
       for (const file of files) {
         setAdding((n) => n + 1);
         try {

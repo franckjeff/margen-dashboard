@@ -246,7 +246,7 @@ function EventPage({ event, editing }: { event: RaceEvent; editing: boolean }) {
         <section className={seesAthletes ? "card section half" : "card section"}>
           {/* Edit sits on the section it changes and opens a window over the page. */}
           <div className="section-head">
-            <h2>Details</h2>
+            <h2>Event details</h2>
             {canEdit && (
               <Link to={`/events/${event.id}/edit`} className="button small">
                 Edit

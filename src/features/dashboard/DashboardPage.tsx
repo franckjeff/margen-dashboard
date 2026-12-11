@@ -14,7 +14,7 @@ import { FactoryOrderFlow, OrderFlow } from "./OrderFlow";
 import { ArrangedDashboard, type DashboardSection } from "./Arranged";
 import { ADMIN_TILES, ADMIN_USUAL, CLUB_TILES, CLUB_USUAL, CountTiles, FACTORY_TILES, FACTORY_USUAL, tileLabels, type CountTile } from "./Counts";
 import { Scrapbook } from "./Scrapbook";
-import { UpcomingMeetings, UpcomingTasks } from "./Upcoming";
+import { UpcomingMeetings, UpcomingProjects, UpcomingTasks } from "./Upcoming";
 import { dailyLine, greeting, quoteOfTheDay } from "./welcome";
 
 function Welcome() {
@@ -74,6 +74,7 @@ const welcome: DashboardSection = { id: "welcome", label: "Welcome back", half: 
 const quote: DashboardSection = { id: "quote", label: "Quote of the day", half: true, render: () => <QuoteOfTheDay /> };
 const actions: DashboardSection = { id: "actions", label: "Actions", render: () => <ActionBar /> };
 const tasks: DashboardSection = { id: "tasks", label: "Upcoming tasks", render: () => <UpcomingTasks /> };
+const projects: DashboardSection = { id: "projects", label: "My projects", render: () => <UpcomingProjects /> };
 const scrapbook: DashboardSection = { id: "scrapbook", label: "Scrapbook", render: () => <Scrapbook /> };
 const counts = (label: string, usual: string[], choices: CountTile[], Stats: (props: { tiles: string[] }) => ReactNode): DashboardSection => ({
   id: "counts",
@@ -89,6 +90,7 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     quote,
     actions,
     tasks,
+    projects,
     { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> },
     { id: "flow", label: "Orders by status", render: () => <OrderFlow /> },
     counts("Counts", ADMIN_USUAL, ADMIN_TILES, ({ tiles }) => <CountTiles tiles={tiles} choices={ADMIN_TILES} />),
@@ -105,7 +107,7 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     scrapbook,
   ],
   club: [welcome, quote, actions, counts("Orders", CLUB_USUAL, CLUB_TILES, ClubStats), scrapbook],
-  marketing: [welcome, quote, tasks, scrapbook],
+  marketing: [welcome, quote, tasks, projects, scrapbook],
   designer: [welcome, quote, tasks, scrapbook],
 };
 

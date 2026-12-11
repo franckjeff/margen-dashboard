@@ -206,7 +206,7 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
           <>
             {/* Edit sits on the section it changes and opens a window over the page, like on an organization. */}
             <div className="section-head">
-              <h2>Details</h2>
+              <h2>Contact details</h2>
               <Link to={`/contacts/${contact.id}/edit`} className="button small">
                 Edit
               </Link>

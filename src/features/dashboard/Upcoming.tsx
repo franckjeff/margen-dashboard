@@ -1,12 +1,15 @@
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, loadingState } from "../../components/ui";
-import { useMeetings, useTasks, useUsers } from "../../data/queries";
+import { useMeetings, useProjects, useTasks, useUsers, type Project } from "../../data/queries";
+import { formatDay } from "../../lib/format";
+import { dueSoon, managesProject } from "../projects/projects";
 import { dayLabel, timeLabel } from "../availability/Meetings";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
 import { personName } from "../tasks/tasks";
 
-// Two of the Dashboard's sections: the signed-in user's next tasks and, for admins, their confirmed meetings.
+// Three of the Dashboard's sections: the signed-in user's next tasks, their projects (admins and Marketing users) and,
+// for admins, their confirmed meetings.
 
 const SHOWN = 10;
 
@@ -50,6 +53,61 @@ export function UpcomingTasks() {
         <p className="muted small upcoming-more">
           <Link to="/tasks">{open.length - SHOWN} more on My tasks</Link>
         </p>
+      )}
+    </section>
+  );
+}
+
+// My projects: the active ones the user owns or helps manage, due soonest first. Projects due soon: the other active
+// projects they see that are due within 3 days or late (for admins, everyone's).
+export function UpcomingProjects() {
+  const { role, userId } = useSignedIn();
+  const projects = useProjects();
+  const tasks = useTasks();
+  const waiting = loadingState([projects, tasks]);
+  const active = (projects.data ?? [])
+    .filter((p) => p.status === "active")
+    .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.name.localeCompare(b.name));
+  // Admins manage every project: theirs are the ones they own or are a Delegate Admin of.
+  const mine = active.filter((p) =>
+    role === "admin" ? p.owner_id === userId || p.delegates.some((d) => d.user_id === userId) : managesProject(p, role, userId),
+  );
+  const others = active.filter((p) => !mine.includes(p) && dueSoon(p));
+  const openTasks = (id: string) => (tasks.data ?? []).filter((t) => t.project_id === id && t.status !== "done").length;
+  const row = (p: Project) => (
+    <li key={p.id} className="task-row">
+      <Link to={`/projects/${p.id}`} className="task-title">
+        {p.name}
+      </Link>
+      <span className="task-meta">
+        <span className="muted">
+          {openTasks(p.id)} open {openTasks(p.id) === 1 ? "task" : "tasks"}
+        </span>
+        {p.due_date && <span className={dueSoon(p) ? "due overdue" : "due"}>{formatDay(p.due_date)}</span>}
+      </span>
+    </li>
+  );
+
+  return (
+    <section className="card section upcoming">
+      <div className="section-title">
+        <h2>
+          My projects <Count n={mine.length} />
+        </h2>
+        <Link to="/projects">All projects</Link>
+      </div>
+      {waiting ?? (
+        <>
+          {mine.length ? <ul className="task-list">{mine.map(row)}</ul> : <p className="empty">No active projects of yours.</p>}
+          {others.length > 0 && (
+            <>
+              <h3 className="upcoming-sub">
+                Projects due soon <Count n={others.length} />
+              </h3>
+              <ul className="task-list">{others.map(row)}</ul>
+            </>
+          )}
+        </>
       )}
     </section>
   );

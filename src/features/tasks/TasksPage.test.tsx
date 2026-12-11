@@ -41,6 +41,9 @@ const base = {
   description: null,
   order_id: null,
   order: null,
+  project_id: null,
+  project: null,
+  assignee_name: null,
   created_by: "boss",
   created_by_name: "Sam Boss",
   completed_at: null,
@@ -50,7 +53,17 @@ const base = {
 const me = { first_name: "Me", last_name: "Myself", email: "me@example.com" };
 const tasks = [
   { ...base, id: "t1", title: "Send size chart", status: "todo", due_date: day(-2), assignee_id: "me", assignee: me },
-  { ...base, id: "t2", title: "Call the factory", status: "in_progress", due_date: day(0), assignee_id: "me", assignee: me },
+  {
+    ...base,
+    id: "t2",
+    title: "Call the factory",
+    status: "in_progress",
+    due_date: day(0),
+    assignee_id: "me",
+    assignee: me,
+    project_id: "p1",
+    project: { name: "Kit launch" },
+  },
   { ...base, id: "t3", title: "Old thing", status: "done", due_date: day(-9), assignee_id: "me", assignee: me },
   {
     ...base,
@@ -73,30 +86,31 @@ const tasks = [
   },
 ];
 
-const person = (id: string, first_name: string, role: string, disabled_at: string | null = null) => ({
+// The database lists only active admin, Marketing, Designer and factory users.
+const person = (id: string, first_name: string, role: string) => ({ id, first_name, last_name: "Test", email: null, role, factory_id: null, factory_name: null });
+const people = [person("me", "Me", "admin"), person("mk", "Mia", "marketing"), person("ds", "Dan", "designer")];
+const project = (id: string, name: string, owner_id: string) => ({
   id,
-  first_name,
-  last_name: "Test",
-  email: null,
-  role,
-  factory_id: null,
-  disabled_at,
+  name,
+  owner_id,
+  owner_name: null,
+  created_by: owner_id,
+  created_by_name: null,
+  description: null,
+  due_date: null,
+  status: "active",
+  created_at: "",
+  updated_at: "",
+  delegates: [],
 });
-const people = [
-  person("me", "Me", "admin"),
-  person("mk", "Mia", "marketing"),
-  person("ds", "Dan", "designer"),
-  person("cl", "Cleo", "club"),
-  person("old", "Olga", "marketing", "2026-11-01T00:00:00Z"),
-];
+const projects = [project("p1", "Kit launch", "mk"), project("p2", "Website", "boss")];
 
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useTasks: () => ({ data: tasks, isPending: false, isError: false }),
-  useUsers: () => ({ data: people, isPending: false, isError: false }),
-  useFactories: () => ({ data: [], isPending: false, isError: false }),
+  useProjectPeople: () => ({ data: people, isPending: false, isError: false }),
+  useProjects: () => ({ data: projects, isPending: false, isError: false }),
   useOpenOrders: () => ({ data: [], isPending: false, isError: false }),
-  useTaskGroups: () => ({ data: [{ id: "g1", name: "Factory", tasks: [{ task_id: "t2" }] }, { id: "g2", name: "Products", tasks: [] }], isPending: false, isError: false }),
 }));
 
 const renderPage = (path = "/tasks", id?: string) =>
@@ -119,6 +133,7 @@ beforeEach(() => {
   update.mockReset();
   upsert.mockReset();
   signedIn.role = "admin";
+  signedIn.userId = "me";
 });
 
 describe("My tasks", () => {
@@ -169,54 +184,58 @@ describe("My tasks", () => {
   });
 });
 
-describe("My groups", () => {
-  it("shows my tasks in my own groups, then those in none", async () => {
+describe("By project", () => {
+  it("shows my tasks by project, then those in none", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole("button", { name: "My groups" }));
-    const factory = screen.getByRole("heading", { name: /Factory/ }).closest(".task-group")! as HTMLElement;
-    expect(within(factory).getByRole("link", { name: "Call the factory" })).toBeInTheDocument();
-    const products = screen.getByRole("heading", { name: /Products/ }).closest(".task-group")! as HTMLElement;
-    expect(within(products).getByText("No tasks to do in this group.")).toBeInTheDocument();
-    const none = screen.getByRole("heading", { name: /Not in a group/ }).closest(".task-group")! as HTMLElement;
+    await user.click(screen.getByRole("button", { name: "Project" }));
+    const launch = screen.getByRole("heading", { name: /Kit launch/ }).closest(".task-group")! as HTMLElement;
+    expect(within(launch).getByRole("link", { name: "Call the factory" })).toBeInTheDocument();
+    const none = screen.getByRole("heading", { name: /No project/ }).closest(".task-group")! as HTMLElement;
     expect(within(none).getByRole("link", { name: "Send size chart" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Someone else's" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add group" })).toBeInTheDocument();
-  });
-
-  it("moves a task into one of my groups", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "My groups" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Group of Send size chart" }), "Products");
-    expect(upsert).toHaveBeenCalledWith({ user_id: "me", task_id: "t1", group_id: "g2" });
-  });
-
-  it("offers a new group's name box from the group menu", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "My groups" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Group of Send size chart" }), "New group…");
-    expect(screen.getByRole("textbox", { name: "Group name" })).toBeInTheDocument();
   });
 });
 
 describe("Adding a task", () => {
-  it("offers admins, Marketing and Designer users, but not clubs or disabled accounts", () => {
+  it("offers admins, Marketing and Designer users, each under their heading", () => {
     renderPage("/tasks/new", "new");
     const menu = screen.getByRole("combobox", { name: "Assigned to" });
     const heading = (label: string) => menu.querySelector(`optgroup[label="${label}"]`) as HTMLElement;
     expect(within(heading("Marketing")).getByRole("option", { name: "Mia Test · Marketing" })).toBeInTheDocument();
     expect(within(heading("Designers")).getByRole("option", { name: "Dan Test · Designer" })).toBeInTheDocument();
-    expect(within(menu).queryByRole("option", { name: /Cleo/ })).not.toBeInTheDocument();
-    expect(within(menu).queryByRole("option", { name: /Olga/ })).not.toBeInTheDocument();
+  });
+
+  it("offers admins every active project, or none", () => {
+    renderPage("/tasks/new", "new");
+    const menu = screen.getByRole("combobox", { name: /Project/ });
+    expect(within(menu).getByRole("option", { name: "Not in a project" })).toBeInTheDocument();
+    expect(within(menu).getByRole("option", { name: "Website" })).toBeInTheDocument();
+  });
+
+  it("offers a Marketing user only the projects they manage, and no order", () => {
+    signedIn.role = "marketing";
+    signedIn.userId = "mk";
+    renderPage("/tasks/new", "new");
+    const menu = screen.getByRole("combobox", { name: /Project/ });
+    expect(within(menu).getByRole("option", { name: "Kit launch" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("option", { name: "Website" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /Order/ })).not.toBeInTheDocument();
   });
 });
 
 describe("A task's page", () => {
-  it("shows which of my groups it's in", () => {
+  it("links to its project", () => {
     renderPage("/tasks/t2", "t2");
-    expect(screen.getByRole("combobox", { name: "Group of Call the factory" })).toHaveValue("g1");
+    expect(screen.getByRole("link", { name: "Kit launch" })).toHaveAttribute("href", "/projects/p1");
+  });
+
+  it("lets the Marketing user managing its project edit it", () => {
+    signedIn.role = "marketing";
+    signedIn.userId = "mk";
+    renderPage("/tasks/t2", "t2");
+    expect(screen.getAllByRole("link", { name: "Edit" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
   it("lets a factory user change the status but not edit or delete", () => {

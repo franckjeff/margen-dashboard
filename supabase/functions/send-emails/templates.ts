@@ -22,7 +22,11 @@ export type Kind =
   | "bug_note_from_admin"
   | "bug_note_from_reporter"
   | "bug_closed"
-  | "job_sheet_added";
+  | "job_sheet_added"
+  | "project_owner"
+  | "project_delegate"
+  | "project_due_soon"
+  | "project_note_added";
 export type Details = Record<string, string | number | null>;
 
 // What a template needs to know about the email it writes.
@@ -318,12 +322,65 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             [hello, `${d.written_by || "MARGEN"} gave you a task in the MARGEN Dashboard.`],
             [
               ["Task", d.task_title],
+              ["Project", d.project_name],
               ["Due", day(d.due_date)],
               ["Order", d.margen_order_id],
               ["Details", d.body],
               ["From", d.written_by],
             ],
             { label: "Open the task", url: open(`tasks/${d.task_id}`) },
+          ),
+        };
+      // To the admin or Marketing user made a project's owner, or one of its Delegate Admins.
+      case "project_owner":
+      case "project_delegate":
+        return {
+          subject: email.kind === "project_owner" ? `You now own the project "${d.project_name}"` : `You now help manage the project "${d.project_name}"`,
+          ...page(
+            String(d.project_name ?? "Project"),
+            [
+              hello,
+              email.kind === "project_owner"
+                ? "You're now the owner of this project in the MARGEN Dashboard: its tasks, notes and calls are yours to look after."
+                : `You're now a Delegate Admin of this project${d.owner_name ? `, with ${d.owner_name}` : ""}: you can change it, give its tasks and add its notes and calls.`,
+            ],
+            [
+              ["Project", d.project_name],
+              ["Owner", d.owner_name],
+              ["Due", day(d.due_date)],
+              ["Open tasks", d.open_tasks],
+            ],
+            { label: "Open the project", url: open(`projects/${d.project_id}`) },
+          ),
+        };
+      // To a project's owner and Delegate Admins, 3 days before it's due.
+      case "project_due_soon":
+        return {
+          subject: `Due ${day(d.due_date)}: ${d.project_name}`,
+          ...page(
+            `"${d.project_name}" is due soon`,
+            [hello, `The project "${d.project_name}" is due on ${day(d.due_date)}.${d.open_tasks ? " These tasks are still open:" : " All its tasks are done."}`],
+            [
+              ["Project", d.project_name],
+              ["Due", day(d.due_date)],
+              ["Open tasks", d.open_tasks],
+            ],
+            { label: "Open the project", url: open(`projects/${d.project_id}`) },
+          ),
+        };
+      // To a project's owner and Delegate Admins: someone else added a note to it.
+      case "project_note_added":
+        return {
+          subject: `${d.written_by || "Someone"} added a note to the project "${d.project_name}"`,
+          ...page(
+            `Note on the project "${d.project_name}"`,
+            [hello, `${d.written_by || "Someone"} added a note to a project you manage. You can answer with a note on the project in the Dashboard.`],
+            [
+              ["Project", d.project_name],
+              ["Note", d.body],
+              ["Written by", d.written_by],
+            ],
+            { label: "Open the project", url: open(`projects/${d.project_id}`) },
           ),
         };
       // To the admin who created a task: someone else marked it done.
@@ -568,5 +625,10 @@ export function sampleDetails(today = new Date()): Details {
     fixed_in: "1.2.0",
     files: "Job sheet SAMPLE-001.pdf\nTemplate SAMPLE-001.xlsx",
     added_by: "Alex Sample",
+    project_id: null,
+    project_name: "2027 team kit launch",
+    project_status: "active",
+    owner_name: "Alex Sample",
+    open_tasks: "Send the size chart (Sam Sample), due Jan 8\nApprove the artwork (Alex Sample)",
   };
 }

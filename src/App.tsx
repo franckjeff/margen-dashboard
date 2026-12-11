@@ -42,6 +42,7 @@ const StatusColorsPage = lazy(() =>
 );
 const UsersPage = lazy(() => import("./features/users/UsersPage").then((m) => ({ default: m.UsersPage })));
 const TasksPage = lazy(() => import("./features/tasks/TasksPage").then((m) => ({ default: m.TasksPage })));
+const ProjectsPage = lazy(() => import("./features/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 const BugsPage = lazy(() => import("./features/bugs/BugsPage").then((m) => ({ default: m.BugsPage })));
 const AvailabilityPage = lazy(() => import("./features/availability/AvailabilityPage").then((m) => ({ default: m.AvailabilityPage })));
 import { messageOf } from "./lib/supabase";
@@ -132,6 +133,7 @@ function AppRoutes() {
         <Route index element={<Navigate to={home} replace />} />
         <Route path="dashboard" element={page("dashboard", <DashboardPage />)} />
         {records("tasks", (id, editing) => <TasksPage id={id} editing={editing} />)}
+        {records("projects", (id, editing) => <ProjectsPage id={id} editing={editing} />)}
         <Route path="availability" element={page("availability", <AvailabilityPage />)} />
         <Route path="order" element={page("order", <OrderEntryPage />)} />
         {records("customs", (id, editing) => <OrdersPage id={id} editing={editing} />)}

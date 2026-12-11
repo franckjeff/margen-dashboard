@@ -1,0 +1,647 @@
+import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
+import { useSignedIn } from "../../auth/AuthProvider";
+import { useConfirm } from "../../components/Confirm";
+import { Dialog } from "../../components/Dialog";
+import { ListPage, SortHeader } from "../../components/ListPage";
+import { useNotice } from "../../components/Notice";
+import { RecordHistory } from "../../components/RecordHistory";
+import { RichText } from "../../components/RichText";
+import { BackLink, Count, Dash, FormButtons, Missing, Options, OrDash, Optional, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
+import {
+  countNotes,
+  useCalls,
+  useOpenOrders,
+  useProjectOrders,
+  useProjectPeople,
+  useProjects,
+  useTasks,
+  type Project,
+  type Task,
+} from "../../data/queries";
+import { ORDER_STATUSES, PROJECT_STATUSES, PROJECT_TONES } from "../../lib/constants";
+import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
+import { deleteMessage, formValues, orNull } from "../../lib/forms";
+import { ROLE_LABELS, type Role } from "../../lib/roles";
+import { supabase, unwrap } from "../../lib/supabase";
+import { useUiState } from "../../lib/uiState";
+import { NotesSection } from "../notes/NotesSection";
+import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
+import { TaskBadge } from "../tasks/TasksPage";
+import { choosesDelegates, dueSoon, managesProject, projectPersonName, startsProjects } from "./projects";
+
+// Projects: shared work with an owner (an admin or Marketing user), a due date and a description, holding tasks, notes,
+// orders and calls. Admins see and change every project. Marketing users manage the projects they own, made or are a
+// Delegate Admin of. Anyone with a task in a project sees its details and their own tasks only. A project's orders
+// show only to admins, and to the factory whose order it is. The database enforces all of it.
+
+// The description's formatting toolbar, loaded when the form opens.
+const RichTextEditor = lazy(() => import("../../components/RichTextEditor"));
+
+export const ProjectBadge = ({ status }: { status: string }) => (
+  <span className={`status tone-${PROJECT_TONES[status]}`}>{PROJECT_STATUSES[status] ?? status}</span>
+);
+
+function ProjectForm({ project }: { project?: Project }) {
+  const { role, userId } = useSignedIn();
+  const save = useSaveRecord("projects");
+  const { notify } = useNotice();
+  const isAdmin = role === "admin";
+  // Admins choose the owner: an admin or Marketing user. A Marketing user's new project is theirs.
+  const people = useProjectPeople(isAdmin);
+  const owners = (people.data ?? []).filter((p) => p.role === "admin" || p.role === "marketing");
+  const back = project ? `/projects/${project.id}` : "/projects";
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        const v = formValues(event);
+        if (!v.name.trim()) return notify("error", "The project needs a name.");
+        const row = {
+          name: v.name.trim(),
+          description: orNull(v.description),
+          due_date: orNull(v.due_date),
+          ...(project ? { status: v.status } : {}),
+          ...(isAdmin ? { owner_id: v.owner_id || userId } : project ? {} : { owner_id: userId }),
+        };
+        save.mutate({ row, id: project?.id, label: `"${row.name}"` });
+      }}
+    >
+      <label>
+        Project
+        <input name="name" required autoFocus autoComplete="off" maxLength={120} defaultValue={project?.name} placeholder="e.g. 2027 team kit launch" />
+      </label>
+      <div className="field-row">
+        {isAdmin && (
+          <label>
+            Owner
+            {/* Drawn again once the people have loaded, so it starts on the right one. */}
+            <select key={people.isPending ? "loading" : "ready"} name="owner_id" defaultValue={project?.owner_id ?? userId} disabled={people.isPending}>
+              {project?.owner_id && !owners.some((o) => o.id === project.owner_id) && (
+                <option value={project.owner_id}>{project.owner_name ?? "Current owner"}</option>
+              )}
+              {owners.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {projectPersonName(o)}
+                  {o.id === userId ? " (you)" : ""} · {ROLE_LABELS[o.role as Role]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          <Optional>Due date</Optional>
+          <input type="date" name="due_date" defaultValue={project?.due_date ?? ""} />
+        </label>
+        {project && (
+          <label>
+            Status
+            <select name="status" defaultValue={project.status}>
+              <Options labels={PROJECT_STATUSES} />
+            </select>
+          </label>
+        )}
+      </div>
+      <Suspense fallback={<p className="muted small">Loading the description…</p>}>
+        <RichTextEditor name="description" label={<Optional>Description</Optional>} initial={project?.description} placeholder="What the project is for, and what done looks like" />
+      </Suspense>
+      {!project && !isAdmin && <p className="muted small">You own the projects you start. An admin can give one to someone else.</p>}
+      {isAdmin && <p className="muted small">The owner gets an email, unless it&apos;s you.</p>}
+      <FormButtons label={project ? "Save changes" : "Add project"} cancel={back} busy={save.isPending} />
+    </form>
+  );
+}
+
+function AddProject() {
+  const navigate = useNavigate();
+  return (
+    <Dialog title="Add project" onClose={() => navigate("/projects")}>
+      <ProjectForm />
+    </Dialog>
+  );
+}
+
+export function ProjectsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
+  const projects = useProjects();
+  const { role, userId } = useSignedIn();
+
+  if (id && id !== "new") {
+    return (
+      <QueryGate queries={[projects]}>
+        {() => {
+          const project = projects.data!.find((p) => p.id === id);
+          return project ? (
+            <ProjectPage project={project} editing={editing && managesProject(project, role, userId)} />
+          ) : (
+            <Missing back="/projects" backLabel="Projects" what="project" />
+          );
+        }}
+      </QueryGate>
+    );
+  }
+  return (
+    <>
+      {id === "new" && startsProjects(role) && <AddProject />}
+      <ProjectList />
+    </>
+  );
+}
+
+// Every project this user can see: the active ones first, by default; a filter by status and by owner.
+function ProjectList() {
+  const { role, userId } = useSignedIn();
+  const projects = useProjects();
+  const tasks = useTasks();
+  const [status, setStatus] = useUiState("projectsStatusFilter", "active");
+  const [owner, setOwner] = useUiState("projectsOwnerFilter", "");
+  const all = projects.data ?? [];
+  const openTasks = (id: string) => (tasks.data ?? []).filter((t) => t.project_id === id && t.status !== "done").length;
+  const owners = [...new Map(all.filter((p) => p.owner_id).map((p) => [p.owner_id!, p.owner_name ?? "Someone"])).entries()].sort((a, b) =>
+    a[1].localeCompare(b[1]),
+  );
+  const shown = (p: Project) => (status === "" || p.status === status) && (owner === "" || p.owner_id === owner);
+
+  return (
+    <ListPage
+      title="Projects"
+      count={all.filter(shown).length}
+      newTo={startsProjects(role) ? "/projects/new" : undefined}
+      newLabel="Add"
+      placeholder="Search projects"
+      empty={startsProjects(role) ? "No projects yet. Add one to gather its tasks, notes, orders and calls." : "You have no task in any project yet."}
+      loading={loadingState([projects, tasks])}
+      filters={
+        <>
+          <select className="filter" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <Options labels={PROJECT_STATUSES} />
+            <option value="">All statuses</option>
+          </select>
+          <select className="filter" aria-label="Filter by owner" value={owner} onChange={(e) => setOwner(e.target.value)}>
+            <option value="">All owners</option>
+            {owners.map(([id, name]) => (
+              <option key={id} value={id}>
+                {id === userId ? "You" : name}
+              </option>
+            ))}
+          </select>
+        </>
+      }
+      head={
+        <>
+          <SortHeader column="name">Project</SortHeader>
+          <SortHeader column="owner">Owner</SortHeader>
+          <SortHeader column="status">Status</SortHeader>
+          <SortHeader column="due">Due</SortHeader>
+          <SortHeader column="tasks" className="hide-sm">
+            Open tasks
+          </SortHeader>
+        </>
+      }
+      rows={all.map((p) => ({
+        key: p.id,
+        to: `/projects/${p.id}`,
+        label: p.name,
+        filteredOut: !shown(p),
+        sort: {
+          name: p.name,
+          owner: p.owner_name ?? "",
+          status: Object.keys(PROJECT_STATUSES).indexOf(p.status),
+          due: p.due_date,
+          tasks: openTasks(p.id),
+        },
+        search: `${p.name} ${p.owner_name ?? ""} ${PROJECT_STATUSES[p.status]}`.toLowerCase(),
+        cells: (
+          <>
+            <td>
+              <Link to={`/projects/${p.id}`}>{p.name}</Link>
+            </td>
+            <td>{p.owner_id === userId ? "You" : <OrDash>{p.owner_name}</OrDash>}</td>
+            <td>
+              <ProjectBadge status={p.status} />
+            </td>
+            <td>{p.due_date ? <span className={dueSoon(p) ? "due overdue" : "due"}>{formatDay(p.due_date)}</span> : <Dash />}</td>
+            <td className="hide-sm">{openTasks(p.id)}</td>
+          </>
+        ),
+      }))}
+    />
+  );
+}
+
+// One project. Its managers see and change all of it; anyone else in it sees its details and their own tasks.
+function ProjectPage({ project, editing }: { project: Project; editing: boolean }) {
+  const navigate = useNavigate();
+  const ask = useConfirm();
+  const { role, userId } = useSignedIn();
+  const isAdmin = role === "admin";
+  const manages = managesProject(project, role, userId);
+  const remove = useDeleteRecord("projects");
+  const label = `"${project.name}"`;
+  const setStatus = useDbAction({
+    tables: ["projects"],
+    run: async (status: string) =>
+      expectRows(
+        unwrap(await supabase.from("projects").update({ status }).eq("id", project.id).select("id")),
+        `${label} wasn't changed. You may not have permission.`,
+      ),
+    success: (status) => `${label} is now ${PROJECT_STATUSES[status]}.`,
+    failure: () => `Couldn't change ${label}`,
+  });
+  const tasks = (useTasks().data ?? []).filter((t) => t.project_id === project.id);
+  const openTasks = tasks.filter((t) => t.status !== "done").length;
+
+  const detail = (term: string, value: ReactNode) => (
+    <div>
+      <dt>{term}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+  const changeStatus = async (status: string) => {
+    if (status === "done" && openTasks > 0 && !(await ask(`${label} still has ${plural(openTasks, "open task")}. Mark it done anyway?`))) return;
+    setStatus.mutate(status);
+  };
+
+  return (
+    <>
+      <BackLink to="/projects">Projects</BackLink>
+      <div className="page-head">
+        <div className="title-block">
+          <h1>
+            {project.name} <ProjectBadge status={project.status} />
+          </h1>
+          <p className="muted">
+            {[project.owner_name && `Owned by ${project.owner_id === userId ? "you" : project.owner_name}`, project.due_date && `due ${formatDay(project.due_date)}`]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+        </div>
+        {manages && (
+          <StatusSelect name="Project status" value={project.status} labels={PROJECT_STATUSES} disabled={setStatus.isPending} onChange={changeStatus} />
+        )}
+        {isAdmin && (
+          <button
+            type="button"
+            className="danger"
+            disabled={remove.isPending}
+            onClick={async () => {
+              const notes = await countNotes("project_id", [project.id]);
+              const message = deleteMessage(label, [
+                "Its tasks, orders and calls stay, outside any project.",
+                notes > 0 && `Its ${plural(notes, "note")} will be deleted too.`,
+              ]);
+              if (await ask(message)) remove.mutate({ id: project.id, label });
+            }}
+          >
+            Delete
+          </button>
+        )}
+      </div>
+      <div className="detail-grid stacked titles-outside">
+        <section className="card section half">
+          {/* Edit sits on the section it changes and opens a window over the page. */}
+          <div className="section-head">
+            <h2>Project details</h2>
+            {manages && (
+              <Link to={`/projects/${project.id}/edit`} className="button small">
+                Edit
+              </Link>
+            )}
+          </div>
+          <dl className="details across">
+            {detail("Owner", project.owner_id === userId ? "You" : <OrDash>{project.owner_name}</OrDash>)}
+            {detail("Due", project.due_date ? <span className={dueSoon(project) ? "due overdue" : "due"}>{formatDay(project.due_date)}</span> : <Dash />)}
+            {detail("Status", <ProjectBadge status={project.status} />)}
+            {detail("Created by", project.created_by === userId ? "You" : <OrDash>{project.created_by_name}</OrDash>)}
+            {detail("Created", formatDate(project.created_at))}
+          </dl>
+        </section>
+        <section className="card section half">
+          <div className="section-head">
+            <h2>Description</h2>
+            {manages && (
+              <Link to={`/projects/${project.id}/edit`} className="button small">
+                Edit
+              </Link>
+            )}
+          </div>
+          {project.description ? <RichText value={project.description} /> : <Dash />}
+        </section>
+        <section className="card section">
+          <ProjectTasks project={project} tasks={tasks} manages={manages} />
+        </section>
+        {manages && (
+          <section className="card section half">
+            <Delegates project={project} />
+          </section>
+        )}
+        {manages && (
+          <section className="card section half">
+            <ProjectCalls project={project} />
+          </section>
+        )}
+        {(isAdmin || role === "factory") && (
+          <section className="card section">
+            <ProjectOrders project={project} />
+          </section>
+        )}
+        {manages && (
+          <section className="card section">
+            <NotesSection subject={{ project_id: project.id }} placeholder="Add a note: an update, a decision, what's next…" />
+          </section>
+        )}
+        {manages && (
+          <section className="card section">
+            <RecordHistory column="project_id" id={project.id} />
+          </section>
+        )}
+      </div>
+      {editing && (
+        <Dialog title="Edit project" onClose={() => navigate(`/projects/${project.id}`)}>
+          <ProjectForm project={project} />
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+// The project's tasks: all of them for its managers, only their own for anyone else (the database shows no others).
+function ProjectTasks({ project, tasks, manages }: { project: Project; tasks: Task[]; manages: boolean }) {
+  const { userId } = useSignedIn();
+  const toggle = useToggleDone();
+  const [showDone, setShowDone] = useUiState("projectShowDone", false);
+  const open = tasks.filter((t) => t.status !== "done");
+  const done = tasks.filter((t) => t.status === "done");
+  const row = (t: Task) => (
+    <li key={t.id} className={t.status === "done" ? "task-row done" : "task-row"}>
+      <DoneTick task={t} toggle={toggle} />
+      <Link to={`/tasks/${t.id}`} className="task-title">
+        {t.title}
+      </Link>
+      <span className="task-meta">
+        {t.status === "in_progress" && <TaskBadge status={t.status} />}
+        <span className="muted">{t.assignee_id === userId ? "You" : (t.assignee_name ?? "Nobody yet")}</span>
+        {t.due_date && <DueDate task={t} />}
+      </span>
+    </li>
+  );
+  return (
+    <>
+      <div className="section-head">
+        <h2>
+          {manages ? "Tasks" : "Your tasks"} <Count n={open.length} />
+        </h2>
+        {manages && (
+          <Link to={`/tasks/new?project=${project.id}`} className="button small">
+            Add task
+          </Link>
+        )}
+      </div>
+      {tasks.length === 0 && <p className="empty">{manages ? "No tasks yet. Add one, and give it to someone." : "No tasks for you here."}</p>}
+      {open.length > 0 && <ul className="task-list">{open.map(row)}</ul>}
+      {done.length > 0 && (
+        <div className="task-group task-group-done">
+          <h2>
+            <button type="button" className="link-button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+              Completed <Count n={done.length} />
+            </button>
+          </h2>
+          {showDone && <ul className="task-list">{done.map(row)}</ul>}
+        </div>
+      )}
+    </>
+  );
+}
+
+// The Marketing users who manage the project with its owner. Admins and the owner add and remove them.
+function Delegates({ project }: { project: Project }) {
+  const { role, userId } = useSignedIn();
+  const ask = useConfirm();
+  const chooses = choosesDelegates(project, role, userId);
+  const people = useProjectPeople(chooses);
+  const [adding, setAdding] = useState("");
+  const candidates = (people.data ?? []).filter((p) => p.role === "marketing" && p.id !== project.owner_id && !project.delegates.some((d) => d.user_id === p.id));
+  const add = useDbAction({
+    tables: ["project_delegates"],
+    run: async (userId: string) => unwrap(await supabase.from("project_delegates").insert({ project_id: project.id, user_id: userId })),
+    success: () => {
+      setAdding("");
+      return "Added a Delegate Admin. They get an email.";
+    },
+    failure: () => "Couldn't add the Delegate Admin",
+  });
+  const removeOne = useDbAction({
+    tables: ["project_delegates"],
+    run: async (userId: string) =>
+      expectRows(
+        unwrap(await supabase.from("project_delegates").delete().eq("project_id", project.id).eq("user_id", userId).select("user_id")),
+        "The Delegate Admin wasn't removed. You may not have permission.",
+      ),
+    success: () => "Removed the Delegate Admin.",
+    failure: () => "Couldn't remove the Delegate Admin",
+  });
+
+  return (
+    <>
+      <h2>
+        Delegate Admins <Count n={project.delegates.length} />
+      </h2>
+      <p className="muted small">Marketing users who manage this project with its owner: everything but deleting it or changing its owner.</p>
+      {project.delegates.length ? (
+        <ul className="link-list">
+          {project.delegates.map((d) => (
+            <li key={d.user_id}>
+              <span>{d.user_id === userId ? "You" : (d.user_name ?? "Someone")}</span>
+              {chooses && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`Remove ${d.user_name ?? "this Delegate Admin"}`}
+                  disabled={removeOne.isPending}
+                  onClick={async () => (await ask(`Remove ${d.user_name ?? "this person"} as a Delegate Admin of "${project.name}"?`)) && removeOne.mutate(d.user_id)}
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="empty">None yet.</p>
+      )}
+      {chooses && (
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (adding) add.mutate(adding);
+          }}
+        >
+          <select aria-label="Add a Delegate Admin" value={adding} onChange={(e) => setAdding(e.target.value)} disabled={people.isPending}>
+            <option value="">{candidates.length ? "Choose a Marketing user" : "No other Marketing users"}</option>
+            {candidates.map((p) => (
+              <option key={p.id} value={p.id}>
+                {projectPersonName(p)}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="small" disabled={!adding || add.isPending}>
+            Add
+          </button>
+        </form>
+      )}
+    </>
+  );
+}
+
+// The project's calls (admins and Marketing users only see calls). Its managers put calls in it and take them out.
+function ProjectCalls({ project }: { project: Project }) {
+  const calls = useCalls();
+  const [adding, setAdding] = useState("");
+  const all = calls.data ?? [];
+  const inProject = all.filter((c) => c.project_id === project.id);
+  const free = all.filter((c) => !c.project_id);
+  const link = useDbAction({
+    tables: ["calls"],
+    run: async ({ id, into }: { id: string; into: string | null }) =>
+      expectRows(
+        unwrap(await supabase.from("calls").update({ project_id: into }).eq("id", id).select("id")),
+        "The call wasn't changed. You may not have permission.",
+      ),
+    success: ({ into }) => {
+      setAdding("");
+      return into ? `Added the call to "${project.name}".` : `Took the call out of "${project.name}".`;
+    },
+    failure: () => "Couldn't change the call",
+  });
+
+  return (
+    <>
+      <h2>
+        Calls <Count n={inProject.length} />
+      </h2>
+      {loadingState([calls]) ??
+        (inProject.length ? (
+          <ul className="link-list">
+            {inProject.map((c) => (
+              <li key={c.id}>
+                <Link to={`/calls/${c.id}`}>{c.title}</Link>
+                <span className="muted small">{formatDateTime(c.scheduled_at)}</span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`Take ${c.title} out of the project`}
+                  disabled={link.isPending}
+                  onClick={() => link.mutate({ id: c.id, into: null })}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">No calls in this project.</p>
+        ))}
+      <form
+        className="inline-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (adding) link.mutate({ id: adding, into: project.id });
+        }}
+      >
+        <select aria-label="Add a call" value={adding} onChange={(e) => setAdding(e.target.value)} disabled={calls.isPending}>
+          <option value="">{free.length ? "Choose a call not in a project" : "No calls outside a project"}</option>
+          {free.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.title} · {formatDate(c.scheduled_at)}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="small" disabled={!adding || link.isPending}>
+          Add
+        </button>
+      </form>
+    </>
+  );
+}
+
+// The project's orders: admins see, add and remove them; a factory sees only its own (the database shows no others).
+function ProjectOrders({ project }: { project: Project }) {
+  const { role } = useSignedIn();
+  const isAdmin = role === "admin";
+  const orders = useProjectOrders(project.id);
+  const open = useOpenOrders();
+  const [adding, setAdding] = useState("");
+  const list = orders.data ?? [];
+  const free = (open.data ?? []).filter((o) => !o.project_id);
+  const link = useDbAction({
+    tables: ["orders"],
+    run: async ({ id, into }: { id: string; into: string | null }) =>
+      expectRows(
+        unwrap(await supabase.from("orders").update({ project_id: into }).eq("id", id).select("id")),
+        "The order wasn't changed. You may not have permission.",
+      ),
+    success: ({ into }) => {
+      setAdding("");
+      return into ? `Added the order to "${project.name}".` : `Took the order out of "${project.name}".`;
+    },
+    failure: () => "Couldn't change the order",
+  });
+
+  return (
+    <>
+      <h2>
+        {isAdmin ? "Orders" : "Your orders"} <Count n={list.length} />
+      </h2>
+      {loadingState([orders]) ??
+        (list.length ? (
+          <ul className="link-list">
+            {list.map((o) => (
+              <li key={o.id}>
+                <Link to={`/customs/${o.id}`}>{o.margen_order_id}</Link>
+                <span className="muted small">
+                  {[o.organization?.name, ORDER_STATUSES[o.order_status] ?? o.order_status].filter(Boolean).join(" · ")}
+                </span>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Take ${o.margen_order_id} out of the project`}
+                    disabled={link.isPending}
+                    onClick={() => link.mutate({ id: o.id, into: null })}
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">No orders in this project.</p>
+        ))}
+      {isAdmin && (
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (adding) link.mutate({ id: adding, into: project.id });
+          }}
+        >
+          <select aria-label="Add an order" value={adding} onChange={(e) => setAdding(e.target.value)} disabled={open.isPending}>
+            <option value="">{free.length ? "Choose an open order not in a project" : "No open orders outside a project"}</option>
+            {free.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.margen_order_id}
+                {o.factory ? ` · ${o.factory.name}` : ""}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="small" disabled={!adding || link.isPending}>
+            Add
+          </button>
+        </form>
+      )}
+    </>
+  );
+}

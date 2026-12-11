@@ -14,7 +14,8 @@ type Subject =
   | { order_id: string }
   | { lead_id: string }
   | { task_id: string }
-  | { bug_report_id: string };
+  | { bug_report_id: string }
+  | { project_id: string };
 
 export function useDeleteNote() {
   return useDbAction({

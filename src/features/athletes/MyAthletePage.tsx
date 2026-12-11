@@ -48,7 +48,7 @@ function AthletePageBody({ athlete, editing }: { athlete: Athlete; editing: bool
         <section className="card section">
           {/* Edit sits on the section it changes and opens a window over the page. */}
           <div className="section-head">
-            <h2>Details</h2>
+            <h2>Athlete details</h2>
             <Link to="/my-athlete/edit" className="button small">
               Edit
             </Link>

@@ -298,7 +298,7 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
           <>
             {/* Edit sits on the section it changes and opens a window over the page, like on an order. */}
             <div className="section-head">
-              <h2>Details</h2>
+              <h2>Organization details</h2>
               <Link to={`/organizations/${org.id}/edit`} className="button small">
                 Edit
               </Link>

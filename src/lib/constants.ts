@@ -20,6 +20,9 @@ export const TASK_STATUSES: Record<string, string> = {
   done: "Done",
 };
 export const TASK_TONES: Record<string, string> = { todo: "muted", in_progress: "yellow", done: "success" };
+// Must match the check constraint on projects.status.
+export const PROJECT_STATUSES: Record<string, string> = { active: "Active", done: "Done", archived: "Archived" };
+export const PROJECT_TONES: Record<string, string> = { active: "yellow", done: "success", archived: "muted" };
 // Who a task can be given to, and so who has My tasks (the database's check_task() holds the same list).
 export const TASK_ROLES = ["admin", "factory", "marketing", "designer"] as const satisfies readonly Role[];
 // Their headings in the Assigned to menu.
@@ -108,6 +111,7 @@ export const LEAD_TEXT_FIELDS = ["organization_name", "email", "phone", "state",
 export type PageName =
   | "dashboard"
   | "tasks"
+  | "projects"
   | "availability"
   | "customs"
   | "production-orders"
@@ -147,6 +151,9 @@ export const PAGES: Page[] = [
   // production, then reports and settings; Help sits apart, beside the signed-in user (see MENU_FOOTER_GROUP).
   // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
   { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
+  // Shared work with an owner, a due date, tasks, notes, orders and calls. Admins see every project; Marketing those
+  // they own or help manage, and those with a task of theirs; Designer and factory users only those with a task of theirs.
+  { name: "projects", label: "Projects", roles: [...TASK_ROLES], group: "My work" },
   // To-dos admins give each other and factory, Marketing and Designer users, who see only theirs.
   { name: "tasks", label: "My tasks", roles: [...TASK_ROLES], group: "My work" },
   // When each admin is free this week and the two after, and the times that suit two of them.

@@ -227,7 +227,7 @@ function LeadPage({ lead, editing }: { lead: Lead; editing: boolean }) {
         <section className="card section">
           {/* Edit sits on the section it changes and opens a window over the page. */}
           <div className="section-head">
-            <h2>Details</h2>
+            <h2>Lead details</h2>
             <Link to={`/leads/${lead.id}/edit`} className="button small">
               Edit
             </Link>

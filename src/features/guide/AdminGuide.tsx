@@ -28,8 +28,8 @@ export function AdminAccountSection() {
           <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
         </li>
         <li>
-          <em>My work</em>: <Ui>My tasks</Ui>, your to-dos and the ones you give other people (the number beside it is how
-          many of yours aren't done yet), and <Ui>Availability</Ui>.
+          <em>My work</em>: <Ui>Projects</Ui>, <Ui>My tasks</Ui>, your to-dos and the ones you give other people (the number
+          beside it is how many of yours aren't done yet), and <Ui>Availability</Ui>.
         </li>
         <li>
           <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>New</Ui>,{" "}
@@ -66,7 +66,7 @@ export function AdminAccountSection() {
         and says what goes with it. On a phone each row shows as a card, and sorting by column isn't available.
       </p>
       <p>
-        On a record's page, each section has its own <Ui>Edit</Ui>. On <em>Details</em> it opens a window over the page; on a
+        On a record's page, each section has its own <Ui>Edit</Ui>. On its details (<em>Order details</em>, <em>Task details</em> and so on) it opens a window over the page; on a
         list such as <em>Contacts</em> or <em>Order items</em> it opens the list for changes, and <Ui>Done</Ui> closes it.
       </p>
       <p className="guide-tip">
@@ -246,7 +246,7 @@ export function AdminOrderSection() {
         phone, address line 1, city and country) before it can be marked Ready for prod, so no order reaches a factory
         without them. Every address in the Dashboard comes with a phone: a club's address also has the recipient who
         takes deliveries there, and a contact's address needs the contact's phone. The club's own address is on its
-        organization page: <Ui>Edit</Ui> on its <em>Details</em>. The factory assigned to the order and the club read the delivery details;
+        organization page: <Ui>Edit</Ui> on its <em>Organization details</em>. The factory assigned to the order and the club read the delivery details;
         only admins change them. The order's history records each change.
       </p>
       <h3>Items</h3>
@@ -366,16 +366,16 @@ export function AdminTasksSection() {
       <p>
         <Link to="/tasks">Tasks</Link> are to-dos for one person: you, another admin, or a factory, Marketing or Designer user
         (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add</Ui>, give the task a title, choose who
-        it's for, and if you like a due date, the order it's about and a description. Once it's saved, <Ui>Edit</Ui> can add
-        pictures to the description (<Ui>Picture</Ui>, or paste or drop them in; take one out and save, and it's deleted for
-        good); the person it's for sees them, and the
+        it's for, and if you like a due date, its project, the order it's about and a description. The description can hold
+        pictures (<Ui>Picture</Ui>, or paste or drop them in, when adding the task or later with <Ui>Edit</Ui>; take one out and
+        save, and it's deleted for good); the person it's for sees them, and the
         email says a picture is there. The person you give it to gets an email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
         these off on the Email settings page if you'd rather not. A task's <em>History</em> shows every change, such as its status, due date or who it's for, with when and who made it.
       </p>
       <ul>
         <li>
-          <Ui>My tasks</Ui> lists your own tasks by when they're due: Overdue, Today, Next 7 days, Later and No due date. Click the
-          round tick to mark one done; done tasks fold away under <em>Completed</em>.
+          <Ui>My tasks</Ui> lists your own tasks by when they're due: Overdue, Today, Next 7 days, Later and No due date, or by
+          project with <Ui>Project</Ui>. Click the round tick to mark one done; done tasks fold away under <em>Completed</em>.
         </li>
         <li>
           <Ui>All tasks</Ui> lists everyone's, with the usual search, sorting and tick boxes to delete. It starts with the tasks
@@ -383,12 +383,37 @@ export function AdminTasksSection() {
         </li>
         <li>
           A task's page has its details and its notes, where you and the person it's for can write updates. Change its status
-          there, or click <Ui>Edit</Ui> on <em>Details</em> or <em>Description</em> to change anything else.
+          there, or click <Ui>Edit</Ui> on <em>Task details</em> or <em>Description</em> to change anything else.
         </li>
       </ul>
       <p>
         A factory, Marketing or Designer user sees only the tasks given to them. They can change the status and add notes, but not change or delete
-        the task.
+        the task, unless they manage its project.
+      </p>
+      <h3>Projects</h3>
+      <p>
+        A <Link to="/projects">project</Link> gathers the tasks, notes and calls of one piece of work, and the orders it&apos;s
+        about, with an owner, a description and a due date. Click <Ui>Add</Ui> on <Ui>Projects</Ui>, then add tasks from its{" "}
+        <em>Tasks</em> section, and orders and calls from theirs (an order or a call is in one project at most). You can also
+        choose an order&apos;s or a call&apos;s project when you <Ui>Edit</Ui> it. Its <Ui>Status</Ui> menu marks it{" "}
+        <em>Done</em>, then <em>Archived</em> to take it out of the list.
+      </p>
+      <ul>
+        <li>Admins see and change every project, and only admins delete one, change its owner or add orders to it.</li>
+        <li>
+          A Marketing user can start projects, which they own. They run the projects they own, and those they&apos;re a{" "}
+          <em>Delegate Admin</em> of: details, tasks, notes, history and calls. The owner and admins choose its Delegate Admins.
+          Marketing users never see a project&apos;s orders.
+        </li>
+        <li>
+          Anyone given a task in a project sees its details and their own tasks in it, nothing else. A factory also sees its own
+          orders in the project.
+        </li>
+      </ul>
+      <p>
+        Emails go to a project&apos;s owner and Delegate Admins when someone else adds a note to it, and 3 days before it&apos;s
+        due; and to whoever is made its owner or Delegate Admin. Your Dashboard&apos;s <em>My projects</em> lists the active ones
+        you own or help manage, then the others due soon.
       </p>
     </>
   );

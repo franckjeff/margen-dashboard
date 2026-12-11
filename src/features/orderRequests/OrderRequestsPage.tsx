@@ -155,7 +155,7 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
       </div>
       <div className="detail-grid stacked titles-outside">
         <section className="card section">
-          <h2>Details</h2>
+          <h2>Request details</h2>
           <dl className="details across">
             <div>
               <dt>Contact</dt>

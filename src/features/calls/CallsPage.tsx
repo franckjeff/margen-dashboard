@@ -7,8 +7,10 @@ import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage"
 import { RichText } from "../../components/RichText";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState } from "../../components/ui";
-import { useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useCallLinkOwners, useCalls, useContactDirectory, type Call, type DirectoryContact } from "../../data/queries";
+import { saveRow, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
+import { storeHeldPictures } from "../../lib/pictures";
+import { useCallLinkOwners, useCalls, useContactDirectory, useProjects, type Call, type DirectoryContact } from "../../data/queries";
+import { managesProject } from "../projects/projects";
 import { formatDateTime, fullName, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
@@ -35,7 +37,17 @@ function StatusBadge({ status }: { status: string }) {
 function CallForm({ call }: { call?: Call }) {
   const save = useSaveRecord("calls");
   const { notify } = useNotice();
+  const { role, userId } = useSignedIn();
+  const projects = useProjects();
   const back = call ? `/calls/${call.id}` : "/calls";
+  // The active projects this user manages (every one for admins), and the call's project now, whatever it is.
+  const current = call?.project_id ? projects.data?.find((p) => p.id === call.project_id) : undefined;
+  const projectChoices = [
+    ...(call?.project_id && !(current && current.status === "active" && managesProject(current, role, userId))
+      ? [{ id: call.project_id, name: current?.name ?? "A project you don't manage" }]
+      : []),
+    ...(projects.data ?? []).filter((p) => p.status === "active" && managesProject(p, role, userId)),
+  ];
   return (
     <>
       <form
@@ -49,9 +61,21 @@ function CallForm({ call }: { call?: Call }) {
             status: v.status || "scheduled",
             summary: orNull(v.summary),
             transcript: orNull(v.transcript),
+            project_id: orNull(v.project_id),
           };
           if (!row.title || !row.scheduled_at) return notify("error", "The call needs a title and a date and time.");
-          save.mutate({ row, id: call?.id, label: row.title });
+          save.mutate({
+            row,
+            id: call?.id,
+            label: row.title,
+            // Pictures added before the call existed are stored now that it does.
+            after: async (savedId) => {
+              const stored = await storeHeldPictures(row.transcript, { call_id: savedId });
+              if (!stored) return;
+              await saveRow("calls", { transcript: stored.html }, savedId);
+              if (stored.failed) notify("error", `${stored.failed === 1 ? "A picture" : `${stored.failed} pictures`} couldn't be stored. Add it again with Edit.`);
+            },
+          });
         }}
       >
         <label>
@@ -77,6 +101,17 @@ function CallForm({ call }: { call?: Call }) {
         <label>
           <Optional>Topic</Optional>
           <input name="topic" autoComplete="off" maxLength={200} defaultValue={call?.topic ?? ""} placeholder="e.g. Content strategy for next season" />
+        </label>
+        <label>
+          <Optional>Project</Optional>
+          <select key={projects.isPending ? "loading" : "ready"} name="project_id" defaultValue={call?.project_id ?? ""} disabled={projects.isPending}>
+            <option value="">Not in a project</option>
+            {projectChoices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           <Optional>Summary</Optional>
@@ -215,6 +250,8 @@ function CallPage({ call, editing }: { call: Call; editing: boolean }) {
   const navigate = useNavigate();
   const ask = useConfirm();
   const remove = useDeleteRecord("calls");
+  const projects = useProjects();
+  const project = call.project_id ? projects.data?.find((p) => p.id === call.project_id) : undefined;
   return (
     <>
       <BackLink to="/calls">Calls</BackLink>
@@ -239,7 +276,7 @@ function CallPage({ call, editing }: { call: Call; editing: boolean }) {
         <section className="card section half">
           {/* Edit sits on the section it changes and opens a window over the page. */}
           <div className="section-head">
-            <h2>Details</h2>
+            <h2>Call details</h2>
             <Link to={`/calls/${call.id}/edit`} className="button small">
               Edit
             </Link>
@@ -260,6 +297,10 @@ function CallPage({ call, editing }: { call: Call; editing: boolean }) {
               <dd>
                 <StatusBadge status={call.status} />
               </dd>
+            </div>
+            <div>
+              <dt>Project</dt>
+              <dd>{project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : call.project_id ? "A project you don't manage" : <OrDash>{null}</OrDash>}</dd>
             </div>
             <div>
               <dt>Created by</dt>

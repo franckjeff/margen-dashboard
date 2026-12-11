@@ -1,13 +1,27 @@
 import { useRecordHistory, type HistorySubject } from "../data/queries";
-import { BUG_STATUSES, LEAD_STATUSES, TASK_STATUSES } from "../lib/constants";
+import { BUG_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, TASK_STATUSES } from "../lib/constants";
 import { formatDay } from "../lib/format";
 import { Count, DateTime } from "./ui";
 
 // What the record_events trigger records for each kind of record, in the order they're listed, and how each status reads.
 const RECORDS: Record<HistorySubject, { fields: Record<string, string>; statuses: Record<string, string> }> = {
   task_id: {
-    fields: { title: "Title", status: "Status", due_date: "Due", assignee: "Assigned to", order: "Order", description: "Description" },
+    fields: { title: "Title", status: "Status", due_date: "Due", assignee: "Assigned to", order: "Order", project: "Project", description: "Description" },
     statuses: TASK_STATUSES,
+  },
+  // A task, call or Delegate Admin joining the project shows as "None → it", leaving as "it → None".
+  project_id: {
+    fields: {
+      name: "Name",
+      status: "Status",
+      due_date: "Due",
+      owner: "Owner",
+      description: "Description",
+      task: "Task",
+      call: "Call",
+      delegate: "Delegate Admin",
+    },
+    statuses: PROJECT_STATUSES,
   },
   lead_id: {
     fields: {
@@ -45,6 +59,21 @@ export function recordHistoryValue(column: HistorySubject, field: string, value:
 
 const Arrow = () => <span className="muted">→</span>;
 
+// What joins or leaves a project (a task, call or Delegate Admin) reads "Task added: X" or "Task removed: X".
+const JOINS = ["task", "call", "delegate"];
+function joinChange(column: HistorySubject, field: string, change: { from?: unknown; to?: unknown }, label: string) {
+  if (column !== "project_id" || !JOINS.includes(field)) return null;
+  const [verb, value] = change.to != null && change.to !== "" ? ["added", change.to] : ["removed", change.from];
+  return (
+    <>
+      <span className="muted">
+        {label} {verb}:
+      </span>{" "}
+      {String(value ?? "")}
+    </>
+  );
+}
+
 // Every change to a lead, task or bug report, newest first, with who made it. Written by a database trigger, so
 // changes from emails and the website's forms show too ("System" when no one was signed in). Records added before
 // the history started only show the changes since. Long texts are only said to have changed.
@@ -73,10 +102,12 @@ export function RecordHistory({ column, id }: { column: HistorySubject; id: stri
                   </p>
                 ) : (
                   <>
-                    <p className="note-body strong">Changed</p>
+                    {!fields.every((field) => joinChange(column, field, e.changes[field], "")) && <p className="note-body strong">Changed</p>}
                     <ul className="audit-changes">
                       {fields.map((field) => {
                         const change = e.changes[field];
+                        const joined = joinChange(column, field, change, labels[field]);
+                        if (joined) return <li key={field}>{joined}</li>;
                         return (
                           <li key={field}>
                             <span className="muted">{labels[field]}:</span>{" "}

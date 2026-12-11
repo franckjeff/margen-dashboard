@@ -328,6 +328,8 @@ Requiring the shipping details before Shipped (`20261211100000_shipped_needs_det
 the commit, then running its rollback; undo it before the one above.
 Counting a factory's orders by status in the database (`20261211120000_factory_order_counts.sql`) is undone by
 reverting the commit, then running its rollback.
+Projects (`20261211130000_projects.sql`) are undone by reverting the commit, then running its rollback: each project
+becomes a task group of its owner's again, and projects' notes, history and Delegate Admins are lost.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

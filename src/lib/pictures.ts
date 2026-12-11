@@ -99,3 +99,36 @@ export async function uploadPicture(file: File, owner: PictureOwner): Promise<st
   links.set(id, { at: Date.now(), link: Promise.resolve(URL.createObjectURL(small)) });
   return id;
 }
+
+// Pictures added to the text of a record not saved yet (a new task or call) wait here, under a stand-in id, and show
+// from the file itself. Once the record is saved, storeHeldPictures stores them and swaps in their real ids.
+const held = new Map<string, File>();
+export function holdPicture(file: File): string {
+  if (!PICTURE_TYPES.includes(file.type)) throw new Error("Only JPEG, PNG, WebP and GIF pictures can be added.");
+  if (file.size > 4 * MAX_BYTES) throw new Error("The picture is too large: 10 MB at most.");
+  const id = crypto.randomUUID();
+  held.set(id, file);
+  links.set(id, { at: Date.now(), link: Promise.resolve(URL.createObjectURL(file)) });
+  return id;
+}
+
+// The text with its waiting pictures stored for their new owner, or null when it had none. A picture that can't be
+// stored is left out of the text, and the error says how many.
+export async function storeHeldPictures(html: string | null, owner: PictureOwner): Promise<{ html: string; failed: number } | null> {
+  if (!html) return null;
+  const waitingIds = [...held.keys()].filter((id) => html.includes(`data-file="${id}"`));
+  if (!waitingIds.length) return null;
+  let out = html;
+  let failed = 0;
+  for (const id of waitingIds) {
+    try {
+      const stored = await uploadPicture(held.get(id)!, owner);
+      out = out.split(`data-file="${id}"`).join(`data-file="${stored}"`);
+    } catch {
+      failed += 1;
+      out = out.replace(new RegExp(`<img[^>]*data-file="${id}"[^>]*>`, "g"), "");
+    }
+    held.delete(id);
+  }
+  return { html: out, failed };
+}

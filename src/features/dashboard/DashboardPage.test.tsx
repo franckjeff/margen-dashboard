@@ -23,6 +23,7 @@ vi.mock("../../lib/supabase", async (original) => ({
 vi.mock("./Upcoming", () => ({
   UpcomingTasks: () => <section>Tasks section</section>,
   UpcomingMeetings: () => <section>Meetings section</section>,
+  UpcomingProjects: () => <section>Projects section</section>,
 }));
 vi.mock("./OrderFlow", () => ({ OrderFlow: () => <section>Flow section</section>, FactoryOrderFlow: () => <section>Flow section</section> }));
 vi.mock("./Scrapbook", () => ({ Scrapbook: () => <section>Scrapbook section</section> }));
@@ -54,7 +55,7 @@ const renderPage = () =>
 const order = () =>
   Array.from(document.querySelectorAll(".dash-block"), (b) => {
     const text = b.textContent ?? "";
-    return ["Tasks", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : "Counts");
+    return ["Tasks", "Projects", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : "Counts");
   });
 
 beforeEach(() => {
@@ -66,7 +67,7 @@ beforeEach(() => {
 describe("Dashboard layout", () => {
   it("shows the usual layout when nothing is saved", () => {
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Tasks", "Meetings", "Flow", "Counts", "Scrapbook", "Notes", "Errors"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Tasks", "Projects", "Meetings", "Flow", "Counts", "Scrapbook", "Notes", "Errors"]);
     // The action bar's buttons do what Add and Import from Excel do on New.
     expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/customs/new");
     expect(screen.getByRole("link", { name: "Upload an order" })).toHaveAttribute("href", "/customs/import");
@@ -79,7 +80,7 @@ describe("Dashboard layout", () => {
     saved.layout = [{ id: "notes", half: true }, { id: "tasks", half: true }, { id: "welcome", hidden: true }, { id: "errors", hidden: true }];
     renderPage();
     // The quote and the actions weren't in the saved layout: they go where they usually are, after Welcome back.
-    expect(order()).toEqual(["Notes", "Tasks", "Quote", "Actions", "Meetings", "Flow", "Counts", "Scrapbook"]);
+    expect(order()).toEqual(["Notes", "Tasks", "Quote", "Actions", "Projects", "Meetings", "Flow", "Counts", "Scrapbook"]);
     expect(screen.getByText("Tasks section").closest(".dash-block")).toHaveClass("half");
     expect(screen.queryByText("Welcome back")).not.toBeInTheDocument();
   });
@@ -101,6 +102,7 @@ describe("Dashboard layout", () => {
         { id: "quote", hidden: false, half: false },
         { id: "actions", hidden: false, half: false },
         { id: "tasks", hidden: false, half: false },
+        { id: "projects", hidden: false, half: false },
         { id: "meetings", hidden: false, half: true },
         { id: "flow", hidden: false, half: false },
         { id: "scrapbook", hidden: false, half: false },

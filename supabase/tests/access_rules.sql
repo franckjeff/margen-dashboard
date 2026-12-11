@@ -30,6 +30,7 @@ create function pg_temp.user_id(who text) returns uuid language sql immutable as
     when 'athlete' then '0000ace5-0000-4000-8000-000000000009'
     when 'marketing' then '0000ace5-0000-4000-8000-00000000000a'
     when 'designer' then '0000ace5-0000-4000-8000-00000000000b'
+    when 'marketing_b' then '0000ace5-0000-4000-8000-00000000000c'
   end::uuid
 $$;
 
@@ -1019,34 +1020,6 @@ select pg_temp.check('notes: factory can''t add to someone else''s task', 'facto
 select pg_temp.check('notes: other factory doesn''t see the task''s notes', 'factory_b', $q$select count(*) from public.notes where task_id is not null$q$, '0');
 select pg_temp.check('notes: other factory can''t add to the task', 'factory_b', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a0001', 'x')$q$, 'denied');
 
--- Task groups: each admin and factory user's own, private. The admin's group holds task 2, the factory user's task 1.
-insert into public.task_groups (id, user_id, name) values
-  ('0000ace5-0000-4000-8000-0000000a2001', pg_temp.user_id('admin'), 'Access test admin group'),
-  ('0000ace5-0000-4000-8000-0000000a2002', pg_temp.user_id('factory'), 'Access test factory group');
-insert into public.task_group_tasks (user_id, task_id, group_id) values
-  (pg_temp.user_id('admin'), '0000ace5-0000-4000-8000-0000000a0002', '0000ace5-0000-4000-8000-0000000a2001'),
-  (pg_temp.user_id('factory'), '0000ace5-0000-4000-8000-0000000a0001', '0000ace5-0000-4000-8000-0000000a2002');
-select pg_temp.check('task_groups: admin sees only their own', 'admin', $q$select count(*) from public.task_groups$q$, '1');
-select pg_temp.check('task_groups: factory sees only their own', 'factory', $q$select count(*) from public.task_groups$q$, '1');
-select pg_temp.check('task_groups: another admin sees none of them', 'admin_b', $q$select count(*) from public.task_groups$q$, '0');
-select pg_temp.check('task_group_tasks: admin sees only their own grouping', 'admin', $q$select count(*) from public.task_group_tasks$q$, '1');
-select pg_temp.check('task_group_tasks: another admin sees none of it', 'admin_b', $q$select count(*) from public.task_group_tasks$q$, '0');
-select pg_temp.check('task_groups: admin adds one, as themselves', 'admin', $q$with x as (insert into public.task_groups (name) values ('x') returning user_id) select count(*) from x where user_id = auth.uid()$q$, '1');
-select pg_temp.check('task_groups: factory adds one', 'factory', $q$insert into public.task_groups (name) values ('x')$q$, 'ok');
-select pg_temp.check('task_groups: not for someone else', 'admin', format($q$insert into public.task_groups (user_id, name) values (%L, 'x')$q$, pg_temp.user_id('factory')), 'denied');
-select pg_temp.check('task_groups: no two with the same name', 'admin', $q$insert into public.task_groups (name) values (' access TEST admin group ')$q$, 'error');
-select pg_temp.check('task_groups: club can''t add', 'club', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
-select pg_temp.check('task_groups: dealer can''t add', 'dealer', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
-select pg_temp.check('task_groups: another admin can''t rename it', 'admin_b', $q$with x as (update public.task_groups set name = 'x' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('task_groups: another admin can''t delete it', 'admin_b', $q$with x as (delete from public.task_groups returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('task_groups: admin renames theirs', 'admin', $q$with x as (update public.task_groups set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000a2001' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('task_group_tasks: admin groups any task', 'admin', $q$insert into public.task_group_tasks (task_id, group_id) values ('0000ace5-0000-4000-8000-0000000a0001', '0000ace5-0000-4000-8000-0000000a2001')$q$, 'ok');
-select pg_temp.check('task_group_tasks: factory can''t group a task they don''t see', 'factory', $q$insert into public.task_group_tasks (task_id, group_id) values ('0000ace5-0000-4000-8000-0000000a0002', '0000ace5-0000-4000-8000-0000000a2002')$q$, 'denied');
-select pg_temp.check('task_group_tasks: not into someone else''s group', 'admin_b', $q$insert into public.task_group_tasks (task_id, group_id) values ('0000ace5-0000-4000-8000-0000000a0001', '0000ace5-0000-4000-8000-0000000a2001')$q$, 'error');
-select pg_temp.check('task_group_tasks: a task is in one of their groups at most', 'admin', $q$insert into public.task_group_tasks (task_id, group_id) values ('0000ace5-0000-4000-8000-0000000a0002', '0000ace5-0000-4000-8000-0000000a2001')$q$, 'error');
-select pg_temp.check('task_group_tasks: factory ungroups their task', 'factory', $q$with x as (delete from public.task_group_tasks returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('task_group_tasks: another admin can''t ungroup it', 'admin_b', $q$with x as (delete from public.task_group_tasks returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('task_groups: deleting one leaves its tasks', 'admin', $q$with x as (delete from public.task_groups where id = '0000ace5-0000-4000-8000-0000000a2001' returning 1) select count(*) from x, public.tasks t where t.id = '0000ace5-0000-4000-8000-0000000a0002'$q$, '1');
 
 -- Availability. The admin is free on a day in 2030; the second block stands for someone else's free time.
 insert into public.availability_blocks (user_id, starts_at, ends_at) values
@@ -1241,7 +1214,7 @@ begin
     foreach t in array array['app_errors', 'athlete_events', 'athletes', 'availability_blocks', 'bug_reports', 'contacts', 'email_outbox',
                              'factories', 'factory_contacts', 'items', 'leads', 'meeting_proposals', 'notes', 'order_events',
                              'order_items', 'order_request_lines', 'order_requests', 'orders', 'organization_contacts',
-                             'organizations', 'task_group_tasks', 'task_groups', 'tasks'] loop
+                             'organizations', 'project_delegates', 'projects', 'tasks'] loop
       continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes', 'contacts');
       perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
     end loop;
@@ -1598,7 +1571,7 @@ select pg_temp.check('calls: who created a call can''t be changed', 'admin',
      select count(*) from x where created_by_name is distinct from 'Changed'$q$, '1');
 
 -- Tasks for Marketing and Designer users: task 3 is for the marketing user, task 4 for the designer, each with a
--- note from the admin. Each sees, works on and groups only their own, like a factory user.
+-- note from the admin. Each sees and works on only their own, like a factory user.
 insert into public.tasks (id, title, assignee_id) values
   ('0000ace5-0000-4000-8000-0000000a0003', 'Access test task for marketing', pg_temp.user_id('marketing')),
   ('0000ace5-0000-4000-8000-0000000a0004', 'Access test task for the designer', pg_temp.user_id('designer'));
@@ -1626,12 +1599,6 @@ select pg_temp.check('notes: designer adds a note to their task', 'designer', $q
 select pg_temp.check('notes: designer can''t add to marketing''s task', 'designer', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a0003', 'x')$q$, 'denied');
 select pg_temp.check('notes: designer sees only their own task''s notes', 'designer', $q$select count(*) from public.notes where task_id is not null$q$, '1');
 select pg_temp.check('notes: designer can''t delete the admin''s note on their task', 'designer', $q$with x as (delete from public.notes where task_id = '0000ace5-0000-4000-8000-0000000a0004' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('task_groups: marketing adds one', 'marketing', $q$insert into public.task_groups (name) values ('x')$q$, 'ok');
-select pg_temp.check('task_group_tasks: designer groups their task', 'designer',
-  $q$with g as (insert into public.task_groups (name) values ('Mine') returning id) insert into public.task_group_tasks (task_id, group_id) select '0000ace5-0000-4000-8000-0000000a0004', id from g$q$, 'ok');
-select pg_temp.check('task_group_tasks: marketing can''t group a task they don''t see', 'marketing',
-  $q$with g as (insert into public.task_groups (name) values ('Other') returning id) insert into public.task_group_tasks (task_id, group_id) select '0000ace5-0000-4000-8000-0000000a0004', id from g$q$, 'denied');
-select pg_temp.check('task_groups: athlete still can''t add', 'athlete', $q$insert into public.task_groups (name) values ('x')$q$, 'denied');
 
 -- Pictures in formatted text: picture 1 is on the factory's task 1, 2 on call 1, 3 on the admin's task 2. Whoever
 -- sees the task or call sees its pictures; adding one takes editing that text (admins for tasks, Admins and
@@ -1844,6 +1811,142 @@ end $f$;
 select pg_temp.check('record_events: a status change is recorded with who made it', 'factory', 'select pg_temp.task_1_status_change()', '1');
 select pg_temp.check('record_events: due date, person and description changes are recorded', 'admin', 'select pg_temp.task_2_changes()', '1');
 select pg_temp.check('record_events: a save that changes nothing kept isn''t', 'admin', 'select pg_temp.task_2_same()', '1');
+
+-- Projects. Project 1 is owned by the marketing user and holds tasks for the factory, the designer and the admin,
+-- both test orders and a note. Project 2 is the admin's, holds the marketing user's task, and marketing_b is its
+-- Delegate Admin. Admins see all; Marketing manages the projects they own or are a Delegate Admin of; anyone else
+-- with a task in a project sees its details and their own tasks only.
+insert into auth.users (id, email, aud, role)
+values (pg_temp.user_id('marketing_b'), 'marketing_b@access-test.invalid', 'authenticated', 'authenticated');
+update public.profiles set role = 'marketing' where id = pg_temp.user_id('marketing_b');
+insert into public.projects (id, name, owner_id, created_by) values
+  ('0000ace5-0000-4000-8000-0000000a3001', 'Access test project one', pg_temp.user_id('marketing'), pg_temp.user_id('admin')),
+  ('0000ace5-0000-4000-8000-0000000a3002', 'Access test project two', pg_temp.user_id('admin'), pg_temp.user_id('admin'));
+insert into public.project_delegates (project_id, user_id) values ('0000ace5-0000-4000-8000-0000000a3002', pg_temp.user_id('marketing_b'));
+insert into public.tasks (id, title, assignee_id, project_id) values
+  ('0000ace5-0000-4000-8000-0000000a3101', 'Access test project task for the factory', pg_temp.user_id('factory'), '0000ace5-0000-4000-8000-0000000a3001'),
+  ('0000ace5-0000-4000-8000-0000000a3102', 'Access test project task for the designer', pg_temp.user_id('designer'), '0000ace5-0000-4000-8000-0000000a3001'),
+  ('0000ace5-0000-4000-8000-0000000a3103', 'Access test project task for marketing', pg_temp.user_id('marketing'), '0000ace5-0000-4000-8000-0000000a3002'),
+  ('0000ace5-0000-4000-8000-0000000a3104', 'Access test project task for the admin', pg_temp.user_id('admin'), '0000ace5-0000-4000-8000-0000000a3001');
+update public.orders set project_id = '0000ace5-0000-4000-8000-0000000a3001' where id::text like '0000ace5-0000-4000-8000-0000000d000%';
+insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3001', 'Access test project note');
+create function pg_temp.outbox(k text, project uuid, who text) returns bigint language sql security definer as $f$
+  select count(*) from public.email_outbox where kind = k and project_id = project and recipient_id = pg_temp.user_id(who);
+$f$;
+create function pg_temp.delete_project_1() returns bigint language plpgsql as $f$
+begin
+  delete from public.projects where id = '0000ace5-0000-4000-8000-0000000a3001';
+  return (select count(*) from public.tasks where id in ('0000ace5-0000-4000-8000-0000000a3101', '0000ace5-0000-4000-8000-0000000a3102', '0000ace5-0000-4000-8000-0000000a3104') and project_id is null)
+       + (select count(*) from public.orders where id::text like '0000ace5-0000-4000-8000-0000000d000%' and project_id is null);
+end $f$;
+create function pg_temp.add_delegate_to_1() returns bigint language plpgsql as $f$
+begin
+  insert into public.project_delegates (project_id, user_id) values ('0000ace5-0000-4000-8000-0000000a3001', pg_temp.user_id('marketing_b'));
+  return pg_temp.outbox('project_delegate', '0000ace5-0000-4000-8000-0000000a3001', 'marketing_b');
+end $f$;
+create function pg_temp.give_project_1_to_marketing_b() returns bigint language plpgsql as $f$
+begin
+  update public.projects set owner_id = pg_temp.user_id('marketing_b') where id = '0000ace5-0000-4000-8000-0000000a3001';
+  return pg_temp.outbox('project_owner', '0000ace5-0000-4000-8000-0000000a3001', 'marketing_b');
+end $f$;
+create function pg_temp.note_on_project_1() returns bigint language plpgsql as $f$
+begin
+  insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3001', 'A new note');
+  return (select count(*) from public.email_outbox o join public.notes n on n.id = o.note_id
+          where o.kind = 'project_note_added' and n.body = 'A new note'
+            and o.recipient_id in (pg_temp.user_id('marketing'), pg_temp.user_id('admin')));
+end $f$;
+create function pg_temp.project_1_due_soon() returns bigint language plpgsql security definer as $f$
+begin
+  update public.projects set due_date = current_date + 3 where id = '0000ace5-0000-4000-8000-0000000a3001';
+  perform private.queue_project_due_soon_emails();
+  return pg_temp.outbox('project_due_soon', '0000ace5-0000-4000-8000-0000000a3001', 'marketing');
+end $f$;
+create function pg_temp.order_b_moves_project() returns bigint language plpgsql as $f$
+begin
+  update public.orders set project_id = '0000ace5-0000-4000-8000-0000000a3002' where id = '0000ace5-0000-4000-8000-0000000d0002';
+  return (select count(*) from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0002'
+          and changes -> 'project' ->> 'to' = 'Access test project two');
+end $f$;
+
+select pg_temp.check('projects: admin sees all', 'admin', $q$select count(*) from public.projects where id::text like '0000ace5-%'$q$, '2');
+select pg_temp.check('projects: marketing sees the one they own and the one with their task', 'marketing', $q$select count(*) from public.projects$q$, '2');
+select pg_temp.check('projects: a Delegate Admin sees theirs', 'marketing_b', $q$select count(*) from public.projects$q$, '1');
+select pg_temp.check('projects: designer sees only the one with their task', 'designer', $q$select count(*) from public.projects$q$, '1');
+select pg_temp.check('projects: factory sees only the one with its task', 'factory', $q$select count(*) from public.projects$q$, '1');
+select pg_temp.check('projects: other factory sees none', 'factory_b', $q$select count(*) from public.projects$q$, '0');
+select pg_temp.check('projects: club sees none', 'club', $q$select count(*) from public.projects$q$, '0');
+select pg_temp.check('projects: dealer sees none', 'dealer', $q$select count(*) from public.projects$q$, '0');
+select pg_temp.check('projects: athlete sees none', 'athlete', $q$select count(*) from public.projects$q$, '0');
+select pg_temp.check('projects: visitors see none', 'anon', $q$select count(*) from public.projects$q$, '0');
+select pg_temp.check('projects: owner''s name is kept on it', 'designer', $q$select count(*) from public.projects where owner_name = 'marketing@access-test.invalid'$q$, '1');
+select pg_temp.check('projects: marketing adds one, owned by them', 'marketing',
+  $q$with x as (insert into public.projects (name, owner_id) values ('New project', auth.uid()) returning created_by) select count(*) from x where created_by = auth.uid()$q$, '1');
+select pg_temp.check('projects: designer can''t add', 'designer', format($q$insert into public.projects (name, owner_id) values ('x', %L)$q$, pg_temp.user_id('marketing')), 'denied');
+select pg_temp.check('projects: factory can''t add', 'factory', format($q$insert into public.projects (name, owner_id) values ('x', %L)$q$, pg_temp.user_id('marketing')), 'denied');
+select pg_temp.check('projects: the owner can''t be a designer', 'admin', format($q$insert into public.projects (name, owner_id) values ('x', %L)$q$, pg_temp.user_id('designer')), 'error');
+select pg_temp.check('projects: no two with the same name', 'admin', $q$insert into public.projects (name, owner_id) values (' access TEST project one ', auth.uid())$q$, 'error');
+select pg_temp.check('projects: owner renames theirs', 'marketing', $q$with x as (update public.projects set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000a3001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('projects: a task doesn''t let marketing change the project', 'marketing', $q$with x as (update public.projects set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000a3002' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('projects: a Delegate Admin changes it', 'marketing_b', $q$with x as (update public.projects set status = 'done' where id = '0000ace5-0000-4000-8000-0000000a3002' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('projects: designer can''t change it', 'designer', $q$with x as (update public.projects set name = 'x' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('projects: only admins change the owner', 'marketing', format($q$update public.projects set owner_id = %L where id = '0000ace5-0000-4000-8000-0000000a3001'$q$, pg_temp.user_id('marketing_b')), 'denied');
+select pg_temp.check('projects: admin changes the owner, who is emailed', 'admin', 'select pg_temp.give_project_1_to_marketing_b()', '1');
+select pg_temp.check('projects: owner can''t delete it', 'marketing', $q$with x as (delete from public.projects returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('projects: deleting one keeps its tasks and orders', 'admin', 'select pg_temp.delete_project_1()', '5');
+select pg_temp.check('projects: due soon emails the owner', 'admin', 'select pg_temp.project_1_due_soon()', '1');
+
+select pg_temp.check('project_delegates: owner adds one, who is emailed', 'marketing', 'select pg_temp.add_delegate_to_1()', '1');
+select pg_temp.check('project_delegates: a Delegate Admin can''t add others', 'marketing_b', format($q$insert into public.project_delegates (project_id, user_id) values ('0000ace5-0000-4000-8000-0000000a3002', %L)$q$, pg_temp.user_id('marketing')), 'denied');
+select pg_temp.check('project_delegates: only Marketing users', 'marketing', format($q$insert into public.project_delegates (project_id, user_id) values ('0000ace5-0000-4000-8000-0000000a3001', %L)$q$, pg_temp.user_id('designer')), 'error');
+select pg_temp.check('project_delegates: a Delegate Admin sees them', 'marketing_b', $q$select count(*) from public.project_delegates$q$, '1');
+select pg_temp.check('project_delegates: someone with a task doesn''t', 'marketing', $q$select count(*) from public.project_delegates where project_id = '0000ace5-0000-4000-8000-0000000a3002'$q$, '0');
+select pg_temp.check('project_delegates: designer sees none', 'designer', $q$select count(*) from public.project_delegates$q$, '0');
+select pg_temp.check('project_delegates: admin removes one', 'admin', $q$with x as (delete from public.project_delegates where project_id = '0000ace5-0000-4000-8000-0000000a3002' returning 1) select count(*) from x$q$, '1');
+
+select pg_temp.check('tasks: project owner sees its tasks and their own', 'marketing', $q$select count(*) from public.tasks where id::text like '0000ace5-0000-4000-8000-0000000a31%'$q$, '4');
+select pg_temp.check('tasks: a Delegate Admin sees its tasks', 'marketing_b', $q$select count(*) from public.tasks where id::text like '0000ace5-0000-4000-8000-0000000a31%'$q$, '1');
+select pg_temp.check('tasks: designer sees only theirs in a project', 'designer', $q$select count(*) from public.tasks where id::text like '0000ace5-0000-4000-8000-0000000a31%'$q$, '1');
+select pg_temp.check('tasks: factory sees only its own in a project', 'factory', $q$select count(*) from public.tasks where id::text like '0000ace5-0000-4000-8000-0000000a31%'$q$, '1');
+select pg_temp.check('tasks: project owner adds one for a designer', 'marketing', format($q$insert into public.tasks (title, assignee_id, project_id) values ('x', %L, '0000ace5-0000-4000-8000-0000000a3001')$q$, pg_temp.user_id('designer')), 'ok');
+select pg_temp.check('tasks: not in a project they don''t manage', 'marketing', $q$insert into public.tasks (title, project_id) values ('x', '0000ace5-0000-4000-8000-0000000a3002')$q$, 'denied');
+select pg_temp.check('tasks: project owner changes one', 'marketing', $q$with x as (update public.tasks set title = 'x', due_date = current_date where id = '0000ace5-0000-4000-8000-0000000a3101' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('tasks: project owner deletes one', 'marketing', $q$with x as (delete from public.tasks where id = '0000ace5-0000-4000-8000-0000000a3101' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('tasks: can''t move one to a project they don''t manage', 'marketing', $q$update public.tasks set project_id = '0000ace5-0000-4000-8000-0000000a3002' where id = '0000ace5-0000-4000-8000-0000000a3101'$q$, 'denied');
+select pg_temp.check('tasks: Delegate Admin can''t change another project''s', 'marketing_b', $q$with x as (update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a3101' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('tasks: designer still only changes the status in a project', 'designer', $q$update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a3102'$q$, 'denied');
+select pg_temp.check('tasks: the assignee''s name is kept on it', 'marketing', $q$select count(*) from public.tasks where id = '0000ace5-0000-4000-8000-0000000a3101' and assignee_name = 'factory@access-test.invalid'$q$, '1');
+
+select pg_temp.check('orders: factory sees its own in a project', 'factory', $q$select count(*) from public.orders where project_id = '0000ace5-0000-4000-8000-0000000a3001'$q$, '1');
+select pg_temp.check('orders: project owner sees none', 'marketing', $q$select count(*) from public.orders$q$, '0');
+select pg_temp.check('orders: factory can''t take one out of a project', 'factory', $q$update public.orders set project_id = null where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
+select pg_temp.check('orders: moving one to a project shows in its history', 'admin', 'select pg_temp.order_b_moves_project()', '1');
+
+select pg_temp.check('calls: project owner puts one in their project', 'marketing', $q$with x as (update public.calls set project_id = '0000ace5-0000-4000-8000-0000000a3001' where id = '0000ace5-0000-4000-8000-0000000c0001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('calls: not into a project they don''t manage', 'marketing_b', $q$update public.calls set project_id = '0000ace5-0000-4000-8000-0000000a3001' where id = '0000ace5-0000-4000-8000-0000000c0001'$q$, 'denied');
+select pg_temp.check('calls: designer still sees none', 'designer', $q$select count(*) from public.calls$q$, '0');
+
+select pg_temp.check('notes: project owner reads its notes', 'marketing', $q$select count(*) from public.notes where project_id = '0000ace5-0000-4000-8000-0000000a3001'$q$, '1');
+select pg_temp.check('notes: a Delegate Admin of another project doesn''t', 'marketing_b', $q$select count(*) from public.notes where project_id is not null$q$, '0');
+select pg_temp.check('notes: designer doesn''t see project notes', 'designer', $q$select count(*) from public.notes where project_id is not null$q$, '0');
+select pg_temp.check('notes: factory doesn''t see project notes', 'factory', $q$select count(*) from public.notes where project_id is not null$q$, '0');
+select pg_temp.check('notes: project owner adds one', 'marketing', $q$insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3001', 'x')$q$, 'ok');
+select pg_temp.check('notes: designer can''t add to the project', 'designer', $q$insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3001', 'x')$q$, 'denied');
+select pg_temp.check('notes: Delegate Admin of another can''t add', 'marketing_b', $q$insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3001', 'x')$q$, 'denied');
+select pg_temp.check('notes: designer sees their project task''s notes', 'designer', $q$select count(*) from public.notes where task_id = '0000ace5-0000-4000-8000-0000000a3102'$q$, '0');
+select pg_temp.check('notes: a project note emails its owner, not the writer', 'admin', 'select pg_temp.note_on_project_1()', '1');
+
+select pg_temp.check('record_events: project owner sees its tasks joining', 'marketing', $q$select count(*) from public.record_events where project_id = '0000ace5-0000-4000-8000-0000000a3001' and changes ? 'task'$q$, '3');
+select pg_temp.check('record_events: no orders in a project''s history', 'admin', $q$select count(*) from public.record_events where project_id = '0000ace5-0000-4000-8000-0000000a3001' and changes ? 'order'$q$, '0');
+select pg_temp.check('record_events: designer sees none of the project''s', 'designer', $q$select count(*) from public.record_events where project_id is not null$q$, '0');
+select pg_temp.check('record_events: factory sees none of the project''s', 'factory', $q$select count(*) from public.record_events where project_id is not null$q$, '0');
+select pg_temp.check('record_events: another project''s Delegate Admin sees none of it', 'marketing_b', $q$select count(*) from public.record_events where project_id = '0000ace5-0000-4000-8000-0000000a3001'$q$, '0');
+
+select pg_temp.check('project_people: marketing gets the people', 'marketing', format($q$select count(*) from public.project_people() where id in (%L, %L, %L, %L)$q$,
+  pg_temp.user_id('admin'), pg_temp.user_id('marketing'), pg_temp.user_id('designer'), pg_temp.user_id('factory_b')), '4');
+select pg_temp.check('project_people: not clubs or athletes', 'admin', format($q$select count(*) from public.project_people() where id in (%L, %L)$q$, pg_temp.user_id('club'), pg_temp.user_id('athlete')), '0');
+select pg_temp.check('project_people: designer gets nobody', 'designer', $q$select count(*) from public.project_people()$q$, '0');
+select pg_temp.check('project_people: visitors can''t', 'anon', $q$select count(*) from public.project_people()$q$, 'denied');
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

@@ -444,7 +444,7 @@ function BugPage({ bug }: { bug: BugReport }) {
           </section>
         )}
         <section className="card section">
-          <h2>Details</h2>
+          <h2>Bug report details</h2>
           <dl className="details across">
             {detail("Reported by", reporter(bug, userId))}
             {detail("Reported", formatDateTime(bug.created_at))}

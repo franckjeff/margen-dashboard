@@ -3,7 +3,7 @@ import { Ui, type Section } from "./GuideUi";
 
 // The guide for Dealer, Athlete, Marketing and Designer accounts: the menu, the Dashboard, signing in and reporting
 // problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, Athlete
-// accounts their own athlete page, all but Designers have Events, and Marketing and Designers have My tasks.
+// accounts their own athlete page, all but Designers have Events, and Marketing and Designers have My tasks and Projects.
 export type NewRolesGuide = "new" | "marketing" | "athlete" | "dealer";
 export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "new"): Section[] {
   const marketing = kind === "marketing";
@@ -16,6 +16,7 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
     ...(kind !== "new" ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
     ...(marketing || kind === "new" ? [{ id: "tasks", title: "My tasks", body: <TasksSection /> }] : []),
+    ...(marketing || kind === "new" ? [{ id: "projects", title: "Projects", body: <ProjectsSection marketing={marketing} /> }] : []),
     { id: "questions", title: "Questions and problems", body: <QuestionsSection /> },
   ];
 }
@@ -49,7 +50,8 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
         )}
         {(marketing || kind === "new") && (
           <>
-            <Ui>My tasks</Ui>, the tasks MARGEN gives you,{" "}
+            <Ui>Projects</Ui>, the projects you&apos;re part of, and <Ui>My tasks</Ui>, the tasks MARGEN gives you, under{" "}
+            <em>My work</em>,{" "}
           </>
         )}
         and, under <em>Help</em> at the foot of the menu, this <Ui>User guide</Ui>,{" "}
@@ -123,7 +125,7 @@ function AthletesSection() {
         events they go to, and their <em>Athlete history</em>: every change to their details, with when and who made it.
       </p>
       <p>
-        To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit</Ui> on <em>Details</em>. Athletes
+        To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit</Ui> on <em>Athlete details</em>. Athletes
         can&apos;t be deleted from your account: ask a MARGEN admin.
       </p>
       <h3>Notes</h3>
@@ -149,7 +151,7 @@ function MyAthleteSection() {
         one you&apos;re no longer going to.
       </p>
       <p>
-        To change your details, click <Ui>Edit</Ui> on <em>Details</em>, make your changes and click <Ui>Save changes</Ui>. MARGEN&apos;s team
+        To change your details, click <Ui>Edit</Ui> on <em>Athlete details</em>, make your changes and click <Ui>Save changes</Ui>. MARGEN&apos;s team
         sees your page too, and may update it.
       </p>
     </>
@@ -197,13 +199,42 @@ function TasksSection() {
       <p>
         Click the round tick beside a task to mark it done, or open it to set its status to <em>To do</em>,{" "}
         <em>In progress</em> or <em>Done</em>. On a task&apos;s page you can add a note, for example a question or an update,
-        which the admin who gave it reads. Its <em>History</em> shows every change to it, such as its status or due date, and who made it. Only an
-        admin can change a task&apos;s title, date or details, or delete it.
+        which the person who gave it reads. Its <em>History</em> shows every change to it, such as its status or due date, and who made it. Only an
+        admin, or whoever manages its project, can change a task&apos;s title, date or details, or delete it.
       </p>
       <p>
-        To sort your tasks, switch to <Ui>My groups</Ui> and click <Ui>Add group</Ui>, then pick each task&apos;s group from
-        its menu. Only you see your groups.
+        To see your tasks by project, switch to <Ui>Project</Ui> at the top of <Ui>My tasks</Ui>. Tasks in no project are
+        listed last.
       </p>
+    </>
+  );
+}
+
+function ProjectsSection({ marketing }: { marketing: boolean }) {
+  return (
+    <>
+      <p>
+        A project gathers the tasks for one piece of work, such as a team kit launch, with a description and a due date.{" "}
+        <Ui>Projects</Ui> lists the ones you&apos;re part of. When you have a task in a project, you see its details and your own
+        tasks in it; its other tasks, notes and calls stay with the people who run it.
+      </p>
+      {marketing && (
+        <>
+          <p>
+            You can start a project: click <Ui>Add</Ui> on <Ui>Projects</Ui>. You own the projects you start, and you see and
+            change all of them: <Ui>Edit</Ui> its details, add tasks and give them to admins, Marketing, Designer or factory
+            users, add notes, and put calls in it. Its <em>History</em> shows every change. An admin can also make you a{" "}
+            <em>Delegate Admin</em> of a project, which lets you do the same on it. As its owner, you choose its Delegate
+            Admins in the section of that name.
+          </p>
+          <p>
+            You get an email when you&apos;re made a project&apos;s owner or Delegate Admin, when someone else adds a note to a
+            project you run, and 3 days before it&apos;s due. Mark it <em>Done</em> from its <Ui>Status</Ui> menu when it&apos;s
+            finished, and <em>Archived</em> to take it out of the list. Only an admin can delete a project or give it to
+            someone else.
+          </p>
+        </>
+      )}
     </>
   );
 }

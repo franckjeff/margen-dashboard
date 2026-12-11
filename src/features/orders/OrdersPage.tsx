@@ -22,7 +22,7 @@ import {
 } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { DatePicker, todayIso } from "../../components/DatePicker";
-import { useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, type Order } from "../../data/queries";
+import { useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, useProjects, type Order } from "../../data/queries";
 import { ORDER_STATUSES, PAGES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
 import { formatDate, formatDay, plural } from "../../lib/format";
@@ -66,6 +66,12 @@ const OrderOrganization = ({ order }: { order: Order }) =>
     <Dash />
   );
 
+// The project the order is in, linked (admins only see the order page's details with it).
+function OrderProject({ order }: { order: Order }) {
+  const projects = useProjects();
+  const project = order.project_id ? projects.data?.find((p) => p.id === order.project_id) : undefined;
+  return project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : <Dash />;
+}
 const OrderFactory = ({ order }: { order: Order }) =>
   order.factory ? <Link to={`/factories/${order.factory.id}`}>{order.factory.name}</Link> : <Dash />;
 
@@ -135,6 +141,9 @@ function FactoryOptions({ allowNone = true }: { allowNone?: boolean }) {
 function OrderForm({ order }: { order?: Order }) {
   const save = useSaveRecord("orders");
   const organizations = useOrganizations();
+  const projects = useProjects();
+  // Active projects, and the one the order is in now, whatever its status.
+  const projectChoices = (projects.data ?? []).filter((p) => p.status === "active" || p.id === order?.project_id);
   const factories = useFactories();
   const { notify } = useNotice();
   const back = order ? `/customs/${order.id}` : "/customs";
@@ -151,6 +160,7 @@ function OrderForm({ order }: { order?: Order }) {
             hi_vis: v.hi_vis === "on",
             heavyweight: v.heavyweight === "on",
             ...neededByAndRaceRow(v),
+            project_id: orNull(v.project_id),
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
             // Before production they aren't in the form at all (see showsFactoryOrderId), so they're left as they are.
             ...(order && showsFactoryOrderId(order) && { factory_order_id: orNull(v.factory_order_id) }),
@@ -194,6 +204,17 @@ function OrderForm({ order }: { order?: Order }) {
           </label>
         </div>
         <NeededByAndRaceFields order={order} />
+        <label>
+          <Optional>Project</Optional>
+          <select key={projects.isPending ? "loading" : "ready"} name="project_id" defaultValue={order?.project_id ?? ""} disabled={projects.isPending}>
+            <option value="">Not in a project</option>
+            {projectChoices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
         {order ? (
           <>
             {/* A factory is picked once the order is Ready for prod, so a Received order doesn't offer it. */}
@@ -867,6 +888,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
                 )}
                 {showsFactory(order) && detail("Factory", <OrderFactory order={order} />)}
                 {detail("Options", optionsText(order))}
+                {detail("Project", <OrderProject order={order} />)}
                 {neededByAndRace(order, detail, true)}
                 {shippingDetails(order)}
                 {detail("Added", formatDate(order.created_at))}
