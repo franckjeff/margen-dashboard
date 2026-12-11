@@ -2250,6 +2250,7 @@ export type Database = {
         }
         Returns: number
       }
+      factory_order_counts: { Args: { factory: string }; Returns: Json }
       finish_email: {
         Args: {
           email_id: string

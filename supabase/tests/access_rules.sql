@@ -1167,6 +1167,10 @@ select pg_temp.check('order counts: a factory counts only its own orders', 'fact
 select pg_temp.check('order counts: a club counts only their organization''s orders', 'club', $q$select public.my_order_counts()->>'orders'$q$, '1');
 select pg_temp.check('order counts: a club of another organization counts none', 'club_b', $q$select public.my_order_counts()->>'orders'$q$, '0');
 select pg_temp.check('order counts: visitors can''t', 'anon', $q$select public.my_order_counts()$q$, 'denied');
+select pg_temp.check('factory order counts: admins count a factory''s orders', 'admin', $q$select public.factory_order_counts('0000ace5-0000-4000-8000-0000000f0001')->>'orders'$q$, '1');
+select pg_temp.check('factory order counts: a factory counts its own orders', 'factory', $q$select public.factory_order_counts('0000ace5-0000-4000-8000-0000000f0001')->>'orders'$q$, '1');
+select pg_temp.check('factory order counts: another factory counts none of them', 'factory_b', $q$select public.factory_order_counts('0000ace5-0000-4000-8000-0000000f0001')->>'orders'$q$, '0');
+select pg_temp.check('factory order counts: visitors can''t', 'anon', $q$select public.factory_order_counts('0000ace5-0000-4000-8000-0000000f0001')$q$, 'denied');
 
 -- Bug reports. The club reported A and C (C is already fixed), club_b reported B. A has a note from the
 -- admin for the club, and an admins-only note. Added here, after the admin-only tables' checks, as the

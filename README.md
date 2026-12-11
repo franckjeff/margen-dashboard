@@ -326,6 +326,8 @@ Requiring a recipient and phone with every address (`20261210210000_address_reci
 reverting the commit, then running its rollback; undo it before the one above.
 Requiring the shipping details before Shipped (`20261211100000_shipped_needs_details.sql`) is undone by reverting
 the commit, then running its rollback; undo it before the one above.
+Counting a factory's orders by status in the database (`20261211120000_factory_order_counts.sql`) is undone by
+reverting the commit, then running its rollback.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

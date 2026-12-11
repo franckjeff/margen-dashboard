@@ -14,7 +14,7 @@ import {
   loadingState,
 } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { countNotes, useFactories, useNotesAbout, useOrdersOf, type Factory } from "../../data/queries";
+import { countNotes, useFactories, useFactoryOrderCounts, useNotesAbout, type Factory } from "../../data/queries";
 import { formatDate, fullName, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { LinkedContacts } from "../contacts/LinkedContacts";
@@ -263,9 +263,9 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
 // How many of this factory's orders are at each status, like the Dashboard's Orders by status, counting only the
 // orders assigned to it.
 function FactoryOrders({ factory }: { factory: Factory }) {
-  const orders = useOrdersOf("factory_id", factory.id);
-  const waiting = loadingState([orders]);
-  const own = orders.data ?? [];
+  // Counted by the database, so the page doesn't load every order the factory has.
+  const counts = useFactoryOrderCounts(factory.id);
+  const waiting = loadingState([counts]);
 
   return (
     <>
@@ -273,7 +273,7 @@ function FactoryOrders({ factory }: { factory: Factory }) {
         <h2>Orders by status</h2>
         <span className="muted small">Archived orders aren&apos;t counted.</span>
       </div>
-      {waiting ?? (own.length ? <FactoryRecordFlow factoryId={factory.id} orders={own} /> : <p className="empty">No orders yet.</p>)}
+      {waiting ?? (counts.data?.orders ? <FactoryRecordFlow factoryId={factory.id} counts={counts.data} /> : <p className="empty">No orders yet.</p>)}
     </>
   );
 }

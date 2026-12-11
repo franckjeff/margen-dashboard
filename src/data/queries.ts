@@ -31,6 +31,7 @@ export const keys = {
   orderIdSuggestions: (text: string) => ["orders", "idSuggestions", text] as const,
   // Under the orders' key, so any order change refreshes them.
   myOrderCounts: ["orders", "myCounts"] as const,
+  factoryOrderCounts: (factoryId: string) => ["orders", "factoryCounts", factoryId] as const,
   ordersNamed: (margenIds: string[], factoryIds: string[]) => ["orders", "named", margenIds, factoryIds] as const,
   orderEvents: ["orderEvents"] as const,
   orderHistory: (orderId: string) => ["orderEvents", orderId] as const,
@@ -1035,6 +1036,14 @@ export function useMyOrderCounts() {
   return useQuery({
     queryKey: keys.myOrderCounts,
     queryFn: async () => unwrap(await supabase.rpc("my_order_counts")) as OrderCounts,
+  });
+}
+
+// One factory's orders, counted the same way (see the factory_order_counts migration), for its page.
+export function useFactoryOrderCounts(factoryId: string) {
+  return useQuery({
+    queryKey: keys.factoryOrderCounts(factoryId),
+    queryFn: async () => unwrap(await supabase.rpc("factory_order_counts", { factory: factoryId })) as OrderCounts,
   });
 }
 
