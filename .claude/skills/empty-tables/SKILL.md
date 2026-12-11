@@ -1,9 +1,9 @@
 ---
 name: empty-tables
-description: Empty the MARGEN orders, clients and logs tables - every order and order request, organization, factory, lead, contact (except athletes' contacts), the email log, app errors and bug reports, with their notes and history, and factory and club accounts - on MARGEN TEST or PROD, keeping athletes, events, calls, projects, tasks, items, prices and settings. Use when the user types /empty-tables or asks to empty those tables.
+description: Empty the MARGEN orders, clients, work and logs tables - every order and order request, organization, factory, lead, contact (except athletes' contacts), task, project, call and event, the email log, app errors and bug reports, with their notes and history, and factory and club accounts - on MARGEN TEST or PROD, keeping athletes, items, prices and settings. Use when the user types /empty-tables or asks to empty those tables.
 ---
 
-# Empty the orders, clients and logs tables
+# Empty the orders, clients, work and logs tables
 
 Removes the business records the user chose to start again without, on MARGEN TEST or MARGEN PROD, and keeps the rest.
 
@@ -17,15 +17,15 @@ The SQL lives in `supabase/scripts/empty_tables/`:
 - **Removed:**
   - orders and order requests, with their lines, prices and history;
   - organizations, factories, leads, and the contacts that aren't behind an athlete, with the links between them;
+  - tasks, projects (with their Delegate Admins), calls (with their people) and events (with the athletes going);
+  - the records of the pictures in tasks and calls;
   - the email log, app errors and bug reports;
-  - the notes about any of those, and their history;
+  - the notes about any of those, and the history of leads, bug reports, tasks and projects;
   - factory and club accounts, with their sign-ins.
-- **Changed, not removed:** tasks about an order keep the task without the order; tasks given to a factory or club
-  user become unassigned; calls lose the removed contacts from their people.
-- **Kept:** athletes (and their contacts), events, calls, projects, tasks, the other notes, items, prices, status
-  colours, email settings, and admin, Marketing, Designer, Athlete and Dealer accounts.
-- **Not touched:** anything outside the database. On PROD the clients' folders in OneDrive and stored pictures stay
-  where they are. The database's structure, migrations and edge functions stay as they are.
+- **Kept:** athletes, with their contacts, notes and history; meetings and availability; scrapbooks; items, prices,
+  status colours, email settings; and admin, Marketing, Designer, Athlete and Dealer accounts.
+- **Not touched:** anything outside the database. On PROD the clients' folders in OneDrive stay where they are, and
+  the pictures from tasks and calls stay in storage, though nothing shows them any more. The database's structure, migrations and edge functions stay as they are.
 
 ## Rules
 
@@ -46,9 +46,9 @@ The SQL lives in `supabase/scripts/empty_tables/`:
 2. **Ask.** Show the user, in plain words:
    - which project it is;
    - what will be removed, as a short table of counts (orders, order requests, organizations, factories, leads,
-     contacts, notes, email log, app errors, bug reports), with the rest summed up;
+     contacts, tasks, projects, calls, events, notes, email log, app errors, bug reports), with the rest summed up;
    - the accounts that will be deleted, by role and email;
-   - the athletes' contacts kept, and the tasks that will lose their order or their assignee;
+   - the athletes' contacts kept;
    - that it can't be undone, and that OneDrive and stored pictures are left alone.
 
    On TEST, ask whether to go ahead. On PROD, ask them to type `empty MARGEN PROD` to go ahead. Stop here until they

@@ -1,4 +1,4 @@
--- Empties the orders, clients and logs tables, in one transaction: if any step fails, nothing is removed.
+-- Empties the orders, clients, work and logs tables, in one transaction: if any step fails, nothing is removed.
 -- Run it with the Supabase execute_sql tool, on MARGEN TEST or MARGEN PROD, only after the user has seen preview.sql
 -- and said yes (see .claude/skills/empty-tables/SKILL.md).
 --
@@ -7,12 +7,13 @@
 --     order_request_lines;
 --   clients: organizations, organization_contacts, factories, factory_contacts, leads, and contacts, except the
 --     contacts behind an athlete (athletes are kept, and their email and phone live on their contact);
---   logs: email_outbox, app_errors, bug_reports.
--- Also removed: the notes and history about those records, the links from calls to removed contacts, and factory and
--- club accounts with their sign-ins. Tasks about an order keep the task, without the order.
--- Kept: everything else (items, prices, athletes, events, calls, projects, tasks, the other notes, settings, and admin,
--- Marketing, Designer, Athlete and Dealer accounts). Files outside the database (OneDrive, stored pictures) are not
--- touched.
+--   work: tasks, projects, project_delegates, calls, call_contacts, events, event_athletes, and files (the records of
+--     the pictures in tasks and calls);
+--   logs: email_outbox, app_errors, bug_reports, record_events.
+-- Also removed: the notes about those records, and factory and club accounts with their sign-ins.
+-- Kept: everything else (items, prices, athletes with their contacts, notes and history, meetings and availability,
+-- scrapbooks, settings, and admin, Marketing, Designer, Athlete and Dealer accounts). Files outside the database
+-- (OneDrive, stored pictures) are not touched.
 --
 -- How: the rows go with triggers off (session_replication_role = replica), so deleting them doesn't log history or
 -- queue emails; every row that pointed at them is handled by hand above the deletes. Triggers are back on before the
@@ -41,15 +42,12 @@ begin
 
   set local session_replication_role = replica;
 
-  -- Notes and history about what's going, and the links to it from what stays.
+  -- Notes about what's going, and the links to it from what stays.
   delete from public.notes
   where order_id is not null or organization_id is not null or factory_id is not null or lead_id is not null
-    or bug_report_id is not null
+    or bug_report_id is not null or task_id is not null or project_id is not null
     or (contact_id is not null and contact_id not in (select id from empty_kept_contacts));
   delete from public.note_dismissals where note_id not in (select id from public.notes);
-  delete from public.record_events where lead_id is not null or bug_report_id is not null;
-  delete from public.call_contacts where contact_id not in (select id from empty_kept_contacts);
-  update public.tasks set order_id = null where order_id is not null;
   update public.profiles set organization_id = null, factory_id = null
   where organization_id is not null or factory_id is not null;
 
@@ -57,6 +55,7 @@ begin
   delete from public.email_outbox;
   delete from public.app_errors;
   delete from public.bug_reports;
+  delete from public.record_events;
 
   -- Orders and requests.
   delete from public.order_request_lines;
@@ -74,6 +73,16 @@ begin
   delete from public.factories;
   delete from public.leads;
   delete from public.contacts where id not in (select id from empty_kept_contacts);
+
+  -- Work: tasks, projects, calls and events.
+  delete from public.files;
+  delete from public.tasks;
+  delete from public.project_delegates;
+  delete from public.projects;
+  delete from public.call_contacts;
+  delete from public.calls;
+  delete from public.event_athletes;
+  delete from public.events;
 
   set local session_replication_role = origin;
 
