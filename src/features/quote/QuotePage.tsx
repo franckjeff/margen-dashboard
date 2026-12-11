@@ -1,13 +1,36 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
+import { Dialog } from "../../components/Dialog";
 import { Logo } from "../../components/Layout";
 import { EmailInput, Optional } from "../../components/ui";
 import { formValues } from "../../lib/forms";
 import { supabase } from "../../lib/supabase";
 
-// The public Request a quote page (#/quote): anyone can ask for a quote without signing in.
-// It's saved as a lead (Leads page) and every admin gets an email. Orders with items and sizes
-// are sent from inside the app, by signed-in clubs.
+// The public Request a quote page (#/quote), and the same form in a window on the homepage (QuoteDialog): anyone can
+// ask for a quote without signing in. It's saved as a lead (Leads page) and every admin gets an email. Orders with
+// items and sizes are sent from inside the app, by signed-in clubs.
+export function QuoteDialog({ onClose, onSignIn }: { onClose: () => void; onSignIn: () => void }) {
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  return (
+    <Dialog title={sentTo ? "Thank you" : "Request a quote"} onClose={onClose}>
+      {sentTo ? (
+        <>
+          <p>
+            We've received your quote request. We'll get back to you at <strong>{sentTo}</strong>.
+          </p>
+          <div className="form-actions">
+            <button type="button" className="primary" onClick={onClose} data-autofocus>
+              Close
+            </button>
+          </div>
+        </>
+      ) : (
+        <QuoteForm onSent={setSentTo} onSignIn={onSignIn} />
+      )}
+    </Dialog>
+  );
+}
+
 export function QuotePage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
 
@@ -41,7 +64,10 @@ export function QuotePage() {
   );
 }
 
-function QuoteForm({ onSent }: { onSent: (email: string) => void }) {
+// On the page, the form has its title and its parts in cards; in the homepage's window (onSignIn given), the window
+// has the title and the parts follow one another.
+function QuoteForm({ onSent, onSignIn }: { onSent: (email: string) => void; onSignIn?: () => void }) {
+  const inWindow = onSignIn !== undefined;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -64,15 +90,21 @@ function QuoteForm({ onSent }: { onSent: (email: string) => void }) {
     onSent(v.email.trim());
   }
 
+  const part = inWindow ? "stack" : "card section stack";
+  const Heading = inWindow ? "h3" : "h2";
   return (
-    <form className="stack titles-outside" onSubmit={send}>
-      <div>
-        <h1>Request a quote</h1>
+    <form className={inWindow ? "stack" : "stack titles-outside"} onSubmit={send}>
+      {inWindow ? (
         <p className="muted">Tell us about your team and what you have in mind. We'll come back to you with a quote.</p>
-      </div>
+      ) : (
+        <div>
+          <h1>Request a quote</h1>
+          <p className="muted">Tell us about your team and what you have in mind. We'll come back to you with a quote.</p>
+        </div>
+      )}
 
-      <section className="card section stack">
-        <h2>Your details</h2>
+      <section className={part}>
+        <Heading>Your details</Heading>
         <div className="field-row">
           <label>
             First name
@@ -108,8 +140,8 @@ function QuoteForm({ onSent }: { onSent: (email: string) => void }) {
         </label>
       </section>
 
-      <section className="card section stack">
-        <h2>What do you need?</h2>
+      <section className={part}>
+        <Heading>What do you need?</Heading>
         <label>
           Your message
           <textarea
@@ -131,7 +163,15 @@ function QuoteForm({ onSent }: { onSent: (email: string) => void }) {
         {busy ? "Sending…" : "Send request"}
       </button>
       <p className="muted small">
-        Already a MARGEN club? <Link to="/">Sign in</Link> to send an order with items and sizes. Only signed-in clubs can send orders.
+        Already a MARGEN club?{" "}
+        {inWindow ? (
+          <button type="button" className="link-button" onClick={onSignIn}>
+            Sign in
+          </button>
+        ) : (
+          <Link to="/">Sign in</Link>
+        )}{" "}
+        to send an order with items and sizes. Only signed-in clubs can send orders.
       </p>
     </form>
   );

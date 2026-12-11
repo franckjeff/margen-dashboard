@@ -119,9 +119,13 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
           </label>
         )}
 
-        {error && <p className="error">{error}</p>}
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
         {problems.length > 0 && (
-          <div className="error">
+          <div className="notice error upload-problems" role="alert">
             <p>Fix {problems.length === 1 ? "this row" : "these rows"} in the spreadsheet, then choose it again:</p>
             <ul>
               {problems.map((p) => (

@@ -1,10 +1,16 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useNoticeIfAny } from "./Notice";
 
 // A window over the page, for a short task like adding a user. Built on the browser's <dialog>, which keeps
 // keyboard focus inside and closes on Esc. Clicking outside it or on × closes it too. Shown while mounted.
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // A message given while the window is open (e.g. "An address needs its phone") would sit on the page behind it,
+  // hidden: show it at the top of the window too. One already showing when the window opened stays on the page.
+  const notices = useNoticeIfAny();
+  const [before] = useState(() => notices?.notice ?? null);
+  const notice = notices?.notice && notices.notice !== before ? notices.notice : null;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -44,6 +50,14 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
             ×
           </button>
         </div>
+        {notice && (
+          <div className={`notice ${notice.type}`} role="alert">
+            <span>{notice.text}</span>
+            <button type="button" className="icon-btn" onClick={notices?.clear} aria-label="Dismiss">
+              ×
+            </button>
+          </div>
+        )}
         {children}
       </div>
     </dialog>

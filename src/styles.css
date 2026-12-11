@@ -1053,6 +1053,9 @@ th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { 
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dialog-head h2 { margin: 0; }
 .dialog-close { font-size: 1.4rem; line-height: 1; padding: 2px 10px; }
+.dialog-body > .notice { margin: 0; }
+.notice.upload-problems { display: block; }
+.notice.upload-problems p, .notice.upload-problems ul { margin: 0 0 6px; }
 /* The "Are you sure?" window (components/Confirm.tsx): names listed one per line. */
 .confirm-text p { margin: 0 0 8px; white-space: pre-wrap; line-height: 1.5; }
 .confirm-text:empty { display: none; }

@@ -10,7 +10,7 @@ import { useAthletes, useFactories, useOrganizations, useUsers, type User } from
 import { ROLE_LABELS, roleLink, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, fullName } from "../../lib/format";
 import { formValues } from "../../lib/forms";
-import { messageOf, supabase, unwrap } from "../../lib/supabase";
+import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { useConfirm } from "../../components/Confirm";
 
@@ -148,20 +148,20 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
           );
         }}
       >
-        <label>
-          Email
-          <EmailInput name="email" required autoFocus autoComplete="off" />
-        </label>
         <div className="field-row">
           <label>
             First name
-            <input name="first_name" required maxLength={100} autoComplete="off" />
+            <input name="first_name" required autoFocus maxLength={100} autoComplete="off" />
           </label>
           <label>
             Last name
             <input name="last_name" required maxLength={100} autoComplete="off" />
           </label>
         </div>
+        <label>
+          Email
+          <EmailInput name="email" required autoComplete="off" />
+        </label>
         <div className="field-row">
           <label>
             Access level
@@ -231,7 +231,6 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
           they choose their own password when they first sign in.
         </p>
         {/* Shown here too: the page's own message sits behind the window. */}
-        {add.isError && <p className="notice error">{messageOf(add.error)}</p>}
         <div className="form-actions">
           <button type="submit" className="primary" disabled={add.isPending}>
             {add.isPending ? "Adding…" : "Add user"}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router";
 import margenLogo from "../assets/margen-logo.svg";
 import { Logo } from "../components/Layout";
+import { QuoteDialog } from "../features/quote/QuotePage";
 import { ABOUT, HERO, QUOTE, WHY } from "./publicText";
 
 // The links move down the page by id: the app's URLs use the "#", so plain #about links can't be used.
@@ -18,6 +18,8 @@ export function PublicHome({ signIn }: { signIn: ReactNode }) {
   // The menu lies over the hero photo, see-through, and gets its own background once the page scrolls.
   const head = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
+  // Request a quote opens its form in a window, so people stay on the page.
+  const [quoting, setQuoting] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -53,9 +55,9 @@ export function PublicHome({ signIn }: { signIn: ReactNode }) {
           <h1>{HERO.title}</h1>
           <p className="home-intro">{HERO.intro}</p>
           <div className="home-actions">
-            <Link to="/quote" className="button primary home-cta">
+            <button type="button" className="primary home-cta" onClick={() => setQuoting(true)}>
               {QUOTE.button}
-            </Link>
+            </button>
             <button type="button" className="home-ghost" onClick={goTo("about")}>
               Learn more
             </button>
@@ -101,9 +103,9 @@ export function PublicHome({ signIn }: { signIn: ReactNode }) {
           <h2>{QUOTE.title}</h2>
           <p className="home-lead">{QUOTE.text}</p>
           <div className="home-actions">
-            <Link to="/quote" className="button primary home-cta">
+            <button type="button" className="primary home-cta" onClick={() => setQuoting(true)}>
               {QUOTE.button}
-            </Link>
+            </button>
           </div>
           <p className="home-orders-note">{QUOTE.ordersNote}</p>
           <button type="button" onClick={goTo("sign-in")}>
@@ -123,6 +125,15 @@ export function PublicHome({ signIn }: { signIn: ReactNode }) {
           <span className="tagline-by">By Offshore Collective Limited &amp; Marine Generation Limited</span>
         </p>
       </footer>
+      {quoting && (
+        <QuoteDialog
+          onClose={() => setQuoting(false)}
+          onSignIn={() => {
+            setQuoting(false);
+            goTo("sign-in")();
+          }}
+        />
+      )}
     </div>
   );
 }

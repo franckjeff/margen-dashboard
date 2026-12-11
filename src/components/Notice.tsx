@@ -31,6 +31,9 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
   return <NoticeContext.Provider value={api}>{children}</NoticeContext.Provider>;
 }
 
+// The same, or null outside NoticeProvider (the public pages): for parts used on both, like Dialog.
+export const useNoticeIfAny = () => useContext(NoticeContext);
+
 export function useNotice() {
   const api = useContext(NoticeContext);
   if (!api) throw new Error("useNotice must be used inside NoticeProvider");
