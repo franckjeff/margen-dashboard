@@ -7,6 +7,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ConfirmProvider } from "./components/Confirm";
 import { NoticeProvider } from "./components/Notice";
 import { isExpected, logBackgroundErrors, logError } from "./lib/errorLog";
+import { startViewAs } from "./lib/viewAs";
 import "./styles.css";
 
 logBackgroundErrors();
@@ -25,18 +26,29 @@ const queryClient = new QueryClient({
   },
 });
 
-createRoot(document.getElementById("app")!).render(
-  <StrictMode>
-    <ErrorBoundary whole>
-      <QueryClientProvider client={queryClient}>
-        <NoticeProvider>
-          <ConfirmProvider>
-            <AuthProvider>
-              <App />
-            </AuthProvider>
-          </ConfirmProvider>
-        </NoticeProvider>
-      </QueryClientProvider>
-    </ErrorBoundary>
-  </StrictMode>,
+const root = createRoot(document.getElementById("app")!);
+const render = () =>
+  root.render(
+    <StrictMode>
+      <ErrorBoundary whole>
+        <QueryClientProvider client={queryClient}>
+          <NoticeProvider>
+            <ConfirmProvider>
+              <AuthProvider>
+                <App />
+              </AuthProvider>
+            </ConfirmProvider>
+          </NoticeProvider>
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+
+// A tab opened by View as first signs in as that user (src/lib/viewAs.ts); every other tab starts straight away.
+startViewAs().then(
+  (problem) => {
+    if (problem === null) render();
+    else if (problem) root.render(<p className="loading">{problem}</p>);
+  },
+  () => root.render(<p className="loading">Couldn&apos;t open the view.</p>),
 );

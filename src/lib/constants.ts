@@ -130,7 +130,8 @@ export type PageName =
   | "users"
   | "email-settings"
   | "emails"
-  | "my-contacts"
+  | "my-organization"
+  | "my-factory"
   | "my-athlete"
   | "guide"
   | "whats-new"
@@ -170,8 +171,10 @@ export const PAGES: Page[] = [
   // Signed-in clubs send orders with items and sizes here; admins can send one for a club.
   // Opened from the Dashboard's Submit an order button (clubs) and from Requests (admins), not the menu.
   { name: "order", label: "Submit an order", roles: ["admin", "club"], group: "Orders", inMenu: false },
-  // Factory and club users' own contacts; the default one gets the app's emails.
-  { name: "my-contacts", label: "Contacts", roles: ["factory", "club"] },
+  // A club user's own organization: where its orders ship, and its contacts (one of whom gets the app's emails).
+  { name: "my-organization", label: "My organization", roles: ["club"] },
+  // A factory user's own factory: its details, which they change apart from its name, and its contacts.
+  { name: "my-factory", label: "My factory", roles: ["factory"] },
   // Everyone MARGEN sells to, from a first lead to a club.
   { name: "leads", label: "Leads", roles: ["admin"], group: "Clients" },
   { name: "organizations", label: "Organizations", roles: ["admin"], group: "Clients" },

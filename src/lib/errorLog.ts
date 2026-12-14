@@ -1,4 +1,5 @@
 import { DbError, messageOf, supabase } from "./supabase";
+import { readViewAs } from "./viewAs";
 
 export type ErrorKind = "crash" | "database" | "background";
 
@@ -9,6 +10,8 @@ const reported = new Set<string>();
 // Records an error in the app_errors table, which admins see on the Dashboard. It never throws:
 // if the report itself fails (offline, say), the error is dropped.
 export function logError(kind: ErrorKind, error: unknown, detail?: string) {
+  // A View as tab can't save anything, and its refusals aren't bugs.
+  if (readViewAs()) return;
   const message = messageOf(error);
   const key = `${kind}:${message}`;
   if (reported.has(key) || reported.size >= MAX_REPORTS) return;

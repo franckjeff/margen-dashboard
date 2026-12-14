@@ -25,7 +25,7 @@ export const LABEL_COLORS = {
 export type LabelColor = keyof typeof LABEL_COLORS;
 
 // Admins and Marketing users make new labels.
-export const makesLabels = (role: Role | null) => role === "admin" || role === "marketing";
+export const makesLabels = (role: Role | null) => role === "admin" || role === "marketing" || role === "factory";
 
 export const LabelTag = ({ label }: { label: Pick<Label, "name" | "color"> }) => <span className={`label-tag label-${label.color}`}>{label.name}</span>;
 

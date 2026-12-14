@@ -4,13 +4,16 @@ import type { Role } from "../../lib/roles";
 // Who manages a project, as the database decides it (private.my_managed_projects): admins, and the Marketing users who
 // own it, made it or are one of its Delegate Admins. They see all of it; anyone else in it sees its details and their
 // own tasks only.
-export function managesProject(project: Pick<Project, "owner_id" | "created_by" | "delegates">, role: Role, userId: string) {
+export function managesProject(project: Pick<Project, "owner_id" | "created_by" | "delegates" | "factory_id">, role: Role, userId: string) {
   if (role === "admin") return true;
+  // A factory user sees only their own factory's projects (and those where they have a task): every user at the
+  // factory runs its projects.
+  if (role === "factory") return Boolean(project.factory_id);
   return role === "marketing" && (project.owner_id === userId || project.created_by === userId || project.delegates.some((d) => d.user_id === userId));
 }
 
-// Admins and Marketing users start projects and own them.
-export const startsProjects = (role: Role) => role === "admin" || role === "marketing";
+// Admins and Marketing users start projects and own them; factory users start their factory's.
+export const startsProjects = (role: Role) => role === "admin" || role === "marketing" || role === "factory";
 
 // Admins and the project's owner choose its Delegate Admins.
 export const choosesDelegates = (project: Pick<Project, "owner_id">, role: Role, userId: string) =>

@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
@@ -15,6 +15,7 @@ import { formValues } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { useConfirm } from "../../components/Confirm";
+import { openViewAs } from "../../lib/viewAs";
 
 type NameField = "first_name" | "last_name";
 // Kept short: shown next to the user's email on the Users page.
@@ -554,6 +555,12 @@ export function UsersPage() {
                       ) : (
                         <span className="badge active-badge">Active</span>
                       )}
+                      {/* See the app as they do, read only, in a new tab. Not for admins, or accounts without access. */}
+                      {u.role && u.role !== "admin" && !u.disabled_at && (
+                        <button type="button" className="link-button small block" onClick={() => openViewAs(u.id)}>
+                          View as
+                        </button>
+                      )}
                     </td>
                     <td>
                       {u.last_sign_in_at ? (
@@ -575,16 +582,78 @@ export function UsersPage() {
           </>
         )}
       </section>
+      <ViewAsLog />
     </>
+  );
+}
+
+// Who viewed the app as whom (View as on each user), newest first.
+function ViewAsLog() {
+  const log = useQuery({
+    queryKey: ["view_as_sessions"],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from("view_as_sessions")
+          .select("id, viewer_name, target_name, target_role, started_at, expires_at, stopped_at")
+          .order("started_at", { ascending: false })
+          .limit(20),
+      ),
+  });
+  const rows = log.data ?? [];
+  const ended = (r: (typeof rows)[number]) => {
+    const at = r.stopped_at && r.stopped_at < r.expires_at ? r.stopped_at : r.expires_at;
+    return at <= new Date().toISOString() ? formatDateTime(at) : "Still open";
+  };
+  return (
+    <section className="card section">
+      <h2>
+        View as log <Count n={rows.length} />
+      </h2>
+      <p className="muted small">
+        <strong>View as</strong>, under a user&apos;s status, opens the Dashboard in a new tab as they see it, read only, for up
+        to 30 minutes. Nothing can be changed, and they aren&apos;t told. Each view is listed here.
+      </p>
+      {loadingState([log]) ??
+        (rows.length ? (
+          <table className="static">
+            <thead>
+              <tr>
+                <th>Started</th>
+                <th>Admin</th>
+                <th>Viewed as</th>
+                <th>Ended</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>{formatDateTime(r.started_at)}</td>
+                  <td>
+                    <OrDash>{r.viewer_name}</OrDash>
+                  </td>
+                  <td>
+                    <OrDash>{r.target_name}</OrDash>
+                    {r.target_role && <span className="muted small"> ({ROLE_LABELS[r.target_role as Role] ?? r.target_role})</span>}
+                  </td>
+                  <td>{ended(r)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="empty">Nobody has used View as yet.</p>
+        ))}
+    </section>
   );
 }
 
 // What a user is, and what each access level can see, above the list. Must follow PAGES (src/lib/constants.ts).
 const ACCESS_LEVELS: [Role, string, string][] = [
   ["admin", "—", "Everything: orders, clients, production, marketing, reports and settings, including this page."],
-  ["factory", "A factory", "The orders assigned to that factory, with their files, delivery details and shipping, its contacts, and the tasks and projects MARGEN gives it. Never prices."],
+  ["factory", "A factory", "The orders assigned to that factory, with their files, delivery details and shipping, its details and contacts, and the tasks and projects MARGEN gives it. Never prices."],
   ["club", "An organization", "That organization's orders and their prices, Submit an order, and its contacts."],
-  ["marketing", "—", "Athletes, Events and Calls, the projects they own or help run, and their tasks. Never orders."],
+  ["marketing", "—", "Athletes, Events and Calls, and every project and task, changing only the projects they run and the tasks they're given. Never orders."],
   ["designer", "—", "The tasks they're given, and the projects those tasks are in."],
   ["athlete", "An athlete", "Their own athlete page, and Events."],
   ["dealer", "—", "The Dashboard and Events for now, until MARGEN decides what dealers see."],

@@ -73,6 +73,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   labels: [keys.labels, keys.projects, keys.tasks],
   project_labels: [keys.projects],
   task_labels: [keys.tasks],
+  view_as_sessions: [["view_as_sessions"]],
 };
 
 export const invalidate = (queryClient: QueryClient, table: TableName) =>

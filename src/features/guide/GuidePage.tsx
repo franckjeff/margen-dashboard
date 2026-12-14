@@ -238,8 +238,8 @@ function AccountSection({ factory }: { factory: boolean }) {
       <h3>The menu</h3>
       <p>
         Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>New</Ui>, <Ui>In production</Ui>, <Ui>Shipped</Ui> and{" "}
-        <Ui>Cancelled &amp; archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>Projects</Ui>, the projects your tasks are part of, and <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
-        and <Ui>Contacts</Ui>, the people at {factory ? "your factory" : "your organization"}. Click <em>Orders</em> to open
+        <Ui>Cancelled &amp; archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>Projects</Ui>, your factory&apos;s own projects and those your tasks are part of, and <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
+        and <Ui>{factory ? "My factory" : "My organization"}</Ui>, its details and the people at it. Click <em>Orders</em> to open
         or close its group. At the foot of the menu, under <em>Help</em>, are this <Ui>User guide</Ui>,{" "}
         <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bug reports</Ui>, to tell MARGEN when something in
         the app doesn&apos;t work. Below them you'll find your email, your access level (
@@ -630,13 +630,21 @@ function ContactsSection({ factory, yours }: { factory: boolean; yours: string }
   return (
     <>
       <p>
-        Click <Link to="/my-contacts">Contacts</Link> in the menu to see the people at {yours} that MARGEN keeps in touch with;
+        Click {factory ? <Link to="/my-factory">My factory</Link> : <Link to="/my-organization">My organization</Link>} in the menu to see the
+        people at {yours} that MARGEN keeps in touch with;
         they don't need a Dashboard account. One of them <strong>gets the emails</strong>: an email{" "}
         {factory ? "when an order is assigned to your factory" : "when one of your orders ships"}.
       </p>
+      {factory && (
+        <p>
+          <Link to="/my-factory">My factory</Link> also shows your factory&apos;s details at the top. <Ui>Edit</Ui> there changes
+          its description and address, where MARGEN sends samples and paperwork. Its name is set by MARGEN. Below them,
+          <Ui>Add contact</Ui> adds someone to your factory&apos;s contacts.
+        </p>
+      )}
       <ul>
         <li>
-          <Ui>Add</Ui>: enter a first name, a last name and, so they can get emails, an email address, then click{" "}
+          <Ui>Add contact</Ui>: enter a first name, a last name and, so they can get emails, an email address, then click{" "}
           <Ui>Add contact</Ui>. The first contact gets the emails automatically.
         </li>
         <li>
@@ -732,6 +740,12 @@ function TasksSection() {
           Some tasks are part of a MARGEN project. <Ui>Projects</Ui> in the menu lists the projects you have a task in: open one
           to see what it&apos;s about, your tasks in it, and your factory&apos;s orders in it.
         </li>
+        <li>
+          <strong>Your own projects:</strong> <Ui>Add</Ui> on <Ui>Projects</Ui> starts a project for your factory, with a name,
+          a due date, a description and labels. Everyone at your factory sees it and can change it, and MARGEN sees it too.
+          On its page, <Ui>Add task</Ui> gives a task to you, a colleague at your factory, or someone at MARGEN; notes and
+          history are there too. Only MARGEN can delete a project.
+        </li>
       </ul>
     </>
   );
@@ -762,7 +776,7 @@ function HabitsSection() {
         up to date.
       </li>
       <li>
-        <strong>When someone joins or leaves</strong>, update your Contacts, so MARGEN's emails reach the right person.
+        <strong>When someone joins or leaves</strong>, update the contacts on My factory or My organization, so MARGEN's emails reach the right person.
       </li>
     </ol>
   );
@@ -798,7 +812,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       `Nobody at ${yours} gets MARGEN's emails.`,
       <>
-        Open <Ui>Contacts</Ui> and check that one contact <em>Gets the emails</em> and has an email address. Also check your spam
+        Open <Ui>{factory ? "My factory" : "My organization"}</Ui> and check that one contact <em>Gets the emails</em> and has an email address. Also check your spam
         folder.
       </>,
     ],

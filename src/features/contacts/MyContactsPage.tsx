@@ -13,12 +13,14 @@ import { ContactDetailsFields, Phone } from "./ContactDetails";
 import { contactDetailsRow, type ContactDetails } from "./details";
 import { useConfirm } from "../../components/Confirm";
 import { ShipsTo, useMyOrganizationId } from "../organizations/ShipsTo";
+import { MyDetails, MyFactory } from "../factories/MyFactory";
 
 type Fields = { first_name: string; last_name: string; email: string | null } & ContactDetails;
 
 // Adds a contact (linked to the user's own factory or organization by the database), or saves one.
 function ContactForm({ contact }: { contact?: MyContact }) {
   const navigate = useNavigate();
+  const { role } = useSignedIn();
   const { notify } = useNotice();
   const save = useDbAction({
     tables: ["contacts", "factory_contacts", "organization_contacts"],
@@ -35,7 +37,7 @@ function ContactForm({ contact }: { contact?: MyContact }) {
     // The notice is kept through the move back to the list.
     success: (f) => {
       notify("success", contact ? `Saved ${fullName(f)}.` : `Added ${fullName(f)}.`, { keep: true });
-      navigate("/my-contacts");
+      navigate(contactsBase(role));
       return undefined;
     },
     failure: () => (contact ? "Couldn't save the contact" : "Couldn't add the contact"),
@@ -68,13 +70,13 @@ function ContactForm({ contact }: { contact?: MyContact }) {
         <EmailInput name="email" required autoComplete="off" defaultValue={contact?.email ?? ""} placeholder="Where the app sends this contact's emails" />
       </label>
       <ContactDetailsFields contact={contact} />
-      <FormButtons label={contact ? "Save changes" : "Add contact"} cancel="/my-contacts" busy={save.isPending} />
+      <FormButtons label={contact ? "Save changes" : "Add contact"} cancel={contactsBase(role)} busy={save.isPending} />
     </form>
   );
 
   // Adding and editing a contact both happen in a window over the list.
   return (
-    <Dialog title={contact ? `Edit ${fullName(contact)}` : "Add contact"} onClose={() => navigate("/my-contacts")}>
+    <Dialog title={contact ? `Edit ${fullName(contact)}` : "Add contact"} onClose={() => navigate(contactsBase(role))}>
       {form}
     </Dialog>
   );
@@ -82,6 +84,9 @@ function ContactForm({ contact }: { contact?: MyContact }) {
 
 // Factory and club users: the people at their own factory or organization. The one who gets the emails (the default contact)
 // gets the app's emails about their orders. Admins manage contacts from the Contacts page instead.
+// Where a factory or club user's contacts are: on My factory for factory users, on My organization for club users.
+const contactsBase = (role: string) => (role === "factory" ? "/my-factory" : "/my-organization");
+
 export function MyContactsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const { role } = useSignedIn();
@@ -93,6 +98,8 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
   const def = all.find((c) => c.is_default);
   const editingContact = editing ? all.find((c) => c.id === id) : undefined;
   const myOrganization = useMyOrganizationId(role === "club");
+  const base = contactsBase(role);
+  const factory = role === "factory";
 
   const confirmUnlink = async (c: MyContact) => {
     const extra = c.is_default ? " They get the emails, so choose someone else to get them." : "";
@@ -101,86 +108,113 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
     }
   };
 
+  // My factory or My organization, laid out like the other record pages: the factory's details (which its users change,
+  // apart from its name) or where the organization's orders ship, then its contacts.
+  const list = (
+    <>
+      {loadingState([contacts]) ??
+        (all.length ? (
+          <table className="static">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th className="hide-sm">Phone</th>
+                <th>Gets emails</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {all.map((c) => {
+                const l = { owner, owner_id: c.owner_id, contact_id: c.id };
+                return (
+                  <tr key={c.id}>
+                    <td className="strong">{fullName(c)}</td>
+                    <td>
+                      <OrDash>{c.email}</OrDash>
+                    </td>
+                    <td className="hide-sm">
+                      <Phone contact={c} />
+                    </td>
+                    <td>
+                      {c.is_default ? (
+                        <span className="badge">Gets the emails</span>
+                      ) : (
+                        <button type="button" className="ghost small" disabled={isBusyWith(makeDefault, l)} onClick={() => makeDefault.mutate(l)}>
+                          Give them the emails
+                        </button>
+                      )}
+                    </td>
+                    <td className="row-actions">
+                      <Link to={`${base}/${c.id}/edit`} className="button ghost small">
+                        Edit
+                      </Link>
+                      <button type="button" className="ghost small" disabled={isBusyWith(unlink, l)} onClick={() => confirmUnlink(c)}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p className="empty">
+            No contacts yet.
+          </p>
+        ))}
+    </>
+  );
+  const hint = (
+    <p className="muted small hint">
+      {def
+        ? def.email
+          ? `The app's emails for ${yours} go to ${fullName(def)} (${def.email}).`
+          : `${fullName(def)} gets the emails but has no email address, so ${yours} gets none. Add one with Edit.`
+        : `Choose who gets the app's emails for ${yours}, with Give them the emails.`}{" "}
+      {role === "factory" ? "The app emails when an order is assigned to your factory." : "The app emails when one of your orders ships."}
+    </p>
+  );
+
   return (
     <>
       <div className="page-head">
-        <h1>
-          Contacts <Count n={all.length} />
-        </h1>
-        <Link to="/my-contacts/new" className="button primary">
-          Add
-        </Link>
+        <h1>{factory ? "My factory" : "My organization"}</h1>
       </div>
-      {role === "club" && myOrganization.data && (
-        <section className="card section">
-          <ShipsTo organizationId={myOrganization.data} canEdit yours />
-        </section>
-      )}
       {id === "new" && <ContactForm />}
       {editingContact && <ContactForm key={editingContact.id} contact={editingContact} />}
-      <section className="card list">
-        {loadingState([contacts]) ??
-          (all.length ? (
-            <table className="static">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th className="hide-sm">Phone</th>
-                  <th>Gets emails</th>
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {all.map((c) => {
-                  const l = { owner, owner_id: c.owner_id, contact_id: c.id };
-                  return (
-                    <tr key={c.id}>
-                      <td className="strong">{fullName(c)}</td>
-                      <td>
-                        <OrDash>{c.email}</OrDash>
-                      </td>
-                      <td className="hide-sm">
-                        <Phone contact={c} />
-                      </td>
-                      <td>
-                        {c.is_default ? (
-                          <span className="badge">Gets the emails</span>
-                        ) : (
-                          <button type="button" className="ghost small" disabled={isBusyWith(makeDefault, l)} onClick={() => makeDefault.mutate(l)}>
-                            Give them the emails
-                          </button>
-                        )}
-                      </td>
-                      <td className="row-actions">
-                        <Link to={`/my-contacts/${c.id}/edit`} className="button ghost small">
-                          Edit
-                        </Link>
-                        <button type="button" className="ghost small" disabled={isBusyWith(unlink, l)} onClick={() => confirmUnlink(c)}>
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : (
-            <p className="empty">
-              No contacts yet.
-            </p>
-          ))}
-      </section>
-      <p className="muted small hint">
-        {def
-          ? def.email
-            ? `The app's emails for ${yours} go to ${fullName(def)} (${def.email}).`
-            : `${fullName(def)} gets the emails but has no email address, so ${yours} gets none. Add one with Edit.`
-          : `Choose who gets the app's emails for ${yours}, with Give them the emails.`}{" "}
-        {role === "factory" ? "The app emails when an order is assigned to your factory." : "The app emails when one of your orders ships."}
-      </p>
+      <div className="detail-grid stacked titles-outside">
+        {factory ? (
+          <section className="card section">
+            <MyFactory />
+          </section>
+        ) : (
+          myOrganization.data && (
+            <>
+              <section className="card section half">
+                <MyDetails kind="organization" id={myOrganization.data} />
+              </section>
+              <section className="card section half">
+                <ShipsTo organizationId={myOrganization.data} canEdit yours />
+              </section>
+            </>
+          )
+        )}
+        <section className="card section">
+          <div className="section-head">
+            <h2>
+              Contacts <Count n={all.length} />
+            </h2>
+            <Link to={`${base}/new`} className="button small">
+              Add contact
+            </Link>
+          </div>
+          {list}
+          {hint}
+        </section>
+      </div>
     </>
   );
 }

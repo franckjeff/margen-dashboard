@@ -30,9 +30,18 @@ export function useToggleDone() {
   });
 }
 
-// The round tick in front of a task.
-export function DoneTick({ task, toggle }: { task: Task; toggle: ReturnType<typeof useToggleDone> }) {
+// The round tick in front of a task. Someone who can't change the task (a Marketing user looking at another's
+// project) sees it without being able to click it.
+export function DoneTick({ task, toggle, canChange = true }: { task: Task; toggle: ReturnType<typeof useToggleDone>; canChange?: boolean }) {
   const done = task.status === "done";
+  if (!canChange)
+    return (
+      <span className={done ? "task-tick done" : "task-tick"} role="img" aria-label={done ? "Done" : "Not done"}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 12.5l3.2 3.2L17 9" />
+        </svg>
+      </span>
+    );
   return (
     <button
       type="button"

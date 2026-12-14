@@ -45,6 +45,7 @@ const ProjectsPage = lazy(() => import("./features/projects/ProjectsPage").then(
 const BugsPage = lazy(() => import("./features/bugs/BugsPage").then((m) => ({ default: m.BugsPage })));
 const AvailabilityPage = lazy(() => import("./features/availability/AvailabilityPage").then((m) => ({ default: m.AvailabilityPage })));
 import { messageOf } from "./lib/supabase";
+import { readViewAs } from "./lib/viewAs";
 
 const Loading = () => <p className="loading">Loading…</p>;
 
@@ -94,7 +95,8 @@ function SignedIn({ session }: { session: NonNullable<ReturnType<typeof useSessi
   const { role, firstName, disabled, mustChangePassword } = profile.data;
   if (!role) return <NoAccess email={email} />;
   if (disabled) return <NoAccess email={email} disabled />;
-  if (mustChangePassword) return <ChooseOwnPasswordPage email={email} onSaved={() => profile.refetch()} />;
+  // Viewing as someone (src/lib/viewAs.ts) shows the app they'd see once they've chosen their password.
+  if (mustChangePassword && !readViewAs()) return <ChooseOwnPasswordPage email={email} onSaved={() => profile.refetch()} />;
   return (
     <SignedInProvider value={{ session, userId: session.user.id, email, role, firstName }}>
       <AppRoutes />
@@ -147,7 +149,10 @@ function AppRoutes() {
         <Route path="users" element={page("users", <UsersPage />)} />
         <Route path="email-settings" element={page("email-settings", <EmailSettingsPage />)} />
         <Route path="emails" element={page("emails", <EmailsPage />)} />
-        {records("my-contacts", (id, editing) => <MyContactsPage id={id} editing={editing} />)}
+        {records("my-organization", (id, editing) => <MyContactsPage id={id} editing={editing} />)}
+        {/* Clubs' contacts moved onto My organization. */}
+        <Route path="my-contacts/*" element={<Navigate to="/my-organization" replace />} />
+        {records("my-factory", (id, editing) => <MyContactsPage id={id} editing={editing} />)}
         <Route path="guide" element={page("guide", <GuidePage />)} />
         <Route path="whats-new" element={page("whats-new", <WhatsNewPage />)} />
         {records("bugs", (id) => <BugsPage id={id} />)}

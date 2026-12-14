@@ -175,7 +175,13 @@ function ProjectList() {
       newTo={startsProjects(role) ? "/projects/new" : undefined}
       newLabel="Add"
       placeholder="Search projects"
-      empty={startsProjects(role) ? "No projects yet. Add one to gather its tasks, notes, orders and calls." : "You have no task in any project yet."}
+      empty={
+        role === "factory"
+          ? "No projects yet. Add one to gather your factory's tasks and notes."
+          : startsProjects(role)
+            ? "No projects yet. Add one to gather its tasks, notes, orders and calls."
+            : "You have no task in any project yet."
+      }
       loading={loadingState([projects, tasks])}
       filters={
         <>
@@ -243,6 +249,8 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
   const { role, userId } = useSignedIn();
   const isAdmin = role === "admin";
   const manages = managesProject(project, role, userId);
+  // Marketing users see all of every project; they change only the ones they manage.
+  const seesAll = manages || role === "marketing";
   const remove = useDeleteRecord("projects");
   const label = `"${project.name}"`;
   const setStatus = useDbAction({
@@ -318,6 +326,7 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
           </div>
           <dl className="details across">
             {detail("Owner", project.owner_id === userId ? "You" : <OrDash>{project.owner_name}</OrDash>)}
+            {project.factory_id && role !== "factory" && detail("Factory", <OrDash>{project.factory?.name}</OrDash>)}
             {detail("Due", project.due_date ? <span className={dueSoon(project) ? "due overdue" : "due"}>{formatDay(project.due_date)}</span> : <Dash />)}
             {detail("Status", <ProjectBadge status={project.status} />)}
             {detail("Created by", project.created_by === userId ? "You" : <OrDash>{project.created_by_name}</OrDash>)}
@@ -336,16 +345,17 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
           {project.description ? <RichText value={project.description} /> : <Dash />}
         </section>
         <section className="card section">
-          <ProjectTasks project={project} tasks={tasks} manages={manages} />
+          <ProjectTasks project={project} tasks={tasks} manages={manages} seesAll={seesAll} />
         </section>
-        {manages && (
+        {/* Factory users have no Delegate Admins or calls. */}
+        {seesAll && role !== "factory" && (
           <section className="card section half">
             <Delegates project={project} />
           </section>
         )}
-        {manages && (
+        {seesAll && role !== "factory" && (
           <section className="card section half">
-            <ProjectCalls project={project} />
+            <ProjectCalls project={project} manages={manages} />
           </section>
         )}
         {(isAdmin || role === "factory") && (
@@ -353,12 +363,12 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
             <ProjectOrders project={project} />
           </section>
         )}
-        {manages && (
+        {seesAll && (
           <section className="card section">
             <NotesSection subject={{ project_id: project.id }} placeholder="Add a note: an update, a decision, what's next…" />
           </section>
         )}
-        {manages && (
+        {seesAll && (
           <section className="card section">
             <RecordHistory column="project_id" id={project.id} />
           </section>
@@ -373,8 +383,9 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
   );
 }
 
-// The project's tasks: all of them for its managers, only their own for anyone else (the database shows no others).
-function ProjectTasks({ project, tasks, manages }: { project: Project; tasks: Task[]; manages: boolean }) {
+// The project's tasks: all of them for its managers and Marketing users, only their own for anyone else (the database
+// shows no others). Only its managers add tasks; anyone ticks off their own.
+function ProjectTasks({ project, tasks, manages, seesAll }: { project: Project; tasks: Task[]; manages: boolean; seesAll: boolean }) {
   const { userId } = useSignedIn();
   const toggle = useToggleDone();
   const [showDone, setShowDone] = useUiState("projectShowDone", false);
@@ -382,7 +393,7 @@ function ProjectTasks({ project, tasks, manages }: { project: Project; tasks: Ta
   const done = tasks.filter((t) => t.status === "done");
   const row = (t: Task) => (
     <li key={t.id} className={t.status === "done" ? "task-row done" : "task-row"}>
-      <DoneTick task={t} toggle={toggle} />
+      <DoneTick task={t} toggle={toggle} canChange={manages || t.assignee_id === userId} />
       <Link to={`/tasks/${t.id}`} className="task-title">
         {t.title}
       </Link>
@@ -398,7 +409,7 @@ function ProjectTasks({ project, tasks, manages }: { project: Project; tasks: Ta
     <>
       <div className="section-head">
         <h2>
-          {manages ? "Tasks" : "Your tasks"} <Count n={open.length} />
+          {seesAll ? "Tasks" : "Your tasks"} <Count n={open.length} />
         </h2>
         {manages && (
           <Link to={`/tasks/new?project=${project.id}`} className="button small">
@@ -406,7 +417,9 @@ function ProjectTasks({ project, tasks, manages }: { project: Project; tasks: Ta
           </Link>
         )}
       </div>
-      {tasks.length === 0 && <p className="empty">{manages ? "No tasks yet. Add one, and give it to someone." : "No tasks for you here."}</p>}
+      {tasks.length === 0 && (
+        <p className="empty">{manages ? "No tasks yet. Add one, and give it to someone." : seesAll ? "No tasks yet." : "No tasks for you here."}</p>
+      )}
       {open.length > 0 && <ul className="task-list">{open.map(row)}</ul>}
       {done.length > 0 && (
         <div className="task-group task-group-done">
@@ -504,7 +517,7 @@ function Delegates({ project }: { project: Project }) {
 }
 
 // The project's calls (admins and Marketing users only see calls). Its managers put calls in it and take them out.
-function ProjectCalls({ project }: { project: Project }) {
+function ProjectCalls({ project, manages }: { project: Project; manages: boolean }) {
   const calls = useCalls();
   const [adding, setAdding] = useState("");
   const all = calls.data ?? [];
@@ -536,6 +549,7 @@ function ProjectCalls({ project }: { project: Project }) {
               <li key={c.id}>
                 <Link to={`/calls/${c.id}`}>{c.title}</Link>
                 <span className="muted small">{formatDateTime(c.scheduled_at)}</span>
+                {manages && (
                 <button
                   type="button"
                   className="icon-btn"
@@ -545,12 +559,14 @@ function ProjectCalls({ project }: { project: Project }) {
                 >
                   ×
                 </button>
+                )}
               </li>
             ))}
           </ul>
         ) : (
           <p className="empty">No calls in this project.</p>
         ))}
+      {manages && (
       <form
         className="inline-form"
         onSubmit={(e) => {
@@ -570,6 +586,7 @@ function ProjectCalls({ project }: { project: Project }) {
           Add
         </button>
       </form>
+      )}
     </>
   );
 }

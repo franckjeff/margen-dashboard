@@ -346,14 +346,14 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   color: var(--on-olive);
 }
 /* Clear space around the logo: at least the width of two strokes. */
-.sidebar .brand { padding: 30px 24px 26px; }
+.sidebar .brand { padding: 14px 24px 12px; }
 .sidebar .brand:hover { text-decoration: none; }
 .tabs { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
   display: flex;
   align-items: center;
-  padding: 11px 24px 11px 21px;
+  padding: 8px 24px 8px 21px;
   color: var(--on-olive-soft);
   font: 400 0.8rem var(--heading);
   text-transform: uppercase;
@@ -369,7 +369,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 11px 20px 11px 24px;
+  padding: 8px 20px 8px 24px;
   border: 0;
   border-radius: 0;
   background: none;
@@ -1529,3 +1529,8 @@ h1 + .label-tags { margin: 4px 0 2px; }
 /* Where an organization's orders ship (src/features/organizations/ShipsTo.tsx). */
 .ships-to { display: grid; gap: 2px; }
 .ships-to p { margin-top: 8px; }
+
+/* View as: the bar that replaces the site bar in a View as tab, and the screen once the view has ended. */
+.view-as-bar { gap: 16px; background: #7cf74e; color: #111; }
+.view-as-bar button { min-height: 0; padding: 2px 10px; background: #111; color: #7cf74e; border-color: #111; }
+.view-as-ended { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: var(--bg); text-align: center; }

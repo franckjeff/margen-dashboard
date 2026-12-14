@@ -182,6 +182,17 @@ describe("My tasks", () => {
     expect(screen.queryByRole("button", { name: "Given by me" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
   });
+
+  it("lets factory users add tasks once their factory has a project", () => {
+    signedIn.role = "factory";
+    projects.push({ ...project("p3", "Sample run", "me"), factory_id: "f1" } as (typeof projects)[number]);
+    try {
+      renderPage();
+      expect(screen.getByRole("link", { name: "Add" })).toBeInTheDocument();
+    } finally {
+      projects.pop();
+    }
+  });
 });
 
 describe("By project", () => {

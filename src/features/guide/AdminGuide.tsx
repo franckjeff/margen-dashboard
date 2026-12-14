@@ -413,11 +413,17 @@ export function AdminTasksSection() {
         <li>
           A Marketing user can start projects, which they own. They run the projects they own, and those they&apos;re a{" "}
           <em>Delegate Admin</em> of: details, tasks, notes, history and calls. The owner and admins choose its Delegate Admins.
-          Marketing users never see a project&apos;s orders.
+          Marketing users see every project and every task, and can add notes to any project, but change only the ones they
+          run, and the tasks they&apos;re given. They never see a project&apos;s orders.
         </li>
         <li>
           Anyone given a task in a project sees its details and their own tasks in it, nothing else. A factory also sees its own
           orders in the project.
+        </li>
+        <li>
+          A factory user can start projects for their factory, which show its name under <em>Factory</em>. Everyone at that
+          factory runs them: details, tasks, labels, notes and history. Their tasks go to the factory&apos;s users or to admins.
+          Marketing users see them but don&apos;t change them, and other factories never see them.
         </li>
       </ul>
       <p>
@@ -591,6 +597,13 @@ export function AdminUsersSection() {
         </li>
       </ul>
       <p>Admin accounts, and your own, can't be disabled or deleted. A disabled account can't be made an Admin.</p>
+      <p>
+        <Ui>View as</Ui>, under an active user&apos;s status, opens the Dashboard in a new tab exactly as they see it, without
+        their password. It&apos;s read only: nothing can be saved, changed or emailed, and OneDrive files are listed but not
+        opened. An amber bar says whose view it is; <Ui>Stop</Ui> ends it, and it ends by itself after 30 minutes. Your own
+        sign-in in your other tabs isn&apos;t affected, and the person isn&apos;t told. The <em>View as log</em> at the bottom
+        of the page lists each view. You can&apos;t view as another admin.
+      </p>
     </>
   );
 }

@@ -39,6 +39,13 @@ function useManagesTask() {
   };
 }
 
+// Whether this user can tick the task off: admins, whoever has it, and the Marketing users managing its project.
+function useChangesTask() {
+  const { userId } = useSignedIn();
+  const manages = useManagesTask();
+  return (task: Pick<Task, "project_id" | "assignee_id">) => task.assignee_id === userId || manages(task);
+}
+
 // The projects this user can put a task in: every active one for admins, those they manage for Marketing users.
 function useTaskProjects() {
   const { role, userId } = useSignedIn();
@@ -232,11 +239,11 @@ function AddTask() {
   );
 }
 
-// Admins add tasks anywhere; Marketing users in the projects they manage.
+// Admins add tasks anywhere; Marketing users in the projects they manage, factory users in their factory's.
 function useAddsTasks() {
   const { role } = useSignedIn();
   const projects = useTaskProjects();
-  return role === "admin" || (role === "marketing" && projects.data.length > 0);
+  return role === "admin" || ((role === "marketing" || role === "factory") && projects.data.length > 0);
 }
 
 export function TasksPage({ id, editing = false }: { id?: string; editing?: boolean }) {
@@ -266,13 +273,14 @@ export function TasksPage({ id, editing = false }: { id?: string; editing?: bool
 type View = "mine" | "given" | "all";
 const VIEWS: Record<View, string> = { mine: "My tasks", given: "Given by me", all: "All tasks" };
 
-// My tasks and, for admins, the tasks they gave to others, and All tasks.
+// My tasks and, for admins and Marketing users, the tasks they gave to others, and All tasks.
 function TaskLists() {
   const { role } = useSignedIn();
   const [chosen, setView] = useUiState<View>("tasksView", "mine");
-  const view = role === "admin" ? chosen : "mine";
+  const seesAll = role === "admin" || role === "marketing";
+  const view = seesAll ? chosen : "mine";
   const switcher =
-    role === "admin" ? (
+    seesAll ? (
       <div className="view-switch" role="group" aria-label="Show">
         {(Object.keys(VIEWS) as View[]).map((v) => (
           <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
@@ -504,8 +512,11 @@ function ByProject({ tasks, showDone, toggleDone }: { tasks: Task[]; showDone: b
 // Every task, for admins: the usual list, with ticks to delete, sorting and a filter by status.
 function AllTasks({ switcher }: { switcher: ReactNode }) {
   const ask = useConfirm();
+  const { role } = useSignedIn();
   const tasks = useTasks();
   const toggle = useToggleDone();
+  const changes = useChangesTask();
+  const adds = useAddsTasks();
   const removeMany = useDeleteRecords("tasks", "tasks");
   const [status, setStatus] = useUiState("tasksStatusFilter", "open");
   const [label, setLabel] = useUiState("tasksLabelFilter", "");
@@ -516,7 +527,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
     <ListPage
       title="My tasks"
       count={all.filter(shown).length}
-      newTo="/tasks/new"
+      newTo={adds ? "/tasks/new" : undefined}
       newLabel="Add"
       placeholder="Search tasks"
       sortKey="All tasks"
@@ -533,7 +544,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
           <LabelFilter value={label} onChange={setLabel} />
         </>
       }
-      deletion={{
+      deletion={role !== "admin" ? undefined : {
         nouns: "tasks",
         busy: removeMany.isPending,
         onDelete: async (ids, done) => {
@@ -575,7 +586,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
         cells: (
           <>
             <td className="tick-cell">
-              <DoneTick task={t} toggle={toggle} />
+              <DoneTick task={t} toggle={toggle} canChange={changes(t)} />
             </td>
             <td className="hide-sm">{t.project ? t.project.name : <Dash />}</td>
             <td>

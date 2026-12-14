@@ -235,6 +235,11 @@ function ProjectsSection({ marketing }: { marketing: boolean }) {
             Admins in the section of that name.
           </p>
           <p>
+            You also see everyone else&apos;s projects and tasks: <Ui>Projects</Ui> lists them all, and <Ui>All tasks</Ui> on My
+            tasks shows every task. On a project you don&apos;t run you can read everything and add notes, but not change it or
+            its tasks, apart from ticking off the ones you&apos;re given.
+          </p>
+          <p>
             You get an email when you&apos;re made a project&apos;s owner or Delegate Admin, when someone else adds a note to a
             project you run, and 3 days before it&apos;s due. Mark it <em>Done</em> from its <Ui>Status</Ui> menu when it&apos;s
             finished, and <em>Archived</em> to take it out of the list. Only an admin can delete a project or give it to

@@ -593,12 +593,17 @@ export function useTasks() {
 // The projects this user can see, A to Z, with their Delegate Admins: every project for admins; for Marketing those they
 // own, made or are a Delegate Admin of, and those with a task of theirs; for anyone else those with a task of theirs.
 // Only the people managing a project read its Delegate Admins (the list is empty for anyone else).
-export type Project = Tables<"projects"> & { delegates: { user_id: string; user_name: string | null }[]; labels: { label_id: string }[] };
+export type Project = Tables<"projects"> & {
+  delegates: { user_id: string; user_name: string | null }[];
+  labels: { label_id: string }[];
+  // The factory whose project it is, for those who can see factories.
+  factory: { name: string } | null;
+};
 export function useProjects() {
   return useQuery({
     queryKey: keys.projects,
     queryFn: async (): Promise<Project[]> =>
-      unwrap(await supabase.from("projects").select("*, delegates:project_delegates(user_id, user_name), labels:project_labels(label_id)").order("name")),
+      unwrap(await supabase.from("projects").select("*, delegates:project_delegates(user_id, user_name), labels:project_labels(label_id), factory:factories(name)").order("name")),
   });
 }
 
@@ -702,13 +707,14 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
     key: keys.bugReports,
     count: () => supabase.from("bug_reports").select("id", { count: "exact", head: true }).not("status", "in", "(fixed,closed)"),
   },
-  // Factory and club users' Contacts page lists their own factory's or organization's contacts.
-  "my-contacts": {
+  // My factory and My organization list the factory's or organization's contacts.
+  "my-factory": {
     key: keys.myContacts,
-    count: (role) =>
-      role === "factory"
-        ? supabase.from("factory_contacts").select("contact_id", { count: "exact", head: true })
-        : supabase.from("organization_contacts").select("contact_id", { count: "exact", head: true }),
+    count: () => supabase.from("factory_contacts").select("contact_id", { count: "exact", head: true }),
+  },
+  "my-organization": {
+    key: keys.myContacts,
+    count: () => supabase.from("organization_contacts").select("contact_id", { count: "exact", head: true }),
   },
   athletes: { key: keys.athletes, count: () => supabase.from("athletes").select("id", { count: "exact", head: true }) },
   factories: { key: keys.factories, count: () => supabase.from("factories").select("id", { count: "exact", head: true }) },

@@ -179,6 +179,17 @@ async function filesIn(parentId: string, parts: string[], skipTop: string[] = []
   return files;
 }
 
+// The sign-in session a token belongs to (Supabase puts it in every access token).
+function sessionOf(token: string): string | null {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(part + "=".repeat((4 - (part.length % 4)) % 4)));
+    return typeof claims.session_id === "string" ? claims.session_id : null;
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "Use POST." });
@@ -203,6 +214,14 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch {
     return reply(400, { error: "The request wasn't readable." });
+  }
+
+  // An admin's View as (see the view-as function) only lists files, and only while it lasts.
+  const sid = sessionOf(jwt);
+  if (sid) {
+    const { data: view } = await admin.from("view_as_sessions").select("expires_at, stopped_at").eq("session_id", sid).maybeSingle();
+    if (view && (view.stopped_at || new Date(view.expires_at) <= new Date())) return reply(403, { error: "This View as has ended. Close this tab." });
+    if (view && body.action !== "list") return reply(403, { error: "You're viewing as someone else, which is read only: files can't be opened or changed." });
   }
 
   try {

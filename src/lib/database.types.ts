@@ -2065,6 +2065,7 @@ export type Database = {
           created_by_name: string | null
           description: string | null
           due_date: string | null
+          factory_id: string | null
           id: string
           name: string
           owner_id: string | null
@@ -2079,6 +2080,7 @@ export type Database = {
           created_by_name?: string | null
           description?: string | null
           due_date?: string | null
+          factory_id?: string | null
           id?: string
           name: string
           owner_id?: string | null
@@ -2092,6 +2094,7 @@ export type Database = {
           created_by_name?: string | null
           description?: string | null
           due_date?: string | null
+          factory_id?: string | null
           id?: string
           name?: string
           owner_id?: string | null
@@ -2105,6 +2108,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_factory_id_fkey"
+            columns: ["factory_id"]
+            isOneToOne: false
+            referencedRelation: "factories"
             referencedColumns: ["id"]
           },
           {
@@ -2360,6 +2370,61 @@ export type Database = {
           },
         ]
       }
+      view_as_sessions: {
+        Row: {
+          expires_at: string
+          id: string
+          session_id: string
+          started_at: string
+          stopped_at: string | null
+          target_id: string | null
+          target_name: string | null
+          target_role: string | null
+          viewer_id: string | null
+          viewer_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          id?: string
+          session_id: string
+          started_at?: string
+          stopped_at?: string | null
+          target_id?: string | null
+          target_name?: string | null
+          target_role?: string | null
+          viewer_id?: string | null
+          viewer_name?: string | null
+        }
+        Update: {
+          expires_at?: string
+          id?: string
+          session_id?: string
+          started_at?: string
+          stopped_at?: string | null
+          target_id?: string | null
+          target_name?: string | null
+          target_role?: string | null
+          viewer_id?: string | null
+          viewer_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "view_as_sessions_target_id_fkey"
+            columns: ["target_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "view_as_sessions_viewer_id_fkey"
+            columns: ["viewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       order_list: {
@@ -2524,6 +2589,10 @@ export type Database = {
         }[]
       }
       cancel_meeting: { Args: { meeting_id: string }; Returns: undefined }
+      check_view_as_request: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       claim_due_emails: {
         Args: { batch?: number; secret: string }
         Returns: Json
@@ -2593,6 +2662,10 @@ export type Database = {
           >
         }
         Returns: number
+      }
+      keep_last_sign_in: {
+        Args: { was: string; who: string }
+        Returns: undefined
       }
       log_app_error: {
         Args: {

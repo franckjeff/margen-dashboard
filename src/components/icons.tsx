@@ -101,7 +101,8 @@ const MENU_ICON_PATHS: Record<string, ReactNode> = {
     </>
   ),
 };
-MENU_ICON_PATHS["my-contacts"] = MENU_ICON_PATHS.contacts;
+MENU_ICON_PATHS["my-organization"] = MENU_ICON_PATHS.contacts;
+MENU_ICON_PATHS["my-factory"] = MENU_ICON_PATHS.Production;
 MENU_ICON_PATHS["My work"] = MENU_ICON_PATHS.tasks;
 MENU_ICON_PATHS.Clients = MENU_ICON_PATHS.contacts;
 // A megaphone.

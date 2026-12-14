@@ -14,8 +14,8 @@ vi.mock("../auth/AuthProvider", () => ({
 }));
 vi.mock("../lib/supabase", () => ({ supabase: { auth: { signOut: vi.fn() } } }));
 vi.mock("../data/queries", () => ({
-  hasMenuCount: (page: string) => ["customs", "production-orders", "shipped-orders", "archived-orders", "my-contacts"].includes(page),
-  useMenuCount: (page: string) => ({ data: { customs: 7, "production-orders": 4, "shipped-orders": 5, "archived-orders": 3, "my-contacts": 2 }[page] }),
+  hasMenuCount: (page: string) => ["customs", "production-orders", "shipped-orders", "archived-orders", "my-organization", "my-factory"].includes(page),
+  useMenuCount: (page: string) => ({ data: { customs: 7, "production-orders": 4, "shipped-orders": 5, "archived-orders": 3, "my-organization": 2, "my-factory": 2 }[page] }),
 }));
 
 // jsdom has no media queries; pretend the window is wide, or narrow.
@@ -102,7 +102,8 @@ describe("the menu counts", () => {
     expect(screen.getByRole("link", { name: /In production/ })).toHaveTextContent("In production(4)");
     expect(screen.getByRole("link", { name: /Shipped/ })).toHaveTextContent("Shipped(5)");
     expect(screen.getByRole("link", { name: /Cancelled & archived/ })).toHaveTextContent("Cancelled & archived(3)");
-    expect(screen.getByRole("link", { name: /Contacts/ })).toHaveTextContent("Contacts(2)");
+    // A factory user's contacts are on My factory.
+    expect(screen.getByRole("link", { name: /My factory/ })).toHaveTextContent("My factory(2)");
   });
 });
 
