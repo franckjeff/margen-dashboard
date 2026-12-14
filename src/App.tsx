@@ -35,6 +35,7 @@ const OrganizationsPage = lazy(() =>
   import("./features/organizations/OrganizationsPage").then((m) => ({ default: m.OrganizationsPage })),
 );
 const ReportsPage = lazy(() => import("./features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
+const LabelsPage = lazy(() => import("./features/labels/LabelsPage").then((m) => ({ default: m.LabelsPage })));
 const StatusColorsPage = lazy(() =>
   import("./features/statusColors/StatusColorsPage").then((m) => ({ default: m.StatusColorsPage })),
 );
@@ -151,6 +152,7 @@ function AppRoutes() {
         <Route path="whats-new" element={page("whats-new", <WhatsNewPage />)} />
         {records("bugs", (id) => <BugsPage id={id} />)}
         <Route path="status-colors" element={page("status-colors", <StatusColorsPage />)} />
+        <Route path="labels" element={page("labels", <LabelsPage />)} />
         {/* Everyone's Change password page; it's not in the menu, but linked beside Sign out. */}
         <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<Navigate to={home} replace />} />

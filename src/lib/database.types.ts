@@ -876,6 +876,39 @@ export type Database = {
           },
         ]
       }
+      labels: {
+        Row: {
+          color: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labels_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           country: string | null
@@ -1980,6 +2013,37 @@ export type Database = {
           },
         ]
       }
+      project_labels: {
+        Row: {
+          label_id: string
+          project_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          label_id: string
+          project_id: string
+        }
+        Update: {
+          label_id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_labels_label_id_fkey"
+            columns: ["label_id"]
+            isOneToOne: false
+            referencedRelation: "labels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_labels_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           created_at: string
@@ -2162,6 +2226,37 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      task_labels: {
+        Row: {
+          label_id: string
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          label_id: string
+          task_id: string
+        }
+        Update: {
+          label_id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_labels_label_id_fkey"
+            columns: ["label_id"]
+            isOneToOne: false
+            referencedRelation: "labels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_labels_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       tasks: {
         Row: {
@@ -2601,6 +2696,10 @@ export type Database = {
       }
       set_email_sending_paused: {
         Args: { paused: boolean }
+        Returns: undefined
+      }
+      set_labels: {
+        Args: { label_ids: string[]; project_id: string; task_id: string }
         Returns: undefined
       }
       set_my_availability: {

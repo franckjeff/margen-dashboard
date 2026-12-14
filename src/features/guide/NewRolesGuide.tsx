@@ -240,6 +240,11 @@ function ProjectsSection({ marketing }: { marketing: boolean }) {
             finished, and <em>Archived</em> to take it out of the list. Only an admin can delete a project or give it to
             someone else.
           </p>
+          <p>
+            Labels are coloured tags on projects and tasks, which everyone sees. On a project you run, and its tasks, choose
+            them in the form; <Ui>New label</Ui> makes one with its colour. The <em>All labels</em> filter on Projects and Tasks
+            shows only those with a label.
+          </p>
         </>
       )}
     </>

@@ -1473,3 +1473,47 @@ img.logo-mark { filter: brightness(0) invert(1); }
 .titles-outside > .card.section.quiet { background: transparent; border-color: transparent; padding-bottom: 0; }
 .card.section.quiet .empty { padding: 0; }
 .contact-summary { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin-top: 4px; }
+
+/* Labels on projects and tasks (src/features/labels): soft colour tags, dark text on a light tint, flipped in dark mode. */
+.label-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.label-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; font: 500 0.7rem/1.6 var(--body); letter-spacing: 0.02em; white-space: nowrap; border-radius: 999px; }
+h1 + .label-tags { margin: 4px 0 2px; }
+.label-remove { padding: 0 2px; border: 0; background: transparent; color: inherit; font-size: 0.9rem; line-height: 1; min-width: 0; cursor: pointer; }
+.label-picker { display: grid; gap: 6px; }
+.label-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.label-picker-row select { width: auto; }
+.label-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.label-new input { width: 14rem; max-width: 100%; }
+.label-colors { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.label-swatch { width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.label-swatch.chosen { border-color: var(--text); box-shadow: 0 0 0 2px var(--surface) inset; }
+.label-tag.label-gray { background: #f1efe8; color: #444441; }
+:root[data-theme="dark"] .label-tag.label-gray { background: #444441; color: #f1efe8; }
+.label-swatch.label-gray { background: #888780; }
+.label-tag.label-red { background: #fcebeb; color: #791f1f; }
+:root[data-theme="dark"] .label-tag.label-red { background: #791f1f; color: #fcebeb; }
+.label-swatch.label-red { background: #e24b4a; }
+.label-tag.label-orange { background: #faece7; color: #712b13; }
+:root[data-theme="dark"] .label-tag.label-orange { background: #712b13; color: #faece7; }
+.label-swatch.label-orange { background: #d85a30; }
+.label-tag.label-yellow { background: #faeeda; color: #633806; }
+:root[data-theme="dark"] .label-tag.label-yellow { background: #633806; color: #faeeda; }
+.label-swatch.label-yellow { background: #ef9f27; }
+.label-tag.label-green { background: #eaf3de; color: #27500a; }
+:root[data-theme="dark"] .label-tag.label-green { background: #27500a; color: #eaf3de; }
+.label-swatch.label-green { background: #639922; }
+.label-tag.label-teal { background: #e1f5ee; color: #085041; }
+:root[data-theme="dark"] .label-tag.label-teal { background: #085041; color: #e1f5ee; }
+.label-swatch.label-teal { background: #1d9e75; }
+.label-tag.label-blue { background: #e6f1fb; color: #0c447c; }
+:root[data-theme="dark"] .label-tag.label-blue { background: #0c447c; color: #e6f1fb; }
+.label-swatch.label-blue { background: #378add; }
+.label-tag.label-purple { background: #eeedfe; color: #3c3489; }
+:root[data-theme="dark"] .label-tag.label-purple { background: #3c3489; color: #eeedfe; }
+.label-swatch.label-purple { background: #7f77dd; }
+.label-tag.label-pink { background: #fbeaf0; color: #72243e; }
+:root[data-theme="dark"] .label-tag.label-pink { background: #72243e; color: #fbeaf0; }
+.label-swatch.label-pink { background: #d4537e; }
+.label-tag.label-brown { background: #f3e9df; color: #5b3a1e; }
+:root[data-theme="dark"] .label-tag.label-brown { background: #5b3a1e; color: #f3e9df; }
+.label-swatch.label-brown { background: #8a5a33; }

@@ -2026,6 +2026,43 @@ select pg_temp.check('project_people: not clubs or athletes', 'admin', format($q
 select pg_temp.check('project_people: designer gets nobody', 'designer', $q$select count(*) from public.project_people()$q$, '0');
 select pg_temp.check('project_people: visitors can''t', 'anon', $q$select count(*) from public.project_people()$q$, 'denied');
 
+-- Labels: one shared list everyone signed in reads; admins and Marketing make them, only admins change or delete
+-- them; whoever manages a project labels it and its tasks. One label, on project one and the factory's task in it.
+insert into public.labels (id, name, color, created_by) values ('0000ace5-0000-4000-8000-0000000a4001', 'Access test label', 'blue', pg_temp.user_id('admin'));
+insert into public.project_labels (project_id, label_id) values ('0000ace5-0000-4000-8000-0000000a3001', '0000ace5-0000-4000-8000-0000000a4001');
+insert into public.task_labels (task_id, label_id) values ('0000ace5-0000-4000-8000-0000000a3101', '0000ace5-0000-4000-8000-0000000a4001');
+-- Deletes the label as the user, then counts what's left of it: the label and its links to projects and tasks.
+create function pg_temp.delete_label() returns bigint language plpgsql as $f$
+begin
+  delete from public.labels where id = '0000ace5-0000-4000-8000-0000000a4001';
+  return (select count(*) from public.labels where id = '0000ace5-0000-4000-8000-0000000a4001') + (select count(*) from public.project_labels where label_id = '0000ace5-0000-4000-8000-0000000a4001') + (select count(*) from public.task_labels where label_id = '0000ace5-0000-4000-8000-0000000a4001');
+end $f$;
+select pg_temp.check('labels: a club user reads them', 'club', $q$select count(*) from public.labels where id = '0000ace5-0000-4000-8000-0000000a4001'$q$, '1');
+select pg_temp.check('labels: visitors can''t', 'anon', $q$select count(*) from public.labels$q$, 'denied');
+select pg_temp.check('labels: Marketing makes one', 'marketing', $q$insert into public.labels (name, color) values ('Access test new', 'red')$q$, 'ok');
+select pg_temp.check('labels: a designer can''t make one', 'designer', $q$insert into public.labels (name, color) values ('x', 'red')$q$, 'denied');
+select pg_temp.check('labels: a factory user can''t make one', 'factory', $q$insert into public.labels (name, color) values ('x', 'red')$q$, 'denied');
+select pg_temp.check('labels: the same name in another case is refused', 'admin', $q$insert into public.labels (name, color) values (' access TEST label ', 'red')$q$, 'error');
+select pg_temp.check('labels: a colour that isn''t one of the set is refused', 'admin', $q$insert into public.labels (name, color) values ('x', '#ff0000')$q$, 'error');
+select pg_temp.check('labels: Marketing can''t rename one', 'marketing', $q$with u as (update public.labels set name = 'x' where id = '0000ace5-0000-4000-8000-0000000a4001' returning 1) select count(*) from u$q$, '0');
+select pg_temp.check('labels: Marketing can''t delete one', 'marketing', $q$with d as (delete from public.labels where id = '0000ace5-0000-4000-8000-0000000a4001' returning 1) select count(*) from d$q$, '0');
+select pg_temp.check('labels: admin renames one', 'admin', $q$with u as (update public.labels set name = 'Renamed', color = 'green' where id = '0000ace5-0000-4000-8000-0000000a4001' returning 1) select count(*) from u$q$, '1');
+select pg_temp.check('labels: admin deletes one, and it comes off the project and task', 'admin', $q$select pg_temp.delete_label()$q$, '0');
+select pg_temp.check('project_labels: someone with a task in the project sees its labels', 'factory', $q$select count(*) from public.project_labels where project_id = '0000ace5-0000-4000-8000-0000000a3001'$q$, '1');
+select pg_temp.check('project_labels: a club user sees none', 'club', $q$select count(*) from public.project_labels$q$, '0');
+select pg_temp.check('project_labels: the owner labels their project', 'marketing', $q$select public.set_labels('0000ace5-0000-4000-8000-0000000a3001', null, array['0000ace5-0000-4000-8000-0000000a4001']::uuid[])$q$, 'ok');
+select pg_temp.check('project_labels: a Delegate Admin labels their project', 'marketing_b', $q$select public.set_labels('0000ace5-0000-4000-8000-0000000a3002', null, array['0000ace5-0000-4000-8000-0000000a4001']::uuid[])$q$, 'ok');
+select pg_temp.check('project_labels: Marketing can''t label a project they don''t manage', 'marketing_b', $q$select public.set_labels('0000ace5-0000-4000-8000-0000000a3001', null, array['0000ace5-0000-4000-8000-0000000a4001']::uuid[])$q$, 'denied');
+select pg_temp.check('project_labels: a factory user can''t label a project', 'factory', $q$insert into public.project_labels (project_id, label_id) values ('0000ace5-0000-4000-8000-0000000a3001', '0000ace5-0000-4000-8000-0000000a4001')$q$, 'denied');
+select pg_temp.check('task_labels: the person with the task sees its labels', 'factory', $q$select count(*) from public.task_labels where task_id = '0000ace5-0000-4000-8000-0000000a3101'$q$, '1');
+select pg_temp.check('task_labels: someone else in the project doesn''t', 'designer', $q$select count(*) from public.task_labels where task_id = '0000ace5-0000-4000-8000-0000000a3101'$q$, '0');
+select pg_temp.check('task_labels: the person with the task can''t label it', 'factory', $q$select public.set_labels(null, '0000ace5-0000-4000-8000-0000000a3101', array[]::uuid[]) $q$, 'ok');
+select pg_temp.check('task_labels: ...and its label stays', 'factory', $q$select count(*) from public.task_labels where task_id = '0000ace5-0000-4000-8000-0000000a3101'$q$, '1');
+select pg_temp.check('task_labels: the project''s owner labels its tasks', 'marketing', $q$select public.set_labels(null, '0000ace5-0000-4000-8000-0000000a3102', array['0000ace5-0000-4000-8000-0000000a4001']::uuid[])$q$, 'ok');
+select pg_temp.check('task_labels: a designer can''t label their task', 'designer', $q$select public.set_labels(null, '0000ace5-0000-4000-8000-0000000a3102', array['0000ace5-0000-4000-8000-0000000a4001']::uuid[])$q$, 'denied');
+select pg_temp.check('set_labels: a project or a task, not both', 'admin', $q$select public.set_labels('0000ace5-0000-4000-8000-0000000a3001', '0000ace5-0000-4000-8000-0000000a3101', null)$q$, 'error');
+select pg_temp.check('set_labels: visitors can''t', 'anon', $q$select public.set_labels('0000ace5-0000-4000-8000-0000000a3001', null, null)$q$, 'denied');
+
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no
 -- later check uses the factory user.

@@ -17,6 +17,7 @@ import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
+import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels } from "../labels/labels";
 import { RichText } from "../../components/RichText";
 import { NotesSection } from "../notes/NotesSection";
 import { managesProject, projectPersonName } from "../projects/projects";
@@ -107,6 +108,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
             label: `"${v.title}"`,
             // Pictures added before the task existed are stored now that it does.
             after: async (savedId) => {
+              await saveLabels("task", savedId, labelIdsFrom(v.label_ids));
               const stored = await storeHeldPictures(row.description, { task_id: savedId });
               if (!stored) return;
               await saveRow("tasks", { description: stored.html }, savedId);
@@ -200,6 +202,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
             </label>
           )}
         </div>
+        <LabelPicker initial={task?.labels} role={role} />
         <Suspense fallback={<p className="muted small">Loading the description…</p>}>
           <RichTextEditor
             name="description"
@@ -288,7 +291,8 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
   const tasks = useTasks();
   const toggle = useToggleDone();
   const [showDone, setShowDone] = useUiState("tasksGivenShowDone", false);
-  const given = (tasks.data ?? []).filter((t) => t.created_by === userId && t.assignee_id !== userId);
+  const [label, setLabel] = useUiState("tasksLabelFilter", "");
+  const given = (tasks.data ?? []).filter((t) => t.created_by === userId && t.assignee_id !== userId && hasLabel(t.labels, label));
   const open = given.filter((t) => t.status !== "done");
   const done = given.filter((t) => t.status === "done");
   // One section per person, A to Z, then the tasks given to nobody yet.
@@ -302,6 +306,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
         {t.title}
       </Link>
       <span className="task-meta">
+        <LabelTags links={t.labels} />
         {t.status !== "todo" && <TaskBadge status={t.status} />}
         {t.order && <span className="muted">{t.order.margen_order_id}</span>}
         {t.status === "done" && <span className="muted">{personName(t.assignee)}</span>}
@@ -317,6 +322,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
           Tasks <Count n={open.length} />
         </h1>
         {switcher}
+        <LabelFilter value={label} onChange={setLabel} />
         <Link to="/tasks/new" className="button primary">
           Add
         </Link>
@@ -360,6 +366,7 @@ function TaskRow({ task: t, byProject = false }: { task: Task; byProject?: boole
         {t.title}
       </Link>
       <span className="task-meta">
+        <LabelTags links={t.labels} />
         {t.status === "in_progress" && <TaskBadge status={t.status} />}
         {t.project && !byProject && <span className="muted">{t.project.name}</span>}
         {t.order && <span className="muted">{t.order.margen_order_id}</span>}
@@ -390,7 +397,8 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
   // "groups" was the arrangement before projects replaced task groups.
   const arrange: Arrange = chosen === "due" ? "due" : "projects";
   const [showDone, setShowDone] = useUiState("tasksShowDone", false);
-  const mine = (tasks.data ?? []).filter((t) => t.assignee_id === userId);
+  const [label, setLabel] = useUiState("tasksLabelFilter", "");
+  const mine = (tasks.data ?? []).filter((t) => t.assignee_id === userId && hasLabel(t.labels, label));
   const open = mine.filter((t) => t.status !== "done").length;
   const waiting = loadingState([tasks]);
 
@@ -408,6 +416,7 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
             </button>
           ))}
         </div>
+        <LabelFilter value={label} onChange={setLabel} />
         {addsTasks && (
           <Link to="/tasks/new" className="button primary">
             Add
@@ -499,8 +508,9 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
   const toggle = useToggleDone();
   const removeMany = useDeleteRecords("tasks", "tasks");
   const [status, setStatus] = useUiState("tasksStatusFilter", "open");
+  const [label, setLabel] = useUiState("tasksLabelFilter", "");
   const all = tasks.data ?? [];
-  const shown = (t: Task) => status === "" || (status === "open" ? t.status !== "done" : t.status === status);
+  const shown = (t: Task) => (status === "" || (status === "open" ? t.status !== "done" : t.status === status)) && hasLabel(t.labels, label);
 
   return (
     <ListPage
@@ -520,6 +530,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
             <Options labels={TASK_STATUSES} />
             <option value="">All statuses</option>
           </select>
+          <LabelFilter value={label} onChange={setLabel} />
         </>
       }
       deletion={{
@@ -573,7 +584,8 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
             <td>
               <Link to={`/tasks/${t.id}`} className={t.status === "done" ? "task-title-link task-done-title" : "task-title-link"}>
                 {t.title}
-              </Link>
+              </Link>{" "}
+              <LabelTags links={t.labels} />
             </td>
             <td>{t.assignee ? personName(t.assignee) : <Dash />}</td>
             <td>
@@ -630,6 +642,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           <h1>
             {task.title} <TaskBadge status={task.status} />
           </h1>
+          <LabelTags links={task.labels} />
           <p className="muted">
             {[`For ${assignee === "You" ? "you" : assignee}`, task.due_date && `due ${formatDay(task.due_date)}`].filter(Boolean).join(", ")}
           </p>

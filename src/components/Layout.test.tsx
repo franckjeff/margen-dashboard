@@ -168,7 +168,7 @@ describe("the admin menu", () => {
     expect(namesIn("Clients")).toEqual(["Leads", "Organizations", "Contacts"]);
     expect(namesIn("Marketing")).toEqual(["Calls", "Athletes", "Events"]);
     expect(namesIn("Production")).toEqual(["Factories", "Items", "Prices"]);
-    expect(namesIn("Settings")).toEqual(["Users", "Email settings", "Email logs", "Status colors"]);
+    expect(namesIn("Settings")).toEqual(["Users", "Email settings", "Email logs", "Status colors", "Labels"]);
     expect(within(screen.getByRole("navigation", { name: "Main menu" })).getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(linksIn("Help")).toEqual(["User guide", expect.stringMatching(/^What's new/), "Bug reports"]);
   });

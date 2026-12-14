@@ -417,6 +417,12 @@ export function AdminTasksSection() {
         due; and to whoever is made its owner or Delegate Admin. Your Dashboard&apos;s <em>My projects</em> lists the active ones
         you own or help manage, then the others due soon.
       </p>
+      <p>
+        <em>Labels</em> are coloured tags, such as &quot;Shoot&quot;, on projects and tasks. Everyone sees them. Put them on in a
+        project&apos;s or task&apos;s form, where <Ui>New label</Ui> makes one with its colour, and use the <em>All labels</em> filter
+        on Projects and Tasks to see only those with a label. <Link to="/labels">Labels</Link>, under Settings, renames,
+        recolours and deletes them.
+      </p>
     </>
   );
 }

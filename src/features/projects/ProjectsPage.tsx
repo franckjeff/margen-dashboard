@@ -26,6 +26,7 @@ import { deleteMessage, formValues, orNull } from "../../lib/forms";
 import { ROLE_LABELS, type Role } from "../../lib/roles";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
+import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels } from "../labels/labels";
 import { NotesSection } from "../notes/NotesSection";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
 import { TaskBadge } from "../tasks/TasksPage";
@@ -66,7 +67,7 @@ function ProjectForm({ project }: { project?: Project }) {
           ...(project ? { status: v.status } : {}),
           ...(isAdmin ? { owner_id: v.owner_id || userId } : project ? {} : { owner_id: userId }),
         };
-        save.mutate({ row, id: project?.id, label: `"${row.name}"` });
+        save.mutate({ row, id: project?.id, label: `"${row.name}"`, after: (savedId) => saveLabels("project", savedId, labelIdsFrom(v.label_ids)) });
       }}
     >
       <label>
@@ -104,6 +105,7 @@ function ProjectForm({ project }: { project?: Project }) {
           </label>
         )}
       </div>
+      <LabelPicker initial={project?.labels} role={role} />
       <Suspense fallback={<p className="muted small">Loading the description…</p>}>
         <RichTextEditor name="description" label={<Optional>Description</Optional>} initial={project?.description} placeholder="What the project is for, and what done looks like" />
       </Suspense>
@@ -156,6 +158,7 @@ function ProjectList() {
   const tasks = useTasks();
   const [status, setStatus] = useUiState("projectsStatusFilter", "active");
   const [owner, setOwner] = useUiState("projectsOwnerFilter", "");
+  const [label, setLabel] = useUiState("projectsLabelFilter", "");
   const all = projects.data ?? [];
   // Until a column is chosen: soonest due first.
   const byDue = byDueDate(all);
@@ -163,7 +166,7 @@ function ProjectList() {
   const owners = [...new Map(all.filter((p) => p.owner_id).map((p) => [p.owner_id!, p.owner_name ?? "Someone"])).entries()].sort((a, b) =>
     a[1].localeCompare(b[1]),
   );
-  const shown = (p: Project) => (status === "" || p.status === status) && (owner === "" || p.owner_id === owner);
+  const shown = (p: Project) => (status === "" || p.status === status) && (owner === "" || p.owner_id === owner) && hasLabel(p.labels, label);
 
   return (
     <ListPage
@@ -188,6 +191,7 @@ function ProjectList() {
               </option>
             ))}
           </select>
+          <LabelFilter value={label} onChange={setLabel} />
         </>
       }
       head={
@@ -217,7 +221,7 @@ function ProjectList() {
         cells: (
           <>
             <td>
-              <Link to={`/projects/${p.id}`}>{p.name}</Link>
+              <Link to={`/projects/${p.id}`}>{p.name}</Link> <LabelTags links={p.labels} />
             </td>
             <td>{p.owner_id === userId ? "You" : <OrDash>{p.owner_name}</OrDash>}</td>
             <td>
@@ -273,6 +277,7 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
           <h1>
             {project.name} <ProjectBadge status={project.status} />
           </h1>
+          <LabelTags links={project.labels} />
           <p className="muted">
             {[project.owner_name && `Owned by ${project.owner_id === userId ? "you" : project.owner_name}`, project.due_date && `due ${formatDay(project.due_date)}`]
               .filter(Boolean)
@@ -382,6 +387,7 @@ function ProjectTasks({ project, tasks, manages }: { project: Project; tasks: Ta
         {t.title}
       </Link>
       <span className="task-meta">
+        <LabelTags links={t.labels} />
         {t.status === "in_progress" && <TaskBadge status={t.status} />}
         <span className="muted">{t.assignee_id === userId ? "You" : (t.assignee_name ?? "Nobody yet")}</span>
         {t.due_date && <DueDate task={t} />}

@@ -69,6 +69,7 @@ export const keys = {
   users: ["users"] as const,
   statusColors: ["statusColors"] as const,
   tasks: ["tasks"] as const,
+  labels: ["labels"] as const,
   // Under the projects key: a project's orders refresh with it.
   projects: ["projects"] as const,
   projectPeople: ["projects", "people"] as const,
@@ -537,6 +538,7 @@ export function useOpenOrders() {
 // A task, with who it's for, the order it's about and its project. Factory users get only their own tasks, and can't
 // read admins' profiles: who created it and who it's for are kept on the task (created_by_name, assignee_name).
 export type Task = Tables<"tasks"> & {
+  labels: { label_id: string }[];
   assignee: { first_name: string | null; last_name: string | null; email: string | null } | null;
   order: { margen_order_id: string } | null;
   project: { name: string } | null;
@@ -581,7 +583,7 @@ export function useTasks() {
       unwrap(
         await supabase
           .from("tasks")
-          .select("*, assignee:profiles!tasks_assignee_id_fkey(first_name, last_name, email), order:orders(margen_order_id), project:projects(name)")
+          .select("*, assignee:profiles!tasks_assignee_id_fkey(first_name, last_name, email), order:orders(margen_order_id), project:projects(name), labels:task_labels(label_id)")
           .order("due_date", { ascending: true, nullsFirst: false })
           .order("created_at", { ascending: false }),
       ),
@@ -591,12 +593,12 @@ export function useTasks() {
 // The projects this user can see, A to Z, with their Delegate Admins: every project for admins; for Marketing those they
 // own, made or are a Delegate Admin of, and those with a task of theirs; for anyone else those with a task of theirs.
 // Only the people managing a project read its Delegate Admins (the list is empty for anyone else).
-export type Project = Tables<"projects"> & { delegates: { user_id: string; user_name: string | null }[] };
+export type Project = Tables<"projects"> & { delegates: { user_id: string; user_name: string | null }[]; labels: { label_id: string }[] };
 export function useProjects() {
   return useQuery({
     queryKey: keys.projects,
     queryFn: async (): Promise<Project[]> =>
-      unwrap(await supabase.from("projects").select("*, delegates:project_delegates(user_id, user_name)").order("name")),
+      unwrap(await supabase.from("projects").select("*, delegates:project_delegates(user_id, user_name), labels:project_labels(label_id)").order("name")),
   });
 }
 
@@ -1163,5 +1165,14 @@ export function useOrderPrice(orderId: string) {
   return useQuery({
     queryKey: keys.orderPrice(orderId),
     queryFn: async (): Promise<OrderPrice | null> => unwrap(await supabase.from("order_prices").select("*").eq("order_id", orderId).maybeSingle()),
+  });
+}
+
+// Every label, A to Z: one shared list for projects and tasks, which everyone signed in sees.
+export type Label = Tables<"labels">;
+export function useLabels() {
+  return useQuery({
+    queryKey: keys.labels,
+    queryFn: async (): Promise<Label[]> => unwrap(await supabase.from("labels").select("*").order("name")),
   });
 }
