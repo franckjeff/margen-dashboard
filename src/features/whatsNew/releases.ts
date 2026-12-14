@@ -15,6 +15,39 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.13.0",
+    date: "2026-12-14",
+    summary: "Meet by call or in person, with several people at once, and add screenshots to bug reports.",
+    notes: {
+      admin: [
+        { title: "Call or in person", text: "On Availability, mark each free time as Call (blue), In person (green) or Either (purple), and see how you can meet in each time that works." },
+        { title: "Meetings with several people", text: "Under Meet with, choose one person, several, or All admins, All Marketing or Everyone. Each half hour shows the initials of who's free, and the page finds the times you're all free, or all but one." },
+        { title: "Booked straight away", text: "A meeting is a call with its link or in person with its place, and everyone gets a calendar invite. Each person accepts or declines, you get an email with each answer, and only the person who proposed it can cancel it." },
+        { title: "Marketing on Availability", text: "Marketing users now keep their free times and meet with admins and each other." },
+        { title: "Screenshots on bug reports", text: "Add up to 5 pictures when reporting a bug, or more on the report later. Only you and the person who reported it see them." },
+        { title: "Smaller improvements", text: "The Projects list starts with the soonest due. Request a quote opens in a window on the homepage. Messages show inside an open window instead of behind it. Add user asks for the name before the email, and project notes on the Dashboard say Project." },
+      ],
+      factory: [
+        { title: "Screenshots on bug reports", text: "Add up to 5 pictures when reporting a bug, or more on the report later. Only you and MARGEN see them." },
+        { title: "Smaller improvements", text: "Messages show inside an open window instead of behind it." },
+      ],
+      club: [
+        { title: "Screenshots on bug reports", text: "Add up to 5 pictures when reporting a bug, or more on the report later. Only you and MARGEN see them." },
+        { title: "Smaller improvements", text: "Messages show inside an open window instead of behind it." },
+      ],
+      marketing: [
+        { title: "Availability", text: "Availability under My work finds a time to meet admins and other Marketing users. Mark your free times as Call, In person or Either." },
+        { title: "Meetings with several people", text: "Choose one person or a group: each half hour shows the initials of who's free. A meeting is booked straight away with a calendar invite, and each person accepts or declines." },
+        { title: "Upcoming meetings", text: "Your Dashboard shows the meetings you proposed or are going to." },
+        { title: "Screenshots on bug reports", text: "Add up to 5 pictures when reporting a bug, or more on the report later." },
+        { title: "Smaller improvements", text: "The Projects list starts with the soonest due. Messages show inside an open window instead of behind it." },
+      ],
+      athlete: [
+        { title: "Screenshots on bug reports", text: "Add up to 5 pictures when reporting a bug, or more on the report later. Only you and MARGEN see them." },
+      ],
+    },
+  },
+  {
     version: "1.12.1",
     date: "2026-12-11",
     summary: "A simpler Dashboard, tidier pages, and athlete pages in clear sections.",
