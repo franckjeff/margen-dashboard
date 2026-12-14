@@ -15,6 +15,33 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.16.0",
+    date: "2026-12-15",
+    summary: "See the app as someone else sees it, factory projects, and My factory and My organization pages.",
+    notes: {
+      admin: [
+        { title: "View as", text: "On Users, View as opens a read-only tab showing the app exactly as that person sees it, for up to 30 minutes. Nothing can be changed from it, and the View as log at the bottom of Users lists who viewed as whom." },
+        { title: "Factories run their own projects", text: "Factory users can now start projects for their factory and give its tasks to their colleagues or to you. These projects show the factory's name under Factory, and only admins delete them." },
+        { title: "Marketing sees every project", text: "Marketing users now see every project and task, and add notes to any project. They still change only the projects they run." },
+        { title: "My factory and My organization", text: "Factory and club users now have one page for their factory or organization, with its details, its contacts and who gets the emails. They can change its address and, for factories, its description, but not its name." },
+        { title: "Smaller improvements", text: "Labels on the Dashboard sit right after each project and task name, the menu is more compact, and the View as bar is fluro green." },
+      ],
+      factory: [
+        { title: "My factory", text: "My factory replaces Contacts in the menu. It shows your factory's details, which you can change with Edit (apart from its name), and your contacts, with who gets the emails." },
+        { title: "Your own projects", text: "Add on Projects starts a project for your factory. Everyone at your factory can change it, add tasks for each other or for MARGEN, and add labels and notes." },
+        { title: "Smaller improvements", text: "The menu is more compact." },
+      ],
+      club: [
+        { title: "My organization", text: "My organization replaces Contacts in the menu. It shows your organization's details and address (Edit changes the address), where your orders ship, and your contacts, with who gets the emails." },
+        { title: "Smaller improvements", text: "The menu is more compact." },
+      ],
+      marketing: [
+        { title: "Every project and task", text: "Projects and Tasks now show everyone's projects and tasks, and All tasks is on Tasks. You can add notes to any project, but change only the ones you run and the tasks you're given." },
+        { title: "Smaller improvements", text: "Labels on the Dashboard sit right after each project and task name, and the menu is more compact." },
+      ],
+    },
+  },
+  {
     version: "1.15.0",
     date: "2026-12-14",
     summary: "Coloured labels on projects and tasks, and orders that ship to the club's chosen address on their own.",
