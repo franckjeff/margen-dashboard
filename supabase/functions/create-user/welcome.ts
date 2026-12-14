@@ -9,7 +9,7 @@ export function welcomeEmail({ firstName, email, password, appUrl }: { firstName
   const subject = "Welcome to the MARGEN Dashboard";
   const intro = [
     `Hello ${firstName},`,
-    "An account has been created for you on the MARGEN Dashboard, where you can follow your custom orders.",
+    "An account has been created for you on the MARGEN Dashboard.",
     "Sign in with the details below. You'll then be asked to choose your own password.",
   ];
   const rows: [string, string][] = [
