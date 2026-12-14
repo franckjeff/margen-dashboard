@@ -1,4 +1,4 @@
-import { coveredSlots, duration, mergeSpans, overlap, slotStart, slotsToSpans, timesThatWork, weekStart, withoutSpans } from "./availability";
+import { coveredSlots, duration, groupTimes, kindBySlot, mergeSpans, overlap, slotStart, slotsToBlocks, slotsToSpans, timesThatWork, weekStart, withoutSpans, type FreeKind } from "./availability";
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).getTime();
 const span = (day: number, from: number, to: number) => ({ start: at(day, from), end: at(day, to) });
@@ -55,5 +55,62 @@ describe("Meetings", () => {
     const busy = [{ start: at(30, 10), end: at(30, 10, 30) }];
     expect(withoutSpans([span(30, 9, 12)], busy)).toEqual([span(30, 9, 10), { start: at(30, 10, 30), end: at(30, 12) }]);
     expect(timesThatWork([span(30, 9, 11)], [span(30, 10, 12)], at(30, 8), [span(30, 10, 11)])).toEqual([]);
+  });
+});
+
+describe("free times by kind and group times", () => {
+  const H = 60 * 60 * 1000;
+  const S = H / 2;
+  const slots = [0, S, 2 * S, 3 * S, 4 * S, 5 * S];
+  const map = (entries: [number, FreeKind][]) => new Map<number, FreeKind>(entries);
+
+  it("knows how someone can meet in each half hour", () => {
+    const bySlot = kindBySlot(
+      [
+        { start: 0, end: H, kind: "call" },
+        { start: S, end: 2 * H, kind: "in_person" },
+      ],
+      slots,
+    );
+    expect([...bySlot]).toEqual([
+      [0, "call"],
+      [S, "either"],
+      [2 * S, "in_person"],
+      [3 * S, "in_person"],
+    ]);
+  });
+
+  it("saves consecutive half hours of one kind as one free time", () => {
+    expect(slotsToBlocks(map([[0, "call"], [S, "call"], [2 * S, "either"]]))).toEqual([
+      { start: 0, end: H, kind: "call" },
+      { start: H, end: H + S, kind: "either" },
+    ]);
+  });
+
+  it("lists the times everyone is free, with the ways they can meet", () => {
+    const me = map([[0, "either"], [S, "either"], [2 * S, "call"]]);
+    const alex = map([[0, "in_person"], [S, "either"], [2 * S, "either"]]);
+    expect(groupTimes([me, alex], slots, -1)).toEqual([
+      { start: 0, end: S, ways: ["in_person"], missing: [] },
+      { start: S, end: 2 * S, ways: ["call", "in_person"], missing: [] },
+      { start: 2 * S, end: 3 * S, ways: ["call"], missing: [] },
+    ]);
+  });
+
+  it("leaves out a time with no shared way to meet, and busy and past times", () => {
+    const me = map([[0, "call"], [S, "either"], [2 * S, "either"], [3 * S, "either"]]);
+    const alex = map([[0, "in_person"], [S, "either"], [2 * S, "either"], [3 * S, "either"]]);
+    expect(groupTimes([me, alex], slots, S, [{ start: 2 * S, end: 3 * S }])).toEqual([
+      { start: S, end: 2 * S, ways: ["call", "in_person"], missing: [] },
+      { start: 3 * S, end: 4 * S, ways: ["call", "in_person"], missing: [] },
+    ]);
+  });
+
+  it("offers the times all but one are free when no time suits three people or more", () => {
+    const me = map([[0, "call"], [S, "call"]]);
+    const alex = map([[0, "call"], [S, "call"]]);
+    const sam = map([]);
+    expect(groupTimes([me, alex, sam], slots, -1)).toEqual([{ start: 0, end: 2 * S, ways: ["call"], missing: [2] }]);
+    expect(groupTimes([me, sam], slots, -1)).toEqual([]);
   });
 });

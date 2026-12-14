@@ -164,6 +164,7 @@ export type Database = {
           created_at: string
           ends_at: string
           id: string
+          kind: string
           starts_at: string
           user_id: string
         }
@@ -172,6 +173,7 @@ export type Database = {
           created_at?: string
           ends_at: string
           id?: string
+          kind?: string
           starts_at: string
           user_id?: string
         }
@@ -179,6 +181,7 @@ export type Database = {
           created_at?: string
           ends_at?: string
           id?: string
+          kind?: string
           starts_at?: string
           user_id?: string
         }
@@ -753,6 +756,7 @@ export type Database = {
       }
       files: {
         Row: {
+          bug_report_id: string | null
           call_id: string | null
           content_type: string
           created_at: string
@@ -764,6 +768,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bug_report_id?: string | null
           call_id?: string | null
           content_type: string
           created_at?: string
@@ -774,6 +779,7 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          bug_report_id?: string | null
           call_id?: string | null
           content_type?: string
           created_at?: string
@@ -784,6 +790,13 @@ export type Database = {
           uploaded_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "files_bug_report_id_fkey"
+            columns: ["bug_report_id"]
+            isOneToOne: false
+            referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "files_call_id_fkey"
             columns: ["call_id"]
@@ -888,16 +901,54 @@ export type Database = {
         }
         Relationships: []
       }
+      meeting_people: {
+        Row: {
+          answer: string
+          answered_at: string | null
+          meeting_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer?: string
+          answered_at?: string | null
+          meeting_id: string
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          answered_at?: string | null
+          meeting_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_people_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_proposals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_people_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meeting_proposals: {
         Row: {
-          answered_at: string | null
+          call_link: string | null
           cancelled_by: string | null
           created_at: string
           ends_at: string
           id: string
+          kind: string
           note: string | null
+          place: string | null
           proposed_by: string
-          proposed_to: string
           sequence: number
           starts_at: string
           status: string
@@ -906,14 +957,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          answered_at?: string | null
+          call_link?: string | null
           cancelled_by?: string | null
           created_at?: string
           ends_at: string
           id?: string
+          kind?: string
           note?: string | null
+          place?: string | null
           proposed_by?: string
-          proposed_to: string
           sequence?: number
           starts_at: string
           status?: string
@@ -921,14 +973,15 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          answered_at?: string | null
+          call_link?: string | null
           cancelled_by?: string | null
           created_at?: string
           ends_at?: string
           id?: string
+          kind?: string
           note?: string | null
+          place?: string | null
           proposed_by?: string
-          proposed_to?: string
           sequence?: number
           starts_at?: string
           status?: string
@@ -946,13 +999,6 @@ export type Database = {
           {
             foreignKeyName: "meeting_proposals_proposed_by_fkey"
             columns: ["proposed_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "meeting_proposals_proposed_to_fkey"
-            columns: ["proposed_to"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -2291,6 +2337,10 @@ export type Database = {
         Args: { email?: string; first_name: string; last_name: string }
         Returns: string
       }
+      answer_meeting: {
+        Args: { answer: string; meeting_id: string }
+        Returns: undefined
+      }
       call_link_owners: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2299,6 +2349,7 @@ export type Database = {
           name: string
         }[]
       }
+      cancel_meeting: { Args: { meeting_id: string }; Returns: undefined }
       claim_due_emails: {
         Args: { batch?: number; secret: string }
         Returns: Json
@@ -2447,6 +2498,19 @@ export type Database = {
           last_name: string
           role: string
         }[]
+      }
+      propose_meeting: {
+        Args: {
+          call_link: string
+          ends_at: string
+          kind: string
+          note: string
+          people: string[]
+          place: string
+          starts_at: string
+          title: string
+        }
+        Returns: string
       }
       save_athlete: {
         Args: {

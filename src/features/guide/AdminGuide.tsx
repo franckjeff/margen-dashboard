@@ -413,53 +413,57 @@ export function AdminAvailabilitySection() {
   return (
     <>
       <p>
-        <Link to="/availability">Availability</Link> helps two people, admins or Marketing users, find a time to talk. Each of you marks when you're free
-        this week and the two after, and the page lists the times that suit you both.
+        <Link to="/availability">Availability</Link> helps admins and Marketing users find a time to meet, two of you or a group,
+        by call or in person. Each of you marks when you&apos;re free this week and the two after, and the page lists the times that
+        suit everyone you choose.
       </p>
       <ul>
         <li>
-          Drag across the grid to mark when you're free, from 7 AM to 9 PM, half an hour at a time. Drag over your free times to
-          clear them. It saves as you go. Times that have passed are greyed out.
+          Pick how you can meet under <em>Mark your free times as</em>: <Ui>Call</Ui> (blue), <Ui>In person</Ui> (green) or{" "}
+          <Ui>Either</Ui> (both). Then drag across the grid, from 7 AM to 9 PM, half an hour at a time. Dragging over free times of
+          that kind clears them. It saves as you go, and times that have passed are greyed out.
         </li>
         <li>
-          Choose who to compare with at the top. Their free times are striped; the times you're both free are green, and are
-          listed under <em>Times that work</em>.
+          Under <em>Meet with</em>, add one person or several, or a whole group: <Ui>Everyone</Ui>, <Ui>All admins</Ui> or{" "}
+          <Ui>All Marketing</Ui>. Each half hour shows how many of them are free, and an outline where everyone is.
         </li>
         <li>
-          Everyone sees the grid in their own time zone, so the times line up even if you're in different countries.
+          <em>Times that work</em> lists the times you&apos;re all free with a way to meet you share: a call, in person, or either.
+          With three people or more, when no time suits everyone, it lists the times when all but one are free and says who
+          can&apos;t make it.
         </li>
+        <li>Everyone sees the grid in their own time zone, so the times line up even if you&apos;re in different countries.</li>
       </ul>
       <h3>Meetings</h3>
       <ol className="guide-steps">
         <li>
-          Click <Ui>Propose</Ui> next to a time that works. Give it a title, pick when it starts and how long it lasts, add a
-          note if you like, then click <Ui>Propose</Ui>.
+          Click <Ui>Propose</Ui> next to a time that works. Give it a title, pick when it starts and how long it lasts, choose{" "}
+          <Ui>Call</Ui> or <Ui>In person</Ui>, add the call link or the place if you like, then click <Ui>Propose</Ui>.
         </li>
         <li>
-          The other person gets an email, and the meeting waits under <em>Meetings</em> on their Availability page. They click{" "}
-          <Ui>Accept</Ui> or <Ui>Decline</Ui> there.
+          It&apos;s booked straight away, like a calendar invite. Everyone invited, and you, gets an email with the invite to add it
+          to Outlook or any other calendar.
         </li>
         <li>
-          Once it's accepted, you both get an email with a calendar invite. Open it to add the meeting to Outlook or any other
-          calendar. If it's declined, you get an email and can propose another time.
+          Each person accepts or declines it under <em>Meetings</em> on their Availability page, and can change their answer until it
+          starts. You get an email with each answer, and the meeting shows who&apos;s going.
         </li>
       </ol>
       <ul>
         <li>
-          While a meeting waits for an answer, or once it's confirmed, its time is outlined or shaded on the grid and no longer
-          listed under <em>Times that work</em>.
+          A meeting you&apos;re in holds its time on your grid (outlined while it waits for your answer) and is no longer listed
+          under <em>Times that work</em>. One you&apos;ve declined doesn&apos;t.
         </li>
         <li>
-          Click <Ui>Cancel meeting</Ui> to call it off: the one who proposed it can cancel it before it's answered, and either of
-          you can cancel it once it's confirmed. The other gets an email, and for a confirmed meeting you both get a cancellation
-          that takes it out of your calendars.
+          The person who proposed it can click <Ui>Cancel meeting</Ui>. Everyone invited gets an email with a cancellation that takes
+          it out of their calendar.
         </li>
-        <li>A meeting can't be moved. Cancel it and propose another time.</li>
-        <li>Emails show the time in each person's own time zone.</li>
+        <li>A meeting can&apos;t be moved. Cancel it and propose another time.</li>
+        <li>Emails show the time in each person&apos;s own time zone.</li>
       </ul>
       <p>
         Admins and Marketing users see Availability and each other&apos;s free times, and can meet with one another. Each can
-        change only their own free times, and a meeting is seen only by the two people it&apos;s between.
+        change only their own free times, and a meeting is seen only by the people in it.
       </p>
     </>
   );

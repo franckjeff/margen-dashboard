@@ -17,6 +17,7 @@ import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
 import { APP_VERSION } from "../whatsNew/releases";
+import { BugPictures, PicturePicker, storeBugPictures } from "./BugPictures";
 import { rememberedPage } from "./lastPage";
 
 // Bug reports: anyone who can sign in reports a problem with the app, and follows it here. Admins see every
@@ -43,6 +44,7 @@ function ReportBug() {
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   const close = () => navigate("/bugs");
+  const [pictures, setPictures] = useState<File[]>([]);
   const report = useMutation({
     mutationFn: async (row: { title: string; description: string; expected: string | null; page: string | null }) => {
       const saved = unwrap(
@@ -57,11 +59,15 @@ function ReportBug() {
           .select("id")
           .single<{ id: string }>(),
       );
-      return saved!.id;
+      // Then its screenshots, which need the report to belong to.
+      const failed = pictures.length ? await storeBugPictures(saved!.id, pictures) : 0;
+      return { id: saved!.id, failed };
     },
-    onSuccess: async (id) => {
+    onSuccess: async ({ id, failed }) => {
       await invalidate(queryClient, "bug_reports");
-      notify("success", "Thank you. Your bug report is sent, and MARGEN will let you know here and by email.", { keep: true });
+      if (failed)
+        notify("error", `Your bug report is sent, but ${failed === pictures.length ? "its screenshots" : `${failed} of its screenshots`} couldn't be added. Add them again on the report.`, { keep: true });
+      else notify("success", "Thank you. Your bug report is sent, and MARGEN will let you know here and by email.", { keep: true });
       navigate(`/bugs/${id}`);
     },
     onError: (error) => notify("error", `Couldn't send the bug report: ${messageOf(error)}`),
@@ -93,6 +99,7 @@ function ReportBug() {
           <Optional>Where in the app</Optional>
           <input name="page" maxLength={500} autoComplete="off" defaultValue={rememberedPage() ?? ""} placeholder="The page you were on" />
         </label>
+        <PicturePicker files={pictures} onChange={setPictures} />
         <p className="muted small">
           The version of the app, your browser and your screen size are added for you. MARGEN gets an email, and you'll get one
           when they have a question or it's fixed.
@@ -456,6 +463,7 @@ function BugPage({ bug }: { bug: BugReport }) {
             {isAdmin && detail("Browser", bug.user_agent ? <span className="small">{bug.user_agent}</span> : <Dash />, true)}
           </dl>
         </section>
+        <BugPictures bugId={bug.id} canAdd={isAdmin || mine} />
         <section className="card section">
           <NotesSection
             subject={{ bug_report_id: bug.id }}

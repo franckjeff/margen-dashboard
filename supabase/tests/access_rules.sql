@@ -1054,55 +1054,72 @@ select pg_temp.check('availability: factory can''t save free times', 'factory', 
 select pg_temp.check('availability: factory can''t add', 'factory', $q$insert into public.availability_blocks (starts_at, ends_at) values ('2030-01-08 09:00Z', '2030-01-08 10:00Z')$q$, 'denied');
 select pg_temp.check('availability: club can''t save free times', 'club', $q$select public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[]')$q$, 'denied');
 
--- Meetings (Availability phase 2), between the admin and a second admin added here. Meeting 1 is proposed by the
--- admin; meeting 2 was proposed by the admin and accepted. Both are in 2030.
+-- Meetings, between admins and Marketing users: meeting 1 is proposed by the admin to a second admin (added here)
+-- and the Marketing user; meeting 2 by the Marketing user to the admin. Both are in 2030. Nobody writes the tables
+-- directly: propose_meeting, answer_meeting and cancel_meeting do, checking who's asking.
 insert into auth.users (id, email, aud, role)
 values (pg_temp.user_id('admin_b'), 'admin_b@access-test.invalid', 'authenticated', 'authenticated');
 update public.profiles set role = 'admin' where id = pg_temp.user_id('admin_b');
-insert into public.meeting_proposals (id, proposed_by, proposed_to, title, starts_at, ends_at) values
-  ('0000ace5-0000-4000-8000-0000000a1001', pg_temp.user_id('admin'), pg_temp.user_id('admin_b'), 'Access test meeting', '2030-01-08 09:00Z', '2030-01-08 09:30Z'),
-  ('0000ace5-0000-4000-8000-0000000a1002', pg_temp.user_id('admin'), pg_temp.user_id('admin_b'), 'Access test meeting 2', '2030-01-09 09:00Z', '2030-01-09 09:30Z');
-update public.meeting_proposals set status = 'accepted' where id = '0000ace5-0000-4000-8000-0000000a1002';
-select pg_temp.check('meetings: the proposer sees them', 'admin', $q$select count(*) from public.meeting_proposals where id::text like '0000ace5-%'$q$, '2');
-select pg_temp.check('meetings: the invited admin sees them', 'admin_b', $q$select count(*) from public.meeting_proposals$q$, '2');
+insert into public.meeting_proposals (id, proposed_by, title, kind, starts_at, ends_at) values
+  ('0000ace5-0000-4000-8000-0000000a1001', pg_temp.user_id('admin'), 'Access test meeting', 'call', '2030-01-08 09:00Z', '2030-01-08 09:30Z'),
+  ('0000ace5-0000-4000-8000-0000000a1002', pg_temp.user_id('marketing'), 'Access test meeting 2', 'in_person', '2030-01-09 09:00Z', '2030-01-09 09:30Z');
+insert into public.meeting_people (meeting_id, user_id) values
+  ('0000ace5-0000-4000-8000-0000000a1001', pg_temp.user_id('admin_b')), ('0000ace5-0000-4000-8000-0000000a1001', pg_temp.user_id('marketing')), ('0000ace5-0000-4000-8000-0000000a1002', pg_temp.user_id('admin'));
+select pg_temp.check('meetings: the admin sees the one they proposed and the one they''re invited to', 'admin', $q$select count(*) from public.meeting_proposals where id::text like '0000ace5-%'$q$, '2');
+select pg_temp.check('meetings: an invited admin sees only theirs', 'admin_b', $q$select count(*) from public.meeting_proposals$q$, '1');
+select pg_temp.check('meetings: Marketing sees theirs', 'marketing', $q$select count(*) from public.meeting_proposals where id::text like '0000ace5-%'$q$, '2');
+select pg_temp.check('meetings: an invited admin sees everyone in it', 'admin_b', $q$select count(*) from public.meeting_people where meeting_id = '0000ace5-0000-4000-8000-0000000a1001'$q$, '2');
+select pg_temp.check('meetings: an invited admin sees nobody in others''', 'admin_b', $q$select count(*) from public.meeting_people where meeting_id = '0000ace5-0000-4000-8000-0000000a1002'$q$, '0');
+select pg_temp.check('meetings: Designer sees none', 'designer', $q$select count(*) from public.meeting_proposals$q$, '0');
 select pg_temp.check('meetings: factory sees none', 'factory', $q$select count(*) from public.meeting_proposals$q$, '0');
+select pg_temp.check('meetings: factory sees nobody in them', 'factory', $q$select count(*) from public.meeting_people$q$, '0');
 select pg_temp.check('meetings: club sees none', 'club', $q$select count(*) from public.meeting_proposals$q$, '0');
 select pg_temp.check('meetings: visitors see none', 'anon', $q$select count(*) from public.meeting_proposals$q$, '0');
-select pg_temp.check('meetings: the invited admin is emailed', 'admin', $q$select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_proposed' and recipient_id = '0000ace5-0000-4000-8000-000000000007'$q$, '1');
-select pg_temp.check('meetings: once accepted, both are emailed', 'admin', $q$select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1002' and kind = 'meeting_accepted'$q$, '2');
-select pg_temp.check('meetings: admin proposes one, as themselves', 'admin', $q$with x as (insert into public.meeting_proposals (proposed_by, proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000007', '0000ace5-0000-4000-8000-000000000007', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z') returning proposed_by) select count(*) from x where proposed_by = auth.uid()$q$, '1');
-select pg_temp.check('meetings: only to an admin', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000002', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'error');
-select pg_temp.check('meetings: not with yourself', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'error');
-select pg_temp.check('meetings: not in the past', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000007', 'x', '2020-01-10 09:00Z', '2020-01-10 09:30Z')$q$, 'error');
-select pg_temp.check('meetings: factory can''t propose', 'factory', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'denied');
-select pg_temp.check('meetings: Marketing proposes one to an admin', 'marketing', $q$with x as (insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z') returning proposed_by) select count(*) from x where proposed_by = auth.uid()$q$, '1');
-select pg_temp.check('meetings: an admin proposes one to Marketing', 'admin', $q$with x as (insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-00000000000a', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z') returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('meetings: Marketing sees only their own', 'marketing', $q$select count(*) from public.meeting_proposals where id::text like '0000ace5-%'$q$, '0');
-select pg_temp.check('meetings: Designer can''t propose', 'designer', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'denied');
-select pg_temp.check('meetings: not to a Designer', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values (pg_temp.user_id('designer'), 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'error');
-select pg_temp.check('meetings: the proposer can''t accept it', 'admin', $q$update public.meeting_proposals set status = 'accepted' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'denied');
-select pg_temp.check('meetings: the proposer can''t decline it', 'admin', $q$update public.meeting_proposals set status = 'declined' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'denied');
-select pg_temp.check('meetings: the invited admin accepts, and both are emailed', 'admin_b', $q$do $d$ begin
-  update public.meeting_proposals set status = 'accepted' where id = '0000ace5-0000-4000-8000-0000000a1001';
-  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_accepted') <> 2 then raise exception 'not emailed'; end if;
-end $d$$q$, 'ok');
-select pg_temp.check('meetings: the invited admin declines, and the proposer is emailed', 'admin_b', $q$do $d$ begin
-  update public.meeting_proposals set status = 'declined' where id = '0000ace5-0000-4000-8000-0000000a1001';
-  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_declined' and recipient_id = '0000ace5-0000-4000-8000-000000000001') <> 1 then raise exception 'not emailed'; end if;
-end $d$$q$, 'ok');
-select pg_temp.check('meetings: the invited admin can''t cancel a proposal', 'admin_b', $q$update public.meeting_proposals set status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'denied');
-select pg_temp.check('meetings: the proposer cancels a proposal, and the other is emailed', 'admin', $q$do $d$ begin
-  update public.meeting_proposals set status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000a1001';
-  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_cancelled') <> 1 then raise exception 'wrong emails'; end if;
-end $d$$q$, 'ok');
-select pg_temp.check('meetings: either cancels an accepted one, and both are emailed', 'admin_b', $q$do $d$ begin
-  update public.meeting_proposals set status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000a1002';
-  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1002' and kind = 'meeting_cancelled') <> 2 then raise exception 'wrong emails'; end if;
-  if (select sequence from public.meeting_proposals where id = '0000ace5-0000-4000-8000-0000000a1002') <> 1 then raise exception 'calendars not told'; end if;
-end $d$$q$, 'ok');
-select pg_temp.check('meetings: can''t be moved', 'admin', $q$update public.meeting_proposals set starts_at = starts_at + interval '1 hour' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'error');
-select pg_temp.check('meetings: factory can''t answer', 'factory', $q$with x as (update public.meeting_proposals set status = 'accepted' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('meetings: nobody adds one directly', 'admin', $q$insert into public.meeting_proposals (title, starts_at, ends_at) values ('x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'denied');
+select pg_temp.check('meetings: nobody adds people directly', 'admin', $q$insert into public.meeting_people (meeting_id, user_id) values ('0000ace5-0000-4000-8000-0000000a1001', pg_temp.user_id('admin'))$q$, 'denied');
+select pg_temp.check('meetings: nobody changes one directly', 'admin', $q$with x as (update public.meeting_proposals set starts_at = starts_at + interval '1 hour' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('meetings: nobody answers directly', 'admin_b', $q$with x as (update public.meeting_people set answer = 'accepted' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('meetings: nobody deletes them', 'admin', $q$with x as (delete from public.meeting_proposals returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('meetings: an admin proposes one to several, and everyone gets the invite', 'admin', $q$do $d$ declare m uuid; begin
+  m := public.propose_meeting('Group', 'Note', 'in_person', 'Office', '', '2030-01-10 09:00Z', '2030-01-10 10:00Z', array[pg_temp.user_id('admin_b'), pg_temp.user_id('marketing')]);
+  if (select proposed_by from public.meeting_proposals where id = m) <> auth.uid() then raise exception 'not theirs'; end if;
+  if (select count(*) from public.meeting_people where meeting_id = m) <> 2 then raise exception 'people missing'; end if;
+  if (select count(*) from public.email_outbox where meeting_id = m and kind = 'meeting_proposed') <> 3 then raise exception 'not all emailed'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('meetings: Marketing proposes one to an admin', 'marketing', $q$select count(*) from (select public.propose_meeting('x', '', 'call', '', 'https://example.com', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])) x$q$, '1');
+select pg_temp.check('meetings: not to a Designer', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('designer')])$q$, 'error');
+select pg_temp.check('meetings: not with yourself', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])$q$, 'error');
+select pg_temp.check('meetings: with someone', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', '{}')$q$, 'error');
+select pg_temp.check('meetings: a call or in person', 'admin', $q$select public.propose_meeting('x', '', 'video', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin_b')])$q$, 'error');
+select pg_temp.check('meetings: not in the past', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2020-01-10 09:00Z', '2020-01-10 09:30Z', array[pg_temp.user_id('admin_b')])$q$, 'error');
+select pg_temp.check('meetings: factory can''t propose', 'factory', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])$q$, 'denied');
+select pg_temp.check('meetings: Designer can''t propose', 'designer', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])$q$, 'denied');
+select pg_temp.check('meetings: an invited admin accepts, and the proposer is emailed', 'admin_b', $q$do $d$ begin
+  perform public.answer_meeting('0000ace5-0000-4000-8000-0000000a1001', 'accepted');
+  if (select answer from public.meeting_people where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and user_id = auth.uid()) <> 'accepted' then raise exception 'not saved'; end if;
+  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_accepted' and recipient_id = pg_temp.user_id('admin')) <> 1 then raise exception 'not emailed'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('meetings: Marketing answers', 'marketing', $q$do $d$ begin
+  perform public.answer_meeting('0000ace5-0000-4000-8000-0000000a1001', 'declined');
+  if (select answer from public.meeting_people where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and user_id = auth.uid()) <> 'declined' then raise exception 'not saved'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('meetings: an invited admin declines, and the proposer is emailed', 'admin_b', $q$do $d$ begin
+  perform public.answer_meeting('0000ace5-0000-4000-8000-0000000a1001', 'declined');
+  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_declined' and recipient_id = pg_temp.user_id('admin')) <> 1 then raise exception 'not emailed'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('meetings: only those invited answer', 'admin_b', $q$select public.answer_meeting('0000ace5-0000-4000-8000-0000000a1002', 'accepted')$q$, 'denied');
+select pg_temp.check('meetings: the proposer isn''t asked to answer', 'admin', $q$select public.answer_meeting('0000ace5-0000-4000-8000-0000000a1001', 'accepted')$q$, 'denied');
+select pg_temp.check('meetings: someone invited can''t cancel it', 'admin_b', $q$select public.cancel_meeting('0000ace5-0000-4000-8000-0000000a1001')$q$, 'denied');
+select pg_temp.check('meetings: the proposer cancels it, and everyone invited is emailed', 'admin', $q$do $d$ begin
+  perform public.cancel_meeting('0000ace5-0000-4000-8000-0000000a1001');
+  if (select count(*) from public.email_outbox where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and kind = 'meeting_cancelled') <> 2 then raise exception 'wrong emails'; end if;
+  if (select sequence from public.meeting_proposals where id = '0000ace5-0000-4000-8000-0000000a1001') <> 1 then raise exception 'calendars not told'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('availability: free times keep their kind', 'admin', $q$do $d$ begin
+  perform public.set_my_availability('2030-02-04Z', '2030-02-11Z', '[{"starts_at": "2030-02-05T09:00:00Z", "ends_at": "2030-02-05T10:00:00Z", "kind": "in_person"}]'::jsonb);
+  if (select kind from public.availability_blocks where user_id = auth.uid() and starts_at = '2030-02-05T09:00:00Z') <> 'in_person' then raise exception 'kind lost'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('availability: only a known kind', 'admin', $q$select public.set_my_availability('2030-02-04Z', '2030-02-11Z', '[{"starts_at": "2030-02-05T09:00:00Z", "ends_at": "2030-02-05T10:00:00Z", "kind": "video"}]'::jsonb)$q$, 'error');
 select pg_temp.check('time zone: anyone signed in saves theirs', 'club', $q$select public.set_my_time_zone('Europe/Paris')$q$, 'ok');
 select pg_temp.check('time zone: only a real one', 'admin', $q$select public.set_my_time_zone('Mars/Olympus')$q$, 'error');
 select pg_temp.check('time zone: visitors can''t', 'anon', $q$select public.set_my_time_zone('Europe/Paris')$q$, 'denied');
@@ -1196,6 +1213,18 @@ select pg_temp.check('bug_reports: sees none', 'factory', $q$select count(*) fro
 select pg_temp.check('bug_reports: visitors can''t', 'anon', $q$select count(*) from public.bug_reports$q$, 'denied');
 select pg_temp.check('bug_reports: anyone signed in reports one, in their own name', 'factory', $q$with x as (insert into public.bug_reports (title, description, reported_by) values ('x', 'y', '0000ace5-0000-4000-8000-000000000001') returning reported_by, status) select count(*) from x where reported_by = '0000ace5-0000-4000-8000-000000000002' and status = 'new'$q$, '1');
 select pg_temp.check('bug_reports: visitors can''t report', 'anon', $q$insert into public.bug_reports (title, description) values ('x', 'y')$q$, 'denied');
+-- Screenshots on bug reports: added by the reporter or an admin, seen by whoever sees the report.
+select pg_temp.check('bug pictures: the reporter adds one to their report', 'club', $q$with x as (insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1001', 's.png', 'image/png', 10, auth.uid()) returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('bug pictures: not to someone else''s report', 'club', $q$insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1002', 's.png', 'image/png', 10, auth.uid())$q$, 'denied');
+select pg_temp.check('bug pictures: an admin adds one to any report', 'admin', $q$with x as (insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1002', 's.png', 'image/png', 10, auth.uid()) returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('bug pictures: a factory can''t add one', 'factory', $q$insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1001', 's.png', 'image/png', 10, auth.uid())$q$, 'denied');
+insert into public.files (id, bug_report_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000b2001', '0000ace5-0000-4000-8000-0000000b1001', 'a.png', 'image/png', 10);
+select pg_temp.check('bug pictures: the reporter sees theirs', 'club', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000b2001'$q$, '1');
+select pg_temp.check('bug pictures: an admin sees them', 'admin', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000b2001'$q$, '1');
+select pg_temp.check('bug pictures: others don''t', 'club_b', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000b2001'$q$, '0');
+select pg_temp.check('bug pictures: the reporter can''t remove them', 'club', $q$with x as (delete from public.files where id = '0000ace5-0000-4000-8000-0000000b2001' returning 1) select count(*) from x$q$, '0');
+-- Gone again, so the pictures checks below count only theirs.
+delete from public.files where id = '0000ace5-0000-4000-8000-0000000b2001';
 select pg_temp.check('bug_reports: a new report emails the admins', 'admin', $q$select (pg_temp.bug_emails('0000ace5-0000-4000-8000-0000000b1002', 'bug_reported') > 0)::int$q$, '1');
 select pg_temp.check('bug_reports: can''t mark their own fixed', 'club', $q$update public.bug_reports set status = 'fixed', resolution = 'x' where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, 'denied');
 select pg_temp.check('bug_reports: can''t change someone else''s', 'club', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1002' returning 1) select count(*) from x$q$, '0');
@@ -1226,7 +1255,7 @@ begin
                              'factories', 'factory_contacts', 'items', 'leads', 'meeting_proposals', 'notes', 'order_events',
                              'order_items', 'order_request_lines', 'order_requests', 'orders', 'organization_contacts',
                              'organizations', 'project_delegates', 'projects', 'tasks'] loop
-      continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes', 'contacts', 'availability_blocks');
+      continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes', 'contacts', 'availability_blocks', 'meeting_proposals');
       perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
     end loop;
     perform pg_temp.check('profiles: new roles see only their own', who, 'select count(*) from public.profiles', '1');

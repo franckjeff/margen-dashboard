@@ -253,7 +253,8 @@ function QuestionsSection() {
       "Something in the app doesn't work.",
       <>
         Open <Ui>Bug reports</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and
-        say what happened; the page you were on, the app&apos;s version and your browser are added for you. MARGEN gets an
+        say what happened, and add screenshots if they help (up to 5; you can paste them, or add more on the report later). The
+        page you were on, the app&apos;s version and your browser are added for you. MARGEN gets an
         email. If they have a question, you get an email and the report shows <em>Waiting for you</em>: answer with a note on
         the report. When it&apos;s fixed, you get an email saying what was done. Only you and MARGEN see your reports.
       </>,
@@ -283,19 +284,21 @@ function AvailabilitySection() {
   return (
     <>
       <p>
-        <Ui>Availability</Ui> helps you find a time to talk with an admin or another Marketing user. Drag across the grid to
-        mark when you&apos;re free this week and the two after, half an hour at a time; drag over your free times to clear them.
-        It saves as you go, and everyone sees the grid in their own time zone.
+        <Ui>Availability</Ui> helps you find a time to meet admins and other Marketing users, one person or a group, by call or in
+        person. Pick how you can meet under <em>Mark your free times as</em> (<Ui>Call</Ui>, <Ui>In person</Ui> or <Ui>Either</Ui>),
+        then drag across the grid to mark when you&apos;re free this week and the two after; drag over free times of that kind to
+        clear them. It saves as you go, and everyone sees the grid in their own time zone.
       </p>
       <p>
-        Choose who to compare with at the top: the times you&apos;re both free are listed under <em>Times that work</em>. Click{" "}
-        <Ui>Propose</Ui> next to one, give the meeting a title, then click <Ui>Propose</Ui>. The other person gets an email and
-        accepts or declines it under <em>Meetings</em> on their Availability page. Once it&apos;s accepted, you both get an email
-        with a calendar invite, and it shows under <em>Upcoming meetings</em> on your Dashboard. Either of you can cancel it.
+        Under <em>Meet with</em>, add one person, several, or a whole group. <em>Times that work</em> lists the times you&apos;re all
+        free and how you could meet then. Click <Ui>Propose</Ui> next to one, give the meeting a title, choose <Ui>Call</Ui> or{" "}
+        <Ui>In person</Ui> with the link or the place, then click <Ui>Propose</Ui>. It&apos;s booked straight away: everyone gets an
+        email with a calendar invite and accepts or declines it under <em>Meetings</em> on their Availability page. Meetings
+        you&apos;re going to show under <em>Upcoming meetings</em> on your Dashboard, and the person who proposed one can cancel it.
       </p>
       <p>
-        Everyone who uses Availability sees everyone&apos;s free times, but only you can change yours, and a meeting is seen only
-        by the two people it&apos;s between.
+        Everyone who uses Availability sees everyone&apos;s free times, but only you can change yours, and a meeting is seen only by
+        the people in it.
       </p>
     </>
   );

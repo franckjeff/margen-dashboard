@@ -3,6 +3,7 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { loadingState } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
 import { useAvailability, useMeetingPeople, useMeetings, type Meeting } from "../../data/queries";
+import { FREE_KINDS } from "../../lib/constants";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { personName } from "../tasks/tasks";
@@ -10,19 +11,23 @@ import {
   DAY_START_HOUR,
   SLOTS_PER_DAY,
   addDays,
-  coveredSlots,
   duration,
-  slotsToSpans,
-  timesThatWork,
+  groupTimes,
+  kindBySlot,
+  slotsToBlocks,
+  waysOf,
   weekSlots,
   weekStart,
+  type FreeKind,
+  type GroupTime,
   type Span,
 } from "./availability";
-import { MeetingList, ProposeDialog, dayLabel, isLive, timeLabel, useSaveTimeZone } from "./Meetings";
+import { MeetingList, ProposeDialog, dayLabel, holdsMyTime, myAnswer, namesList, timeLabel, useSaveTimeZone, waysLabel } from "./Meetings";
 
-// Availability: each admin marks when they're free this week and the two after on a week grid (drag to paint, drag
-// over free times to clear them), and sees the times that suit them and one other admin. Each person's
-// times are saved for the whole week at once (set_my_availability); the database lets them change only theirs.
+// Availability: each admin or Marketing user marks when they're free this week and the two after on a week grid, for a
+// call, in person, or either (pick the kind, then drag to paint; drag over free times of that kind to clear them). They
+// choose who to meet, one person or several, and see the times that suit them all. Each person's times are saved for
+// the whole week at once (set_my_availability); the database lets them change only theirs.
 
 const hourLabel = (hour: number) => new Date(2000, 0, 1, hour).toLocaleTimeString("en-US", { hour: "numeric" });
 
@@ -53,12 +58,16 @@ function useNow() {
 function useSaveWeek() {
   return useDbAction({
     tables: ["availability_blocks"],
-    run: async ({ from, to, slots }: { from: Date; to: Date; slots: Set<number> }) =>
+    run: async ({ from, to, bySlot }: { from: Date; to: Date; bySlot: Map<number, FreeKind> }) =>
       unwrap(
         await supabase.rpc("set_my_availability", {
           from_time: from.toISOString(),
           to_time: to.toISOString(),
-          blocks: slotsToSpans(slots).map((s) => ({ starts_at: new Date(s.start).toISOString(), ends_at: new Date(s.end).toISOString() })),
+          blocks: slotsToBlocks(bySlot).map((b) => ({
+            starts_at: new Date(b.start).toISOString(),
+            ends_at: new Date(b.end).toISOString(),
+            kind: b.kind,
+          })),
         }),
       ),
     success: () => null,
@@ -66,10 +75,15 @@ function useSaveWeek() {
   });
 }
 
+const PAINT_KINDS: FreeKind[] = ["call", "in_person", "either"];
+// "You're free for a call", "… in person", "… either way".
+const FREE_HOW: Record<FreeKind, string> = { call: "for a call", in_person: "in person", either: "either way" };
+
 export function AvailabilityPage() {
   const { userId } = useSignedIn();
   const [week, setWeek] = useUiState<Week>("availabilityWeek", 0);
-  const [chosen, setChosen] = useUiState<string>("availabilityWith", "");
+  const [paint, setPaint] = useUiState<FreeKind>("availabilityKind", "either");
+  const [chosenIds, setChosenIds] = useUiState<string[]>("availabilityPeople", []);
   const now = useNow();
   const monday = weekStart(week, new Date(now));
   const nextMonday = addDays(monday, 7);
@@ -77,50 +91,55 @@ export function AvailabilityPage() {
   const users = useMeetingPeople();
   const meetings = useMeetings();
   const save = useSaveWeek();
-  const [proposing, setProposing] = useState<Span | null>(null);
+  const [proposing, setProposing] = useState<GroupTime | null>(null);
   useSaveTimeZone();
-  const [draft, setDraft] = useState<Set<number> | null>(null);
+  const [draft, setDraft] = useState<Map<number, FreeKind> | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
   const slots = weekSlots(monday);
   const allSlots = slots.flat();
-  const spansOf = (id: string) =>
-    (blocks.data ?? []).filter((b) => b.user_id === id).map((b): Span => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at) }));
+  const kindsOf = (id: string) =>
+    kindBySlot(
+      (blocks.data ?? [])
+        .filter((b) => b.user_id === id)
+        .map((b) => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at), kind: b.kind })),
+      allSlots,
+    );
 
-  // The other admins and Marketing users who can sign in. The one to compare with: the chosen one, else the first with
-  // free times this week.
+  // The other admins and Marketing users who can sign in, and the ones chosen to meet.
   const others = (users.data ?? []).filter((u) => u.id !== userId);
-  const withFreeTimes = others.find((u) => blocks.data?.some((b) => b.user_id === u.id));
-  const other = others.find((u) => u.id === chosen) ?? withFreeTimes ?? others[0];
+  const chosen = others.filter((u) => chosenIds.includes(u.id));
+  const notChosen = others.filter((u) => !chosenIds.includes(u.id));
+  const add = (ids: string[]) => setChosenIds((was) => [...new Set([...was, ...ids])]);
+  const remove = (id: string) => setChosenIds((was) => was.filter((x) => x !== id));
 
-  const saved = coveredSlots(spansOf(userId), allSlots);
-  const mine = draft ?? saved;
-  const theirs = other ? coveredSlots(spansOf(other.id), allSlots) : new Set<number>();
-  const shown = (start: number, day: number, slot: number) =>
-    drag && inDrag(drag, day, slot) && start >= now ? drag.adding : mine.has(start);
-  // Meetings still on (proposed or confirmed) hold their time: it's not offered again.
-  const live = (meetings.data ?? []).filter(isLive);
+  const mine = draft ?? kindsOf(userId);
+  const theirs = chosen.map((u) => kindsOf(u.id));
+  const shown = (start: number, day: number, slot: number): FreeKind | undefined =>
+    drag && inDrag(drag, day, slot) && start >= now ? (drag.adding ? paint : undefined) : mine.get(start);
+  // Meetings still holding the signed-in person's time aren't offered again.
+  const live = (meetings.data ?? []).filter((m) => holdsMyTime(m, userId));
   const meetingAt = (start: number): Meeting | undefined =>
     live.find((m) => Date.parse(m.starts_at) <= start && start < Date.parse(m.ends_at));
   const busy = live.map((m): Span => ({ start: Date.parse(m.starts_at), end: Date.parse(m.ends_at) }));
-  const matches = other ? timesThatWork(slotsToSpans(mine), spansOf(other.id), now, busy) : [];
+  const times = chosen.length ? groupTimes([mine, ...theirs], allSlots, now, busy) : [];
   const meetingsThisWeek = allSlots.some((s) => meetingAt(s));
 
   // Saves the week with the drag applied. Past slots never change.
   const commit = (done: Drag) => {
-    const next = new Set(mine);
+    const next = new Map(mine);
     slots.forEach((daySlots, day) =>
       daySlots.forEach((start, slot) => {
         if (start < now || !inDrag(done, day, slot)) return;
-        if (done.adding) next.add(start);
+        if (done.adding) next.set(start, paint);
         else next.delete(start);
       }),
     );
     // Nothing to save when the drag only covered past half hours, or changed nothing.
-    if (next.size === mine.size && [...next].every((s) => mine.has(s))) return;
+    if (next.size === mine.size && [...next].every(([s, k]) => mine.get(s) === k)) return;
     setDraft(next);
-    save.mutate({ from: monday, to: nextMonday, slots: next }, { onSettled: () => setDraft(null) });
+    save.mutate({ from: monday, to: nextMonday, bySlot: next }, { onSettled: () => setDraft(null) });
   };
 
   const startDrag = (e: PointerEvent<HTMLButtonElement>, cell: Cell, start: number) => {
@@ -128,8 +147,9 @@ export function AvailabilityPage() {
     e.preventDefault();
     // Lets the pointer move over other cells on touch screens too.
     e.currentTarget.releasePointerCapture?.(e.pointerId);
-    // A drag can start on a past half hour: it marks the later ones it reaches as free.
-    const next = { adding: start < now || !mine.has(start), from: cell, to: cell };
+    // A drag that starts on a free time of the kind being marked clears; anywhere else it marks that kind. It can
+    // start on a past half hour: it changes the later ones it reaches.
+    const next = { adding: start < now || mine.get(start) !== paint, from: cell, to: cell };
     dragRef.current = next;
     setDrag(next);
   };
@@ -167,12 +187,15 @@ export function AvailabilityPage() {
   const keyToggle = (e: KeyboardEvent<HTMLButtonElement>, cell: Cell) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
-    commit({ adding: !mine.has(slots[cell.day][cell.slot]), from: cell, to: cell });
+    commit({ adding: mine.get(slots[cell.day][cell.slot]) !== paint, from: cell, to: cell });
   };
 
   const waiting = loadingState([blocks, users, meetings]);
   const days = Array.from({ length: 7 }, (_, d) => addDays(monday, d));
-  const otherName = other ? personName(other) : "";
+  // Who isn't free in a time that works, by their place in [me, ...chosen].
+  const nameOf = (i: number) => (i === 0 ? "you" : personName(chosen[i - 1]));
+  const admins = notChosen.filter((u) => u.role === "admin");
+  const marketing = notChosen.filter((u) => u.role === "marketing");
 
   return (
     <>
@@ -185,15 +208,6 @@ export function AvailabilityPage() {
             </button>
           ))}
         </div>
-        {others.length > 0 && (
-          <select className="filter" aria-label="Compare with" value={other?.id ?? ""} onChange={(e) => setChosen(e.target.value)}>
-            {others.map((u) => (
-              <option key={u.id} value={u.id}>
-                With {personName(u)}
-              </option>
-            ))}
-          </select>
-        )}
       </div>
       {waiting ?? (
         <div className="availability titles-outside">
@@ -204,18 +218,77 @@ export function AvailabilityPage() {
               </h2>
               {save.isPending && <span className="muted">Saving…</span>}
             </div>
-            <p className="muted availability-help">Drag across the grid to mark when you're free. Drag over your free times to clear them. Greyed-out times have passed and can't change.</p>
+            <div className="availability-tools">
+              <div>
+                <span className="tool-label" id="mark-as">
+                  Mark your free times as
+                </span>
+                <div className="view-switch" role="group" aria-labelledby="mark-as">
+                  {PAINT_KINDS.map((k) => (
+                    <button key={k} type="button" aria-pressed={paint === k} onClick={() => setPaint(k)}>
+                      <span className={`kind-dot ${k}`} aria-hidden="true" /> {FREE_KINDS[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span className="tool-label" id="meet-with">
+                  Meet with
+                </span>
+                <div className="person-chips" aria-labelledby="meet-with">
+                  {chosen.map((u) => (
+                    <span key={u.id} className="person-chip">
+                      {personName(u)}
+                      <button type="button" className="icon-btn" aria-label={`Remove ${personName(u)}`} onClick={() => remove(u.id)}>
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  {notChosen.length > 0 && (
+                    <select
+                      className="filter"
+                      aria-label="Add people"
+                      value=""
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        add(v === "all" ? notChosen.map((u) => u.id) : v === "admins" ? admins.map((u) => u.id) : v === "marketing" ? marketing.map((u) => u.id) : [v]);
+                      }}
+                    >
+                      <option value="">{chosen.length ? "Add people…" : "Choose people…"}</option>
+                      <optgroup label="Groups">
+                        <option value="all">Everyone</option>
+                        {admins.length > 0 && <option value="admins">All admins</option>}
+                        {marketing.length > 0 && <option value="marketing">All Marketing</option>}
+                      </optgroup>
+                      <optgroup label="People">
+                        {notChosen.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {personName(u)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  )}
+                </div>
+              </div>
+            </div>
+            <p className="muted availability-help">
+              Pick a kind, then drag across the grid to mark when you&apos;re free. Drag over free times of that kind to clear them. Greyed-out
+              times have passed and can&apos;t change.
+            </p>
             <ul className="availability-legend" aria-label="Legend">
-              <li>
-                <span className="swatch mine" /> You're free
-              </li>
-              {other && (
+              {PAINT_KINDS.map((k) => (
+                <li key={k}>
+                  <span className={`swatch free-${k}`} /> Free {FREE_HOW[k]}
+                </li>
+              ))}
+              {chosen.length > 0 && (
                 <>
                   <li>
-                    <span className="swatch theirs" /> {otherName} is free
+                    <span className="swatch count">2</span> How many of them are free
                   </li>
                   <li>
-                    <span className="swatch both" /> Both free
+                    <span className="swatch all" /> Everyone free
                   </li>
                 </>
               )}
@@ -225,7 +298,7 @@ export function AvailabilityPage() {
                     <span className="swatch meeting" /> Meeting
                   </li>
                   <li>
-                    <span className="swatch pending" /> Waiting for an answer
+                    <span className="swatch pending" /> Waiting for your answer
                   </li>
                 </>
               )}
@@ -246,26 +319,32 @@ export function AvailabilityPage() {
                     </div>
                     {days.map((day, d) => {
                       const start = slots[d][slot];
-                      const free = shown(start, d, slot);
-                      const theyAre = theirs.has(start);
+                      const kind = shown(start, d, slot);
+                      const freeThere = theirs.filter((t) => t.has(start)).length;
+                      const all =
+                        !!kind &&
+                        chosen.length > 0 &&
+                        freeThere === chosen.length &&
+                        waysOf(kind).some((w) => theirs.every((t) => waysOf(t.get(start)).includes(w)));
                       const past = start < now;
                       const meeting = meetingAt(start);
-                      const tone = free && theyAre ? "both" : free ? "mine" : theyAre ? "theirs" : "";
-                      const booked = meeting ? (meeting.status === "accepted" ? " meeting" : " pending") : "";
+                      const booked = meeting ? (myAnswer(meeting, userId) === "invited" ? " pending" : " meeting") : "";
                       return (
                         <button
                           key={d}
                           type="button"
                           role="gridcell"
-                          className={`slot ${tone}${booked}${past ? " past" : ""}${slot % 2 ? " half" : ""}`}
+                          className={`slot${kind ? ` free-${kind}` : ""}${all ? " all" : ""}${booked}${past ? " past" : ""}${slot % 2 ? " half" : ""}`}
                           data-day={d}
                           data-slot={slot}
-                          aria-pressed={free}
+                          aria-pressed={!!kind}
                           aria-disabled={past || undefined}
-                          aria-label={`${dayLabel(day)} ${timeLabel(start)}${free ? ", you're free" : ""}${theyAre ? `, ${otherName} is free` : ""}${meeting ? `, meeting: ${meeting.title}` : ""}`}
+                          aria-label={`${dayLabel(day)} ${timeLabel(start)}${kind ? `, you're free ${FREE_HOW[kind]}` : ""}${chosen.length ? `, ${freeThere} of ${chosen.length} free` : ""}${meeting ? `, meeting: ${meeting.title}` : ""}`}
                           onPointerDown={(e) => startDrag(e, { day: d, slot }, start)}
                           onKeyDown={(e) => !past && keyToggle(e, { day: d, slot })}
-                        />
+                        >
+                          {freeThere > 0 && !meeting && <span className="count">{freeThere}</span>}
+                        </button>
                       );
                     })}
                   </div>
@@ -274,27 +353,34 @@ export function AvailabilityPage() {
             </div>
           </section>
           <div className="availability-side titles-outside">
-            {proposing && other && <ProposeDialog span={proposing} other={other} onClose={() => setProposing(null)} />}
+            {proposing && <ProposeDialog span={proposing} ways={proposing.ways} people={chosen} onClose={() => setProposing(null)} />}
             <section className="card section availability-matches">
               <h2>Times that work</h2>
-              {!other ? (
-                <p className="empty">When someone else marks their free times, the times that suit you both show here.</p>
-              ) : matches.length === 0 ? (
+              {chosen.length === 0 ? (
+                <p className="empty">Choose who to meet, one person or several, and the times that suit you all show here.</p>
+              ) : times.length === 0 ? (
                 <p className="empty">
-                  No times yet when you and {otherName} are both free{week === 0 ? " for the rest of this week" : ` in the week of ${dayLabel(monday)}`}.
+                  No times yet when you and {namesList(chosen.map(personName))} are all free
+                  {week === 0 ? " for the rest of this week" : ` in the week of ${dayLabel(monday)}`}.
                 </p>
               ) : (
                 <ul className="match-list">
-                  {matches.map((m) => (
-                    <li key={m.start}>
-                      <strong>{dayLabel(new Date(m.start))}</strong>
+                  {times.map((t) => (
+                    <li key={t.start}>
+                      <strong>{dayLabel(new Date(t.start))}</strong>
                       <span>
-                        {timeLabel(m.start)} – {timeLabel(m.end)}
+                        {timeLabel(t.start)} – {timeLabel(t.end)}
                       </span>
-                      <span className="muted">{duration(m)}</span>
-                      <button type="button" className="small" onClick={() => setProposing(m)}>
+                      <span className="muted">{duration(t)}</span>
+                      <button type="button" className="small" onClick={() => setProposing(t)}>
                         Propose
                       </button>
+                      <span className="match-ways">
+                        {t.ways.map((w) => (
+                          <span key={w} className={`kind-dot ${w}`} aria-hidden="true" />
+                        ))}{" "}
+                        {waysLabel(t.ways)} · {t.missing.length ? `everyone but ${namesList(t.missing.map(nameOf))}` : chosen.length > 1 ? "everyone free" : "both free"}
+                      </span>
                     </li>
                   ))}
                 </ul>

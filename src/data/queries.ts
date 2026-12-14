@@ -157,7 +157,7 @@ export type RecordEvent = Pick<Tables<"record_events">, "id" | "action" | "chang
 };
 export type Note = Pick<
   Tables<"notes">,
-  "id" | "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "bug_report_id" | "body" | "created_at" | "created_by" | "author_name" | "from_factory" | "admins_only"
+  "id" | "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "bug_report_id" | "project_id" | "body" | "created_at" | "created_by" | "author_name" | "from_factory" | "admins_only"
 > & {
   author: { email: string | null } | null;
   // The name of what the note is about, so the Dashboard needn't load every contact, athlete, organization and factory.
@@ -169,6 +169,7 @@ export type Note = Pick<
   lead: { first_name: string; last_name: string } | null;
   task: { title: string } | null;
   bug: { title: string } | null;
+  project: { name: string } | null;
 };
 // The columns that say what a note is about; a note has exactly one of them.
 export type NoteSubject =
@@ -636,7 +637,7 @@ export function useProjectOrders(projectId: string, enabled = true) {
 }
 
 // Everyone's free times that overlap from..to (one week of the Availability grid). Only admins can read them.
-export type AvailabilityBlock = Pick<Tables<"availability_blocks">, "id" | "user_id" | "starts_at" | "ends_at">;
+export type AvailabilityBlock = Pick<Tables<"availability_blocks">, "id" | "user_id" | "starts_at" | "ends_at" | "kind">;
 export function useAvailability(from: Date, to: Date) {
   return useQuery({
     queryKey: [...keys.availability, from.toISOString(), to.toISOString()],
@@ -644,7 +645,7 @@ export function useAvailability(from: Date, to: Date) {
       unwrap(
         await supabase
           .from("availability_blocks")
-          .select("id, user_id, starts_at, ends_at")
+          .select("id, user_id, starts_at, ends_at, kind")
           .lt("starts_at", to.toISOString())
           .gt("ends_at", from.toISOString())
           .order("starts_at"),
@@ -653,12 +654,19 @@ export function useAvailability(from: Date, to: Date) {
 }
 
 // The signed-in admin's meetings that haven't ended: those they proposed and those proposed to them.
-export type Meeting = Tables<"meeting_proposals">;
+// A meeting that hasn't ended, with everyone invited and their answers. The person who proposed it is proposed_by.
+export type Meeting = Tables<"meeting_proposals"> & { people: { user_id: string; answer: string }[] };
 export function useMeetings() {
   return useQuery({
     queryKey: keys.meetings,
     queryFn: async (): Promise<Meeting[]> =>
-      unwrap(await supabase.from("meeting_proposals").select("*").gt("ends_at", new Date().toISOString()).order("starts_at")),
+      unwrap(
+        await supabase
+          .from("meeting_proposals")
+          .select("*, people:meeting_people(user_id, answer)")
+          .gt("ends_at", new Date().toISOString())
+          .order("starts_at"),
+      ),
   });
 }
 
@@ -932,7 +940,7 @@ export function useItemLines(itemId: string) {
 // Newest notes first, with who wrote them. The foreign key is named because notes also
 // reach profiles through note_dismissals, which makes a bare "profiles" ambiguous.
 const NOTE_COLUMNS =
-  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title), bug:bug_reports(title)";
+  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title), bug:bug_reports(title), project:projects(name)";
 
 // A note's athlete comes with their contact, which holds the name.
 type NoteRow = Omit<Note, "athlete"> & { athlete: { contact: { first_name: string; last_name: string } | null } | null };

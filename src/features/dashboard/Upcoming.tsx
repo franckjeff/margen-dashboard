@@ -4,7 +4,8 @@ import { Count, loadingState } from "../../components/ui";
 import { useMeetingPeople, useMeetings, useProjects, useTasks, type Project } from "../../data/queries";
 import { formatDay } from "../../lib/format";
 import { dueSoon, managesProject } from "../projects/projects";
-import { dayLabel, timeLabel } from "../availability/Meetings";
+import { dayLabel, myAnswer, namesList, timeLabel } from "../availability/Meetings";
+import { MEETING_KINDS } from "../../lib/constants";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
 import { personName } from "../tasks/tasks";
 
@@ -113,13 +114,13 @@ export function UpcomingProjects() {
   );
 }
 
-// Meetings agreed with another admin or Marketing user that have not ended, soonest first.
+// Meetings the signed-in person proposed or is going to, that haven't ended, soonest first.
 export function UpcomingMeetings() {
   const { userId } = useSignedIn();
   const meetings = useMeetings();
   const users = useMeetingPeople();
   const waiting = loadingState([meetings, users]);
-  const confirmed = (meetings.data ?? []).filter((m) => m.status === "accepted");
+  const confirmed = (meetings.data ?? []).filter((m) => m.status === "on" && (m.proposed_by === userId || myAnswer(m, userId) === "accepted"));
   const nameOf = (id: string) => {
     const u = users.data?.find((p) => p.id === id);
     return u ? personName(u) : "Someone";
@@ -142,7 +143,10 @@ export function UpcomingMeetings() {
                 <li key={m.id} className="meeting-item">
                   <div className="meeting-head">
                     <strong>{m.title}</strong>
-                    <span className="muted">With {nameOf(m.proposed_by === userId ? m.proposed_to : m.proposed_by)}</span>
+                    <span className="muted">
+                      {MEETING_KINDS[m.kind] ?? m.kind} with{" "}
+                      {namesList([m.proposed_by, ...m.people.map((p) => p.user_id)].filter((id) => id !== userId).map(nameOf))}
+                    </span>
                   </div>
                   <span>
                     {dayLabel(start)}, {timeLabel(start)} – {timeLabel(Date.parse(m.ends_at))}

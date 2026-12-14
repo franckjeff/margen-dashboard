@@ -95,3 +95,55 @@ export function duration(span: Span) {
   if (!hours) return `${rest} min`;
   return rest ? `${hours} h ${String(rest).padStart(2, "0")}` : `${hours} h`;
 }
+
+// How someone can meet in a half hour: by call, in person, or either way. A meeting is a call or in person.
+export type FreeKind = "call" | "in_person" | "either";
+export type MeetingKind = "call" | "in_person";
+export const MEETING_WAYS: MeetingKind[] = ["call", "in_person"];
+export const waysOf = (kind: FreeKind | undefined): MeetingKind[] => (!kind ? [] : kind === "either" ? MEETING_WAYS : [kind]);
+
+// Each half hour a person's free times cover completely, with how they can meet then. Where free times of both
+// kinds cover it, they can meet either way.
+export function kindBySlot(blocks: (Span & { kind: string })[], slots: number[]) {
+  const bySlot = new Map<number, FreeKind>();
+  for (const kind of ["call", "in_person", "either"] as FreeKind[]) {
+    for (const slot of coveredSlots(blocks.filter((b) => b.kind === kind), slots)) {
+      const had = bySlot.get(slot);
+      bySlot.set(slot, had && had !== kind ? "either" : kind);
+    }
+  }
+  return bySlot;
+}
+
+// Free half hours as free times to save: consecutive half hours of the same kind joined into one.
+export function slotsToBlocks(bySlot: Map<number, FreeKind>) {
+  return (["call", "in_person", "either"] as FreeKind[]).flatMap((kind) =>
+    slotsToSpans([...bySlot].filter(([, k]) => k === kind).map(([s]) => s)).map((span) => ({ ...span, kind })),
+  );
+}
+
+// A time that works for a meeting: the ways everyone free then can meet, and who isn't free (by their place in the
+// list of people; empty when everyone is).
+export type GroupTime = Span & { ways: MeetingKind[]; missing: number[] };
+
+// The times that work for everyone in `people` (each a person's kindBySlot), from `now` on, leaving out busy times:
+// half hours when they're all free and share a way to meet. When there are none and there are three people or more,
+// the times when all but one are free instead, naming who can't.
+export function groupTimes(people: Map<number, FreeKind>[], slots: number[], now = Date.now(), busy: Span[] = []): GroupTime[] {
+  const open = [...slots].sort((a, b) => a - b).filter((s) => s + SLOT_MS > now && !busy.some((b) => b.start < s + SLOT_MS && s < b.end));
+  const runs = (allowMissing: boolean) => {
+    const found: GroupTime[] = [];
+    for (const s of open) {
+      const missing = people.flatMap((p, i) => (p.has(s) ? [] : [i]));
+      if (missing.length > (allowMissing ? 1 : 0) || (allowMissing && missing.length === 0)) continue;
+      const ways = MEETING_WAYS.filter((w) => people.every((p, i) => missing.includes(i) || waysOf(p.get(s)).includes(w)));
+      if (!ways.length) continue;
+      const last = found[found.length - 1];
+      if (last && last.end === s && last.ways.join() === ways.join() && last.missing.join() === missing.join()) last.end = s + SLOT_MS;
+      else found.push({ start: s, end: s + SLOT_MS, ways, missing });
+    }
+    return found.map((t) => ({ ...t, start: Math.max(t.start, now) })).filter((t) => t.end - t.start >= SLOT_MS);
+  };
+  const everyone = runs(false);
+  return everyone.length || people.length < 3 ? everyone : runs(true);
+}

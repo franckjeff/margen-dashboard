@@ -27,7 +27,7 @@ export type Kind =
   | "project_delegate"
   | "project_due_soon"
   | "project_note_added";
-export type Details = Record<string, string | number | null>;
+export type Details = Record<string, string | number | boolean | null | { name?: unknown; email?: unknown }[]>;
 
 // What a template needs to know about the email it writes.
 export type EmailFacts = {
@@ -97,13 +97,25 @@ const icsText = (value: unknown) =>
 const icsTime = (value: unknown) => new Date(String(value)).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const fold = (line: string) => line.match(/.{1,74}/g)!.join("\r\n ");
 
-// The calendar invite for an accepted meeting, or the cancellation that takes it out of calendars again. Its UID
-// stays the same and its SEQUENCE goes up, so calendars replace the meeting they have. The Dashboard's sender is
-// the organizer; answering happens in the Dashboard, so nobody is asked to reply.
+// How and where a meeting happens, for emails: "Call", "In person".
+const KINDS: Record<string, string> = { call: "Call", in_person: "In person" };
+const where = (d: Details) => (d.meeting_kind === "in_person" ? d.place : d.call_link) || null;
+
+// The calendar invite for a meeting, sent when it's proposed, or the cancellation that takes it out of calendars
+// again. Its UID stays the same and its SEQUENCE goes up, so calendars replace the meeting they have. The Dashboard's
+// sender is the organizer; answering happens in the Dashboard, so nobody is asked to reply.
 export function meetingInvite(d: Details, sender: string | undefined, cancel: boolean, now = new Date()) {
   const organizer = sender?.match(/<([^>]+)>/)?.[1] ?? sender?.trim();
   const attendee = (name: unknown, email: unknown) =>
     email ? [`ATTENDEE;CN=${icsText(name || email)};ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${email}`] : [];
+  // The person who proposed it, then everyone invited (older details name one invitee).
+  const guests = Array.isArray(d.attendees)
+    ? (d.attendees as { name?: unknown; email?: unknown }[])
+    : d.invitee_email
+      ? [{ name: d.invitee_name, email: d.invitee_email }]
+      : [];
+  const place = where(d);
+  const description = [d.body, d.meeting_kind === "call" && d.call_link ? `Join the call: ${d.call_link}` : null].filter(Boolean).join("\n\n");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -117,10 +129,11 @@ export function meetingInvite(d: Details, sender: string | undefined, cancel: bo
     `DTSTART:${icsTime(d.starts_at)}`,
     `DTEND:${icsTime(d.ends_at)}`,
     `SUMMARY:${icsText(d.meeting_title)}`,
-    ...(d.body ? [`DESCRIPTION:${icsText(d.body)}`] : []),
+    ...(description ? [`DESCRIPTION:${icsText(description)}`] : []),
+    ...(place ? [`LOCATION:${icsText(place)}`] : []),
     ...(organizer ? [`ORGANIZER;CN=MARGEN Dashboard:mailto:${organizer}`] : []),
     ...attendee(d.proposer_name, d.proposer_email),
-    ...attendee(d.invitee_name, d.invitee_email),
+    ...guests.flatMap((g) => attendee(g.name, g.email)),
     `STATUS:${cancel ? "CANCELLED" : "CONFIRMED"}`,
     "TRANSP:OPAQUE",
     "END:VEVENT",
@@ -414,52 +427,50 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the task", url: open(`tasks/${d.task_id}`) },
           ),
         };
-      // To the admin a meeting is proposed to. They answer on the Availability page.
+      // To everyone in a new meeting, the person who proposed it too, with the calendar invite. Guests accept or
+      // decline it on the Availability page.
       case "meeting_proposed":
         return {
-          subject: `${d.proposer_name} proposed a meeting: ${d.meeting_title}`,
+          subject: d.is_proposer ? `Meeting booked: ${d.meeting_title}` : `${d.proposer_name} invited you: ${d.meeting_title}`,
           ...page(
             String(d.meeting_title ?? "New meeting"),
-            [hello, `${d.proposer_name} would like to meet at this time. Accept or decline it in the MARGEN Dashboard.`],
             [
-              ["When", meetingTime(d)],
-              ["With", d.proposer_name],
-              ["Note", d.body],
+              hello,
+              d.is_proposer
+                ? "Your meeting is booked, and everyone invited has the invite. Open the attached invite to add it to your calendar."
+                : `${d.proposer_name} invited you to a meeting. Open the attached invite to add it to your calendar, and accept or decline it in the MARGEN Dashboard.`,
             ],
-            { label: "Answer in the Dashboard", url: open("availability") },
-          ),
-        };
-      // To both people, with the calendar invite.
-      case "meeting_accepted":
-        return {
-          subject: `Meeting confirmed: ${d.meeting_title}`,
-          ...page(
-            String(d.meeting_title ?? "Meeting confirmed"),
-            [hello, `Your meeting with ${d.with_name} is confirmed. Open the attached invite to add it to your calendar.`],
             [
               ["When", meetingTime(d)],
+              ["How", KINDS[String(d.meeting_kind)] ?? null],
+              [d.meeting_kind === "call" ? "Call link" : "Where", where(d)],
               ["With", d.with_name],
               ["Note", d.body],
             ],
-            { label: "Open Availability", url: open("availability") },
+            { label: d.is_proposer ? "Open Availability" : "Answer in the Dashboard", url: open("availability") },
           ),
           ...(email.sample ? {} : { attachments: [inviteFile(d, sender, false, today)] }),
         };
-      // To the admin who proposed it.
-      case "meeting_declined":
+      // To the person who proposed it, when someone answers.
+      case "meeting_accepted":
+      case "meeting_declined": {
+        const going = email.kind === "meeting_accepted";
+        const who = d.answered_by || "Someone";
         return {
-          subject: `${d.invitee_name} declined: ${d.meeting_title}`,
+          subject: `${who} ${going ? "is going" : "can't go"}: ${d.meeting_title}`,
           ...page(
-            `${d.invitee_name} can't make it`,
-            [hello, `${d.invitee_name} declined your meeting. You can propose another time on the Availability page.`],
+            `${who} ${going ? "is going" : "can't go"}`,
+            [hello, `${who} ${going ? "accepted" : "declined"} your meeting. Here's where everyone stands.`],
             [
               ["Meeting", d.meeting_title],
               ["When", meetingTime(d)],
+              ["Answers", d.answers],
             ],
-            { label: "Find another time", url: open("availability") },
+            { label: "Open Availability", url: open("availability") },
           ),
         };
-      // To the other person, or both once it was accepted, with a cancellation for their calendar.
+      }
+      // To everyone invited, with a cancellation for their calendar.
       case "meeting_cancelled":
         return {
           subject: `Meeting cancelled: ${d.meeting_title}`,
@@ -473,6 +484,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             [
               ["Meeting", d.meeting_title],
               ["When", meetingTime(d)],
+              ["How", KINDS[String(d.meeting_kind)] ?? null],
               ["With", d.with_name],
             ],
             { label: "Open Availability", url: open("availability") },
@@ -612,7 +624,14 @@ export function sampleDetails(today = new Date()): Details {
     proposer_email: "alex@example.com",
     invitee_name: "Sam Sample",
     invitee_email: "sam@example.com",
-    with_name: "Alex Sample",
+    meeting_kind: "call",
+    place: null,
+    call_link: "https://teams.microsoft.com/l/meetup-join/sample",
+    is_proposer: false,
+    answers: "Jo Sample: no answer yet\nSam Sample: accepted",
+    answered_by: "Sam Sample",
+    attendees: [{ name: "Sam Sample", email: "sam@example.com" }],
+    with_name: "Alex Sample, Jo Sample",
     cancelled_by: "Alex Sample",
     bug_report_id: null,
     bug_title: "The Save button does nothing",

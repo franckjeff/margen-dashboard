@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 // only to people who can see the call or task the picture belongs to.
 
 // What a picture belongs to: the call or task whose text it's in.
-export type PictureOwner = { call_id: string } | { task_id: string };
+export type PictureOwner = { call_id: string } | { task_id: string } | { bug_report_id: string };
 
 export const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_SIDE = 2000;

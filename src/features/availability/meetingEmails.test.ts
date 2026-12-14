@@ -14,8 +14,18 @@ const details = {
   proposer_email: "franck@example.com",
   invitee_name: "Alex Sample",
   invitee_email: "alex@example.com",
-  with_name: "Franck Sample",
+  with_name: "Franck Sample, Sam Sample",
   cancelled_by: "Franck Sample",
+  meeting_kind: "in_person",
+  place: "MARGEN office",
+  call_link: null,
+  is_proposer: false,
+  answers: "Alex Sample: accepted\nSam Sample: no answer yet",
+  answered_by: "Alex Sample",
+  attendees: [
+    { name: "Alex Sample", email: "alex@example.com" },
+    { name: "Sam Sample", email: "sam@example.com" },
+  ],
 };
 const email = (kind: EmailFacts["kind"], sample = false): EmailFacts => ({
   kind,
@@ -29,20 +39,32 @@ const decode = (base64: string) => new TextDecoder().decode(Uint8Array.from(atob
 const now = new Date("2026-11-28T12:00:00Z");
 
 describe("Meeting emails", () => {
-  it("show the time in the reader's time zone", () => {
+  it("invite with the time in the reader's time zone, how and where, and who's coming", () => {
     const message = write(email("meeting_proposed"), "https://app.example", now);
-    expect(message.subject).toBe("Franck Sample proposed a meeting: Catch-up, about orders");
+    expect(message.subject).toBe("Franck Sample invited you: Catch-up, about orders");
     expect(message.text).toMatch(/When: Tue, Dec 1, 10:00\sAM – 10:30\sAM GMT\+1/);
+    expect(message.text).toContain("How: In person");
+    expect(message.text).toContain("Where: MARGEN office");
+    expect(message.text).toContain("With: Franck Sample, Sam Sample");
     expect(message.text).toContain("https://app.example/#/availability");
+    const mine = write({ ...email("meeting_proposed"), details: { ...details, is_proposer: true } }, "https://app.example", now);
+    expect(mine.subject).toBe("Meeting booked: Catch-up, about orders");
+  });
+
+  it("tell the person who proposed it about each answer", () => {
+    const message = write(email("meeting_declined"), "https://app.example", now);
+    expect(message.subject).toBe("Alex Sample can't go: Catch-up, about orders");
+    expect(message.text).toContain("Sam Sample: no answer yet");
     expect(message.attachments).toBeUndefined();
   });
 
-  it("come with a calendar invite once the meeting is confirmed", () => {
-    const message = write(email("meeting_accepted"), "https://app.example", now, "MARGEN <noreply@example.com>");
+  it("come with a calendar invite for everyone in it", () => {
+    const message = write(email("meeting_proposed"), "https://app.example", now, "MARGEN <noreply@example.com>");
     expect(message.attachments).toHaveLength(1);
     const [invite] = message.attachments!;
     expect(invite.content_type).toBe("text/calendar; charset=utf-8; method=REQUEST");
-    const ics = decode(invite.content);
+    // Long lines are folded onto the next, which starts with a space.
+    const ics = decode(invite.content).replace(/\r\n /g, "");
     expect(ics).toContain("METHOD:REQUEST\r\n");
     expect(ics).toContain("UID:meeting-m1@margen-dashboard\r\n");
     expect(ics).toContain("DTSTART:20261201T090000Z\r\n");
@@ -50,6 +72,9 @@ describe("Meeting emails", () => {
     expect(ics).toContain("SUMMARY:Catch-up\\, about orders\r\n");
     expect(ics).toContain("ORGANIZER;CN=MARGEN Dashboard:mailto:noreply@example.com\r\n");
     expect(ics).toContain("mailto:alex@example.com");
+    expect(ics).toContain("mailto:sam@example.com");
+    expect(ics).toContain("mailto:franck@example.com");
+    expect(ics).toContain("LOCATION:MARGEN office\r\n");
   });
 
   it("send a calendar cancellation only for a meeting that was confirmed", () => {
@@ -60,7 +85,7 @@ describe("Meeting emails", () => {
   });
 
   it("send no invite with a sample", () => {
-    expect(write(email("meeting_accepted", true), "https://app.example", now).attachments).toBeUndefined();
+    expect(write(email("meeting_proposed", true), "https://app.example", now).attachments).toBeUndefined();
   });
 
   it("keep calendar lines short", () => {

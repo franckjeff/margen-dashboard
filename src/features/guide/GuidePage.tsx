@@ -817,8 +817,9 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       "Something in the app doesn't work.",
       <>
-        Open <Ui>Bug reports</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and say what happened; the page
-        you were on, the app&apos;s version and your browser are added for you. MARGEN gets an email. If they have a question,
+        Open <Ui>Bug reports</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and say what happened, and add
+        screenshots if they help (up to 5; you can paste them, or add more on the report later). The page you were on, the
+        app&apos;s version and your browser are added for you. MARGEN gets an email. If they have a question,
         you get an email and the report shows <em>Waiting for you</em>: answer with a note on the report. When it&apos;s fixed,
         you get an email saying what was done. If it still isn&apos;t right, click <Ui>Reopen</Ui> and say what&apos;s still
         wrong. Only you and MARGEN see your reports.

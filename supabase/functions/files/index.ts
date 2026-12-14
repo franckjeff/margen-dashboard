@@ -1,6 +1,6 @@
 // Pictures in formatted text, kept in Cloudflare R2 (private: nothing in the bucket is public).
 //
-//   upload  a form with `file` and `call_id` or `task_id`: adds the picture's row as the signed-in user, so the
+//   upload  a form with `file` and `call_id`, `task_id` or `bug_report_id`: adds the picture's row as the signed-in user, so the
 //           database decides whether they may (see the files migration), then puts the file in R2 under its id.
 //   links   JSON { action: "links", ids: [...] }: a link for each picture the user may see, valid for an hour.
 //           Pictures they may not see are left out.
@@ -77,16 +77,18 @@ Deno.serve(async (req) => {
     const file = form.get("file");
     const callId = String(form.get("call_id") ?? "");
     const taskId = String(form.get("task_id") ?? "");
+    const bugId = String(form.get("bug_report_id") ?? "");
     if (!(file instanceof File)) return reply(400, { error: "No picture was sent." });
     if (!TYPES.includes(file.type)) return reply(400, { error: "Only JPEG, PNG, WebP and GIF pictures can be added." });
     if (file.size > MAX_BYTES) return reply(400, { error: "The picture is too large: 10 MB at most." });
-    if ([callId, taskId].filter((id) => UUID.test(id)).length !== 1) return reply(400, { error: "Say which call or task the picture is for." });
+    if ([callId, taskId, bugId].filter((id) => UUID.test(id)).length !== 1) return reply(400, { error: "Say which call, task or bug report the picture is for." });
 
     const { data: row, error } = await asUser
       .from("files")
       .insert({
         call_id: callId || null,
         task_id: taskId || null,
+        bug_report_id: bugId || null,
         name: (file.name || "picture").slice(0, 200),
         content_type: file.type,
         size_bytes: file.size,

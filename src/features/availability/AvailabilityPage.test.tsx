@@ -36,17 +36,19 @@ vi.mock("../../lib/supabase", async (original) => ({
   },
 }));
 
-// Next Monday: I'm free 10:00-12:00, Alex 11:00-13:00.
+// Next Monday: I'm free 10:00-12:00 either way, Alex 11:00-13:00 for a call, Sam 10:00-12:00 in person.
 const monday = weekStart(1);
-const at = (hour: number) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate(), hour).toISOString();
+const at = (hour: number, minute = 0) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate(), hour, minute).toISOString();
 const blocks = [
-  { id: "b1", user_id: "me", starts_at: at(10), ends_at: at(12) },
-  { id: "b2", user_id: "alex", starts_at: at(11), ends_at: at(13) },
+  { id: "b1", user_id: "me", starts_at: at(10), ends_at: at(12), kind: "either" },
+  { id: "b2", user_id: "alex", starts_at: at(11), ends_at: at(13), kind: "call" },
+  { id: "b3", user_id: "sam", starts_at: at(10), ends_at: at(12), kind: "in_person" },
 ];
 const person = { muted_email_kinds: [], factory_id: null, organization_id: null, created_at: "2026-11-01T00:00:00Z", disabled_at: null, last_sign_in_at: null };
 const users = [
   { ...person, id: "me", email: "me@example.com", first_name: "Me", last_name: "Myself", role: "admin" },
   { ...person, id: "alex", email: "alex@example.com", first_name: "Alex", last_name: "Sample", role: "admin" },
+  { ...person, id: "sam", email: "sam@example.com", first_name: "Sam", last_name: "Sample", role: "marketing" },
   { ...person, id: "factory", email: "f@example.com", first_name: "Fay", last_name: "Factory", role: "factory" },
 ];
 
@@ -78,61 +80,85 @@ beforeEach(() => {
   meetings.list = [];
 });
 
+const day = monday.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const matchesSection = () => screen.getByRole("heading", { name: "Times that work" }).closest("section")!;
+
 describe("Availability", () => {
-  it("lists the times that suit me and the other admin", async () => {
+  it("lists the times that suit me and the person I choose, with how we can meet", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Next week" }));
-    expect(screen.getByRole("combobox", { name: "Compare with" })).toHaveDisplayValue("With Alex Sample");
-    expect(screen.queryByRole("option", { name: "With Fay Factory" })).not.toBeInTheDocument();
-    const matches = screen.getByRole("heading", { name: "Times that work" }).closest("section")!;
-    expect(within(matches).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(matches).getByRole("listitem")).toHaveTextContent(/11:00\sAM – 12:00\sPM\s*1 h\s*Propose$/);
+    expect(screen.getByText(/Choose who to meet/)).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Fay Factory" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add people" }), "Alex Sample");
+    expect(screen.getByRole("button", { name: "Remove Alex Sample" })).toBeInTheDocument();
+    const items = within(matchesSection()).getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent(/11:00\sAM – 12:00\sPM\s*1 h\s*Propose\s*Call · both free$/);
   });
 
-  it("proposes a meeting in a time that works for both", async () => {
+  it("offers the times all but one are free when nothing suits everyone", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add people" }), "Everyone");
+    const items = within(matchesSection()).getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent(/10:00\sAM – 11:00\sAM.*In person · everyone but Alex Sample$/);
+  });
+
+  it("proposes a call in a time that works, with its link", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add people" }), "Alex Sample");
     await user.click(screen.getByRole("button", { name: "Propose" }));
-    const dialog = screen.getByRole("dialog", { name: "Propose a meeting with Alex Sample" });
+    const dialog = screen.getByRole("dialog", { name: "Propose a meeting" });
+    expect(within(dialog).getByRole("button", { name: /In person/ })).toBeDisabled();
     await user.selectOptions(within(dialog).getByRole("combobox", { name: "Length" }), "1 h");
+    await user.type(within(dialog).getByRole("textbox", { name: /Call link/ }), "https://teams.example/x");
     await user.type(within(dialog).getByRole("textbox", { name: /Note/ }), "Orders for next month");
     await user.click(within(dialog).getByRole("button", { name: "Propose" }));
-    expect(write).toHaveBeenCalledWith("insert", "meeting_proposals", {
-      proposed_to: "alex",
+    expect(rpc).toHaveBeenCalledWith("propose_meeting", {
       title: "Catch-up",
       note: "Orders for next month",
+      kind: "call",
+      place: "",
+      call_link: "https://teams.example/x",
       starts_at: at(11),
       ends_at: at(12),
+      people: ["alex"],
     });
   });
 
-  it("lets me accept a meeting proposed to me, and doesn't offer its time again", async () => {
+  it("lets me accept a meeting I'm invited to, and doesn't offer its time again", async () => {
     meetings.list = [
       {
         id: "m1",
         proposed_by: "alex",
-        proposed_to: "me",
         title: "Plan the week",
         note: null,
+        kind: "call",
+        place: null,
+        call_link: null,
         starts_at: at(11),
         ends_at: at(12),
-        status: "proposed",
+        status: "on",
         sequence: 0,
-        answered_at: null,
         cancelled_by: null,
         created_at: at(8),
         updated_at: at(8),
+        people: [{ user_id: "me", answer: "invited" }],
       },
     ];
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add people" }), "Alex Sample");
     expect(screen.getByRole("heading", { name: "Waiting for your answer" })).toBeInTheDocument();
-    expect(screen.getByText(/No times yet when you and Alex Sample are both free/)).toBeInTheDocument();
+    expect(screen.getByText(/No times yet when you and Alex Sample are all free/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Accept" }));
-    expect(write).toHaveBeenCalledWith("update", "meeting_proposals", "m1", { status: "accepted" });
+    expect(rpc).toHaveBeenCalledWith("answer_meeting", { meeting_id: "m1", answer: "accepted" });
   });
 
   it("shows this week and the two after", async () => {
@@ -145,29 +171,29 @@ describe("Availability", () => {
     expect(screen.getByRole("heading", { level: 2, name: `${label(weekStart(2))} – ${label(addDays(weekStart(2), 6))}` })).toBeInTheDocument();
   });
 
-  it("shows whose free times each half hour has", async () => {
+  it("shows how I can meet in each half hour, and how many of the people I chose are free", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Next week" }));
-    const day = monday.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-    expect(screen.getByRole("gridcell", { name: `${day} 10:00 AM, you're free` })).toHaveClass("mine");
-    expect(screen.getByRole("gridcell", { name: `${day} 11:00 AM, you're free, Alex Sample is free` })).toHaveClass("both");
-    expect(screen.getByRole("gridcell", { name: `${day} 12:00 PM, Alex Sample is free` })).toHaveClass("theirs");
+    expect(screen.getByRole("gridcell", { name: `${day} 10:00 AM, you're free either way` })).toHaveClass("free-either");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add people" }), "Alex Sample");
+    expect(screen.getByRole("gridcell", { name: `${day} 11:00 AM, you're free either way, 1 of 1 free` })).toHaveClass("all");
+    expect(screen.getByRole("gridcell", { name: `${day} 12:00 PM, 1 of 1 free` })).not.toHaveClass("all");
   });
 
-  it("saves the whole week when I mark another half hour", async () => {
+  it("saves the whole week, with each free time's kind, when I mark another half hour", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Next week" }));
-    const day = monday.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    await user.click(screen.getByRole("button", { name: /^Call$/ }));
     screen.getByRole("gridcell", { name: `${day} 7:00 AM` }).focus();
     await user.keyboard("{Enter}");
     expect(rpc).toHaveBeenCalledWith("set_my_availability", {
       from_time: monday.toISOString(),
       to_time: addDays(monday, 7).toISOString(),
       blocks: [
-        { starts_at: at(7), ends_at: new Date(monday.getFullYear(), monday.getMonth(), monday.getDate(), 7, 30).toISOString() },
-        { starts_at: at(10), ends_at: at(12) },
+        { starts_at: at(7), ends_at: at(7, 30), kind: "call" },
+        { starts_at: at(10), ends_at: at(12), kind: "either" },
       ],
     });
   });

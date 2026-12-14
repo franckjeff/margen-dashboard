@@ -59,9 +59,10 @@ const meeting = {
   ends_at: "2030-01-08T10:30:00Z",
 };
 const meetings = [
-  { ...meeting, id: "m1", title: "Plan the week", proposed_by: "alex", proposed_to: "me", status: "accepted", starts_at: "2030-01-08T10:00:00Z" },
-  { ...meeting, id: "m2", title: "Not answered yet", proposed_by: "me", proposed_to: "alex", status: "proposed", starts_at: "2030-01-09T10:00:00Z" },
-  { ...meeting, id: "m3", title: "Declined", proposed_by: "me", proposed_to: "alex", status: "declined", starts_at: "2030-01-10T10:00:00Z" },
+  // Going: shown. Not answered yet, or cancelled: not shown.
+  { ...meeting, id: "m1", title: "Plan the week", proposed_by: "alex", kind: "call", status: "on", people: [{ user_id: "me", answer: "accepted" }], starts_at: "2030-01-08T10:00:00Z" },
+  { ...meeting, id: "m2", title: "Not answered yet", proposed_by: "alex", kind: "call", status: "on", people: [{ user_id: "me", answer: "invited" }], starts_at: "2030-01-09T10:00:00Z" },
+  { ...meeting, id: "m3", title: "Cancelled", proposed_by: "me", kind: "call", status: "cancelled", people: [{ user_id: "alex", answer: "accepted" }], starts_at: "2030-01-10T10:00:00Z" },
 ];
 const users = [{ id: "alex", first_name: "Alex", last_name: "Sample", email: "alex@example.com", role: "admin" }];
 
@@ -108,10 +109,10 @@ describe("Dashboard: upcoming", () => {
     expect(update).toHaveBeenCalledWith("t0", { status: "done" });
   });
 
-  it("shows only the meetings agreed on, with whom", () => {
+  it("shows only the meetings I'm going to, how and with whom", () => {
     renderUpcoming();
     const list = panel(/^Upcoming meetings/);
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(list).getByRole("listitem")).toHaveTextContent(/Plan the week\s*With Alex Sample/);
+    expect(within(list).getByRole("listitem")).toHaveTextContent(/Plan the week\s*Call with Alex Sample/);
   });
 });

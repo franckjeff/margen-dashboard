@@ -46,13 +46,11 @@ export const BUG_TONES: Record<string, string> = { new: "orange", in_progress: "
 export const CLOSED_BUG_STATUSES = ["fixed", "closed"];
 
 // Must match the check constraint on meeting_proposals.status.
-export const MEETING_STATUSES: Record<string, string> = {
-  proposed: "Waiting for an answer",
-  accepted: "Confirmed",
-  declined: "Declined",
-  cancelled: "Cancelled",
-};
-export const MEETING_TONES: Record<string, string> = { proposed: "yellow", accepted: "success", declined: "muted", cancelled: "muted" };
+// Must match the check constraints on meeting_people.answer, meeting_proposals.kind and availability_blocks.kind.
+export const MEETING_ANSWERS: Record<string, string> = { invited: "No answer yet", accepted: "Going", declined: "Not going" };
+export const MEETING_ANSWER_TONES: Record<string, string> = { invited: "yellow", accepted: "success", declined: "muted" };
+export const MEETING_KINDS: Record<string, string> = { call: "Call", in_person: "In person" };
+export const FREE_KINDS: Record<string, string> = { call: "Call", in_person: "In person", either: "Either" };
 
 // Must match the check constraints on orders.order_status and orders.production_status.
 // The order status stored as "accepted" reads Ready for prod; production keeps its own Accepted step.
