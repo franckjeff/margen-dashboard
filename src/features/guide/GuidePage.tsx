@@ -647,6 +647,13 @@ function ContactsSection({ factory, yours }: { factory: boolean; yours: string }
           confirm. If you remove the person who gets the emails, choose someone else.
         </li>
         <li>A line under the list says who gets {yours}'s emails, or why nobody does.</li>
+        {!factory && (
+          <li>
+            <em>Orders ship to</em>, above the list, shows where your orders are sent: your organization&apos;s address or one of your
+            contacts&apos;. <Ui>Edit</Ui> chooses it and changes your organization&apos;s address. Your orders ship there unless
+            MARGEN is told otherwise, so you don&apos;t need to give it again for each order.
+          </li>
+        )}
       </ul>
       <h3>The email</h3>
       {factory ? (

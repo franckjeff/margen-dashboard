@@ -499,12 +499,19 @@ select pg_temp.check('orders: factory can''t hand the order to another factory',
 select pg_temp.check('orders: factory can''t add', 'factory', $q$insert into public.orders (margen_order_id, factory_id) values ('ACCESS_TEST_NEW', '0000ace5-0000-4000-8000-0000000f0001')$q$, 'denied');
 select pg_temp.check('orders: factory can''t delete', 'factory', $q$with x as (delete from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
 -- Delivery details: admins fill them in, the order's factory reads them but can't change them.
-select pg_temp.check('orders: admin sets the delivery details', 'admin', $q$with x as (update public.orders set delivery_name = 'Access Test', delivery_city = 'Sydney', delivery_note = 'Call first' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('orders: admin sets the delivery details of an order that hasn''t shipped', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.orders (margen_order_id) values ('ACCESS_TEST_DELIVERY') returning id into made;
+  update public.orders set delivery_name = 'Access Test', delivery_city = 'Sydney', delivery_note = 'Call first' where id = made;
+  if not found then raise exception 'not changed'; end if;
+end $d$$q$, 'ok');
+-- Order A has shipped, so its delivery details are set here as if before it shipped.
+alter table public.orders disable trigger keep_shipped_delivery;
 update public.orders set delivery_name = 'Access Test', delivery_city = 'Sydney', delivery_note = 'Call first' where id = '0000ace5-0000-4000-8000-0000000d0001';
+alter table public.orders enable trigger keep_shipped_delivery;
 select pg_temp.check('orders: factory reads the delivery details of its order', 'factory', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and delivery_name = 'Access Test' and delivery_city = 'Sydney'$q$, '1');
 select pg_temp.check('orders: other factory doesn''t read them', 'factory_b', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and delivery_name is not null$q$, '0');
-select pg_temp.check('orders: factory can''t change the delivery details', 'factory', $q$update public.orders set delivery_city = 'Elsewhere' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
-select pg_temp.check('orders: factory can''t clear the shipping note', 'factory', $q$update public.orders set delivery_note = null where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
+select pg_temp.check('orders: factory can''t change the delivery details', 'factory', $q$update public.orders set delivery_city = 'Elsewhere' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
+select pg_temp.check('orders: factory can''t clear the shipping note', 'factory', $q$update public.orders set delivery_note = null where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 select pg_temp.check('orders: delivery changes show in the order history', 'admin', $q$select count(*) from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0001' and changes ? 'delivery_city'$q$, '1');
 select pg_temp.check('orders: can''t add', 'club', $q$insert into public.orders (margen_order_id) values ('ACCESS_TEST_NEW')$q$, 'denied');
 select pg_temp.check('orders: can''t change', 'club', $q$with x as (update public.orders set order_status = 'shipped' returning 1) select count(*) from x$q$, '0');
@@ -542,7 +549,7 @@ select pg_temp.check('orders: a Ready for prod order''s delivery address can be 
 select pg_temp.check('organizations: admin can set an address with its recipient and phone', 'admin', $q$with x as (update public.organizations set recipient_name = 'Kai Test', recipient_phone = '+1 808 555 0100', address_line1 = '1 Test Street', city = 'Honolulu', postal_code = '96815' where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('organizations: an address needs a recipient', 'admin', $q$update public.organizations set recipient_phone = '+1 808 555 0100', address_line1 = '1 Test Street' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'error');
 select pg_temp.check('organizations: an address needs a phone', 'admin', $q$update public.organizations set recipient_name = 'Kai Test', city = 'Honolulu' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'error');
-select pg_temp.check('organizations: a club can''t change its address', 'club', $q$with x as (update public.organizations set city = 'Elsewhere' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('organizations: a club changes only its own organization''s address', 'club', $q$with x as (update public.organizations set recipient_name = 'Kai', recipient_phone = '1', address_line1 = '1 Beach', city = 'Elsewhere', country = 'US' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: moving, removing and adding the factory sets the order and production status', 'admin', $q$select pg_temp.assign_around()$q$, '1111');
 select pg_temp.check('orders: admin can archive a shipped order', 'admin', $q$with x as (update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: only shipped orders can be archived', 'admin', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
@@ -582,7 +589,7 @@ select pg_temp.check('items: admin can rename', 'admin', $q$with x as (update pu
 
 -- Clubs: a club user sees its organization and that organization's orders, lines and items, read only.
 select pg_temp.check('organizations: club sees only its own', 'club', $q$select count(*) from public.organizations$q$, '1');
-select pg_temp.check('organizations: club can''t rename its own', 'club', $q$with x as (update public.organizations set name = 'x' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('organizations: club can''t rename its own', 'club', $q$with x as (update public.organizations set name = 'x' returning 1) select count(*) from x$q$, 'denied');
 select pg_temp.check('orders: club sees only its organization''s', 'club', $q$select count(*) from public.orders where organization_id is distinct from '0000ace5-0000-4000-8000-0000000b0001'$q$, '0');
 select pg_temp.check('orders: club sees its order', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '1');
 select pg_temp.check('orders: club reads the delivery details of its order', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001' and delivery_name = 'Access Test'$q$, '1');
@@ -1826,7 +1833,7 @@ select pg_temp.check('onedrive: factory can''t change the order''s folder', 'fac
 select pg_temp.check('onedrive: factory can''t change the order''s folder id', 'factory', $q$update public.orders set onedrive_folder_id = 'XYZ' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
 select pg_temp.check('onedrive: club can''t change the order''s folder', 'club', $q$with x as (update public.orders set onedrive_path = 'USA/OTHER' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('onedrive: admin sets the organization''s folder', 'admin', $q$with x as (update public.organizations set onedrive_path = 'USA/ACCESS TEST' where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('onedrive: club can''t change its organization''s folder', 'club', $q$with x as (update public.organizations set onedrive_path = 'USA/OTHER' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('onedrive: club can''t change its organization''s folder', 'club', $q$with x as (update public.organizations set onedrive_path = 'USA/OTHER' returning 1) select count(*) from x$q$, 'denied');
 -- Who added which order file: written by the onedrive function only, read by admins only (MARGEN Files' names can
 -- say more than factories and clubs should see). A factory user adding to Factory Files emails each admin once.
 insert into public.order_file_events (order_id, item_id, part, name, action, changed_by) values
@@ -2062,6 +2069,65 @@ select pg_temp.check('task_labels: the project''s owner labels its tasks', 'mark
 select pg_temp.check('task_labels: a designer can''t label their task', 'designer', $q$select public.set_labels(null, '0000ace5-0000-4000-8000-0000000a3102', array['0000ace5-0000-4000-8000-0000000a4001']::uuid[])$q$, 'denied');
 select pg_temp.check('set_labels: a project or a task, not both', 'admin', $q$select public.set_labels('0000ace5-0000-4000-8000-0000000a3001', '0000ace5-0000-4000-8000-0000000a3101', null)$q$, 'error');
 select pg_temp.check('set_labels: visitors can''t', 'anon', $q$select public.set_labels('0000ace5-0000-4000-8000-0000000a3001', null, null)$q$, 'denied');
+
+-- Where an organization's orders ship, and its address: admins and the organization's club users change them, club
+-- users nothing else about it. The person orders ship to must be one of its people, with an address. A shipped
+-- order's delivery details stay as they were (order A has shipped).
+insert into public.organizations (id, name) values ('0000ace5-0000-4000-8000-0000000b0091', 'Access test other organization');
+select pg_temp.check('organizations: a club user changes their organization''s address', 'club', $q$with u as (update public.organizations set recipient_name = 'Kai', recipient_phone = '1', address_line1 = '1 Beach', city = 'Kona', country = 'US' where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from u$q$, '1');
+select pg_temp.check('organizations: a club user can''t rename their organization', 'club', $q$update public.organizations set name = 'x' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'denied');
+select pg_temp.check('organizations: a club user can''t change another organization', 'club', $q$with u as (update public.organizations set city = 'x' where id = '0000ace5-0000-4000-8000-0000000b0091' returning 1) select count(*) from u$q$, '0');
+select pg_temp.check('organizations: a factory user can''t change an organization', 'factory', $q$with u as (update public.organizations set city = 'x' where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from u$q$, '0');
+select pg_temp.check('organizations: orders can''t ship to someone not in the organization', 'admin', $q$update public.organizations set ship_to_contact_id = '0000ace5-0000-4000-8000-0000000b0013' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'error');
+select pg_temp.check('organizations: orders can''t ship to a person without an address', 'admin', $q$update public.organizations set ship_to_contact_id = '0000ace5-0000-4000-8000-0000000b0002' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'error');
+select pg_temp.check('organizations: a club user ships their orders to one of their people', 'club', $q$do $d$ begin
+  update public.contacts set address_line1 = '2 Reef', city = 'Kona', country = 'US' where id = '0000ace5-0000-4000-8000-0000000b0002';
+  update public.organizations set ship_to_contact_id = '0000ace5-0000-4000-8000-0000000b0002' where id = '0000ace5-0000-4000-8000-0000000b0001';
+  if not exists (select 1 from public.organizations where id = '0000ace5-0000-4000-8000-0000000b0001' and ship_to_contact_id = '0000ace5-0000-4000-8000-0000000b0002') then raise exception 'not set'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('organizations: removing that person ships the orders to the organization again', 'admin', $q$do $d$ begin
+  update public.contacts set address_line1 = '2 Reef', city = 'Kona', country = 'US' where id = '0000ace5-0000-4000-8000-0000000b0002';
+  update public.organizations set ship_to_contact_id = '0000ace5-0000-4000-8000-0000000b0002' where id = '0000ace5-0000-4000-8000-0000000b0001';
+  delete from public.organization_contacts where organization_id = '0000ace5-0000-4000-8000-0000000b0001' and contact_id = '0000ace5-0000-4000-8000-0000000b0002';
+  if exists (select 1 from public.organizations where id = '0000ace5-0000-4000-8000-0000000b0001' and ship_to_contact_id is not null) then raise exception 'still set'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('orders: a shipped order''s delivery details can''t change', 'admin', $q$update public.orders set delivery_city = 'Elsewhere' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
+select pg_temp.check('orders: a shipped order''s other details still can', 'admin', $q$with u as (update public.orders set tracking_number = 'T-1' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from u$q$, '1');
+
+-- An order takes its organization's "Orders ship to" when it has no delivery details, and follows changes to it
+-- while it's Received.
+create function pg_temp.order_follows_club() returns int language plpgsql as $f$
+declare made uuid; c1 text; c2 text;
+begin
+  update public.organizations set recipient_name = 'Kai', recipient_phone = '1', address_line1 = '1 Beach', city = 'Kona', country = 'US', ship_to_contact_id = null where id = '0000ace5-0000-4000-8000-0000000b0001';
+  insert into public.orders (margen_order_id, organization_id) values ('ACCESS_TEST_FOLLOW', '0000ace5-0000-4000-8000-0000000b0001') returning id into made;
+  select delivery_city into c1 from public.orders where id = made and delivery_from_organization;
+  update public.organizations set city = 'Hilo' where id = '0000ace5-0000-4000-8000-0000000b0001';
+  select delivery_city into c2 from public.orders where id = made;
+  return case when c1 = 'Kona' and c2 = 'Hilo' then 1 else 0 end;
+end $f$;
+select pg_temp.check('orders: a new order takes its organization''s address, and follows it', 'admin', $q$select pg_temp.order_follows_club()$q$, '1');
+create function pg_temp.club_moves_its_order() returns text language plpgsql security definer as $f$
+declare made uuid;
+begin
+  update public.organizations set recipient_name = 'Kai', recipient_phone = '1', address_line1 = '1 Beach', city = 'Kona', country = 'US', ship_to_contact_id = null where id = '0000ace5-0000-4000-8000-0000000b0001';
+  insert into public.orders (margen_order_id, organization_id) values ('ACCESS_TEST_FOLLOW_CLUB', '0000ace5-0000-4000-8000-0000000b0001') returning id into made;
+  return made::text;
+end $f$;
+select pg_temp.check('orders: a club user''s new address reaches their Received order', 'club', $q$do $d$ declare made uuid := pg_temp.club_moves_its_order()::uuid; begin
+  update public.organizations set city = 'Hilo' where id = '0000ace5-0000-4000-8000-0000000b0001';
+  if (select delivery_city from public.orders where id = made) is distinct from 'Hilo' then raise exception 'not moved'; end if;
+end $d$$q$, 'ok');
+create function pg_temp.order_typed_stays() returns int language plpgsql as $f$
+declare made uuid;
+begin
+  update public.organizations set recipient_name = 'Kai', recipient_phone = '1', address_line1 = '1 Beach', city = 'Kona', country = 'US', ship_to_contact_id = null where id = '0000ace5-0000-4000-8000-0000000b0001';
+  insert into public.orders (margen_order_id, organization_id) values ('ACCESS_TEST_TYPED', '0000ace5-0000-4000-8000-0000000b0001') returning id into made;
+  update public.orders set delivery_city = 'Lahaina', delivery_from_organization = false where id = made;
+  update public.organizations set city = 'Hilo' where id = '0000ace5-0000-4000-8000-0000000b0001';
+  return (select count(*) from public.orders where id = made and delivery_city = 'Lahaina');
+end $f$;
+select pg_temp.check('orders: an order given its own address keeps it', 'admin', $q$select pg_temp.order_typed_stays()$q$, '1');
 
 -- Order history keeps the name of whoever made a change, even after their account is deleted. The factory
 -- user changes order A's tracking number, then their account is deleted (as the test's owner). Last, as no

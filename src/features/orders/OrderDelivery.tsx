@@ -48,7 +48,7 @@ type SourceContact = Pick<Tables<"contacts">, "id" | "first_name" | "last_name" 
 
 async function deliverySources(organizationId: string): Promise<Source[]> {
   const [org, links] = await Promise.all([
-    supabase.from("organizations").select("name, recipient_name, recipient_phone, address_line1, address_line2, city, state, postal_code, country").eq("id", organizationId).single().then(unwrap),
+    supabase.from("organizations").select("name, ship_to_contact_id, recipient_name, recipient_phone, address_line1, address_line2, city, state, postal_code, country").eq("id", organizationId).single().then(unwrap),
     supabase
       .from("organization_contacts")
       .select("is_default, contact:contacts(id, first_name, last_name, phone, address_line1, address_line2, city, state, postal_code, country)")
@@ -58,7 +58,7 @@ async function deliverySources(organizationId: string): Promise<Source[]> {
   const sources: Source[] = [
     {
       key: "club",
-      title: `${org.name} (the club's address)`,
+      title: `${org.name} (the club's address)${org.ship_to_contact_id ? "" : ", where its orders ship"}`,
       lines: addressLines(org),
       name: org.recipient_name,
       phone: org.recipient_phone,
@@ -81,7 +81,7 @@ async function deliverySources(organizationId: string): Promise<Source[]> {
     const c = contact!;
     sources.push({
       key: c.id,
-      title: `${fullName(c)}${is_default ? " (gets the emails)" : ""}`,
+      title: `${fullName(c)}${c.id === org.ship_to_contact_id ? ", where the club's orders ship" : is_default ? " (gets the emails)" : ""}`,
       lines: addressLines(c),
       name: null,
       phone: c.phone,
@@ -98,6 +98,13 @@ async function deliverySources(organizationId: string): Promise<Source[]> {
     });
   }
   return sources;
+}
+
+// Where the club's orders ship: "club" for its own address, or the chosen person's contact id.
+async function shipsToKeyOf(organizationId: string) {
+  const { data, error } = await supabase.from("organizations").select("ship_to_contact_id").eq("id", organizationId).maybeSingle();
+  if (error) throw error;
+  return data?.ship_to_contact_id ?? "club";
 }
 
 // What Ready for prod needs: a recipient, their phone, and address line 1, city and country (the database checks the
@@ -167,6 +174,17 @@ export function OrderDelivery({ order, canEdit }: { order: Order; canEdit: boole
           )}
         </p>
       )}
+      {filled && order.production_status === "shipped" ? (
+        <p className="muted small">Shipped here: these details stay as they were when it shipped.</p>
+      ) : (
+        filled &&
+        order.delivery_from_organization && (
+          <p className="muted small">
+            From the organization&apos;s <em>Orders ship to</em>.{" "}
+            {order.order_status === "received" ? "It changes with it until the order is Ready for prod." : "Kept as it was when the order went Ready for prod."}
+          </p>
+        )
+      )}
       {open && <DeliveryDialog order={order} editing={filled} onClose={() => setOpen(false)} />}
     </>
   );
@@ -182,7 +200,14 @@ function DeliveryDialog({ order, editing, onClose }: { order: Order; editing: bo
     queryFn: () => deliverySources(order.organization_id!),
     enabled: Boolean(order.organization_id),
   });
+  const shipsTo = useQuery({
+    queryKey: ["delivery-ships-to", order.organization_id],
+    queryFn: () => shipsToKeyOf(order.organization_id!),
+    enabled: Boolean(order.organization_id),
+  });
   const usable = (sources.data ?? []).filter((source) => complete(source.values));
+  // Chosen to start with: where the club's orders ship, if it can be chosen, or else the first that can.
+  const preselected = usable.find((source) => source.key === shipsTo.data)?.key ?? usable[0]?.key;
   // Choosing from the list, or typing; editing starts on what the order has. Undefined until the list is known.
   const [typing, setTyping] = useState<boolean | undefined>(editing || !order.organization_id ? true : undefined);
   const showTyping = typing ?? (sources.isSuccess ? usable.length === 0 : false);
@@ -214,11 +239,12 @@ function DeliveryDialog({ order, editing, onClose }: { order: Order; editing: bo
           if (showTyping) {
             const missing = addressMissing(v, { prefix: "delivery_", recipient: "delivery_name", phone: "delivery_phone", required: true });
             if (missing.length) return notify("error", addressMessage(missing));
-            return save.mutate(row(v as Partial<Delivery>), { onSuccess: onClose });
+            return save.mutate({ ...row(v as Partial<Delivery>), delivery_from_organization: false }, { onSuccess: onClose });
           }
           const chosen = usable.find((source) => source.key === v.source);
           if (!chosen) return notify("error", "Choose an address from the list, or type one.");
-          save.mutate(row({ ...chosen.values, delivery_note: note }), { onSuccess: onClose });
+          // The club's own choice keeps the order following it until it's Ready for prod; any other stops that.
+          save.mutate({ ...row({ ...chosen.values, delivery_note: note }), delivery_from_organization: chosen.key === shipsTo.data }, { onSuccess: onClose });
         }}
       >
         <p className="muted small">Where order {id} ships. The factory assigned to it sees these details, and so does the club.</p>
@@ -247,7 +273,7 @@ function DeliveryDialog({ order, editing, onClose }: { order: Order; editing: bo
               <p className="muted small">Link the order to an organization to choose the club&apos;s address or one of its contacts&apos;.</p>
             )}
           </>
-        ) : sources.isPending ? (
+        ) : sources.isPending || (shipsTo.isPending && shipsTo.fetchStatus !== "idle") ? (
           <p className="muted">Loading the club&apos;s addresses…</p>
         ) : sources.isError ? (
           <p className="error">Couldn&apos;t load the club&apos;s addresses. Type the address instead.</p>
@@ -259,7 +285,7 @@ function DeliveryDialog({ order, editing, onClose }: { order: Order; editing: bo
                 const ok = complete(source.values);
                 return (
                   <label key={source.key} className={`choice${ok ? "" : " unavailable"}`}>
-                    <input type="radio" name="source" value={source.key} disabled={!ok} defaultChecked={usable[0]?.key === source.key} />
+                    <input type="radio" name="source" value={source.key} disabled={!ok} defaultChecked={preselected === source.key} />
                     <span>
                       <strong>{source.title}</strong>
                       {ok && source.name && <span className="choice-line">{source.name}</span>}

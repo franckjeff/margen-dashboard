@@ -12,6 +12,7 @@ const org = (id: string, name: string, counts: Partial<Organization> = {}): Orga
   id,
   name,
   recipient_name: null,
+  ship_to_contact_id: null,
   recipient_phone: null,
   address_line1: null,
   address_line2: null,

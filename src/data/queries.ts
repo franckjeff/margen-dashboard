@@ -119,7 +119,7 @@ export type Lead = Tables<"leads">;
 // Only the order page fetches the delivery details (useOrder), so lists and reports don't have them.
 type DeliveryField = Extract<keyof Tables<"orders">, `delivery_${string}`>;
 // Only an order's own page reads these and the delivery details.
-type PageField = DeliveryField | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id" | "project_id";
+type PageField = DeliveryField | "delivery_from_organization" | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id" | "project_id";
 export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
   Partial<Pick<Tables<"orders">, PageField>> & {
   created_at: string;
@@ -233,7 +233,7 @@ export function useOrganizations() {
       const [rows, counts] = await Promise.all([
         supabase
           .from("organizations")
-          .select(`id, name, recipient_name, recipient_phone, address_line1, address_line2, city, postal_code, state, country, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT}))`)
+          .select(`id, name, recipient_name, recipient_phone, address_line1, address_line2, city, postal_code, state, country, ship_to_contact_id, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT}))`)
           .order("name")
           .then(unwrap),
         supabase.rpc("organization_counts").then(unwrap),
@@ -319,7 +319,7 @@ const ORDER_COLUMNS = `${ORDER_REPORT_COLUMNS}, has_contact_email:order_has_cont
 
 // Where an order goes. Only its page reads them: the order lists and reports don't.
 const DELIVERY_COLUMNS =
-  "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note";
+  "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note, delivery_from_organization";
 
 // When the club needs the order, and the race it's for. Only the order's page reads them.
 const RACE_COLUMNS = "needed_by, event_id, race_date, race_name, project_id";

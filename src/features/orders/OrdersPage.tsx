@@ -885,13 +885,13 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
           </>
         </section>
         <section className="card section half">
-          <OrderDelivery order={order} canEdit />
-        </section>
-        <section className="card section half">
-          <OrderFiles order={order} />
+          <OrderDelivery order={order} canEdit={order.production_status !== "shipped"} />
         </section>
         <section className="card section">
           <OrderLines order={order} canEdit />
+        </section>
+        <section className="card section half">
+          <OrderFiles order={order} />
         </section>
         <section className="card section half">
           <OrderPrice order={order} canEdit />
@@ -998,15 +998,15 @@ function FactoryOrderPage({ order }: { order: Order }) {
         <section className="card section half">
           <OrderDelivery order={order} canEdit={false} />
         </section>
+        <section className="card section">
+          <OrderLines order={order} canEdit={false} />
+        </section>
         <section className="card section half">
           <OrderFiles order={order} />
         </section>
         <section className="card section half">
           {/* Keyed so the form shows the saved values after each save. */}
           <ShippingForm key={shippingKey(order)} order={order} />
-        </section>
-        <section className="card section">
-          <OrderLines order={order} canEdit={false} />
         </section>
         <section className="card section">
           <OrderNotes order={order} />
@@ -1045,11 +1045,11 @@ function ClubOrderPage({ order }: { order: Order }) {
         <section className="card section half">
           <OrderDelivery order={order} canEdit={false} />
         </section>
-        <section className="card section half">
-          <OrderFiles order={order} />
-        </section>
         <section className="card section">
           <OrderLines order={order} canEdit={false} />
+        </section>
+        <section className="card section half">
+          <OrderFiles order={order} />
         </section>
         <section className="card section half">
           <OrderPrice order={order} canEdit={false} />

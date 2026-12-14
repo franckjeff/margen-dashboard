@@ -12,6 +12,7 @@ import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/lin
 import { ContactDetailsFields, Phone } from "./ContactDetails";
 import { contactDetailsRow, type ContactDetails } from "./details";
 import { useConfirm } from "../../components/Confirm";
+import { ShipsTo, useMyOrganizationId } from "../organizations/ShipsTo";
 
 type Fields = { first_name: string; last_name: string; email: string | null } & ContactDetails;
 
@@ -91,6 +92,7 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
   const all = contacts.data ?? [];
   const def = all.find((c) => c.is_default);
   const editingContact = editing ? all.find((c) => c.id === id) : undefined;
+  const myOrganization = useMyOrganizationId(role === "club");
 
   const confirmUnlink = async (c: MyContact) => {
     const extra = c.is_default ? " They get the emails, so choose someone else to get them." : "";
@@ -109,6 +111,11 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
           Add
         </Link>
       </div>
+      {role === "club" && myOrganization.data && (
+        <section className="card section">
+          <ShipsTo organizationId={myOrganization.data} canEdit yours />
+        </section>
+      )}
       {id === "new" && <ContactForm />}
       {editingContact && <ContactForm key={editingContact.id} contact={editingContact} />}
       <section className="card list">

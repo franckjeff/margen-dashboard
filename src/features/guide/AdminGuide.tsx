@@ -321,6 +321,14 @@ export function AdminPeopleSection() {
         finished). A contact&apos;s own page shows the same for each organization and factory they&apos;re with, and the Users page
         shows the person each sign-in belongs to. Factory and club users can manage their own contacts and choose who gets their emails too.
       </p>
+      <p className="guide-tip">
+        <strong>Where orders ship.</strong> <em>Orders ship to</em> on an organization&apos;s page shows where its orders go: its own
+        address, or one of its people&apos;s. <Ui>Edit</Ui> chooses it and changes the organization&apos;s address; the club&apos;s own users
+        can do the same from their Contacts page. An order without delivery details takes this address on its own, and changes
+        with it while the order is Received; from Ready for prod on, the order keeps what it has. To send one order
+        elsewhere, use <Ui>Edit</Ui> under <em>Order delivery</em>. Once an order has shipped, its delivery details can&apos;t
+        change, so it always shows where it went.
+      </p>
       <p>
         Organizations, factories, contacts and athletes each have notes. A new note shows on the admins' Dashboards until each
         hides it.

@@ -30,6 +30,7 @@ import { MissingInformation, WarningSign } from "../../components/Checks";
 import { failing } from "../../lib/checks";
 import { organizationChecks } from "./checks";
 import { OrganizationNameField, duplicateOf } from "./duplicates";
+import { ShipsTo } from "./ShipsTo";
 
 function OrganizationForm({ org }: { org?: Organization }) {
   const save = useSaveRecord("organizations");
@@ -462,6 +463,9 @@ function OrganizationPage({ org, editing, users }: { org: Organization; editing:
         </section>
         <section className="card section half">
           <People owner={{ kind: "organization", id: org.id, name: org.name, contacts: org.contacts }} users={users} />
+        </section>
+        <section className="card section half">
+          <ShipsTo organizationId={org.id} canEdit />
         </section>
         <section className="card section">
           <OrganizationOrders org={org} />

@@ -1554,6 +1554,7 @@ export type Database = {
           delivery_address_line2: string | null
           delivery_city: string | null
           delivery_country: string | null
+          delivery_from_organization: boolean
           delivery_name: string | null
           delivery_note: string | null
           delivery_phone: string | null
@@ -1591,6 +1592,7 @@ export type Database = {
           delivery_address_line2?: string | null
           delivery_city?: string | null
           delivery_country?: string | null
+          delivery_from_organization?: boolean
           delivery_name?: string | null
           delivery_note?: string | null
           delivery_phone?: string | null
@@ -1626,6 +1628,7 @@ export type Database = {
           delivery_address_line2?: string | null
           delivery_city?: string | null
           delivery_country?: string | null
+          delivery_from_organization?: boolean
           delivery_name?: string | null
           delivery_note?: string | null
           delivery_phone?: string | null
@@ -1734,6 +1737,7 @@ export type Database = {
           postal_code: string | null
           recipient_name: string | null
           recipient_phone: string | null
+          ship_to_contact_id: string | null
           state: string | null
           organization_account_count: number | null
           organization_open_order_count: number | null
@@ -1755,6 +1759,7 @@ export type Database = {
           postal_code?: string | null
           recipient_name?: string | null
           recipient_phone?: string | null
+          ship_to_contact_id?: string | null
           state?: string | null
         }
         Update: {
@@ -1769,9 +1774,18 @@ export type Database = {
           postal_code?: string | null
           recipient_name?: string | null
           recipient_phone?: string | null
+          ship_to_contact_id?: string | null
           state?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "organizations_ship_to_contact_id_fkey"
+            columns: ["ship_to_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       price_events: {
         Row: {

@@ -42,9 +42,11 @@ export function UpcomingTasks() {
                   {t.title}
                 </Link>
                 <span className="task-meta">
-                  <LabelTags links={t.labels} />
+                  <span className="row-labels">
+                    <LabelTags links={t.labels} />
+                  </span>
                   {t.order && <span className="muted">{t.order.margen_order_id}</span>}
-                  {t.due_date && <DueDate task={t} />}
+                  <span className="row-due">{t.due_date && <DueDate task={t} />}</span>
                 </span>
               </li>
             ))}
@@ -83,11 +85,13 @@ export function UpcomingProjects() {
         {p.name}
       </Link>
       <span className="task-meta">
-        <LabelTags links={p.labels} />
-        <span className="muted">
+        <span className="row-labels">
+          <LabelTags links={p.labels} />
+        </span>
+        <span className="muted row-count">
           {openTasks(p.id)} open {openTasks(p.id) === 1 ? "task" : "tasks"}
         </span>
-        {p.due_date && <span className={dueSoon(p) ? "due overdue" : "due"}>{formatDay(p.due_date)}</span>}
+        <span className="row-due">{p.due_date && <span className={dueSoon(p) ? "due overdue" : "due"}>{formatDay(p.due_date)}</span>}</span>
       </span>
     </li>
   );

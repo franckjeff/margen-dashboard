@@ -1517,3 +1517,13 @@ h1 + .label-tags { margin: 4px 0 2px; }
 .label-tag.label-brown { background: #f3e9df; color: #5b3a1e; }
 :root[data-theme="dark"] .label-tag.label-brown { background: #5b3a1e; color: #f3e9df; }
 .label-swatch.label-brown { background: #8a5a33; }
+
+/* Dashboard rows: labels, open tasks and due date in fixed columns, so the labels line up on their left. */
+.task-meta .row-labels { width: 11rem; display: flex; justify-content: flex-start; }
+.task-meta .row-count { width: 6.5rem; text-align: right; }
+.task-meta .row-due { width: 6.5rem; text-align: right; white-space: nowrap; }
+@media (max-width: 600px) { .task-meta .row-labels, .task-meta .row-count, .task-meta .row-due { width: auto; } .task-meta .row-labels:empty, .task-meta .row-due:empty { display: none; } }
+
+/* Where an organization's orders ship (src/features/organizations/ShipsTo.tsx). */
+.ships-to { display: grid; gap: 2px; }
+.ships-to p { margin-top: 8px; }
