@@ -16,6 +16,8 @@ vi.mock("../../data/queries", async (original) => ({
         id: "f2",
         name: "Reef Factory",
         country: null,
+        address_line1: "1 Road",
+        city: "Shenzhen",
         description: null,
         created_at: "2026-11-01",
         contacts: [{ id: "c1", first_name: "Ann", last_name: "Lee", email: "ann@example.com", city: null, country: null, is_default: true }],
@@ -34,6 +36,12 @@ vi.mock("../../data/queries", async (original) => ({
   useNotesAbout: () => ({ data: [], isPending: false, isError: false }),
   useContacts: () => ({ data: [], isPending: false, isError: false }),
   useStatusColors: () => ({ data: {} }),
+  // Ann, Reef Factory's person, can sign in; Ocean Factory has nobody.
+  useUsers: () => ({
+    data: [{ id: "u1", role: "factory", factory_id: "f2", contact_id: "c1", disabled_at: null, email: "ann@example.com", first_name: "Ann", last_name: "Lee" }],
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
@@ -64,6 +72,17 @@ describe("Factories page", () => {
     expect(screen.getByRole("link", { name: "Ocean Factory" })).toBeInTheDocument();
   });
 
+  it("asks for the factory, the person there, and whether they sign in", async () => {
+    const user = userEvent.setup();
+    renderPage("/factories/new");
+    const dialog = screen.getByRole("dialog", { name: "Add factory" });
+    expect(dialog).toHaveTextContent("The factory");
+    expect(dialog).toHaveTextContent("Who do you deal with there?");
+    expect(screen.getByRole("checkbox", { name: /Let them sign in to the Dashboard/ })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Someone else signs in instead" }));
+    expect(screen.getByRole("group", { name: "Who signs in instead" })).toBeInTheDocument();
+  });
+
   it("closes the window with ×, back to the list", async () => {
     const user = userEvent.setup();
     renderPage("/factories/new");
@@ -72,16 +91,17 @@ describe("Factories page", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("marks the ones without a contact with a warning sign", () => {
+  it("marks the ones with nobody, or nobody who can sign in, with a warning sign", () => {
     renderPage("/factories");
-    expect(screen.getByTestId("factory-warning-f1")).toHaveAttribute("title", "No contacts - Link one under Contacts.");
+    expect(screen.getByTestId("factory-warning-f1")).toHaveAttribute("title", expect.stringContaining("Nobody yet - Add the person you deal with there, under People."));
+    expect(screen.getByTestId("factory-warning-f1")).toHaveAttribute("title", expect.stringContaining("Nobody can sign in"));
     expect(screen.getByTestId("factory-warning-f1")).toHaveClass("needed");
     expect(screen.queryByTestId("factory-warning-f2")).not.toBeInTheDocument();
   });
 
   it("says on its page what's missing, and nothing when it has it all", () => {
     const { unmount } = renderPage("/factories/f1");
-    expect(screen.getByRole("region", { name: "Missing information" })).toHaveTextContent("No contacts - Link one under Contacts.");
+    expect(screen.getByRole("region", { name: "Missing information" })).toHaveTextContent("Nobody yet - Add the person you deal with there, under People.");
     unmount();
     renderPage("/factories/f2");
     expect(screen.queryByRole("region", { name: "Missing information" })).not.toBeInTheDocument();

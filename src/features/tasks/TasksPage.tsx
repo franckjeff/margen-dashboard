@@ -5,7 +5,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { expectRows, saveRow, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { storeHeldPictures } from "../../lib/pictures";
 import { countNotes, useNotesAbout, useOpenOrders, useProjectPeople, useProjects, useTasks, type OrderChoice, type Project, type Task } from "../../data/queries";
@@ -116,7 +116,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
         }}
       >
         <label>
-          Task
+          <Needed>Task</Needed>
           <input name="title" required autoFocus autoComplete="off" defaultValue={task?.title} placeholder="What needs doing?" />
         </label>
         <div className="field-row">

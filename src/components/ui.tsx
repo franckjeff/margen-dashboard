@@ -105,6 +105,13 @@ export function FormButtons({ label, cancel, busy, disabled = false }: { label: 
 }
 
 // Label for a field the form doesn't require.
+// A field that must be filled in: its label with a *. A form with one says "* Needed." above its buttons (styles.css).
+export const Needed = ({ children }: { children: ReactNode }) => (
+  <span>
+    {children} <span className="muted needed-star" aria-hidden="true" />
+  </span>
+);
+
 export const Optional = ({ children }: { children: ReactNode }) => (
   <span>
     {children} <span className="muted">(optional)</span>

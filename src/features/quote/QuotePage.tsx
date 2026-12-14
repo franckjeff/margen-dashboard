@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { Logo } from "../../components/Layout";
-import { EmailInput, Optional } from "../../components/ui";
+import { EmailInput, Optional, Needed } from "../../components/ui";
 import { formValues } from "../../lib/forms";
 import { supabase } from "../../lib/supabase";
 
@@ -107,11 +107,11 @@ function QuoteForm({ onSent, onSignIn }: { onSent: (email: string) => void; onSi
         <Heading>Your details</Heading>
         <div className="field-row">
           <label>
-            First name
+            <Needed>First name</Needed>
             <input name="first_name" required maxLength={100} autoComplete="given-name" />
           </label>
           <label>
-            Last name
+            <Needed>Last name</Needed>
             <input name="last_name" required maxLength={100} autoComplete="family-name" />
           </label>
         </div>
@@ -121,7 +121,7 @@ function QuoteForm({ onSent, onSignIn }: { onSent: (email: string) => void; onSi
         </label>
         <div className="field-row">
           <label>
-            Email
+            <Needed>Email</Needed>
             <EmailInput name="email" required autoComplete="email" />
           </label>
           <label>
@@ -143,7 +143,7 @@ function QuoteForm({ onSent, onSignIn }: { onSent: (email: string) => void; onSi
       <section className={part}>
         <Heading>What do you need?</Heading>
         <label>
-          Your message
+          <Needed>Your message</Needed>
           <textarea
             name="message"
             required

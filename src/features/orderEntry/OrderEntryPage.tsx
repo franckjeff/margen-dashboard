@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
-import { EmailInput, Optional, SizeOptions } from "../../components/ui";
+import { EmailInput, Optional, SizeOptions, Needed } from "../../components/ui";
 import { keys, useOrganizations, usePrices } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
 import { formValues } from "../../lib/forms";
@@ -155,16 +155,16 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
       <section className="card section stack">
         <h2>Your details</h2>
         <label>
-          Organization or club
+          <Needed>Organization or club</Needed>
           <input name="organization_name" key={ownOrganization} defaultValue={ownOrganization} required maxLength={200} autoComplete="organization" />
         </label>
         <div className="field-row">
           <label>
-            Your name
+            <Needed>Your name</Needed>
             <input name="contact_name" defaultValue={role === "club" ? (firstName ?? "") : ""} required maxLength={200} autoComplete="name" />
           </label>
           <label>
-            Email
+            <Needed>Email</Needed>
             <EmailInput name="email" defaultValue={role === "club" ? email : ""} required autoComplete="email" />
           </label>
         </div>
@@ -182,7 +182,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
       <section className="card section stack">
         <h2>When you need it</h2>
         <label>
-          Needed by
+          <Needed>Needed by</Needed>
           <input type="date" name="needed_by" required min={new Date().toLocaleDateString("en-CA")} />
         </label>
         <p className="muted small">The day you need the order in hand. If it's for a race, tell us which one.</p>

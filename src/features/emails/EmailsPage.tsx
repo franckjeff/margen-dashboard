@@ -180,9 +180,9 @@ export function EmailsPage() {
           ))}
       </section>
       <p className="muted small hint">
-        The app emails a factory's default contact when an order is assigned to the factory, an organization's default contact when
+        The app emails the person who gets a factory's emails when an order is assigned to the factory, the person who gets an organization's emails when
         its order ships, and the admins when an order or quote request arrives or an athlete note is added (except the admin
-        who did it). A note on an order from its factory emails the admins; one from an admin emails the factory's default contact. With no default contact, or one without an email address, the
+        who did it). A note on an order from its factory emails the admins; one from an admin emails the factory's. When nobody gets the emails, or they have no email address, the
         email shows as Nobody to email. Failed emails are tried again up to 5 times. The latest 500 emails are shown.
       </p>
     </>

@@ -8,16 +8,20 @@ import {
   Dash,
   FormButtons,
   Missing,
+  Needed,
   OrDash,
   Optional,
   QueryGate,
   loadingState,
 } from "../../components/ui";
-import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { countNotes, useFactories, useFactoryOrderCounts, useNotesAbout, type Factory } from "../../data/queries";
-import { formatDate, fullName, plural } from "../../lib/format";
+import { invalidate, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
+import { countNotes, useFactories, useFactoryOrderCounts, useNotesAbout, useUsers, type Factory, type User } from "../../data/queries";
+import { addressLines, addressMessage, addressMissing, formatDate, fullName, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
-import { LinkedContacts } from "../contacts/LinkedContacts";
+import { AddressFields } from "../contacts/ContactDetails";
+import { People, PersonFields, addPerson, letSignIn, personFrom, signInFor, signInMessage } from "../contacts/People";
+import { useQueryClient } from "@tanstack/react-query";
+import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { NotesSection } from "../notes/NotesSection";
 import { useConfirm } from "../../components/Confirm";
 import { MissingInformation, WarningSign } from "../../components/Checks";
@@ -25,45 +29,169 @@ import { failing } from "../../lib/checks";
 import { factoryChecks } from "./checks";
 import { FactoryRecordFlow } from "../dashboard/OrderFlow";
 
-function FactoryForm({ factory }: { factory?: Factory }) {
-  const save = useSaveRecord("factories");
-  const { notify } = useNotice();
-  const back = factory ? `/factories/${factory.id}` : "/factories";
+// The factory's address fields, from a form's values: a recipient and phone are needed once there's an address.
+const addressFrom = (v: Record<string, string>) => ({
+  recipient_name: orNull(v.recipient_name),
+  recipient_phone: orNull(v.recipient_phone),
+  address_line1: orNull(v.address_line1),
+  address_line2: orNull(v.address_line2),
+  city: orNull(v.city),
+  state: orNull(v.state),
+  postal_code: orNull(v.postal_code),
+});
+
+// The factory's own fields: name, country, description and address. Shared by Add factory and Edit factory.
+function FactoryFields({ factory }: { factory?: Factory }) {
   return (
     <>
-      <form
-        className="stack"
-        onSubmit={(event) => {
-          const v = formValues(event);
-          const row = { name: v.name, country: orNull(v.country), description: orNull(v.description) };
-          if (!row.name) return notify("error", "The factory needs a name.");
-          save.mutate({ row, id: factory?.id, label: row.name });
+      <label>
+        <Needed>Name</Needed>
+        <input name="name" required autoFocus autoComplete="off" defaultValue={factory?.name} />
+      </label>
+      <label>
+        <Optional>Description</Optional>
+        <textarea name="description" rows={2} defaultValue={factory?.description ?? ""} placeholder="What they make, how they work…" />
+      </label>
+      {/* Where to send samples, artwork or paperwork. The database checks the same as the app. */}
+      <AddressFields
+        values={{
+          recipient_name: factory?.recipient_name,
+          recipient_phone: factory?.recipient_phone,
+          address_line1: factory?.address_line1,
+          address_line2: factory?.address_line2,
+          city: factory?.city,
+          postal_code: factory?.postal_code,
+          state: factory?.state,
+          country: factory?.country,
         }}
-      >
-        <label>
-          Name
-          <input name="name" required autoFocus autoComplete="off" defaultValue={factory?.name} />
-        </label>
-        <label>
-          <Optional>Country</Optional>
-          <input name="country" autoComplete="off" defaultValue={factory?.country ?? ""} />
-        </label>
-        <label>
-          <Optional>Description</Optional>
-          <textarea name="description" rows={3} defaultValue={factory?.description ?? ""} placeholder="What they make, how they work…" />
-        </label>
-        <FormButtons label={factory ? "Save changes" : "Add factory"} cancel={back} busy={save.isPending} />
-      </form>
+        recipient={{ name: "recipient_name", phone: "recipient_phone" }}
+      />
     </>
   );
 }
 
-// Adding a factory happens in a window over the list (#/factories/new); it opens the new one's page.
+function FactoryForm({ factory }: { factory: Factory }) {
+  const save = useSaveRecord("factories");
+  const { notify } = useNotice();
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        const v = formValues(event);
+        const row = { name: v.name, country: orNull(v.country), description: orNull(v.description), ...addressFrom(v) };
+        if (!row.name) return notify("error", "The factory needs a name.");
+        const missing = addressMissing(v, { recipient: "recipient_name", phone: "recipient_phone" });
+        if (missing.length) return notify("error", addressMessage(missing));
+        save.mutate({ row, id: factory.id, label: row.name });
+      }}
+    >
+      <FactoryFields factory={factory} />
+      <FormButtons label="Save changes" cancel={`/factories/${factory.id}`} busy={save.isPending} />
+    </form>
+  );
+}
+
+// Adding a factory happens in a window over the list (#/factories/new): the factory, the person MARGEN deals with
+// there, and whether they (or someone else) can sign in, all at once. Behind the scenes that's the factory, a contact
+// who gets its emails, and a Factory user linked to that contact. It opens the new factory's page.
 function AddFactory() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { notify } = useNotice();
+  const [busy, setBusy] = useState(false);
+  const [signIn, setSignIn] = useState(true);
+  const [someoneElse, setSomeoneElse] = useState(false);
+
   return (
     <Dialog title="Add factory" onClose={() => navigate("/factories")}>
-      <FactoryForm />
+      <form
+        className="stack add-factory"
+        onSubmit={async (event) => {
+          const v = formValues(event);
+          const person = personFrom(v);
+          const other = someoneElse ? personFrom(v, "other_") : null;
+          // The address's recipient and phone default to the person's.
+          if (!v.recipient_name && (v.address_line1 || v.city)) v.recipient_name = `${person.first_name} ${person.last_name}`;
+          if (!v.recipient_phone && (v.address_line1 || v.city)) v.recipient_phone = person.phone;
+          if (!v.name) return notify("error", "The factory needs a name.");
+          const missing = addressMissing(v, { recipient: "recipient_name", phone: "recipient_phone" });
+          if (missing.length) return notify("error", addressMessage(missing));
+          setBusy(true);
+          try {
+            const added = unwrap(
+              await supabase.rpc("add_factory", {
+                name: v.name,
+                country: v.country ?? "",
+                description: v.description ?? "",
+                address: addressFrom(v),
+                person,
+              }),
+            ) as { factory_id: string; contact_id: string };
+            const name = `${person.first_name} ${person.last_name}`;
+            // Who signs in: the person, or someone else, who's added as a person too.
+            if (signIn) {
+              const signer = other ?? person;
+              const signerName = `${signer.first_name} ${signer.last_name}`;
+              try {
+                const owner = { kind: "factory" as const, id: added.factory_id };
+                const contactId = other ? await addPerson(owner, other) : added.contact_id;
+                const msg = signInMessage(signerName, await letSignIn(owner, contactId, signer));
+                notify(msg.kind, `${v.name} is added, with ${name} getting its emails. ${msg.text}`, { keep: msg.kind === "error" });
+              } catch (error) {
+                notify("error", `${v.name} is added, but ${signerName} couldn't be given a sign-in: ${messageOf(error)}. Use Let them sign in under People.`, { keep: true });
+              }
+            } else {
+              notify("success", `${v.name} is added, with ${name} getting its emails.`);
+            }
+            // The lists reload in the background: the new factory's page opens straight away.
+            void Promise.all([invalidate(queryClient, "factories"), invalidate(queryClient, "contacts"), invalidate(queryClient, "profiles")]);
+            navigate(`/factories/${added.factory_id}`);
+          } catch (error) {
+            notify("error", `Couldn't add the factory: ${messageOf(error)}`);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <h3 className="form-step">
+          <span className="step-num">1</span> The factory
+        </h3>
+        <FactoryFields />
+        <h3 className="form-step">
+          <span className="step-num">2</span> Who do you deal with there?
+        </h3>
+        <PersonFields />
+        <p className="muted small">They get the factory&apos;s emails: new orders and notes from MARGEN.</p>
+        <label className="check-row">
+          <input type="checkbox" checked={signIn} onChange={(e) => setSignIn(e.target.checked)} />
+          <span>
+            <strong>Let {someoneElse ? "someone" : "them"} sign in to the Dashboard</strong>
+            <span className="muted small block">{signInFor("factory")} They get a welcome email with a password.</span>
+          </span>
+        </label>
+        {signIn &&
+          (someoneElse ? (
+            <fieldset className="stack other-person">
+              <legend>Who signs in instead</legend>
+              <PersonFields prefix="other_" />
+              <button type="button" className="link-button small" onClick={() => setSomeoneElse(false)}>
+                The person above signs in
+              </button>
+            </fieldset>
+          ) : (
+            <button type="button" className="link-button small" onClick={() => setSomeoneElse(true)}>
+              Someone else signs in instead
+            </button>
+          ))}
+        <div className="form-actions">
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? "Adding…" : "Add factory"}
+          </button>
+          <button type="button" onClick={() => navigate("/factories")}>
+            Cancel
+          </button>
+        </div>
+      </form>
     </Dialog>
   );
 }
@@ -75,6 +203,8 @@ const deleteBlocker = (f: Factory) =>
 export function FactoriesPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const factories = useFactories();
+  // For the "User" check: whether each factory has someone who can sign in.
+  const users = useUsers();
   const removeMany = useDeleteRecords("factories", "factories");
 
   if (id && id !== "new") {
@@ -83,7 +213,7 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
         {() => {
           const factory = factories.data!.find((f) => f.id === id);
           return factory ? (
-            <FactoryPage factory={factory} editing={editing} />
+            <FactoryPage factory={factory} editing={editing} users={users.data} />
           ) : (
             <Missing back="/factories" backLabel="Factories" what="factory" />
           );
@@ -121,7 +251,7 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
           <>
             <SortHeader column="name">Name</SortHeader>
             <SortHeader column="contact" className="hide-sm">
-              Default contact
+              Gets the emails
             </SortHeader>
             <SortHeader column="country" className="hide-sm">
               Country
@@ -146,7 +276,7 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
             cells: (
               <>
                 <td>
-                  <WarningSign missing={failing(factoryChecks(f))} testId={`factory-warning-${f.id}`} />
+                  <WarningSign missing={failing(factoryChecks(f, users.data))} testId={`factory-warning-${f.id}`} />
                   <Link to={`/factories/${f.id}`} className="strong">
                     {f.name}
                   </Link>
@@ -166,14 +296,11 @@ export function FactoriesPage({ id, editing = false }: { id?: string; editing?: 
   );
 }
 
-function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean }) {
+function FactoryPage({ factory, editing, users }: { factory: Factory; editing: boolean; users?: User[] }) {
   const navigate = useNavigate();
-  // The contacts open for linking, unlinking and choosing the default from their own section's Edit.
-  const [contactsEditing, setContactsEditing] = useState(false);
   const ask = useConfirm();
   const remove = useDeleteRecord("factories");
   const notes = useNotesAbout("factory_id", factory.id);
-  const defaultContact = factory.contacts.find((c) => c.is_default);
   // Delete is greyed out, saying why.
   const blocker = deleteBlocker(factory);
 
@@ -195,7 +322,7 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
           Delete
         </button>
       </div>
-      <MissingInformation checks={factoryChecks(factory)} />
+      <MissingInformation checks={factoryChecks(factory, users)} />
       {/* Full-width blocks, one under the other: details, contacts, orders, notes. */}
       <div className="detail-grid stacked titles-outside">
         <section className="card section half">
@@ -214,14 +341,20 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
                   <dd>{factory.name}</dd>
                 </div>
                 <div>
-                  <dt>Country</dt>
+                  <dt>Address</dt>
                   <dd>
-                    <OrDash>{factory.country}</OrDash>
+                    {addressLines(factory).length ? (
+                      <>
+                        {factory.recipient_name && <div>{factory.recipient_name}</div>}
+                        {addressLines(factory).map((line) => (
+                          <div key={line}>{line}</div>
+                        ))}
+                        {factory.recipient_phone && <div>{factory.recipient_phone}</div>}
+                      </>
+                    ) : (
+                      <OrDash>{factory.country}</OrDash>
+                    )}
                   </dd>
-                </div>
-                <div>
-                  <dt>Default contact</dt>
-                  <dd>{defaultContact ? <Link to={`/contacts/${defaultContact.id}`}>{fullName(defaultContact)}</Link> : <Dash />}</dd>
                 </div>
                 <div>
                   <dt>Description</dt>
@@ -235,14 +368,7 @@ function FactoryPage({ factory, editing }: { factory: Factory; editing: boolean 
           </>
         </section>
         <section className="card section half">
-          <LinkedContacts
-            owner="factory"
-            ownerId={factory.id}
-            contacts={factory.contacts}
-            who={factory.name}
-            editing={contactsEditing}
-            onToggle={() => setContactsEditing((on) => !on)}
-          />
+          <People owner={{ kind: "factory", id: factory.id, name: factory.name, contacts: factory.contacts }} users={users} />
         </section>
         <section className="card section">
           <FactoryOrders factory={factory} />

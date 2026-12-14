@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
-import { Count, EmailInput, FormButtons, OrDash, loadingState } from "../../components/ui";
+import { Count, EmailInput, FormButtons, OrDash, loadingState, Needed } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useMyContacts, type MyContact } from "../../data/queries";
 import { fullName, addressMissing, addressMessage } from "../../lib/format";
@@ -54,16 +54,16 @@ function ContactForm({ contact }: { contact?: MyContact }) {
     >
       <div className="field-row">
         <label>
-          First name
+          <Needed>First name</Needed>
           <input name="first_name" required autoFocus autoComplete="off" defaultValue={contact?.first_name} />
         </label>
         <label>
-          Last name
+          <Needed>Last name</Needed>
           <input name="last_name" required autoComplete="off" defaultValue={contact?.last_name} />
         </label>
       </div>
       <label>
-        Email
+        <Needed>Email</Needed>
         <EmailInput name="email" required autoComplete="off" defaultValue={contact?.email ?? ""} placeholder="Where the app sends this contact's emails" />
       </label>
       <ContactDetailsFields contact={contact} />
@@ -79,7 +79,7 @@ function ContactForm({ contact }: { contact?: MyContact }) {
   );
 }
 
-// Factory and club users: the people at their own factory or organization. The default contact
+// Factory and club users: the people at their own factory or organization. The one who gets the emails (the default contact)
 // gets the app's emails about their orders. Admins manage contacts from the Contacts page instead.
 export function MyContactsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
@@ -93,7 +93,7 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
   const editingContact = editing ? all.find((c) => c.id === id) : undefined;
 
   const confirmUnlink = async (c: MyContact) => {
-    const extra = c.is_default ? " They're the default contact, so choose another one to keep getting emails." : "";
+    const extra = c.is_default ? " They get the emails, so choose someone else to get them." : "";
     if (await ask(`Remove ${fullName(c)} from ${yours}'s contacts?${extra}`)) {
       unlink.mutate({ owner, owner_id: c.owner_id, contact_id: c.id });
     }
@@ -140,10 +140,10 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
                       </td>
                       <td>
                         {c.is_default ? (
-                          <span className="badge">Default</span>
+                          <span className="badge">Gets the emails</span>
                         ) : (
                           <button type="button" className="ghost small" disabled={isBusyWith(makeDefault, l)} onClick={() => makeDefault.mutate(l)}>
-                            Make default
+                            Give them the emails
                           </button>
                         )}
                       </td>
@@ -170,8 +170,8 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
         {def
           ? def.email
             ? `The app's emails for ${yours} go to ${fullName(def)} (${def.email}).`
-            : `${fullName(def)} is the default contact but has no email address, so ${yours} gets no emails. Add one with Edit.`
-          : `Choose a default contact to get the app's emails for ${yours}.`}{" "}
+            : `${fullName(def)} gets the emails but has no email address, so ${yours} gets none. Add one with Edit.`
+          : `Choose who gets the app's emails for ${yours}, with Give them the emails.`}{" "}
         {role === "factory" ? "The app emails when an order is assigned to your factory." : "The app emails when one of your orders ships."}
       </p>
     </>

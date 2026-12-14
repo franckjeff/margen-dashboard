@@ -3,12 +3,16 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, EmailInput, FormButtons, Missing, OrDash, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, QueryGate, loadingState, Needed } from "../../components/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidate, saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { ADDRESS_FIELDS } from "../../lib/constants";
 import { messageOf } from "../../lib/supabase";
-import { countNotes, useContacts, useFactories, useNotesAbout, useOrganizations, type Contact } from "../../data/queries";
+import { countNotes, useAthletes, useCalls, useContacts, useFactories, useNotesAbout, useOrganizations, useUsers, type Contact, type User } from "../../data/queries";
+import { AthleteSignIn } from "../athletes/AthleteSignIn";
+import { STATUS_LABELS } from "../athletes/athleteFields";
+import { RemovePerson, letSignIn, signInMessage, type PeopleOwner } from "./People";
+import { manageUser } from "../../data/createUser";
 import { addressLines, contactLocation, formatDate, fullName, addressMissing, addressMessage, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
@@ -18,6 +22,7 @@ import { contactDetailsRow } from "./details";
 import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/links";
 import { useUiState } from "../../lib/uiState";
 import { useConfirm } from "../../components/Confirm";
+import { SearchSelect } from "../../components/SearchSelect";
 
 function ContactForm({ contact }: { contact?: Contact }) {
   const save = useSaveRecord("contacts");
@@ -44,15 +49,15 @@ function ContactForm({ contact }: { contact?: Contact }) {
         }}
       >
         <label>
-          First name
+          <Needed>First name</Needed>
           <input name="first_name" required autoFocus autoComplete="off" defaultValue={text("first_name")} />
         </label>
         <label>
-          Last name
+          <Needed>Last name</Needed>
           <input name="last_name" required autoComplete="off" defaultValue={text("last_name")} />
         </label>
         <label>
-          Email
+          <Needed>Email</Needed>
           <EmailInput name="email" required autoComplete="off" defaultValue={text("email")} placeholder="Where the app sends this contact's emails" />
         </label>
         <ContactDetailsFields contact={contact} />
@@ -78,6 +83,8 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
   const ask = useConfirm();
   const contacts = useContacts();
   const removeMany = useDeleteRecords("contacts", "contacts");
+  const users = useUsers();
+  const { notify } = useNotice();
   // "" shows every contact; the others, those linked to that kind of record, or to nothing.
   const [linkedFilter, setLinkedFilter] = useUiState<string>("contactsLinkedFilter", "");
 
@@ -128,12 +135,23 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
             const links = picked.reduce((n, c) => n + c.organizations.length + c.factories.length, 0);
             const defaults = picked.flatMap((c) => [...c.organizations, ...c.factories].filter((o) => o.is_default).map((o) => o.name));
             const noteCount = await countNotes("contact_id", ids);
+            // Their sign-ins that are still on: deleting them switches those off.
+            const accounts = (users.data ?? []).filter((u) => u.contact_id && ids.includes(u.contact_id) && !u.disabled_at);
             const message = deleteManyMessage(picked.map(fullName), "contacts", [
-              links > 0 && `${plural(links, "link")} to organizations and factories will be removed too. They themselves are kept.`,
-              defaults.length > 0 && `Default contact of ${defaults.join(", ")}, so their emails need a new default contact.`,
+              links > 0 && "They'll no longer be people of the organizations and factories they're with. Those themselves are kept.",
+              defaults.length > 0 && `They get the emails for ${defaults.join(", ")}, so choose who gets them now on those pages.`,
+              accounts.length > 0 && `${plural(accounts.length, "sign-in")} will be switched off. ${accounts.length === 1 ? "It" : "They"} can be turned back on from the Users page.`,
               noteCount > 0 && `${plural(noteCount, "note")} will be deleted too.`,
             ]);
-            if (await ask(message)) removeMany.mutate(picked.map((c) => ({ id: c.id, label: fullName(c) })), { onSettled: done });
+            if (!(await ask(message))) return done();
+            const failed: string[] = [];
+            for (const account of accounts) await manageUser({ user: account, action: "disable" }).catch(() => failed.push(account.email ?? ""));
+            // Only contacts whose sign-in is off are deleted, so nobody keeps signing in without being anyone's person.
+            const kept = new Set(accounts.filter((a) => failed.includes(a.email ?? "")).map((a) => a.contact_id));
+            if (kept.size) notify("error", `${plural(kept.size, "contact")} wasn't deleted: their sign-in couldn't be switched off. Do it on the Users page first.`, { keep: true });
+            const go = picked.filter((c) => !kept.has(c.id));
+            if (go.length) removeMany.mutate(go.map((c) => ({ id: c.id, label: fullName(c) })), { onSettled: done });
+            else done();
           },
         }}
         head={
@@ -191,18 +209,34 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
   // The organizations and factories open for linking, unlinking and choosing the default from their own section's Edit.
   const [linksEditing, setLinksEditing] = useState<LinkOwner | null>(null);
   const toggleLinks = (owner: LinkOwner) => setLinksEditing((open) => (open === owner ? null : owner));
-  const factoryContact = contact.factories.length > 0;
+  const users = useUsers();
+  const calls = useCalls();
+  const callCount = (calls.data ?? []).filter((c) => c.contact_ids.includes(contact.id)).length;
+  // A contact who's with something shows only what they're with; one who isn't yet shows every section, to link them.
+  const linkedToAnything = Boolean(contact.athlete) || contact.organizations.length > 0 || contact.factories.length > 0;
+  const { notify } = useNotice();
+  // Their sign-in, if they have one that's still on: deleting them switches it off.
+  const account = users.data?.find((u) => u.contact_id === contact.id && !u.disabled_at);
 
   const confirmDelete = async () => {
     const links = contact.organizations.length + contact.factories.length;
     const defaults = [...contact.organizations, ...contact.factories].filter((o) => o.is_default).map((o) => o.name);
     const noteCount = notes.data?.length ?? 0;
     const message = deleteMessage(label, [
-      links > 0 && `Its ${plural(links, "link")} to organizations and factories will be removed too. They themselves are kept.`,
-      defaults.length > 0 && `It's the default contact of ${defaults.join(", ")}, so their emails need a new default contact.`,
-      noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`,
+      links > 0 && "They'll no longer be one of the people of the organizations and factories they're with. Those themselves are kept.",
+      defaults.length > 0 && `They get the emails for ${defaults.join(", ")}, so choose who gets them now on ${defaults.length === 1 ? "its" : "their"} page.`,
+      Boolean(account) && "Their sign-in will be switched off. It can be turned back on from the Users page.",
+      noteCount > 0 && `Their ${plural(noteCount, "note")} will be deleted too.`,
     ]);
-    if (await ask(message)) remove.mutate({ id: contact.id, label });
+    if (!(await ask(message))) return;
+    if (account) {
+      try {
+        await manageUser({ user: account, action: "disable" });
+      } catch (error) {
+        return notify("error", `${label} wasn't deleted: their sign-in couldn't be switched off (${messageOf(error)}). Switch it off on the Users page first.`);
+      }
+    }
+    remove.mutate({ id: contact.id, label });
   };
 
   return (
@@ -211,14 +245,28 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
       <div className="page-head">
         <div className="title-block">
           <h1>{label}</h1>
-          <p className="muted">{contactLocation(contact) || "No location yet"}</p>
+          <p className="muted">{contactSummary(contact, users.data)}</p>
         </div>
-        {/* An athlete's contact goes when the athlete is deleted, not on its own. */}
-        {!contact.athlete && (
-          <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
-            Delete
-          </button>
-        )}
+        <div className="section-actions">
+          {/* The quickest ways to reach them, where they have an email or phone. */}
+          {contact.email && (
+            <a href={`mailto:${contact.email}`} className="button">
+              Email
+            </a>
+          )}
+          {contact.phone && (
+            <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} className="button">
+              Call
+            </a>
+          )}
+          {contact.email && <CopyEmail email={contact.email} />}
+          {/* An athlete's contact goes when the athlete is deleted, not on its own. */}
+          {!contact.athlete && (
+            <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>
+              Delete
+            </button>
+          )}
+        </div>
       </div>
       {/* Three full-width blocks: the contact's details, its organizations, then its factories. */}
       <div className="detail-grid stacked titles-outside">
@@ -231,33 +279,19 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
                 Edit
               </Link>
             </div>
-              {/* Every field is shown, empty ones as a dash, so it's clear what's missing. */}
+              {/* The name is the page's title; every other field is shown, empty ones saying what's missing. */}
               <dl className="details across">
                 <div>
-                  <dt>First name</dt>
-                  <dd>{contact.first_name}</dd>
-                </div>
-                <div>
-                  <dt>Last name</dt>
-                  <dd>
-                    <OrDash>{contact.last_name}</OrDash>
-                  </dd>
-                </div>
-                <div>
                   <dt>Email</dt>
-                  <dd>{contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : <Dash />}</dd>
+                  <dd>{contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : <span className="muted">No email yet</span>}</dd>
                 </div>
                 <div>
                   <dt>Phone</dt>
-                  <dd>
-                    <Phone contact={contact} />
-                  </dd>
+                  <dd>{contact.phone ? <Phone contact={contact} /> : <span className="muted">No phone yet</span>}</dd>
                 </div>
                 <div>
                   <dt>Address</dt>
-                  <dd>
-                    <DeliveryAddress contact={contact} />
-                  </dd>
+                  <dd>{addressLines(contact).length ? <DeliveryAddress contact={contact} /> : <span className="muted">No address yet</span>}</dd>
                 </div>
                 <div>
                   <dt>Added</dt>
@@ -266,21 +300,24 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
               </dl>
           </>
         </section>
-        {/* A factory's contact isn't an athlete or a club's: those empty sections are left out. */}
-        {(!factoryContact || contact.athlete) && (
+        {/* Only what they're with: a factory's person has no empty Athlete or Organizations section, and so on. */}
+        {(!linkedToAnything || contact.athlete) && (
           <section className="card section half">
             <ContactAthlete contact={contact} />
           </section>
         )}
-        {(!factoryContact || contact.organizations.length > 0) && (
+        {(!linkedToAnything || contact.organizations.length > 0) && (
           <section className="card section half">
             <ContactOwners contact={contact} owner="organization" editing={linksEditing === "organization"} onToggle={() => toggleLinks("organization")} />
           </section>
         )}
-        <section className="card section half">
-          <ContactOwners contact={contact} owner="factory" editing={linksEditing === "factory"} onToggle={() => toggleLinks("factory")} />
-        </section>
-        <section className="card section">
+        {(!linkedToAnything || contact.factories.length > 0) && (
+          <section className="card section half">
+            <ContactOwners contact={contact} owner="factory" editing={linksEditing === "factory"} onToggle={() => toggleLinks("factory")} />
+          </section>
+        )}
+        {/* With no calls, just a line, not an empty box. */}
+        <section className={`card section${calls.data && callCount === 0 ? " quiet" : ""}`}>
           <ContactCalls contactId={contact.id} />
         </section>
         <section className="card section">
@@ -299,6 +336,10 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
 // Whether this contact is an athlete, with a link to their page. A contact who isn't can be made one: their name,
 // email, phone and address become the athlete's, and the rest is filled in on the athlete's page.
 function ContactAthlete({ contact }: { contact: Contact }) {
+  const athletes = useAthletes();
+  const athlete = contact.athlete ? athletes.data?.find((a) => a.id === contact.athlete?.id) : undefined;
+  // e.g. "OC1, OC6 · Hulakai"
+  const athleteLine = athlete ? [athlete.disciplines.join(", "), athlete.clubs.join(", ")].filter(Boolean).join(" · ") : "";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { notify } = useNotice();
@@ -330,10 +371,21 @@ function ContactAthlete({ contact }: { contact: Contact }) {
     <>
       <h2>Athlete</h2>
       {contact.athlete ? (
-        <p>
-          This contact is an athlete: <Link to={`/athletes/${contact.athlete.id}`}>see their athlete page</Link>. Their name, email, phone and
-          address are the same on both pages.
-        </p>
+        // Laid out like their organizations and factories: who they are as an athlete, then their status and sign-in.
+        <ul className="people-list">
+          <li>
+            <div>
+              <Link to={`/athletes/${contact.athlete.id}`} className="strong">
+                {fullName(contact)} →
+              </Link>
+              {athleteLine && <span className="muted small block">{athleteLine}</span>}
+            </div>
+            <div className="people-badges">
+              {athlete && <span className={`status ${athlete.status === "active" ? "tone-success" : "tone-muted"}`}>{STATUS_LABELS[athlete.status] ?? athlete.status}</span>}
+              <AthleteSignIn athlete={{ id: contact.athlete.id, contact_id: contact.id, first_name: contact.first_name, last_name: contact.last_name, email: contact.email }} />
+            </div>
+          </li>
+        </ul>
       ) : (
         <div className="inline-add">
           <p className="muted">Not an athlete.</p>
@@ -346,12 +398,43 @@ function ContactAthlete({ contact }: { contact: Contact }) {
   );
 }
 
-// The organizations or factories this contact is linked to. The default contact gets their emails.
+// The organizations or factories this contact is with, whether they get its emails and whether they can sign in for it.
 // Linking, unlinking and choosing the default show once the section's Edit is clicked (Done closes them).
 function ContactOwners({ contact, owner, editing, onToggle }: { contact: Contact; owner: LinkOwner; editing: boolean; onToggle: () => void }) {
   const organizations = useOrganizations();
   const factories = useFactories();
-  const { link, makeDefault, unlink } = useLinkActions();
+  const users = useUsers();
+  const { notify } = useNotice();
+  const queryClient = useQueryClient();
+  const { link, makeDefault } = useLinkActions();
+  // Taking them off one, in the same window as on that organization's or factory's People.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState<string | null>(null);
+  // This person's sign-in, if they have one: a contact is at most one account.
+  const account = users.data?.find((u) => u.contact_id === contact.id);
+  const kind = owner === "factory" ? ("factory" as const) : ("organization" as const);
+  const accountFor = (id: string) =>
+    account && (owner === "factory" ? account.role === "factory" && account.factory_id === id : account.role === "club" && account.organization_id === id) ? account : undefined;
+  // The organization or factory with all its people, for the Remove window.
+  const fullOwner = (id: string): PeopleOwner | null => {
+    const found = (owner === "factory" ? factories.data : organizations.data)?.find((o) => o.id === id);
+    return found ? { kind, id: found.id, name: found.name, contacts: found.contacts } : null;
+  };
+  const signIn = async (id: string, name: string) => {
+    if (!contact.email) return notify("error", `${fullName(contact)} needs an email before they can sign in. Add it with Edit.`);
+    setSigningIn(id);
+    try {
+      const msg = signInMessage(fullName(contact), await letSignIn({ kind, id }, contact.id, { first_name: contact.first_name, last_name: contact.last_name, email: contact.email }));
+      notify(msg.kind, `${msg.text} They sign in for ${name}.`, { keep: msg.kind === "error" });
+      await invalidate(queryClient, "profiles");
+    } catch (error) {
+      notify("error", `Couldn't give ${fullName(contact)} a sign-in: ${messageOf(error)}`);
+    } finally {
+      setSigningIn(null);
+    }
+  };
+  const removingOwner = removing ? fullOwner(removing) : null;
+  const removingPerson = removingOwner?.contacts.find((c) => c.id === contact.id);
   const isFactory = owner === "factory";
   const linkedTo: { id: string; name: string; is_default: boolean; where: string }[] = isFactory
     ? contact.factories.map((f) => ({ ...f, where: f.country ?? "" }))
@@ -364,6 +447,9 @@ function ContactOwners({ contact, owner, editing, onToggle }: { contact: Contact
 
   return (
     <>
+      {removingOwner && removingPerson && (
+        <RemovePerson owner={removingOwner} person={removingPerson} account={accountFor(removingOwner.id)} onClose={() => setRemoving(null)} />
+      )}
       <div className="section-head">
         <h2>
           {isFactory ? "Factories" : "Organizations"} <Count n={linkedTo.length} />
@@ -373,47 +459,54 @@ function ContactOwners({ contact, owner, editing, onToggle }: { contact: Contact
         </button>
       </div>
       {linkedTo.length ? (
-        <div className="table-wrap">
-          <table className="static">
-            <tbody>
-              {linkedTo.map((o) => {
-                const l = { owner, owner_id: o.id, contact_id: contact.id };
-                return (
-                  <tr key={o.id}>
-                    <td>
-                      <Link to={`/${route}/${o.id}`} className="strong">
-                        {o.name}
-                      </Link>
-                    </td>
-                    <td className="muted hide-sm">
-                      <OrDash>{o.where}</OrDash>
-                    </td>
-                    <td>
-                      {o.is_default ? (
-                        <span className="badge" title={`Default contact for ${o.name}: gets its emails`}>
-                          Default
-                        </span>
-                      ) : (
-                        editing && (
-                          <button type="button" className="ghost small" disabled={isBusyWith(makeDefault, l)} onClick={() => makeDefault.mutate(l)}>
-                            Make default
-                          </button>
-                        )
-                      )}
-                    </td>
-                    {editing && (
-                      <td className="num">
-                        <button type="button" className="ghost small" disabled={isBusyWith(unlink, l)} onClick={() => unlink.mutate(l)}>
-                          Unlink
+        // Laid out like People on an organization's or factory's page: the name, then what they do there.
+        <ul className="people-list">
+          {linkedTo.map((o) => {
+            const l = { owner, owner_id: o.id, contact_id: contact.id };
+            const theirs = accountFor(o.id);
+            return (
+              <li key={o.id}>
+                <div>
+                  <Link to={`/${route}/${o.id}`} className="strong">
+                    {o.name}
+                  </Link>
+                  {o.where && <span className="muted small block">{o.where}</span>}
+                </div>
+                <div className="people-badges">
+                  {o.is_default && (
+                    <span className="badge" title={`Gets the emails for ${o.name}`}>
+                      Gets the emails
+                    </span>
+                  )}
+                  {/* Whether they can sign in for this one, as on its People. */}
+                  {theirs ? (
+                    <span className={`status ${theirs.disabled_at ? "tone-muted" : "tone-success"}`}>{theirs.disabled_at ? "Sign-in disabled" : "Can sign in"}</span>
+                  ) : (
+                    users.data &&
+                    !account && (
+                      <>
+                        <span className="status tone-muted">Contact only</span>
+                        <button type="button" className="link-button small" disabled={signingIn === o.id} onClick={() => signIn(o.id, o.name)}>
+                          {signingIn === o.id ? "Making their sign-in…" : "Let them sign in"}
                         </button>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      </>
+                    )
+                  )}
+                  {editing && !o.is_default && (
+                    <button type="button" className="ghost small" disabled={isBusyWith(makeDefault, l)} onClick={() => makeDefault.mutate(l)}>
+                      Give them the emails
+                    </button>
+                  )}
+                  {editing && (
+                    <button type="button" className="ghost small" onClick={() => setRemoving(o.id)}>
+                      Remove from {o.name}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <p className="empty">Not linked to any {noun} yet.</p>
       )}
@@ -425,16 +518,16 @@ function ContactOwners({ contact, owner, editing, onToggle }: { contact: Contact
             if (target) link.mutate({ owner, owner_id: target, contact_id: contact.id });
           }}
         >
-          <select name="target" required aria-label={`${isFactory ? "Factory" : "Organization"} to link`} defaultValue="">
-            <option value="">Choose {isFactory ? "a factory" : "an organization"} to link…</option>
-            {available.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
+          {/* Type to find it; the list scrolls. */}
+          <SearchSelect
+            key={available.length}
+            name="target"
+            label={<span className="sr-only">{isFactory ? "Factory" : "Organization"} to link</span>}
+            emptyLabel={`Choose ${isFactory ? "a factory" : "an organization"} to link…`}
+            options={available.map((o) => ({ value: o.id, label: o.name, hint: o.country ?? undefined }))}
+          />
           <button type="submit" className="primary" disabled={link.isPending}>
-            Link
+            Add
           </button>
         </form>
       )}
@@ -446,5 +539,39 @@ function ContactOwners({ contact, owner, editing, onToggle }: { contact: Contact
         </p>
       )}
     </>
+  );
+}
+
+// The line under a contact's name: what they're with, whether they get its emails, and whether they can sign in.
+// e.g. "AIBORT · Gets the emails · Can sign in", or "Athlete · Hawaii, United States · Can't sign in".
+function contactSummary(contact: Contact, users: User[] | undefined) {
+  const withNames = [...contact.organizations, ...contact.factories].map((o) => o.name);
+  const linked = Boolean(contact.athlete) || withNames.length > 0;
+  const account = users?.find((u) => u.contact_id === contact.id);
+  const parts = [
+    contact.athlete && "Athlete",
+    withNames.length > 2 ? `${withNames.slice(0, 2).join(", ")} and ${withNames.length - 2} more` : withNames.join(", "),
+    contactLocation(contact),
+    [...contact.organizations, ...contact.factories].some((o) => o.is_default) && "Gets the emails",
+    users && (account ? (account.disabled_at ? "Sign-in disabled" : "Can sign in") : linked && "Can't sign in"),
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Not with an organization or factory yet";
+}
+
+// Copies their email, for pasting into another app.
+function CopyEmail({ email }: { email: string }) {
+  const { notify } = useNotice();
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        navigator.clipboard.writeText(email).then(
+          () => notify("success", `Copied ${email}.`),
+          () => notify("error", "Couldn't copy the email. Select it under Contact details instead."),
+        )
+      }
+    >
+      Copy email
+    </button>
   );
 }

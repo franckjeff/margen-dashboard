@@ -1,3 +1,4 @@
+import { Needed } from "../../components/ui";
 import { useState, type ReactNode } from "react";
 
 type Named = { id: string; name: string; state?: string | null; country?: string | null };
@@ -75,7 +76,7 @@ export function OrganizationNameField<T extends Named>({
   return (
     <>
       <label>
-        Name
+        <Needed>Name</Needed>
         <input
           name="name"
           required

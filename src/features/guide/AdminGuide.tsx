@@ -215,14 +215,14 @@ export function AdminOrderSection() {
       <h3>Ready for prod</h3>
       <p>
         A Received order shows whether it can be marked Ready for prod, and lists only what's missing. It needs an organization (an order without one has <Ui>Add organization</Ui> under Order details, to pick one or add a new one),
-        at least one item, and an organization whose default contact has an email, so the club hears about its order. A red{" "}
+        at least one item, and an organization whose person who gets the emails has an email address, so the club hears about its order. A red{" "}
         <strong>✕</strong> is needed before it can be marked Ready for prod; an amber <strong>!</strong> is worth adding but doesn't stop it. When it's
         ready, click <Ui>Mark ready for prod</Ui> at the top of the page; until then, it says what's missing. Organization and factory pages list what they're missing the same way.
       </p>
       <h3>Assigning a factory</h3>
       <p>
         Once the order is Ready for prod, click <Ui>Start production</Ui> at the top of the order and pick its factory. The order moves to{" "}
-        <em>In production</em> with production at <em>Not started</em>, and a few minutes later the factory's default contact
+        <em>In production</em> with production at <em>Not started</em>, and a few minutes later the person who gets the factory's emails
         gets an email about it. From then on the factory moves production along with the main button (<Ui>Move to Sewing</Ui>,{" "}
         <Ui>Mark shipped</Ui>…) or the <Ui>Production status</Ui> menu, and adds the shipping details; you can too. To move
         the order to another factory, use <Ui>Edit</Ui> on <em>Order details</em>.
@@ -255,7 +255,7 @@ export function AdminOrderSection() {
         <li>
           <Ui>Mark shipped</Ui>, or choosing <em>Shipped</em> in the Production status menu, opens a window asking for the
           actual shipping date (today to start with), the shipping method and the tracker: all three are needed. The order
-          then becomes Shipped and the organization's default contact is told it's on its way, with the shipping details.
+          then becomes Shipped and the person who gets the organization's emails is told it's on its way, with the shipping details.
         </li>
         <li>An order that won't go ahead can be set to Cancelled any time before it ships. This can't be undone.</li>
         <li>
@@ -269,7 +269,7 @@ export function AdminOrderSection() {
       <h3>Notes and history</h3>
       <p>
         Each order has notes shared between MARGEN and the order's factory; clubs never see them. A note you add emails the
-        factory's default contact, and a note from the factory emails the admins. The order's history lists every change, who
+        person who gets the factory's emails, and a note from the factory emails the admins. The order's history lists every change, who
         made it and when.
       </p>
     </>
@@ -282,12 +282,23 @@ export function AdminPeopleSection() {
       <ul>
         <li>
           <Link to="/organizations">Organizations</Link> are MARGEN's clubs, crews and teams. Each order belongs to one.
-          Add one with <Ui>Add</Ui>. An organization can't be deleted while it has orders that aren't cancelled or archived, or club accounts linked to
+          Click <Ui>Add</Ui> and fill it in the same way as a factory: the organization and its address, then{" "}
+          <em>Who do you deal with there?</em>, who gets its emails, and whether they (or someone else) can sign in to submit
+          and follow orders. Its page has the same <em>People</em> section as a factory&apos;s. A club doesn&apos;t have to sign
+          in: its page suggests it but doesn&apos;t insist. An organization can't be deleted while it has orders that aren't cancelled or archived, or club accounts linked to
           it. Its cancelled and archived orders are kept with its name, marked <em>(deleted)</em>, and can still be searched
           by it. Its contact links and notes are removed.
         </li>
         <li>
-          <Link to="/factories">Factories</Link> make the orders. Add one with <Ui>Add</Ui>. A factory's page shows its orders by status, like the Dashboard; each card opens that order list with only this factory's orders. The order lists' <Ui>All factories</Ui> menu does the same for any factory.
+          <Link to="/factories">Factories</Link> make the orders. Click <Ui>Add</Ui> and fill in the factory, with its address if
+          you have it, then <em>Who do you deal with there?</em>: that person gets the factory&apos;s emails. Leave{" "}
+          <Ui>Let them sign in to the Dashboard</Ui> ticked to give them a sign-in as well, or choose{" "}
+          <Ui>Someone else signs in instead</Ui>. On the factory&apos;s page, <em>People</em> shows everyone there, who{" "}
+          <em>Gets the emails</em> and who <em>Can sign in</em>; <Ui>Add a person</Ui> adds more, and{" "}
+          <Ui>Let them sign in</Ui> gives one a sign-in. With <Ui>Edit</Ui>,{" "}
+          <Ui>Remove from</Ui> takes someone off the factory and switches off their sign-in; they stay in Contacts, where they can
+          be deleted for good. A factory needs someone who gets its emails and someone who can sign in:
+          its page says so until it has both. A factory's page also shows its orders by status, like the Dashboard; each card opens that order list with only this factory's orders. The order lists' <Ui>All factories</Ui> menu does the same for any factory.
           A factory with orders assigned to it can't be deleted.
         </li>
       </ul>
@@ -304,10 +315,11 @@ export function AdminPeopleSection() {
         </li>
       </ul>
       <p className="guide-tip">
-        <strong>The default contact gets the emails.</strong> Each organization and factory has one default contact: the one
+        <strong>One person gets the emails.</strong> Each organization and factory has one person who <em>Gets the emails</em>: the one
         the Dashboard emails about its orders. Without one, or without an email address, the email is skipped and the log says
-        why. On an organization's page, <Ui>Edit</Ui> on <em>Contacts</em> links, unlinks and chooses the default (<Ui>Done</Ui> when
-        finished). Factory and club users can manage their own contacts and choose their default too.
+        why. On an organization's page, <Ui>Edit</Ui> on <em>People</em> adds someone already in the Dashboard, removes people and chooses who gets the emails (<Ui>Done</Ui> when
+        finished). A contact&apos;s own page shows the same for each organization and factory they&apos;re with, and the Users page
+        shows the person each sign-in belongs to. Factory and club users can manage their own contacts and choose who gets their emails too.
       </p>
       <p>
         Organizations, factories, contacts and athletes each have notes. A new note shows on the admins' Dashboards until each
@@ -584,15 +596,15 @@ export function AdminEmailsSection() {
           <tbody>
             <tr>
               <td>An order is assigned to a factory</td>
-              <td>The factory's default contact</td>
+              <td>The person who gets the factory's emails</td>
             </tr>
             <tr>
               <td>An order ships</td>
-              <td>The organization's default contact</td>
+              <td>The person who gets the organization's emails</td>
             </tr>
             <tr>
               <td>An admin adds a note to an order</td>
-              <td>The factory's default contact</td>
+              <td>The person who gets the factory's emails</td>
             </tr>
             <tr>
               <td>The factory adds a note to an order, a club sends an order, someone asks for a quote, an admin adds an athlete note</td>

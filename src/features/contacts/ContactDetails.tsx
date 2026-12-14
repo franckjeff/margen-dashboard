@@ -47,6 +47,8 @@ export function AddressFields({
   );
 }
 
+// An address field needed once there's an address (or always, for an order's delivery details): its label with a *.
+// Its own note under the address explains it, so it doesn't add "* Needed." above the form's buttons.
 const Needed = ({ children }: { children: string }) => (
   <span>
     {children} <span className="muted">*</span>

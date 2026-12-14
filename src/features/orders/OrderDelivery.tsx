@@ -81,7 +81,7 @@ async function deliverySources(organizationId: string): Promise<Source[]> {
     const c = contact!;
     sources.push({
       key: c.id,
-      title: `${fullName(c)}${is_default ? " (default contact)" : ""}`,
+      title: `${fullName(c)}${is_default ? " (gets the emails)" : ""}`,
       lines: addressLines(c),
       name: null,
       phone: c.phone,

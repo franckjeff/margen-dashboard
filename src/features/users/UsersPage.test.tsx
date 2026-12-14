@@ -17,6 +17,7 @@ const person = (id: string, role: User["role"], extra: Partial<User> = {}): User
   factory_id: null,
   organization_id: null,
   athlete_id: null,
+  contact_id: null,
   created_at: "2026-11-01T09:00:00Z",
   disabled_at: null,
   last_sign_in_at: "2026-11-20T15:42:00Z",

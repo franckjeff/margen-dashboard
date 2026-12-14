@@ -692,28 +692,49 @@ export type Database = {
       }
       factories: {
         Row: {
+          address_line1: string | null
+          address_line2: string | null
+          city: string | null
           country: string | null
           created_at: string
           description: string | null
           id: string
           name: string
+          postal_code: string | null
+          recipient_name: string | null
+          recipient_phone: string | null
+          state: string | null
           factory_open_order_count: number | null
           factory_order_count: number | null
         }
         ComputedFields: "factory_open_order_count" | "factory_order_count"
         Insert: {
+          address_line1?: string | null
+          address_line2?: string | null
+          city?: string | null
           country?: string | null
           created_at?: string
           description?: string | null
           id?: string
           name: string
+          postal_code?: string | null
+          recipient_name?: string | null
+          recipient_phone?: string | null
+          state?: string | null
         }
         Update: {
+          address_line1?: string | null
+          address_line2?: string | null
+          city?: string | null
           country?: string | null
           created_at?: string
           description?: string | null
           id?: string
           name?: string
+          postal_code?: string | null
+          recipient_name?: string | null
+          recipient_phone?: string | null
+          state?: string | null
         }
         Relationships: []
       }
@@ -1841,6 +1862,7 @@ export type Database = {
       profiles: {
         Row: {
           athlete_id: string | null
+          contact_id: string | null
           created_at: string
           dashboard_layout: Json | null
           disabled_at: string | null
@@ -1858,6 +1880,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           athlete_id?: string | null
+          contact_id?: string | null
           created_at?: string
           dashboard_layout?: Json | null
           disabled_at?: string | null
@@ -1874,6 +1897,7 @@ export type Database = {
         }
         Update: {
           athlete_id?: string | null
+          contact_id?: string | null
           created_at?: string
           dashboard_layout?: Json | null
           disabled_at?: string | null
@@ -1894,6 +1918,13 @@ export type Database = {
             columns: ["athlete_id"]
             isOneToOne: false
             referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
             referencedColumns: ["id"]
           },
           {
@@ -2333,8 +2364,42 @@ export type Database = {
         }
         Returns: string
       }
+      add_factory: {
+        Args: {
+          address: Json
+          country: string
+          description: string
+          name: string
+          person: Json
+        }
+        Returns: Json
+      }
+      add_factory_person: {
+        Args: {
+          email: string
+          factory_id: string
+          first_name: string
+          last_name: string
+          phone: string
+        }
+        Returns: string
+      }
       add_my_contact: {
         Args: { email?: string; first_name: string; last_name: string }
+        Returns: string
+      }
+      add_organization: {
+        Args: { address: Json; name: string; person: Json }
+        Returns: Json
+      }
+      add_organization_person: {
+        Args: {
+          email: string
+          first_name: string
+          last_name: string
+          organization_id: string
+          phone: string
+        }
         Returns: string
       }
       answer_meeting: {

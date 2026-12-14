@@ -36,7 +36,8 @@ const ORGS = [
   org("done", "Done Club", { order_count: 2 }),
   org("empty", "Empty Club"),
   {
-    ...org("open", "Open Club", { order_count: 1, open_order_count: 1 }),
+    // Open Club has all it needs and an address, so nothing is missing.
+    ...org("open", "Open Club", { order_count: 1, open_order_count: 1, recipient_name: "Ann", recipient_phone: "1", address_line1: "1 Beach Rd", city: "Kona" }),
     contacts: [{ id: "c1", first_name: "Ann", last_name: "Lee", email: "ann@example.com", phone: null, whatsapp: false, city: null, country: null, is_default: true }],
   },
   org("users", "Users Club", { account_count: 1 }),
@@ -91,6 +92,17 @@ describe("Organizations page", () => {
     expect(dialog).toContainElement(screen.getByRole("button", { name: "Add organization" }));
   });
 
+  it("asks for the organization, the person there, and whether they sign in, like a factory", async () => {
+    const user = userEvent.setup();
+    renderPage("/organizations/new");
+    const dialog = screen.getByRole("dialog", { name: "Add organization" });
+    expect(dialog).toHaveTextContent("The organization");
+    expect(dialog).toHaveTextContent("Who do you deal with there?");
+    expect(screen.getByRole("checkbox", { name: /Let them sign in to the Dashboard/ })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Someone else signs in instead" }));
+    expect(screen.getByRole("group", { name: "Who signs in instead" })).toBeInTheDocument();
+  });
+
   it("won't tick one with orders still going, or with club accounts linked", () => {
     renderPage();
     expect(screen.getByLabelText("Select Open Club")).toBeDisabled();
@@ -135,9 +147,9 @@ describe("Organizations page", () => {
     expect(screen.getByText("1 selected")).toBeInTheDocument();
   });
 
-  it("marks the ones without a contact with a warning sign", () => {
+  it("marks the ones with nobody with a warning sign", () => {
     renderPage();
-    expect(screen.getByTestId("organization-warning-empty")).toHaveAttribute("title", "No contacts - Link one under Contacts.");
+    expect(screen.getByTestId("organization-warning-empty")).toHaveAttribute("title", expect.stringContaining("Nobody yet - Add the person you deal with there, under People."));
     expect(screen.getByTestId("organization-warning-empty")).toHaveClass("needed");
     expect(screen.queryByTestId("organization-warning-open")).not.toBeInTheDocument();
   });
@@ -145,7 +157,7 @@ describe("Organizations page", () => {
   it("says on its page what's missing, and nothing when it has it all", () => {
     const { unmount } = renderPage("/organizations/empty");
     const missing = screen.getByRole("region", { name: "Missing information" });
-    expect(missing).toHaveTextContent("No contacts - Link one under Contacts.");
+    expect(missing).toHaveTextContent("Nobody yet - Add the person you deal with there, under People.");
     unmount();
     renderPage("/organizations/open");
     expect(screen.queryByRole("region", { name: "Missing information" })).not.toBeInTheDocument();

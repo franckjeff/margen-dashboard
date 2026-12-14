@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
@@ -15,14 +15,16 @@ import {
   QueryGate,
   loadingState,
 } from "../../components/ui";
-import { deleteRow, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
-import { countNotes, useNotesAbout, useOrdersOf, useOrganizations, type Organization } from "../../data/queries";
+import { deleteRow, invalidate, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
+import { countNotes, useNotesAbout, useOrdersOf, useOrganizations, useUsers, type Organization, type User } from "../../data/queries";
 import { addressLines, formatDate, fullName, addressMessage, addressMissing, place, plural } from "../../lib/format";
 import { AddressFields } from "../contacts/ContactDetails";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
-import { LinkedContacts } from "../contacts/LinkedContacts";
+import { People, PersonFields, addPerson, letSignIn, personFrom, signInFor, signInMessage } from "../contacts/People";
+import { useQueryClient } from "@tanstack/react-query";
+import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
 import { MissingInformation, WarningSign } from "../../components/Checks";
 import { failing } from "../../lib/checks";
@@ -87,13 +89,140 @@ function OrganizationForm({ org }: { org?: Organization }) {
   );
 }
 
-// Adding an organization happens in a window over the list (#/organizations/new); it opens the new one's page.
+// Adding an organization happens in a window over the list (#/organizations/new), like adding a factory: the
+// organization, the person MARGEN deals with there, and whether they (or someone else) can sign in, all at once.
+// Behind the scenes that's the organization, a contact who gets its emails, and a Club user linked to that contact.
+// It opens the new organization's page.
 function AddOrganization() {
   const navigate = useNavigate();
   return (
     <Dialog title="Add organization" onClose={() => navigate("/organizations")}>
-      <OrganizationForm />
+      <NewOrganizationForm
+        submitLabel="Add organization"
+        onCancel={() => navigate("/organizations")}
+        onAdded={(id) => navigate(`/organizations/${id}`)}
+      />
     </Dialog>
+  );
+}
+
+// The Add organization form, also used from an order that has no organization (AddOrderOrganization). onAdded gets
+// the new organization once it, its person and their sign-in are made.
+export function NewOrganizationForm({
+  submitLabel,
+  onCancel,
+  onAdded,
+  intro,
+}: {
+  submitLabel: string;
+  onCancel: () => void;
+  onAdded: (organizationId: string) => void | Promise<void>;
+  intro?: ReactNode;
+}) {
+  const queryClient = useQueryClient();
+  const organizations = useOrganizations();
+  const { notify } = useNotice();
+  const [busy, setBusy] = useState(false);
+  const [signIn, setSignIn] = useState(true);
+  const [someoneElse, setSomeoneElse] = useState(false);
+
+  return (
+    <>
+      <form
+        className="stack add-factory"
+        onSubmit={async (event) => {
+          const v = formValues(event);
+          const person = personFrom(v);
+          const other = someoneElse ? personFrom(v, "other_") : null;
+          // The address's recipient and phone default to the person's.
+          if (!v.recipient_name && (v.address_line1 || v.city)) v.recipient_name = `${person.first_name} ${person.last_name}`;
+          if (!v.recipient_phone && (v.address_line1 || v.city)) v.recipient_phone = person.phone;
+          if (!v.name) return notify("error", "The organization needs a name.");
+          const missing = addressMissing(v, { recipient: "recipient_name", phone: "recipient_phone" });
+          if (missing.length) return notify("error", addressMessage(missing));
+          const same = duplicateOf(v.name, organizations.data ?? []);
+          if (same) return notify("error", `${same.name} is already an organization, so ${v.name} can't be added again.`);
+          setBusy(true);
+          try {
+            const address = {
+              recipient_name: orNull(v.recipient_name),
+              recipient_phone: orNull(v.recipient_phone),
+              address_line1: orNull(v.address_line1),
+              address_line2: orNull(v.address_line2),
+              city: orNull(v.city),
+              state: orNull(v.state),
+              postal_code: orNull(v.postal_code),
+              country: orNull(v.country),
+            };
+            const added = unwrap(await supabase.rpc("add_organization", { name: v.name, address, person })) as { organization_id: string; contact_id: string };
+            const name = `${person.first_name} ${person.last_name}`;
+            // Who signs in: the person, or someone else, who's added as a person too.
+            if (signIn) {
+              const signer = other ?? person;
+              const signerName = `${signer.first_name} ${signer.last_name}`;
+              try {
+                const owner = { kind: "organization" as const, id: added.organization_id };
+                const contactId = other ? await addPerson(owner, other) : added.contact_id;
+                const msg = signInMessage(signerName, await letSignIn(owner, contactId, signer));
+                notify(msg.kind, `${v.name} is added, with ${name} getting its emails. ${msg.text}`, { keep: msg.kind === "error" });
+              } catch (error) {
+                notify("error", `${v.name} is added, but ${signerName} couldn't be given a sign-in: ${messageOf(error)}. Use Let them sign in under People.`, { keep: true });
+              }
+            } else {
+              notify("success", `${v.name} is added, with ${name} getting its emails.`);
+            }
+            // The lists reload in the background: the new organization's page opens straight away.
+            void Promise.all([invalidate(queryClient, "organizations"), invalidate(queryClient, "contacts"), invalidate(queryClient, "profiles")]);
+            await onAdded(added.organization_id);
+          } catch (error) {
+            notify("error", `Couldn't add the organization: ${messageOf(error)}`);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {intro}
+        <h3 className="form-step">
+          <span className="step-num">1</span> The organization
+        </h3>
+        <OrganizationNameField orgs={organizations.data ?? []} autoFocus act={(o) => <Link to={`/organizations/${o.id}`}>Open it</Link>} />
+        <AddressFields values={{}} recipient={{ name: "recipient_name", phone: "recipient_phone" }} />
+        <h3 className="form-step">
+          <span className="step-num">2</span> Who do you deal with there?
+        </h3>
+        <PersonFields />
+        <p className="muted small">They get the organization&apos;s emails: when its orders ship.</p>
+        <label className="check-row">
+          <input type="checkbox" checked={signIn} onChange={(e) => setSignIn(e.target.checked)} />
+          <span>
+            <strong>Let {someoneElse ? "someone" : "them"} sign in to the Dashboard</strong>
+            <span className="muted small block">{signInFor("organization")} They get a welcome email with a password.</span>
+          </span>
+        </label>
+        {signIn &&
+          (someoneElse ? (
+            <fieldset className="stack other-person">
+              <legend>Who signs in instead</legend>
+              <PersonFields prefix="other_" />
+              <button type="button" className="link-button small" onClick={() => setSomeoneElse(false)}>
+                The person above signs in
+              </button>
+            </fieldset>
+          ) : (
+            <button type="button" className="link-button small" onClick={() => setSomeoneElse(true)}>
+              Someone else signs in instead
+            </button>
+          ))}
+        <div className="form-actions">
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? "Adding…" : submitLabel}
+          </button>
+          <button type="button" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </>
   );
 }
 
@@ -134,6 +263,8 @@ const distinct = (values: (string | null)[]) =>
 export function OrganizationsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   const organizations = useOrganizations();
+  // For the "Sign-in" check and People: who can sign in for each organization.
+  const users = useUsers();
   const remove = useDbAction({
     tables: ["organizations"],
     run: deleteOrganizations,
@@ -150,7 +281,7 @@ export function OrganizationsPage({ id, editing = false }: { id?: string; editin
         {() => {
           const org = organizations.data!.find((o) => o.id === id);
           return org ? (
-            <OrganizationPage org={org} editing={editing} />
+            <OrganizationPage org={org} editing={editing} users={users.data} />
           ) : (
             <Missing back="/organizations" backLabel="Organizations" what="organization" />
           );
@@ -221,7 +352,7 @@ export function OrganizationsPage({ id, editing = false }: { id?: string; editin
             <SortHeader column="state">State</SortHeader>
             <SortHeader column="country">Country</SortHeader>
             <SortHeader column="contact" className="hide-sm">
-              Default contact
+              Gets the emails
             </SortHeader>
             <SortHeader column="contacts" className="num" firstDescending>
               Contacts
@@ -241,7 +372,7 @@ export function OrganizationsPage({ id, editing = false }: { id?: string; editin
             cells: (
               <>
                 <td>
-                  <WarningSign missing={failing(organizationChecks(o))} testId={`organization-warning-${o.id}`} />
+                  <WarningSign missing={failing(organizationChecks(o, users.data))} testId={`organization-warning-${o.id}`} />
                   <Link to={`/organizations/${o.id}`} className="strong">
                     {o.name}
                   </Link>
@@ -264,15 +395,12 @@ export function OrganizationsPage({ id, editing = false }: { id?: string; editin
 }
 
 // Full page for one organization. Each section is its own card, so more can be added later.
-function OrganizationPage({ org, editing }: { org: Organization; editing: boolean }) {
+function OrganizationPage({ org, editing, users }: { org: Organization; editing: boolean; users?: User[] }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("organizations");
   const notes = useNotesAbout("organization_id", org.id);
-  const defaultContact = org.contacts.find((c) => c.is_default);
   const blocker = deleteBlocker(org);
   const navigate = useNavigate();
-  // The contacts open for linking, unlinking and choosing the default from their own section's Edit.
-  const [contactsEditing, setContactsEditing] = useState(false);
 
   const confirmDelete = async () => {
     const noteCount = notes.data?.length ?? 0;
@@ -291,7 +419,7 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
           Delete
         </button>
       </div>
-      <MissingInformation checks={organizationChecks(org)} />
+      <MissingInformation checks={organizationChecks(org, users)} />
       {/* Full-width blocks, one under the other: details, contacts, orders, notes. */}
       <div className="detail-grid stacked titles-outside">
         <section className="card section half">
@@ -326,12 +454,6 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
                   </dd>
                 </div>
                 <div>
-                  <dt>Default contact</dt>
-                  <dd>
-                    {defaultContact ? <Link to={`/contacts/${defaultContact.id}`}>{fullName(defaultContact)}</Link> : <Dash />}
-                  </dd>
-                </div>
-                <div>
                   <dt>Added</dt>
                   <dd>{formatDate(org.created_at)}</dd>
                 </div>
@@ -339,14 +461,7 @@ function OrganizationPage({ org, editing }: { org: Organization; editing: boolea
           </>
         </section>
         <section className="card section half">
-          <LinkedContacts
-            owner="organization"
-            ownerId={org.id}
-            contacts={org.contacts}
-            who={org.name}
-            editing={contactsEditing}
-            onToggle={() => setContactsEditing((on) => !on)}
-          />
+          <People owner={{ kind: "organization", id: org.id, name: org.name, contacts: org.contacts }} users={users} />
         </section>
         <section className="card section">
           <OrganizationOrders org={org} />

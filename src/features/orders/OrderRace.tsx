@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Dash, Optional } from "../../components/ui";
+import { Dash, Optional, Needed } from "../../components/ui";
 import { useEvents, type Order } from "../../data/queries";
 import { formatDay } from "../../lib/format";
 
@@ -64,7 +64,7 @@ export function NeededByAndRaceFields({ order }: { order?: Order }) {
             <input name="race_name" maxLength={100} autoComplete="off" defaultValue={order?.event_id ? "" : (order?.race_name ?? "")} />
           </label>
           <label>
-            Race date
+            <Needed>Race date</Needed>
             <input type="date" name="race_date" required defaultValue={order?.event_id ? "" : (order?.race_date ?? "")} />
           </label>
         </div>

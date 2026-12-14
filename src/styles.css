@@ -124,6 +124,10 @@ button.small, .button.small { padding: 5px 12px; font-size: 0.7rem; }
 
 .form-actions { display: flex; gap: 8px; }
 .form-actions .primary { flex: 1; }
+/* A form with a needed field (a * from Needed, components/ui) says so once, above its buttons. */
+.needed-star::after { content: "*"; }
+form:has(.needed-star) .form-actions { flex-wrap: wrap; }
+form:has(.needed-star) .form-actions::before { content: "* Needed."; flex-basis: 100%; font-size: 0.8rem; color: var(--muted); }
 
 .icon-btn {
   display: inline-grid;
@@ -738,6 +742,21 @@ table.static tbody tr:hover { background: none; }
 .table-scroll { overflow-x: auto; }
 .row-actions { white-space: nowrap; text-align: right; }
 .row-actions > * + * { margin-left: 6px; }
+/* A factory's People (features/factories/FactoryPeople): each person, with what they do there. */
+.people-list { list-style: none; margin: 0 0 10px; padding: 0; border-top: 1px solid var(--border); }
+.people-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+.people-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.confirm-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; line-height: 1.5; }
+.block { display: block; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
+.check-row input { width: auto; flex: none; margin-top: 3px; }
+/* A link-looking button on its own line in a form keeps to the left, at its own width. */
+.stack > .link-button { justify-self: start; text-align: left; }
+/* Add factory: its two numbered steps, and the second person when someone else signs in. */
+.form-step { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 0.95rem; text-transform: none; letter-spacing: normal; }
+.step-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); font-size: 0.8rem; }
+.other-person { border: 1px solid var(--border); padding: 10px 12px; margin: 0; }
+.other-person legend { padding: 0 4px; font-weight: 600; font-size: 0.875rem; }
 /* Selecting rows in a list, like in a spreadsheet (see ListPage). */
 table.selectable tbody tr { cursor: default; user-select: none; }
 tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
@@ -824,7 +843,7 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .panel-head { display: flex; align-items: start; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
 
 .link-form { display: flex; gap: 8px; }
-.link-form select { flex: 1; min-width: 0; }
+.link-form select, .link-form .search-select-field { flex: 1; min-width: 0; }
 
 /* Order lines: item, size, quantity. */
 .line-form { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1445,3 +1464,11 @@ img.logo-mark { filter: brightness(0) invert(1); }
 .choice.unavailable { cursor: default; opacity: 0.6; }
 /* Several buttons at the right of a section's title, e.g. Upload items and Edit on Order items. */
 .section-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Labels beside a person (People, a contact's organizations and factories): soft tints, quieter than the names. */
+.people-badges .badge { background: rgb(4 118 168 / 0.12); color: var(--ocean); }
+.people-badges .status.tone-success { background: rgb(124 247 78 / 0.3); color: #1b4a0c; }
+:root[data-theme="dark"] .people-badges .status.tone-success { background: rgb(124 247 78 / 0.16); color: #7cf74e; }
+/* A section with nothing in it yet (e.g. a contact with no calls): its line without the box. */
+.titles-outside > .card.section.quiet { background: transparent; border-color: transparent; padding-bottom: 0; }
+.card.section.quiet .empty { padding: 0; }

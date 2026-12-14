@@ -13,6 +13,7 @@ import { AthleteHistory } from "./AthleteHistory";
 import { AthleteRaces } from "../events/AthleteRaces";
 import { ContactCalls } from "../calls/CallsPage";
 import { useConfirm } from "../../components/Confirm";
+import { AthleteSignIn } from "./AthleteSignIn";
 import { AthleteInputs, AthleteSections, HomeFlag, STATUS_LABELS, ageOn, athleteRow, homeOf } from "./athleteFields";
 
 // The list's sections, by where athletes are from: Hawaii, then Tahiti, then the rest of the United States.
@@ -164,6 +165,8 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
 }
 
 // Full page for one athlete, laid out like the organization and contact pages.
+// Whether the athlete can sign in to see and update their own page, as People shows it for a club or factory (admins
+// only: only they see sign-ins and make them). Their sign-in is an Athlete account linked to them and their contact.
 function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean }) {
   const navigate = useNavigate();
   const ask = useConfirm();
@@ -185,6 +188,11 @@ function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean 
         <div className="title-block">
           <h1>{label}</h1>
           <p className="muted">{place(athlete) || "No location yet"}</p>
+          {canDelete && (
+            <p className="people-badges">
+              <AthleteSignIn athlete={athlete} />
+            </p>
+          )}
         </div>
         {canDelete && (
           <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending}>

@@ -36,3 +36,12 @@ export function contactChecks(contacts: LinkedContact[], emails: string): Check[
   ];
   return checks.filter((c): c is Check => Boolean(c));
 }
+
+// Worth adding, not needed: where to send things. `where` says which section's Edit adds it, e.g. "Organization
+// details"; `for` what it's used for.
+export const addressCheck = (record: { address_line1?: string | null; city?: string | null }, where: string, use: string): Check => ({
+  label: "Address",
+  ok: Boolean(record.address_line1 && record.city),
+  needed: false,
+  missing: `No address - Add one with Edit under ${where}, ${use}.`,
+});

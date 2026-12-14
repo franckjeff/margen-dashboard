@@ -7,7 +7,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { RecordHistory } from "../../components/RecordHistory";
 import { RichText } from "../../components/RichText";
-import { BackLink, Count, Dash, FormButtons, Missing, Options, OrDash, Optional, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, FormButtons, Missing, Options, OrDash, Optional, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import {
   countNotes,
@@ -70,7 +70,7 @@ function ProjectForm({ project }: { project?: Project }) {
       }}
     >
       <label>
-        Project
+        <Needed>Project</Needed>
         <input name="name" required autoFocus autoComplete="off" maxLength={120} defaultValue={project?.name} placeholder="e.g. 2027 team kit launch" />
       </label>
       <div className="field-row">

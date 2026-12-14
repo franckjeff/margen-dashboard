@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, DateTime, FormButtons, Missing, OrDash, Optional, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, DateTime, FormButtons, Missing, OrDash, Optional, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
 import { invalidate, useDbAction, useDeleteRecord } from "../../data/mutations";
 import { useOrderRequests, useOrganizations, usePrices, type OrderRequest } from "../../data/queries";
@@ -283,7 +283,7 @@ function ConvertForm({ request, onClose }: { request: OrderRequest; onClose: () 
           {match ? ", which matches an existing organization." : ". No organization has that name: choose one, or add it first on the Organizations page."}
         </p>
         <label>
-          Margen order ID
+          <Needed>Margen order ID</Needed>
           <input name="margen_order_id" required autoFocus autoComplete="off" placeholder="e.g. 2026_1_OUTRIGGER" />
         </label>
         {/* Remounts once organizations load, so the matching one is chosen. */}

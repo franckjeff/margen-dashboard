@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { write, type Kind } from "../../../supabase/functions/send-emails/templates";
 import { useSignedIn } from "../../auth/AuthProvider";
-import { loadingState } from "../../components/ui";
+import { loadingState, Needed } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
 import { useUsers, type EmailSettings, type User } from "../../data/queries";
 import { fullName } from "../../lib/format";
@@ -111,11 +111,11 @@ export function SenderSettings({ settings }: { settings: EmailSettings }) {
         }}
       >
         <label>
-          Sender
+          <Needed>Sender</Needed>
           <input name="from_address" required maxLength={200} defaultValue={settings.from_address} autoComplete="off" />
         </label>
         <label>
-          Order emails wait (minutes)
+          <Needed>Order emails wait (minutes)</Needed>
           <input name="delay_minutes" type="number" required min={0} max={60} step={1} defaultValue={settings.delay_minutes} />
         </label>
         <button type="submit" disabled={save.isPending}>

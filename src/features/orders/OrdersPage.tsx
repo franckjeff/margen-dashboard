@@ -18,8 +18,7 @@ import {
   ProductionBadge,
   QueryGate,
   StatusSelect,
-  loadingState,
-} from "../../components/ui";
+  loadingState, Needed } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { DatePicker, todayIso } from "../../components/DatePicker";
 import { useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, useProjects, type Order } from "../../data/queries";
@@ -173,7 +172,7 @@ function OrderForm({ order }: { order?: Order }) {
         }}
       >
         <label>
-          Margen order ID
+          <Needed>Margen order ID</Needed>
           <input name="margen_order_id" required autoFocus autoComplete="off" defaultValue={order?.margen_order_id} placeholder="e.g. 2026_1_OUTRIGGER" />
         </label>
         {order && showsFactoryOrderId(order) && (
@@ -612,15 +611,15 @@ function ShipOrder({ order, onClose }: { order: Order; onClose: () => void }) {
       >
         <p className="muted small">How and when order {id} went. The club sees them on its order.</p>
         <label>
-          Actual shipping date
+          <Needed>Actual shipping date</Needed>
           <input type="date" name="actual_ship_date" required defaultValue={order.actual_ship_date ?? todayIso()} />
         </label>
         <label>
-          Shipping method
+          <Needed>Shipping method</Needed>
           <input name="shipping_method" required autoComplete="off" defaultValue={order.shipping_method ?? ""} placeholder="e.g. DHL Express, sea freight" />
         </label>
         <label>
-          Tracker
+          <Needed>Tracker</Needed>
           <input name="tracking_number" required autoComplete="off" defaultValue={order.tracking_number ?? ""} placeholder="Tracking number or link" />
         </label>
         <FormButtons label="Mark shipped" cancel={onClose} busy={ship.isPending} />
@@ -643,7 +642,7 @@ function StartProduction({ order, onClose, setField }: { order: Order; onClose: 
       >
         <p className="muted small">Order {order.margen_order_id} goes In production at this factory, which sees it from now on.</p>
         <label>
-          Factory
+          <Needed>Factory</Needed>
           <select name="factory_id" required key={factories.data ? "ready" : "loading"} defaultValue="">
             <option value="" disabled>
               Choose a factory

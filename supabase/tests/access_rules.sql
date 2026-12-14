@@ -602,6 +602,44 @@ select pg_temp.check('factories: factory can''t change its details', 'factory', 
 select pg_temp.check('factories: sees nothing', 'club', $q$select count(*) from public.factories$q$, '0');
 select pg_temp.check('factories: sees nothing', 'anon', $q$select count(*) from public.factories$q$, '0');
 select pg_temp.check('factories: can''t add', 'factory', $q$insert into public.factories (name) values ('x')$q$, 'denied');
+-- Adding a factory with its person, adding people, and users linked to their contact.
+select pg_temp.check('add_factory: admin adds a factory with its person, who gets its emails', 'admin', $q$do $d$ declare r jsonb; begin
+  r := public.add_factory('Access test factory C', 'China', '', '{"recipient_name":"Li","recipient_phone":"1","address_line1":"1 Road","city":"X"}', '{"first_name":"Li","last_name":"Wei","email":"li@access-test.invalid","phone":""}');
+  if not (select is_default from public.factory_contacts where factory_id = (r->>'factory_id')::uuid and contact_id = (r->>'contact_id')::uuid) then raise exception 'not the default'; end if;
+  if (select city from public.factories where id = (r->>'factory_id')::uuid) <> 'X' then raise exception 'no address'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('add_factory: an address needs its recipient and phone', 'admin', $q$select public.add_factory('Access test factory D', '', '', '{"address_line1":"1 Road"}', null)$q$, 'error');
+select pg_temp.check('add_factory: a factory user can''t', 'factory', $q$select public.add_factory('x', '', '', null, null)$q$, 'denied');
+select pg_temp.check('add_factory: Marketing can''t', 'marketing', $q$select public.add_factory('x', '', '', null, null)$q$, 'denied');
+select pg_temp.check('add_factory_person: someone with the same email is linked, not added again', 'admin', $q$do $d$ declare a uuid; b uuid; begin
+  a := public.add_factory_person('0000ace5-0000-4000-8000-0000000f0001', 'Sam', 'Same', 'same@access-test.invalid', '');
+  b := public.add_factory_person('0000ace5-0000-4000-8000-0000000f0002', 'Sam', 'Same', 'SAME@access-test.invalid', '');
+  if a <> b then raise exception 'added twice'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('add_factory_person: a factory user can''t', 'factory', $q$select public.add_factory_person('0000ace5-0000-4000-8000-0000000f0001', 'a', 'b', 'c@access-test.invalid', '')$q$, 'denied');
+select pg_temp.check('users: a factory user is linked to one of its factory''s people', 'admin', $q$do $d$ declare c uuid; begin
+  c := public.add_factory_person('0000ace5-0000-4000-8000-0000000f0001', 'Fay', 'Factory', 'fay@access-test.invalid', '');
+  update public.profiles set contact_id = c where id = pg_temp.user_id('factory');
+  if (select contact_id from public.profiles where id = pg_temp.user_id('factory')) <> c then raise exception 'not linked'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('users: not to another factory''s person', 'admin', $q$do $d$ declare c uuid; begin
+  c := public.add_factory_person('0000ace5-0000-4000-8000-0000000f0002', 'Bo', 'Other', 'bo@access-test.invalid', '');
+  update public.profiles set contact_id = c where id = pg_temp.user_id('factory');
+end $d$$q$, 'error');
+select pg_temp.check('users: nobody links themselves', 'factory', $q$with x as (update public.profiles set contact_id = null where id = auth.uid() returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('add_organization: admin adds an organization with its person, who gets its emails', 'admin', $q$do $d$ declare r jsonb; begin
+  r := public.add_organization('Access test org C', '{"recipient_name":"Kai","recipient_phone":"1","address_line1":"1 Beach","city":"Kona","country":"US"}', '{"first_name":"Kai","last_name":"Test","email":"kai@access-test.invalid","phone":""}');
+  if not (select is_default from public.organization_contacts where organization_id = (r->>'organization_id')::uuid and contact_id = (r->>'contact_id')::uuid) then raise exception 'not the default'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('add_organization: the same name twice is refused', 'admin', $q$select public.add_organization('Access test organization', null, null)$q$, 'error');
+select pg_temp.check('add_organization: a club user can''t', 'club', $q$select public.add_organization('x', null, null)$q$, 'denied');
+select pg_temp.check('add_organization: Marketing can''t', 'marketing', $q$select public.add_organization('x', null, null)$q$, 'denied');
+select pg_temp.check('add_organization_person: a club user can''t', 'club', $q$select public.add_organization_person('0000ace5-0000-4000-8000-0000000b0001', 'a', 'b', 'c@access-test.invalid', '')$q$, 'denied');
+select pg_temp.check('users: a club user is linked to one of its organization''s people', 'admin', $q$do $d$ declare c uuid; begin
+  c := public.add_organization_person('0000ace5-0000-4000-8000-0000000b0001', 'Cal', 'Club', 'cal@access-test.invalid', '');
+  update public.profiles set contact_id = c where id = pg_temp.user_id('club');
+  if (select contact_id from public.profiles where id = pg_temp.user_id('club')) <> c then raise exception 'not linked'; end if;
+end $d$$q$, 'ok');
 
 -- Profiles: users see their own; only admins see everyone and change roles, factories and first names.
 select pg_temp.check('profiles: sees only their own', 'club', $q$select count(*) from public.profiles$q$, '1');

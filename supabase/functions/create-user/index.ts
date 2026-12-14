@@ -70,6 +70,8 @@ type Request = {
   factory_id?: string | null;
   organization_id?: string | null;
   athlete_id?: string | null;
+  // The person this account is, when they're already a contact (e.g. "Let them sign in" on a factory's People).
+  contact_id?: string | null;
 };
 
 Deno.serve(async (req) => {
@@ -137,6 +139,16 @@ Deno.serve(async (req) => {
     // Don't leave a half-made account behind.
     await admin.auth.admin.deleteUser(created.user.id);
     return reply(400, { error: profileError.message });
+  }
+
+  // Links the account to its person: the contact given, else the one contact with the same email that belongs to
+  // the account's factory, organization or athlete. The database refuses one that doesn't belong; a link that can't
+  // be made is left out, never stopping the account.
+  if (body.contact_id) {
+    await admin.from("profiles").update({ contact_id: body.contact_id }).eq("id", created.user.id);
+  } else {
+    const { data: same } = await admin.from("contacts").select("id").ilike("email", email.replace(/[\\%_]/g, "\\$&"));
+    if (same?.length === 1) await admin.from("profiles").update({ contact_id: same[0].id }).eq("id", created.user.id);
   }
 
   const { data: settings } = await admin.from("email_settings").select("mode, redirect_to, from_address, app_url, paused").maybeSingle();

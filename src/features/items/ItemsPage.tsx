@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, FormButtons, Missing, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, FormButtons, Missing, QueryGate, loadingState, Needed } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { useItemLines, useItems, usePrices, type Item, type ItemLine } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
@@ -27,11 +27,11 @@ function ItemForm({ item }: { item?: Item }) {
         }}
       >
         <label>
-          Item ID
+          <Needed>Item ID</Needed>
           <input name="item_code" required autoFocus autoComplete="off" className="mono" defaultValue={item?.item_code} placeholder="e.g. WMN-RACERBACK" />
         </label>
         <label>
-          Name
+          <Needed>Name</Needed>
           <input name="name" required autoComplete="off" defaultValue={item?.name} placeholder="e.g. Women's Racerback" />
         </label>
         <label>

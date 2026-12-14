@@ -6,7 +6,7 @@ import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage";
 import { RichText } from "../../components/RichText";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState, Needed } from "../../components/ui";
 import { saveRow, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { storeHeldPictures } from "../../lib/pictures";
 import { useCallLinkOwners, useCalls, useContactDirectory, useProjects, type Call, type DirectoryContact } from "../../data/queries";
@@ -79,12 +79,12 @@ function CallForm({ call }: { call?: Call }) {
         }}
       >
         <label>
-          Title
+          <Needed>Title</Needed>
           <input name="title" required autoFocus autoComplete="off" maxLength={200} defaultValue={call?.title} placeholder="e.g. Call with JR" />
         </label>
         <div className="field-row">
           <label>
-            Date and time
+            <Needed>Date and time</Needed>
             <input type="datetime-local" name="scheduled_at" required defaultValue={call ? toLocalInput(call.scheduled_at) : ""} />
           </label>
           <label>
@@ -469,11 +469,11 @@ function NewPerson({ call, close }: { call: Call; close: () => void }) {
       <h3>Someone new</h3>
       <div className="field-row">
         <label>
-          First name
+          <Needed>First name</Needed>
           <input name="first_name" required autoFocus autoComplete="off" maxLength={100} />
         </label>
         <label>
-          Last name
+          <Needed>Last name</Needed>
           <input name="last_name" required autoComplete="off" maxLength={100} />
         </label>
       </div>

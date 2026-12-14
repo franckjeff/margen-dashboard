@@ -6,7 +6,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { BackLink, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { expectRows, invalidate, useDbAction, useDeleteRecords } from "../../data/mutations";
 import { countNotes, useBugErrors, useBugReports, useNotesAbout, type BugReport } from "../../data/queries";
 import { RecordHistory } from "../../components/RecordHistory";
@@ -84,11 +84,11 @@ function ReportBug() {
         }}
       >
         <label>
-          Title
+          <Needed>Title</Needed>
           <input name="title" required autoFocus data-autofocus autoComplete="off" maxLength={200} placeholder="In a few words, e.g. The Save button does nothing" />
         </label>
         <label>
-          What happened?
+          <Needed>What happened?</Needed>
           <textarea name="description" required rows={4} maxLength={10000} placeholder="What you did, step by step, and what went wrong." />
         </label>
         <label>
@@ -301,7 +301,7 @@ function ReopenBug({ bug, onClose }: { bug: BugReport; onClose: () => void }) {
         }}
       >
         <label>
-          What's still wrong?
+          <Needed>What's still wrong?</Needed>
           <textarea name="body" required autoFocus data-autofocus rows={4} maxLength={10000} />
         </label>
         <p className="muted small">It's saved as a note, and MARGEN gets an email.</p>

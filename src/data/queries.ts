@@ -182,7 +182,7 @@ export type NoteSubject =
   | "task_id"
   | "bug_report_id"
   | "project_id";
-export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "athlete_id" | "created_at" | "disabled_at"> & {
+export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
 };
@@ -885,7 +885,7 @@ export function useFactories() {
       const rows = unwrap(
         await supabase
           .from("factories")
-          .select(`id, name, country, description, created_at, factory_contacts(is_default, contacts(${LINKED_CONTACT})), order_count:factory_order_count, open_order_count:factory_open_order_count`)
+          .select(`id, name, country, description, created_at, recipient_name, recipient_phone, address_line1, address_line2, city, state, postal_code, factory_contacts(is_default, contacts(${LINKED_CONTACT})), order_count:factory_order_count, open_order_count:factory_open_order_count`)
           .order("name")
           .overrideTypes<(Omit<Factory, "contacts"> & { factory_contacts: ContactLinks })[], { merge: false }>(),
       );
@@ -1115,7 +1115,7 @@ export function useUsers() {
     queryKey: keys.users,
     queryFn: async (): Promise<User[]> => {
       const [users, signIns] = await Promise.all([
-        supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, factory_id, organization_id, athlete_id, created_at, disabled_at").order("email"),
+        supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, factory_id, organization_id, athlete_id, contact_id, created_at, disabled_at").order("email"),
         supabase.rpc("user_last_sign_ins"),
       ]);
       const lastSignIn = new Map(unwrap(signIns).map((s) => [s.id, s.last_sign_in_at]));

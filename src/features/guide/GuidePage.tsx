@@ -631,39 +631,39 @@ function ContactsSection({ factory, yours }: { factory: boolean; yours: string }
     <>
       <p>
         Click <Link to="/my-contacts">Contacts</Link> in the menu to see the people at {yours} that MARGEN keeps in touch with;
-        they don't need a Dashboard account. One of them is the <strong>default contact</strong>, who gets an email{" "}
+        they don't need a Dashboard account. One of them <strong>gets the emails</strong>: an email{" "}
         {factory ? "when an order is assigned to your factory" : "when one of your orders ships"}.
       </p>
       <ul>
         <li>
           <Ui>Add</Ui>: enter a first name, a last name and, so they can get emails, an email address, then click{" "}
-          <Ui>Add contact</Ui>. The first contact becomes the default contact automatically.
+          <Ui>Add contact</Ui>. The first contact gets the emails automatically.
         </li>
         <li>
-          <Ui>Make default</Ui>: makes someone else the one who gets the emails. There's only one default at a time.
+          <Ui>Give them the emails</Ui>: makes someone else the one who gets the emails. Only one person gets them at a time.
         </li>
         <li>
           <Ui>Edit</Ui> changes a contact's name or email. <Ui>Remove</Ui> takes them off your contacts, after asking you to
-          confirm. If you remove the default contact, choose a new one.
+          confirm. If you remove the person who gets the emails, choose someone else.
         </li>
         <li>A line under the list says who gets {yours}'s emails, or why nobody does.</li>
       </ul>
       <h3>The email</h3>
       {factory ? (
         <p>
-          A few minutes after MARGEN assigns an order to your factory, your default contact gets an email titled{" "}
+          A few minutes after MARGEN assigns an order to your factory, the person who gets your emails is sent one titled{" "}
           <em>“New MARGEN order MG-1046 for Pacific Sportswear”</em> (with your order and factory). It shows the order's IDs,
           status, pieces and estimated shipping date, and its <Ui>Open the order</Ui> button takes you to the order's page.
         </p>
       ) : (
         <p>
-          A few minutes after the factory marks one of your orders <em>Shipped</em>, your default contact gets an email titled{" "}
+          A few minutes after the factory marks one of your orders <em>Shipped</em>, the person who gets your emails is sent one titled{" "}
           <em>“Your MARGEN order MG-1046 has shipped”</em> (with your order's ID). It shows the pieces, the shipping date, the
           shipping method and the tracker, and its <Ui>See your order</Ui> button takes you to the order's page.
         </p>
       )}
       <p>
-        Without a default contact, or if the default contact has no email address, nobody at {yours} gets the email. The button
+        If nobody gets the emails, or they have no email address, nobody at {yours} gets the email. The button
         opens the Dashboard; sign in first if you're asked to.
       </p>
     </>
@@ -791,7 +791,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       `Nobody at ${yours} gets MARGEN's emails.`,
       <>
-        Open <Ui>Contacts</Ui> and check that one contact is the <em>Default</em> and has an email address. Also check your spam
+        Open <Ui>Contacts</Ui> and check that one contact <em>Gets the emails</em> and has an email address. Also check your spam
         folder.
       </>,
     ],

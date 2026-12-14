@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { SearchBox, useSearch } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { Count, Dash, EmailInput, OrDash, Optional, loadingState } from "../../components/ui";
+import { Count, Dash, EmailInput, OrDash, Optional, loadingState, Needed } from "../../components/ui";
+import { createUser, manageUser, type AccountAction, type Created } from "../../data/createUser";
 import { expectRows, invalidate, useDbAction } from "../../data/mutations";
-import { useAthletes, useFactories, useOrganizations, useUsers, type User } from "../../data/queries";
+import { useAthletes, useContacts, useFactories, useOrganizations, useUsers, type User } from "../../data/queries";
 import { ROLE_LABELS, roleLink, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, fullName } from "../../lib/format";
 import { formValues } from "../../lib/forms";
@@ -20,22 +22,6 @@ const NAME_LABELS: Record<NameField, string> = { first_name: "First name", last_
 
 const notChanged = (user: User) => `${user.email} wasn't changed. You may not have permission.`;
 const MIN_PASSWORD = 8;
-
-type NewUser = { email: string; first_name: string; last_name: string; role: Role; factory_id: string | null; organization_id: string | null; athlete_id: string | null; password: string };
-
-// Accounts are created by the create-user function on Supabase's servers (supabase/functions/create-user),
-// because that needs the project's secret key. It refuses anyone who isn't an admin.
-// What the function says it did. not_sent: why the welcome email didn't go. password: the made-up temporary
-// password, given only when the email didn't go and the admin didn't type one, so they can pass it on.
-type Created = { email: string; emailed: boolean; not_sent?: string; password?: string };
-
-async function createUser(user: NewUser): Promise<Created> {
-  const { data, error } = await supabase.functions.invoke("create-user", { body: user });
-  if (!error) return data as Created;
-  // The function explains what went wrong in its reply, e.g. that the email already has an account.
-  const reply = await (error.context as Response | undefined)?.json?.().catch(() => null);
-  throw new Error(reply?.error ?? error.message);
-}
 
 // How the Users table is ordered: click a column name to sort by it, click again to reverse it.
 // Kept while moving between pages, like the access level filter.
@@ -76,16 +62,6 @@ function SortHeader({ label, column, sort, onSort, className }: { label: string;
   );
 }
 
-type AccountAction = "disable" | "enable" | "delete";
-
-// Disabling, enabling and deleting accounts needs the secret key too, so the manage-user function does it
-// (supabase/functions/manage-user). It refuses anyone who isn't an admin, and never works on Admin accounts.
-async function manageUser({ user, action }: { user: User; action: AccountAction }) {
-  const { error } = await supabase.functions.invoke("manage-user", { body: { user_id: user.id, action } });
-  if (!error) return;
-  const reply = await (error.context as Response | undefined)?.json?.().catch(() => null);
-  throw new Error(reply?.error ?? error.message);
-}
 
 // Runs one action on each selected account in turn. Carries on past a failure, then reports every one that failed.
 async function manageUsers({ users, action }: { users: User[]; action: AccountAction }) {
@@ -150,16 +126,16 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
       >
         <div className="field-row">
           <label>
-            First name
+            <Needed>First name</Needed>
             <input name="first_name" required autoFocus maxLength={100} autoComplete="off" />
           </label>
           <label>
-            Last name
+            <Needed>Last name</Needed>
             <input name="last_name" required maxLength={100} autoComplete="off" />
           </label>
         </div>
         <label>
-          Email
+          <Needed>Email</Needed>
           <EmailInput name="email" required autoComplete="off" />
         </label>
         <div className="field-row">
@@ -247,6 +223,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
 export function UsersPage() {
   const ask = useConfirm();
   const users = useUsers();
+  const contacts = useContacts();
   const factories = useFactories();
   const organizations = useOrganizations();
   const athletes = useAthletes();
@@ -358,6 +335,11 @@ export function UsersPage() {
       return next;
     });
 
+  // The person (contact) an account is, by name, when it's linked to one.
+  const personOf = (u: User) => {
+    const c = u.contact_id ? contacts.data?.find((x) => x.id === u.contact_id) : undefined;
+    return c ? fullName(c) : null;
+  };
   // The factory, organization or athlete the account is linked to, for the roles that have one.
   const linkedName = (u: User) =>
     roleLink(u.role) === "factory"
@@ -556,6 +538,12 @@ export function UsersPage() {
                         </select>
                       ) : (
                         <Dash />
+                      )}
+                      {/* The person this account is, among the factory's or organization's People. */}
+                      {personOf(u) && (
+                        <span className="muted small block">
+                          Person: <Link to={`/contacts/${u.contact_id}`}>{personOf(u)}</Link>
+                        </span>
                       )}
                     </td>
                     <td>

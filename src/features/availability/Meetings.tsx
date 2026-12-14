@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
-import { Optional } from "../../components/ui";
+import { Optional, Needed } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
 import type { Meeting } from "../../data/queries";
 import { MEETING_ANSWERS, MEETING_ANSWER_TONES, MEETING_KINDS } from "../../lib/constants";
@@ -147,7 +147,7 @@ export function ProposeDialog({
           {dayLabel(span.start)} · with {namesList(names)}
         </p>
         <label>
-          Title
+          <Needed>Title</Needed>
           <input name="title" required autoFocus autoComplete="off" defaultValue="Catch-up" maxLength={200} />
         </label>
         <div className="field-row">

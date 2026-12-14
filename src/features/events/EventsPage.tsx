@@ -5,7 +5,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState } from "../../components/ui";
+import { BackLink, Count, Dash, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState, Needed } from "../../components/ui";
 import { useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { useAthletes, useEventAthletes, useEvents, type RaceEvent } from "../../data/queries";
 import { formatDay, fullName, place } from "../../lib/format";
@@ -80,11 +80,11 @@ function EventForm({ event }: { event?: RaceEvent }) {
         }}
       >
         <label>
-          Name
+          <Needed>Name</Needed>
           <input name="name" required autoFocus autoComplete="off" maxLength={200} defaultValue={event?.name} placeholder="e.g. Molokai Hoe" />
         </label>
         <label>
-          Date
+          <Needed>Date</Needed>
           <input type="date" name="event_date" required defaultValue={event?.event_date} />
         </label>
         <div className="field-row">

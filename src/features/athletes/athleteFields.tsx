@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Dash, OrDash, Optional } from "../../components/ui";
+import { Dash, OrDash, Optional, Needed } from "../../components/ui";
 import type { AthleteSave } from "../../data/mutations";
 import type { Athlete } from "../../data/queries";
 import { ADDRESS_FIELDS, ADULT_SIZES, JUNIOR_SIZES } from "../../lib/constants";
@@ -46,11 +46,11 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
     <>
       <div className="field-row">
         <label>
-          First name
+          <Needed>First name</Needed>
           <input name="first_name" required autoFocus={autoFocus} autoComplete="off" maxLength={100} defaultValue={athlete?.first_name} />
         </label>
         <label>
-          Last name
+          <Needed>Last name</Needed>
           <input name="last_name" required autoComplete="off" maxLength={100} defaultValue={athlete?.last_name} />
         </label>
       </div>

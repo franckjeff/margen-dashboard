@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, EmailInput, FormButtons, LeadBadge, Missing, OrDash, Options, QueryGate, StatusSelect, loadingState } from "../../components/ui";
+import { BackLink, EmailInput, FormButtons, LeadBadge, Missing, OrDash, Options, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { countNotes, useLeads, useNotesAbout, type Lead } from "../../data/queries";
 import { RecordHistory } from "../../components/RecordHistory";
@@ -48,11 +48,11 @@ function LeadForm({ lead }: { lead?: Lead }) {
       >
         <div className="field-row">
           <label>
-            First name
+            <Needed>First name</Needed>
             <input name="first_name" required autoFocus autoComplete="off" defaultValue={lead?.first_name} />
           </label>
           <label>
-            Last name
+            <Needed>Last name</Needed>
             <input name="last_name" required autoComplete="off" defaultValue={lead?.last_name} />
           </label>
         </div>
