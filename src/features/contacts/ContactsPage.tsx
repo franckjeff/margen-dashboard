@@ -16,6 +16,7 @@ import { ContactCalls } from "../calls/CallsPage";
 import { ContactDetailsFields, DeliveryAddress, Phone } from "./ContactDetails";
 import { contactDetailsRow } from "./details";
 import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/links";
+import { useUiState } from "../../lib/uiState";
 import { useConfirm } from "../../components/Confirm";
 
 function ContactForm({ contact }: { contact?: Contact }) {
@@ -77,6 +78,8 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
   const ask = useConfirm();
   const contacts = useContacts();
   const removeMany = useDeleteRecords("contacts", "contacts");
+  // "" shows every contact; the others, those linked to that kind of record, or to nothing.
+  const [linkedFilter, setLinkedFilter] = useUiState<string>("contactsLinkedFilter", "");
 
   // A selected contact gets its own page; adding one (#/contacts/new) opens a window over the list.
   if (id && id !== "new") {
@@ -91,17 +94,32 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
   }
 
   const all = contacts.data ?? [];
+  const shown = (c: Contact) =>
+    linkedFilter === "" ||
+    (linkedFilter === "none" && !c.athlete && !c.organizations.length && !c.factories.length) ||
+    (linkedFilter === "factory" && c.factories.length > 0) ||
+    (linkedFilter === "organization" && c.organizations.length > 0) ||
+    (linkedFilter === "athlete" && !!c.athlete);
   return (
     <>
       {id === "new" && <AddContact />}
       <ListPage
         title="Contacts"
-        count={all.length}
+        count={all.filter(shown).length}
         newTo="/contacts/new"
         newLabel="Add"
         placeholder="Search contacts"
         empty="No contacts yet."
         loading={loadingState([contacts])}
+        filters={
+          <select className="filter" aria-label="Filter by what they're linked to" value={linkedFilter} onChange={(e) => setLinkedFilter(e.target.value)}>
+            <option value="">All contacts</option>
+            <option value="none">Not linked</option>
+            <option value="factory">Factories</option>
+            <option value="athlete">Athletes</option>
+            <option value="organization">Organizations</option>
+          </select>
+        }
         deletion={{
           nouns: "contacts",
           busy: removeMany.isPending,
@@ -135,6 +153,7 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
           key: c.id,
           to: `/contacts/${c.id}`,
           label: fullName(c),
+          filteredOut: !shown(c),
           sort: { first_name: c.first_name, last_name: c.last_name, email: c.email, location: contactLocation(c), linked: linkedNames(c) },
           search: `${fullName(c)} ${c.email ?? ""} ${c.phone ?? ""} ${addressLines(c).join(" ")} ${linkedNames(c)}`.toLowerCase(),
           cells: (
@@ -172,6 +191,7 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
   // The organizations and factories open for linking, unlinking and choosing the default from their own section's Edit.
   const [linksEditing, setLinksEditing] = useState<LinkOwner | null>(null);
   const toggleLinks = (owner: LinkOwner) => setLinksEditing((open) => (open === owner ? null : owner));
+  const factoryContact = contact.factories.length > 0;
 
   const confirmDelete = async () => {
     const links = contact.organizations.length + contact.factories.length;
@@ -246,12 +266,17 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
               </dl>
           </>
         </section>
-        <section className="card section half">
-          <ContactAthlete contact={contact} />
-        </section>
-        <section className="card section half">
-          <ContactOwners contact={contact} owner="organization" editing={linksEditing === "organization"} onToggle={() => toggleLinks("organization")} />
-        </section>
+        {/* A factory's contact isn't an athlete or a club's: those empty sections are left out. */}
+        {(!factoryContact || contact.athlete) && (
+          <section className="card section half">
+            <ContactAthlete contact={contact} />
+          </section>
+        )}
+        {(!factoryContact || contact.organizations.length > 0) && (
+          <section className="card section half">
+            <ContactOwners contact={contact} owner="organization" editing={linksEditing === "organization"} onToggle={() => toggleLinks("organization")} />
+          </section>
+        )}
         <section className="card section half">
           <ContactOwners contact={contact} owner="factory" editing={linksEditing === "factory"} onToggle={() => toggleLinks("factory")} />
         </section>
