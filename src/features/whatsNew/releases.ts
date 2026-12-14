@@ -15,6 +15,36 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.14.0",
+    date: "2026-12-14",
+    summary: "Add a factory or club with the person you deal with, see each person's sign-in at a glance, and friendlier contact pages.",
+    notes: {
+      admin: [
+        { title: "Add with the person", text: "Add factory and Add organization now also ask who you deal with there, and can give them a sign-in at the same time. Factories have an address too." },
+        { title: "People on factories and clubs", text: "People replaces Contacts: it shows who gets the emails and who can sign in, with Let them sign in, Add a person, and Remove from, which hands on the emails and switches off their sign-in." },
+        { title: "Friendlier contact pages", text: "Under the name you see who they're with, with coloured labels for Gets the emails and their sign-in. Email, Call and Copy email sit by the name, and only the sections that apply are shown." },
+        { title: "Sign-ins in more places", text: "Give an athlete a sign-in from their page. The Users page shows the person each account belongs to, and deleting a contact switches off their sign-in." },
+        { title: "New checks", text: "Missing information now says when nobody at a factory can sign in, and suggests an address for factories and organizations." },
+        { title: "Smaller improvements", text: "Fields you must fill in are marked with *. Find a person by typing when linking them. Filter Contacts by what they're linked to. The Scrapbook has bold, lists and links. Password and sign-in emails now look like the app's other emails." },
+      ],
+      factory: [
+        { title: "Who gets the emails", text: "Your Contacts page now says Gets the emails, and Give them the emails chooses who gets MARGEN's emails." },
+        { title: "Smaller improvements", text: "Fields you must fill in are marked with *, and password and sign-in emails now look like the app's other emails." },
+      ],
+      club: [
+        { title: "Who gets the emails", text: "Your Contacts page now says Gets the emails, and Give them the emails chooses who gets MARGEN's emails." },
+        { title: "Smaller improvements", text: "Fields you must fill in are marked with *, and password and sign-in emails now look like the app's other emails." },
+      ],
+      marketing: [
+        { title: "Scrapbook formatting", text: "Use bold, italics, lists and links in your Scrapbook." },
+        { title: "Smaller improvements", text: "Fields you must fill in are marked with *, and password and sign-in emails now look like the app's other emails." },
+      ],
+      athlete: [
+        { title: "Smaller improvements", text: "Fields you must fill in are marked with *, and password and sign-in emails now look like the app's other emails." },
+      ],
+    },
+  },
+  {
     version: "1.13.0",
     date: "2026-12-14",
     summary: "Meet by call or in person, with several people at once, and add screenshots to bug reports.",
