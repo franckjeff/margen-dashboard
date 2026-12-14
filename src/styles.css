@@ -1472,3 +1472,4 @@ img.logo-mark { filter: brightness(0) invert(1); }
 /* A section with nothing in it yet (e.g. a contact with no calls): its line without the box. */
 .titles-outside > .card.section.quiet { background: transparent; border-color: transparent; padding-bottom: 0; }
 .card.section.quiet .empty { padding: 0; }
+.contact-summary { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin-top: 4px; }

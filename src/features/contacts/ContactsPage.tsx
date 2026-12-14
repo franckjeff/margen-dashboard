@@ -245,7 +245,7 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
       <div className="page-head">
         <div className="title-block">
           <h1>{label}</h1>
-          <p className="muted">{contactSummary(contact, users.data)}</p>
+          <ContactSummary contact={contact} users={users.data} />
         </div>
         <div className="section-actions">
           {/* The quickest ways to reach them, where they have an email or phone. */}
@@ -542,20 +542,32 @@ function ContactOwners({ contact, owner, editing, onToggle }: { contact: Contact
   );
 }
 
-// The line under a contact's name: what they're with, whether they get its emails, and whether they can sign in.
-// e.g. "AIBORT · Gets the emails · Can sign in", or "Athlete · Hawaii, United States · Can't sign in".
-function contactSummary(contact: Contact, users: User[] | undefined) {
+// The line under a contact's name: what they're with in words, then the same coloured labels as on People for whether
+// they get the emails and can sign in. e.g. "AIBORT [Gets the emails] [Can sign in]".
+function ContactSummary({ contact, users }: { contact: Contact; users: User[] | undefined }) {
   const withNames = [...contact.organizations, ...contact.factories].map((o) => o.name);
   const linked = Boolean(contact.athlete) || withNames.length > 0;
   const account = users?.find((u) => u.contact_id === contact.id);
-  const parts = [
+  const words = [
     contact.athlete && "Athlete",
     withNames.length > 2 ? `${withNames.slice(0, 2).join(", ")} and ${withNames.length - 2} more` : withNames.join(", "),
     contactLocation(contact),
-    [...contact.organizations, ...contact.factories].some((o) => o.is_default) && "Gets the emails",
-    users && (account ? (account.disabled_at ? "Sign-in disabled" : "Can sign in") : linked && "Can't sign in"),
   ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "Not with an organization or factory yet";
+  const getsEmails = [...contact.organizations, ...contact.factories].some((o) => o.is_default);
+  return (
+    <div className="contact-summary">
+      <span className="muted">{words.length ? words.join(" · ") : "Not with an organization or factory yet"}</span>
+      <span className="people-badges">
+        {getsEmails && <span className="badge">Gets the emails</span>}
+        {users &&
+          (account ? (
+            <span className={`status ${account.disabled_at ? "tone-muted" : "tone-success"}`}>{account.disabled_at ? "Sign-in disabled" : "Can sign in"}</span>
+          ) : (
+            linked && <span className="status tone-muted">Can't sign in</span>
+          ))}
+      </span>
+    </div>
+  );
 }
 
 // Copies their email, for pasting into another app.
