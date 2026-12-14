@@ -550,16 +550,13 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
       head={
         <>
           <th className="tick-cell" aria-label="Done" />
+          <SortHeader column="project" className="hide-sm">
+            Project
+          </SortHeader>
           <SortHeader column="title">Task</SortHeader>
           <SortHeader column="assignee">Assigned to</SortHeader>
           <SortHeader column="status">Status</SortHeader>
           <SortHeader column="due">Due</SortHeader>
-          <SortHeader column="project" className="hide-sm">
-            Project
-          </SortHeader>
-          <SortHeader column="order" className="hide-sm">
-            Order
-          </SortHeader>
         </>
       }
       rows={all.map((t) => ({
@@ -573,14 +570,14 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
           status: Object.keys(TASK_STATUSES).indexOf(t.status),
           due: t.due_date,
           project: t.project?.name ?? null,
-          order: t.order?.margen_order_id ?? null,
         },
-        search: `${t.title} ${personName(t.assignee)} ${t.project?.name ?? ""} ${t.order?.margen_order_id ?? ""} ${TASK_STATUSES[t.status]}`.toLowerCase(),
+        search: `${t.title} ${personName(t.assignee)} ${t.project?.name ?? ""} ${TASK_STATUSES[t.status]}`.toLowerCase(),
         cells: (
           <>
             <td className="tick-cell">
               <DoneTick task={t} toggle={toggle} />
             </td>
+            <td className="hide-sm">{t.project ? t.project.name : <Dash />}</td>
             <td>
               <Link to={`/tasks/${t.id}`} className={t.status === "done" ? "task-title-link task-done-title" : "task-title-link"}>
                 {t.title}
@@ -594,8 +591,6 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
             <td>
               <DueDate task={t} />
             </td>
-            <td className="hide-sm">{t.project ? t.project.name : <Dash />}</td>
-            <td className="hide-sm">{t.order ? t.order.margen_order_id : <Dash />}</td>
           </>
         ),
       }))}
