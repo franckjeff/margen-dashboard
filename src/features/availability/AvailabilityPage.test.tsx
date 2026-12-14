@@ -171,14 +171,20 @@ describe("Availability", () => {
     expect(screen.getByRole("heading", { level: 2, name: `${label(weekStart(2))} – ${label(addDays(weekStart(2), 6))}` })).toBeInTheDocument();
   });
 
-  it("shows how I can meet in each half hour, and how many of the people I chose are free", async () => {
+  it("shows how I can meet in each half hour, and who of the people I chose is free, by their initials", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Next week" }));
     expect(screen.getByRole("gridcell", { name: `${day} 10:00 AM, you're free either way` })).toHaveClass("free-either");
     await user.selectOptions(screen.getByRole("combobox", { name: "Add people" }), "Alex Sample");
-    expect(screen.getByRole("gridcell", { name: `${day} 11:00 AM, you're free either way, 1 of 1 free` })).toHaveClass("all");
-    expect(screen.getByRole("gridcell", { name: `${day} 12:00 PM, 1 of 1 free` })).not.toHaveClass("all");
+    expect(screen.getByRole("gridcell", { name: `${day} 11:00 AM, you're free either way, Alex Sample free for a call` })).toHaveClass("all");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add people" }), "Sam Sample");
+    const both = screen.getByRole("gridcell", { name: `${day} 11:00 AM, you're free either way, Alex Sample free for a call, Sam Sample free in person` });
+    expect([...both.querySelectorAll(".who-free > span")].map((b) => [b.textContent, b.className])).toEqual([
+      ["AS", "free-call"],
+      ["SS", "free-in_person"],
+    ]);
+    expect(screen.getByRole("gridcell", { name: `${day} 12:00 PM, Alex Sample free for a call` })).not.toHaveClass("all");
   });
 
   it("saves the whole week, with each free time's kind, when I mark another half hour", async () => {

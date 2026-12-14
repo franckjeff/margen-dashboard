@@ -29,7 +29,7 @@ import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
 import { TaskBadge } from "../tasks/TasksPage";
-import { choosesDelegates, dueSoon, managesProject, projectPersonName, startsProjects } from "./projects";
+import { choosesDelegates, dueSoon, managesProject, projectPersonName, startsProjects, byDueDate } from "./projects";
 
 // Projects: shared work with an owner (an admin or Marketing user), a due date and a description, holding tasks, notes,
 // orders and calls. Admins see and change every project. Marketing users manage the projects they own, made or are a
@@ -157,6 +157,8 @@ function ProjectList() {
   const [status, setStatus] = useUiState("projectsStatusFilter", "active");
   const [owner, setOwner] = useUiState("projectsOwnerFilter", "");
   const all = projects.data ?? [];
+  // Until a column is chosen: soonest due first.
+  const byDue = byDueDate(all);
   const openTasks = (id: string) => (tasks.data ?? []).filter((t) => t.project_id === id && t.status !== "done").length;
   const owners = [...new Map(all.filter((p) => p.owner_id).map((p) => [p.owner_id!, p.owner_name ?? "Someone"])).entries()].sort((a, b) =>
     a[1].localeCompare(b[1]),
@@ -199,7 +201,7 @@ function ProjectList() {
           </SortHeader>
         </>
       }
-      rows={all.map((p) => ({
+      rows={byDue.map((p) => ({
         key: p.id,
         to: `/projects/${p.id}`,
         label: p.name,

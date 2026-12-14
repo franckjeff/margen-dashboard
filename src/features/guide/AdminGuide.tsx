@@ -420,12 +420,12 @@ export function AdminAvailabilitySection() {
       <ul>
         <li>
           Pick how you can meet under <em>Mark your free times as</em>: <Ui>Call</Ui> (blue), <Ui>In person</Ui> (green) or{" "}
-          <Ui>Either</Ui> (both). Then drag across the grid, from 7 AM to 9 PM, half an hour at a time. Dragging over free times of
+          <Ui>Either</Ui> (purple). Then drag across the grid, from 7 AM to 9 PM, half an hour at a time. Dragging over free times of
           that kind clears them. It saves as you go, and times that have passed are greyed out.
         </li>
         <li>
           Under <em>Meet with</em>, add one person or several, or a whole group: <Ui>Everyone</Ui>, <Ui>All admins</Ui> or{" "}
-          <Ui>All Marketing</Ui>. Each half hour shows how many of them are free, and an outline where everyone is.
+          <Ui>All Marketing</Ui>. Each half hour shows the initials of those who are free, each on the colour of how they can meet, and an outline where everyone is.
         </li>
         <li>
           <em>Times that work</em> lists the times you&apos;re all free with a way to meet you share: a call, in person, or either.

@@ -79,6 +79,12 @@ const PAINT_KINDS: FreeKind[] = ["call", "in_person", "either"];
 // "You're free for a call", "… in person", "… either way".
 const FREE_HOW: Record<FreeKind, string> = { call: "for a call", in_person: "in person", either: "either way" };
 
+// "Alex Hunter" → "AH"; a name-less person goes by their email's first letter.
+const initials = (p: { first_name: string | null; last_name: string | null; email: string | null }) =>
+  ([p.first_name, p.last_name].map((n) => n?.trim()[0] ?? "").join("") || p.email?.[0] || "?").toUpperCase();
+// The most initials one half hour shows; the rest are counted, e.g. "+2".
+const SHOWN_INITIALS = 3;
+
 export function AvailabilityPage() {
   const { userId } = useSignedIn();
   const [week, setWeek] = useUiState<Week>("availabilityWeek", 0);
@@ -285,7 +291,10 @@ export function AvailabilityPage() {
               {chosen.length > 0 && (
                 <>
                   <li>
-                    <span className="swatch count">2</span> How many of them are free
+                    <span className="who-free">
+                      <span className="free-call">AH</span>
+                    </span>{" "}
+                    Who&apos;s free, coloured by how
                   </li>
                   <li>
                     <span className="swatch all" /> Everyone free
@@ -320,7 +329,12 @@ export function AvailabilityPage() {
                     {days.map((day, d) => {
                       const start = slots[d][slot];
                       const kind = shown(start, d, slot);
-                      const freeThere = theirs.filter((t) => t.has(start)).length;
+                      // The people chosen who are free then, and how they can meet.
+                      const whoFree = chosen.flatMap((u, i) => {
+                        const k = theirs[i].get(start);
+                        return k ? [{ u, k }] : [];
+                      });
+                      const freeThere = whoFree.length;
                       const all =
                         !!kind &&
                         chosen.length > 0 &&
@@ -339,11 +353,20 @@ export function AvailabilityPage() {
                           data-slot={slot}
                           aria-pressed={!!kind}
                           aria-disabled={past || undefined}
-                          aria-label={`${dayLabel(day)} ${timeLabel(start)}${kind ? `, you're free ${FREE_HOW[kind]}` : ""}${chosen.length ? `, ${freeThere} of ${chosen.length} free` : ""}${meeting ? `, meeting: ${meeting.title}` : ""}`}
+                          aria-label={`${dayLabel(day)} ${timeLabel(start)}${kind ? `, you're free ${FREE_HOW[kind]}` : ""}${whoFree.map(({ u, k }) => `, ${personName(u)} free ${FREE_HOW[k]}`).join("")}${meeting ? `, meeting: ${meeting.title}` : ""}`}
                           onPointerDown={(e) => startDrag(e, { day: d, slot }, start)}
                           onKeyDown={(e) => !past && keyToggle(e, { day: d, slot })}
                         >
-                          {freeThere > 0 && !meeting && <span className="count">{freeThere}</span>}
+                          {freeThere > 0 && !meeting && (
+                            <span className="who-free" aria-hidden="true">
+                              {whoFree.slice(0, freeThere > SHOWN_INITIALS ? SHOWN_INITIALS - 1 : SHOWN_INITIALS).map(({ u, k }) => (
+                                <span key={u.id} className={`free-${k}`}>
+                                  {initials(u)}
+                                </span>
+                              ))}
+                              {freeThere > SHOWN_INITIALS && <span className="more">+{freeThere - SHOWN_INITIALS + 1}</span>}
+                            </span>
+                          )}
                         </button>
                       );
                     })}

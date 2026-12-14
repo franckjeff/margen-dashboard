@@ -290,7 +290,8 @@ function AvailabilitySection() {
         clear them. It saves as you go, and everyone sees the grid in their own time zone.
       </p>
       <p>
-        Under <em>Meet with</em>, add one person, several, or a whole group. <em>Times that work</em> lists the times you&apos;re all
+        Under <em>Meet with</em>, add one person, several, or a whole group. Each half hour shows the initials of those who are
+        free, on blue for a call, green for in person or purple for either. <em>Times that work</em> lists the times you&apos;re all
         free and how you could meet then. Click <Ui>Propose</Ui> next to one, give the meeting a title, choose <Ui>Call</Ui> or{" "}
         <Ui>In person</Ui> with the link or the place, then click <Ui>Propose</Ui>. It&apos;s booked straight away: everyone gets an
         email with a calendar invite and accepts or declines it under <em>Meetings</em> on their Availability page. Meetings

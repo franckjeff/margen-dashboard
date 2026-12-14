@@ -27,3 +27,7 @@ export function dueSoon(project: Pick<Project, "due_date" | "status">, today = n
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return due.getTime() - start.getTime() <= 3 * 24 * 60 * 60 * 1000;
 }
+
+// Projects soonest due first, then those with no due date, each group by name.
+export const byDueDate = <P extends Pick<Project, "due_date" | "name">>(projects: P[]) =>
+  [...projects].sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.name.localeCompare(b.name));
