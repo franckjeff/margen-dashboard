@@ -801,7 +801,7 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .upcoming .empty { padding: 0; }
 .upcoming-more { margin: 10px 0 0; }
 .dashboard-notes, .scrapbook { margin-top: 20px; }
-.scrapbook-text { min-height: 220px; line-height: 1.5; }
+.scrapbook-text { line-height: 1.5; }
 .scrapbook p { margin: 8px 0 0; }
 .dashboard-notes .notes-list { margin-top: 0; }
 .dashboard-notes .empty { padding: 0; }

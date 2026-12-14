@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { loadingState } from "../../components/ui";
 import { keys, useScrapbook, type Scrapbook as SavedScrapbook } from "../../data/queries";
 import { formatDateTime } from "../../lib/format";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
+
+// The formatted text box, loaded only when the Dashboard shows a scrapbook.
+const RichTextEditor = lazy(() => import("../../components/RichTextEditor"));
 
 // How long after the last keystroke the scrapbook saves itself.
 const SAVE_DELAY_MS = 1000;
@@ -59,6 +62,14 @@ function ScrapbookEditor({ saved }: { saved: SavedScrapbook | null }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  // Saves straight away when the box loses focus. A ref, as the editor keeps the first handler it's given.
+  const onBlur = useRef(() => {});
+  useEffect(() => {
+    onBlur.current = () => {
+      if (dirty && !isPending) mutate(text);
+    };
+  });
+
   const status = failedNow
     ? `Couldn't save: ${messageOf(error)}`
     : dirty || isPending
@@ -69,18 +80,21 @@ function ScrapbookEditor({ saved }: { saved: SavedScrapbook | null }) {
 
   return (
     <>
-      <textarea
-        className="scrapbook-text"
-        aria-label="Scrapbook"
-        aria-describedby="scrapbook-status"
-        placeholder="Drop ideas here: anything that comes to mind. Only you can see this."
-        value={text}
-        maxLength={100000}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={() => {
-          if (dirty && !isPending) mutate(text);
-        }}
-      />
+      {/* Bold, italics, lists and links; older plain text opens as paragraphs. */}
+      <div className="scrapbook-text" aria-describedby="scrapbook-status">
+        <Suspense fallback={<p className="muted small">Loading your scrapbook…</p>}>
+          <RichTextEditor
+            name="scrapbook"
+            label={<span className="sr-only">Scrapbook</span>}
+            initial={saved?.body}
+            placeholder="Drop ideas here: anything that comes to mind. Only you can see this."
+            noPictures
+            minHeight="220px"
+            onChange={setText}
+            onBlur={() => onBlur.current()}
+          />
+        </Suspense>
+      </div>
       <p id="scrapbook-status" className={`small ${failedNow ? "error-text" : "muted"}`} aria-live="polite">
         {status}
       </p>

@@ -85,7 +85,7 @@ function DashboardSection() {
     <>
       <p>
         The Dashboard opens when you sign in. It greets you with a quote of the day, and has your <strong>Scrapbook</strong>: a
-        private page for notes and reminders. It saves itself a moment after you stop typing, and nobody else can read it,
+        private page for notes and reminders, with bold, italics, lists and links. It saves itself a moment after you stop typing, and nobody else can read it,
         not even MARGEN admins.
       </p>
       <p>

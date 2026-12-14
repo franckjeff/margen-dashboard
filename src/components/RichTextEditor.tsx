@@ -60,7 +60,7 @@ function Tool({ label, active, onClick, children, shortcut }: { label: string; a
   );
 }
 
-function Toolbar({ editor, onPictures, adding }: { editor: Editor; onPictures: (files: File[]) => void; adding: number }) {
+function Toolbar({ editor, onPictures, adding }: { editor: Editor; onPictures?: (files: File[]) => void; adding: number }) {
   const picker = useRef<HTMLInputElement>(null);
   const [linking, setLinking] = useState<string | null>(null);
   const on = useEditorState({
@@ -105,20 +105,24 @@ function Toolbar({ editor, onPictures, adding }: { editor: Editor; onPictures: (
         1. List
       </Tool>
       <span className="rich-sep" aria-hidden />
-      <Tool label="Picture" onClick={() => picker.current?.click()}>
-        Picture
-      </Tool>
-      <input
-        ref={picker}
-        type="file"
-        accept={PICTURE_TYPES.join(",")}
-        multiple
-        hidden
-        onChange={(e) => {
-          onPictures(imagesIn(e.target.files));
-          e.target.value = "";
-        }}
-      />
+      {onPictures && (
+        <>
+          <Tool label="Picture" onClick={() => picker.current?.click()}>
+            Picture
+          </Tool>
+          <input
+            ref={picker}
+            type="file"
+            accept={PICTURE_TYPES.join(",")}
+            multiple
+            hidden
+            onChange={(e) => {
+              onPictures(imagesIn(e.target.files));
+              e.target.value = "";
+            }}
+          />
+        </>
+      )}
       <Tool label="Link" active={on.link} onClick={() => setLinking((editor.getAttributes("link").href as string | undefined) ?? "")}>
         Link
       </Tool>
@@ -157,19 +161,28 @@ function Toolbar({ editor, onPictures, adding }: { editor: Editor; onPictures: (
 
 // A formatted text box for a form: what's typed goes in the form as `name`, as HTML, or empty. `pictures` is the call
 // or task pictures belong to; without it (a record not saved yet), pictures show at once and wait, to be stored with
-// storeHeldPictures once the record is saved.
+// storeHeldPictures once the record is saved. With `noPictures`, there's no Picture button and pasted pictures are
+// ignored. `onChange` and `onBlur` let a box that saves itself (the Scrapbook) follow what's typed.
 export default function RichTextEditor({
   name,
   label,
   initial,
   placeholder,
   pictures,
+  noPictures = false,
+  onChange,
+  onBlur,
+  minHeight,
 }: {
   name: string;
   label: ReactNode;
   initial?: string | null;
   placeholder?: string;
   pictures?: PictureOwner;
+  noPictures?: boolean;
+  onChange?: (html: string) => void;
+  onBlur?: () => void;
+  minHeight?: string;
 }) {
   const labelId = useId();
   const { notify } = useNotice();
@@ -186,14 +199,22 @@ export default function RichTextEditor({
     ],
     content: start,
     editorProps: {
-      attributes: { class: "rich-input", role: "textbox", "aria-multiline": "true", "aria-labelledby": labelId },
+      attributes: {
+        class: "rich-input",
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-labelledby": labelId,
+        ...(minHeight ? { style: `min-height: ${minHeight}` } : {}),
+      },
       handlePaste: (_view, event) => {
+        if (noPictures) return false;
         const files = imagesIn(event.clipboardData?.files);
         if (!files.length) return false;
         addPictures.current(files);
         return true;
       },
       handleDrop: (_view, event, _slice, moved) => {
+        if (noPictures) return false;
         const files = moved ? [] : imagesIn((event as DragEvent).dataTransfer?.files);
         if (!files.length) return false;
         event.preventDefault();
@@ -202,7 +223,12 @@ export default function RichTextEditor({
       },
     },
     // Empty lines at the end are left out.
-    onUpdate: ({ editor: e }) => setHtml(e.isEmpty ? "" : cleanHtml(e.getHTML()).replace(/(<p><\/p>)+$/, "")),
+    onUpdate: ({ editor: e }) => {
+      const next = e.isEmpty ? "" : cleanHtml(e.getHTML()).replace(/(<p><\/p>)+$/, "");
+      setHtml(next);
+      onChange?.(next);
+    },
+    onBlur: () => onBlur?.(),
   });
 
   useEffect(() => {
@@ -238,7 +264,7 @@ export default function RichTextEditor({
         {label}
       </span>
       <div className="rich-box">
-        {editor && <Toolbar editor={editor} onPictures={(files) => addPictures.current(files)} adding={adding} />}
+        {editor && <Toolbar editor={editor} onPictures={noPictures ? undefined : (files) => addPictures.current(files)} adding={adding} />}
         <EditorContent editor={editor} />
       </div>
       <input type="hidden" name={name} value={html} />

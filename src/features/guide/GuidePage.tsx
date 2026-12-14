@@ -313,8 +313,8 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
         </>
       )}
       <p>
-        Last comes your <strong>Scrapbook</strong>: a private page for notes and reminders. It saves itself a moment after you
-        stop typing. Nobody else can read it, not even MARGEN admins.
+        Last comes your <strong>Scrapbook</strong>: a private page for notes and reminders, with bold, italics, lists and links
+        from its toolbar. It saves itself a moment after you stop typing. Nobody else can read it, not even MARGEN admins.
       </p>
       <p>
         To arrange your Dashboard your way, click <Ui>Customize</Ui> at the top. Drag each section by its bar, or use the arrows;
