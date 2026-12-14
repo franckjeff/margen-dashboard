@@ -1027,6 +1027,14 @@ select pg_temp.check('availability: admin sees everyone''s free times', 'admin',
 select pg_temp.check('availability: factory sees none', 'factory', $q$select count(*) from public.availability_blocks$q$, '0');
 select pg_temp.check('availability: club sees none', 'club', $q$select count(*) from public.availability_blocks$q$, '0');
 select pg_temp.check('availability: visitors see none', 'anon', $q$select count(*) from public.availability_blocks$q$, '0');
+select pg_temp.check('availability: Marketing sees everyone''s free times', 'marketing', $q$select count(*) from public.availability_blocks where starts_at >= '2030-01-07' and starts_at < '2030-01-08'$q$, '2');
+select pg_temp.check('availability: Designer sees none', 'designer', $q$select count(*) from public.availability_blocks$q$, '0');
+select pg_temp.check('availability: Marketing saves their own week', 'marketing', $q$do $d$ begin
+  perform public.set_my_availability('2030-01-14', '2030-01-21', '[{"starts_at": "2030-01-15T09:00:00Z", "ends_at": "2030-01-15T10:00:00Z"}]'::jsonb);
+  if (select count(*) from public.availability_blocks where user_id = auth.uid() and starts_at >= '2030-01-14') <> 1 then raise exception 'not saved'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('availability: Designer can''t save', 'designer', $q$select public.set_my_availability('2030-01-14', '2030-01-21', '[]'::jsonb)$q$, 'denied');
+select pg_temp.check('availability: Marketing can''t add for someone else', 'marketing', $q$insert into public.availability_blocks (user_id, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', '2030-01-16 09:00Z', '2030-01-16 10:00Z')$q$, 'denied');
 -- Saving replaces the week's free times: these fail unless the count afterwards is right.
 select pg_temp.check('availability: admin saves their week', 'admin', $q$do $d$ begin
   perform public.set_my_availability('2030-01-07Z', '2030-01-14Z', '[{"starts_at":"2030-01-08 09:00Z","ends_at":"2030-01-08 10:00Z"},{"starts_at":"2030-01-09 09:00Z","ends_at":"2030-01-09 09:30Z"}]');
@@ -1067,6 +1075,11 @@ select pg_temp.check('meetings: only to an admin', 'admin', $q$insert into publi
 select pg_temp.check('meetings: not with yourself', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'error');
 select pg_temp.check('meetings: not in the past', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000007', 'x', '2020-01-10 09:00Z', '2020-01-10 09:30Z')$q$, 'error');
 select pg_temp.check('meetings: factory can''t propose', 'factory', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'denied');
+select pg_temp.check('meetings: Marketing proposes one to an admin', 'marketing', $q$with x as (insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z') returning proposed_by) select count(*) from x where proposed_by = auth.uid()$q$, '1');
+select pg_temp.check('meetings: an admin proposes one to Marketing', 'admin', $q$with x as (insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-00000000000a', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z') returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('meetings: Marketing sees only their own', 'marketing', $q$select count(*) from public.meeting_proposals where id::text like '0000ace5-%'$q$, '0');
+select pg_temp.check('meetings: Designer can''t propose', 'designer', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'denied');
+select pg_temp.check('meetings: not to a Designer', 'admin', $q$insert into public.meeting_proposals (proposed_to, title, starts_at, ends_at) values (pg_temp.user_id('designer'), 'x', '2030-01-10 09:00Z', '2030-01-10 09:30Z')$q$, 'error');
 select pg_temp.check('meetings: the proposer can''t accept it', 'admin', $q$update public.meeting_proposals set status = 'accepted' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'denied');
 select pg_temp.check('meetings: the proposer can''t decline it', 'admin', $q$update public.meeting_proposals set status = 'declined' where id = '0000ace5-0000-4000-8000-0000000a1001'$q$, 'denied');
 select pg_temp.check('meetings: the invited admin accepts, and both are emailed', 'admin_b', $q$do $d$ begin
@@ -1213,7 +1226,7 @@ begin
                              'factories', 'factory_contacts', 'items', 'leads', 'meeting_proposals', 'notes', 'order_events',
                              'order_items', 'order_request_lines', 'order_requests', 'orders', 'organization_contacts',
                              'organizations', 'project_delegates', 'projects', 'tasks'] loop
-      continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes', 'contacts');
+      continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes', 'contacts', 'availability_blocks');
       perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
     end loop;
     perform pg_temp.check('profiles: new roles see only their own', who, 'select count(*) from public.profiles', '1');

@@ -413,7 +413,7 @@ export function AdminAvailabilitySection() {
   return (
     <>
       <p>
-        <Link to="/availability">Availability</Link> helps two admins find a time to talk. Each of you marks when you're free
+        <Link to="/availability">Availability</Link> helps two people, admins or Marketing users, find a time to talk. Each of you marks when you're free
         this week and the two after, and the page lists the times that suit you both.
       </p>
       <ul>
@@ -436,7 +436,7 @@ export function AdminAvailabilitySection() {
           note if you like, then click <Ui>Propose</Ui>.
         </li>
         <li>
-          The other admin gets an email, and the meeting waits under <em>Meetings</em> on their Availability page. They click{" "}
+          The other person gets an email, and the meeting waits under <em>Meetings</em> on their Availability page. They click{" "}
           <Ui>Accept</Ui> or <Ui>Decline</Ui> there.
         </li>
         <li>
@@ -458,8 +458,8 @@ export function AdminAvailabilitySection() {
         <li>Emails show the time in each person's own time zone.</li>
       </ul>
       <p>
-        Only admins see Availability, and each admin can change only their own free times. A meeting is seen only by the two
-        admins it's between.
+        Admins and Marketing users see Availability and each other&apos;s free times, and can meet with one another. Each can
+        change only their own free times, and a meeting is seen only by the two people it&apos;s between.
       </p>
     </>
   );

@@ -17,6 +17,7 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
     ...(kind !== "new" ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
     ...(marketing || kind === "new" ? [{ id: "tasks", title: "My tasks", body: <TasksSection /> }] : []),
     ...(marketing || kind === "new" ? [{ id: "projects", title: "Projects", body: <ProjectsSection marketing={marketing} /> }] : []),
+    ...(marketing ? [{ id: "availability", title: "Availability", body: <AvailabilitySection /> }] : []),
     { id: "questions", title: "Questions and problems", body: <QuestionsSection /> },
   ];
 }
@@ -50,8 +51,14 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
         )}
         {(marketing || kind === "new") && (
           <>
-            <Ui>Projects</Ui>, the projects you&apos;re part of, and <Ui>My tasks</Ui>, the tasks MARGEN gives you, under{" "}
-            <em>My work</em>,{" "}
+            <Ui>Projects</Ui>, the projects you&apos;re part of, <Ui>My tasks</Ui>, the tasks MARGEN gives you,
+            {marketing && (
+              <>
+                {" "}
+                and <Ui>Availability</Ui>, to find a time to meet,
+              </>
+            )}{" "}
+            under <em>My work</em>,{" "}
           </>
         )}
         and, under <em>Help</em> at the foot of the menu, this <Ui>User guide</Ui>,{" "}
@@ -269,5 +276,27 @@ function QuestionsSection() {
         </div>
       ))}
     </dl>
+  );
+}
+
+function AvailabilitySection() {
+  return (
+    <>
+      <p>
+        <Ui>Availability</Ui> helps you find a time to talk with an admin or another Marketing user. Drag across the grid to
+        mark when you&apos;re free this week and the two after, half an hour at a time; drag over your free times to clear them.
+        It saves as you go, and everyone sees the grid in their own time zone.
+      </p>
+      <p>
+        Choose who to compare with at the top: the times you&apos;re both free are listed under <em>Times that work</em>. Click{" "}
+        <Ui>Propose</Ui> next to one, give the meeting a title, then click <Ui>Propose</Ui>. The other person gets an email and
+        accepts or declines it under <em>Meetings</em> on their Availability page. Once it&apos;s accepted, you both get an email
+        with a calendar invite, and it shows under <em>Upcoming meetings</em> on your Dashboard. Either of you can cancel it.
+      </p>
+      <p>
+        Everyone who uses Availability sees everyone&apos;s free times, but only you can change yours, and a meeting is seen only
+        by the two people it&apos;s between.
+      </p>
+    </>
   );
 }

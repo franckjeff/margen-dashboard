@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { useSignedIn } from "../../auth/AuthProvider";
 import { loadingState } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
-import { useAvailability, useMeetings, useUsers, type Meeting } from "../../data/queries";
+import { useAvailability, useMeetingPeople, useMeetings, type Meeting } from "../../data/queries";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { personName } from "../tasks/tasks";
@@ -74,7 +74,7 @@ export function AvailabilityPage() {
   const monday = weekStart(week, new Date(now));
   const nextMonday = addDays(monday, 7);
   const blocks = useAvailability(monday, nextMonday);
-  const users = useUsers();
+  const users = useMeetingPeople();
   const meetings = useMeetings();
   const save = useSaveWeek();
   const [proposing, setProposing] = useState<Span | null>(null);
@@ -88,8 +88,9 @@ export function AvailabilityPage() {
   const spansOf = (id: string) =>
     (blocks.data ?? []).filter((b) => b.user_id === id).map((b): Span => ({ start: Date.parse(b.starts_at), end: Date.parse(b.ends_at) }));
 
-  // The other admins who can sign in. The one to compare with: the chosen one, else the first with free times this week.
-  const others = (users.data ?? []).filter((u) => u.role === "admin" && !u.disabled_at && u.id !== userId);
+  // The other admins and Marketing users who can sign in. The one to compare with: the chosen one, else the first with
+  // free times this week.
+  const others = (users.data ?? []).filter((u) => u.id !== userId);
   const withFreeTimes = others.find((u) => blocks.data?.some((b) => b.user_id === u.id));
   const other = others.find((u) => u.id === chosen) ?? withFreeTimes ?? others[0];
 
@@ -277,7 +278,7 @@ export function AvailabilityPage() {
             <section className="card section availability-matches">
               <h2>Times that work</h2>
               {!other ? (
-                <p className="empty">When another admin marks their free times, the times that suit you both show here.</p>
+                <p className="empty">When someone else marks their free times, the times that suit you both show here.</p>
               ) : matches.length === 0 ? (
                 <p className="empty">
                   No times yet when you and {otherName} are both free{week === 0 ? " for the rest of this week" : ` in the week of ${dayLabel(monday)}`}.

@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { expectRows, useDbAction } from "../../data/mutations";
-import type { Meeting, User } from "../../data/queries";
+import type { Meeting } from "../../data/queries";
 import { MEETING_STATUSES, MEETING_TONES } from "../../lib/constants";
 import { formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { personName } from "../tasks/tasks";
 import { SLOT_MINUTES, duration, type Span } from "./availability";
 
-// Meetings (Availability phase 2): an admin proposes a time that suits them and another admin; the other admin
+// Meetings (Availability phase 2): an admin or Marketing user proposes a time that suits them and someone else; they
 // accepts or declines it here. Either can cancel it once it's confirmed. Emails and calendar invites go out from
 // the database (meeting_proposals and its triggers); the database also decides who can do what.
 
@@ -88,8 +88,10 @@ function useAnswer() {
   });
 }
 
+type Person = { id: string; first_name: string | null; last_name: string | null; email: string | null };
+
 // The form to propose a meeting within a time that works for both.
-export function ProposeDialog({ span, other, onClose }: { span: Span; other: User; onClose: () => void }) {
+export function ProposeDialog({ span, other, onClose }: { span: Span; other: Person; onClose: () => void }) {
   const propose = usePropose();
   const starts = Array.from({ length: Math.round((span.end - span.start) / SLOT_MS) }, (_, i) => span.start + i * SLOT_MS);
   const [start, setStart] = useState(starts[0]);
@@ -165,7 +167,7 @@ export function ProposeDialog({ span, other, onClose }: { span: Span; other: Use
 }
 
 // The admin's meetings that haven't ended: requests waiting for them first, then the rest by time.
-export function MeetingList({ meetings, users }: { meetings: Meeting[]; users: User[] }) {
+export function MeetingList({ meetings, users }: { meetings: Meeting[]; users: Person[] }) {
   const { userId } = useSignedIn();
   const answer = useAnswer();
   const [cancelling, setCancelling] = useState<Meeting | null>(null);

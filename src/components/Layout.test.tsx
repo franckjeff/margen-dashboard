@@ -135,11 +135,11 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     expect(linksIn("Help")).toEqual(["User guide", "Bug reports"]);
   });
 
-  it("gives marketing users My tasks and Projects, then Calls, Athletes and Events under Marketing, and What's new", () => {
+  it("gives marketing users Projects, My tasks and Availability, then Calls, Athletes and Events under Marketing, and What's new", () => {
     role = "marketing";
     markVersionSeen();
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks", "Calls", "Athletes", "Events"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks", "Availability", "Calls", "Athletes", "Events"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bug reports"]);
     // My tasks and Projects share My work; marketing users have no Clients pages.
     expect(screen.getByRole("button", { name: "My work" })).toBeInTheDocument();

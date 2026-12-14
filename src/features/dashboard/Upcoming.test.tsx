@@ -69,7 +69,7 @@ vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useTasks: () => ({ data: tasks, isPending: false, isError: false }),
   useMeetings: () => ({ data: meetings, isPending: false, isError: false }),
-  useUsers: () => ({ data: users, isPending: false, isError: false }),
+  useMeetingPeople: () => ({ data: users, isPending: false, isError: false }),
 }));
 
 const renderUpcoming = () =>

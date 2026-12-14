@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, loadingState } from "../../components/ui";
-import { useMeetings, useProjects, useTasks, useUsers, type Project } from "../../data/queries";
+import { useMeetingPeople, useMeetings, useProjects, useTasks, type Project } from "../../data/queries";
 import { formatDay } from "../../lib/format";
 import { dueSoon, managesProject } from "../projects/projects";
 import { dayLabel, timeLabel } from "../availability/Meetings";
@@ -113,11 +113,11 @@ export function UpcomingProjects() {
   );
 }
 
-// Meetings the admin agreed on with another admin that haven't ended, soonest first.
+// Meetings agreed with another admin or Marketing user that have not ended, soonest first.
 export function UpcomingMeetings() {
   const { userId } = useSignedIn();
   const meetings = useMeetings();
-  const users = useUsers();
+  const users = useMeetingPeople();
   const waiting = loadingState([meetings, users]);
   const confirmed = (meetings.data ?? []).filter((m) => m.status === "accepted");
   const nameOf = (id: string) => {
@@ -152,7 +152,7 @@ export function UpcomingMeetings() {
             })}
           </ul>
         ) : (
-          <p className="empty">No meetings coming up. Find a time that suits you and another admin on Availability.</p>
+          <p className="empty">No meetings coming up. Find a time that suits you and someone else on Availability.</p>
         ))}
       {confirmed.length > SHOWN && (
         <p className="muted small upcoming-more">

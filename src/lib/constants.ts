@@ -157,7 +157,7 @@ export const PAGES: Page[] = [
   // To-dos admins give each other and factory, Marketing and Designer users, who see only theirs.
   { name: "tasks", label: "My tasks", roles: [...TASK_ROLES], group: "My work" },
   // When each admin is free this week and the two after, and the times that suit two of them.
-  { name: "availability", label: "Availability", roles: ["admin"], group: "My work" },
+  { name: "availability", label: "Availability", roles: ["admin", "marketing"], group: "My work" },
   // Orders sent from the Order Entry page (#/order), waiting to be turned into orders: the inbox, so first.
   { name: "order-requests", label: "Requests", roles: ["admin"], group: "Orders" },
   // Factory users see only the orders assigned to their factory; club users only their organization's.

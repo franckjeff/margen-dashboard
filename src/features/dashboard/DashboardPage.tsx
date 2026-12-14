@@ -89,7 +89,7 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
   ],
   factory: [welcome, quote, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, scrapbook],
   club: [welcome, quote, actions, scrapbook],
-  marketing: [welcome, quote, projectsHalf, tasksHalf, scrapbook],
+  marketing: [welcome, quote, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, scrapbook],
   designer: [welcome, quote, tasks, scrapbook],
 };
 

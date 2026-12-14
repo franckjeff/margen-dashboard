@@ -53,7 +53,12 @@ const users = [
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useAvailability: () => ({ data: blocks, isPending: false, isError: false }),
-  useUsers: () => ({ data: users, isPending: false, isError: false }),
+  // Like the real list: active admin and Marketing users only.
+  useMeetingPeople: () => ({
+    data: users.filter((u) => (u.role === "admin" || u.role === "marketing") && !(u as { disabled_at?: string | null }).disabled_at),
+    isPending: false,
+    isError: false,
+  }),
   useMeetings: () => ({ data: meetings.list, isPending: false, isError: false }),
 }));
 

@@ -610,6 +610,12 @@ export function useProjectPeople(enabled = true) {
   });
 }
 
+// The people who keep free times and meet on Availability: active admin and Marketing users. Only they get them.
+export function useMeetingPeople() {
+  const people = useProjectPeople();
+  return { ...people, data: people.data?.filter((p) => p.role === "admin" || p.role === "marketing") };
+}
+
 // A project's orders: all of them for admins, a factory's own for factory users, none for anyone else.
 export type ProjectOrder = Pick<Tables<"orders">, "id" | "margen_order_id" | "order_status" | "production_status"> & {
   organization: { name: string } | null;
