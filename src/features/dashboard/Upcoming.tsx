@@ -8,6 +8,7 @@ import { dayLabel, myAnswer, namesList, timeLabel } from "../availability/Meetin
 import { MEETING_KINDS } from "../../lib/constants";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
 import { personName } from "../tasks/tasks";
+import { LabelTags } from "../labels/labels";
 
 // Three of the Dashboard's sections: the signed-in user's next tasks, their projects (admins and Marketing users) and,
 // for admins, their confirmed meetings.
@@ -41,6 +42,7 @@ export function UpcomingTasks() {
                   {t.title}
                 </Link>
                 <span className="task-meta">
+                  <LabelTags links={t.labels} />
                   {t.order && <span className="muted">{t.order.margen_order_id}</span>}
                   {t.due_date && <DueDate task={t} />}
                 </span>
@@ -81,6 +83,7 @@ export function UpcomingProjects() {
         {p.name}
       </Link>
       <span className="task-meta">
+        <LabelTags links={p.labels} />
         <span className="muted">
           {openTasks(p.id)} open {openTasks(p.id) === 1 ? "task" : "tasks"}
         </span>
