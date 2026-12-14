@@ -1518,11 +1518,13 @@ h1 + .label-tags { margin: 4px 0 2px; }
 :root[data-theme="dark"] .label-tag.label-brown { background: #5b3a1e; color: #f3e9df; }
 .label-swatch.label-brown { background: #8a5a33; }
 
-/* Dashboard rows: labels, open tasks and due date in fixed columns, so the labels line up on their left. */
-.task-meta .row-labels { width: 11rem; display: flex; justify-content: flex-start; }
+/* Dashboard rows: the labels right after the name; open tasks and due date in fixed columns. */
+.task-title-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.task-title-wrap .task-title { flex: 0 1 auto; }
+.task-title-wrap .label-tags { flex-wrap: nowrap; flex-shrink: 0; }
 .task-meta .row-count { width: 6.5rem; text-align: right; }
 .task-meta .row-due { width: 6.5rem; text-align: right; white-space: nowrap; }
-@media (max-width: 600px) { .task-meta .row-labels, .task-meta .row-count, .task-meta .row-due { width: auto; } .task-meta .row-labels:empty, .task-meta .row-due:empty { display: none; } }
+@media (max-width: 600px) { .task-meta .row-count, .task-meta .row-due { width: auto; } .task-meta .row-due:empty { display: none; } }
 
 /* Where an organization's orders ship (src/features/organizations/ShipsTo.tsx). */
 .ships-to { display: grid; gap: 2px; }

@@ -38,13 +38,13 @@ export function UpcomingTasks() {
             {open.slice(0, SHOWN).map((t) => (
               <li key={t.id} className="task-row">
                 <DoneTick task={t} toggle={toggle} />
-                <Link to={`/tasks/${t.id}`} className="task-title">
-                  {t.title}
-                </Link>
+                <span className="task-title-wrap">
+                  <Link to={`/tasks/${t.id}`} className="task-title">
+                    {t.title}
+                  </Link>
+                  <LabelTags links={t.labels} />
+                </span>
                 <span className="task-meta">
-                  <span className="row-labels">
-                    <LabelTags links={t.labels} />
-                  </span>
                   {t.order && <span className="muted">{t.order.margen_order_id}</span>}
                   <span className="row-due">{t.due_date && <DueDate task={t} />}</span>
                 </span>
@@ -81,13 +81,13 @@ export function UpcomingProjects() {
   const openTasks = (id: string) => (tasks.data ?? []).filter((t) => t.project_id === id && t.status !== "done").length;
   const row = (p: Project) => (
     <li key={p.id} className="task-row">
-      <Link to={`/projects/${p.id}`} className="task-title">
-        {p.name}
-      </Link>
+      <span className="task-title-wrap">
+        <Link to={`/projects/${p.id}`} className="task-title">
+          {p.name}
+        </Link>
+        <LabelTags links={p.labels} />
+      </span>
       <span className="task-meta">
-        <span className="row-labels">
-          <LabelTags links={p.labels} />
-        </span>
         <span className="muted row-count">
           {openTasks(p.id)} open {openTasks(p.id) === 1 ? "task" : "tasks"}
         </span>
