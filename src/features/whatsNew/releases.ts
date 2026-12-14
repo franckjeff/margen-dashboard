@@ -15,6 +15,34 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.15.0",
+    date: "2026-12-14",
+    summary: "Coloured labels on projects and tasks, and orders that ship to the club's chosen address on their own.",
+    notes: {
+      admin: [
+        { title: "Labels on projects and tasks", text: "Put coloured labels such as \"Shoot\" on projects and tasks from their forms, where New label makes one with its colour. They show as tags in the lists, on each page and on your Dashboard, and the All labels filter on Projects and Tasks shows only those with a label." },
+        { title: "Manage labels", text: "Labels, under Settings, renames, recolours and deletes them." },
+        { title: "Where orders ship", text: "Orders ship to, on an organization's page, shows where its orders go: its own address or one of its people's. Edit chooses it and changes the organization's address." },
+        { title: "No address to choose again", text: "An order without delivery details takes its organization's address on its own, and changes with it while it's Received. In the delivery window the club's address is always first, with the default chosen." },
+        { title: "Shipped addresses kept", text: "Once an order has shipped, its delivery details can't change, so it always shows where it went." },
+        { title: "Smaller improvements", text: "All tasks lists Project before Task, without the Order column. Order items sits above Files on an order. Labels line up on the Dashboard. The welcome email for new accounts has a shorter first line." },
+      ],
+      factory: [
+        { title: "Labels on tasks", text: "Tasks can now have coloured labels, set by MARGEN. They show next to the task, and the All labels filter on My tasks shows only those with a label." },
+        { title: "Order page", text: "Order items now comes before Files, and a shipped order's delivery details stay as they were when it shipped." },
+      ],
+      club: [
+        { title: "Where your orders ship", text: "Orders ship to, on your Contacts page, shows where your orders are sent: your organization's address or one of your contacts'. Edit chooses it and changes your organization's address." },
+        { title: "No address to give again", text: "New orders ship there on their own, so you don't need to give the address for each order." },
+        { title: "Order page", text: "Order items now comes before Files, and a shipped order's delivery details stay as they were when it shipped." },
+      ],
+      marketing: [
+        { title: "Labels on projects and tasks", text: "Put coloured labels such as \"Shoot\" on the projects you run and their tasks; New label in the form makes one with its colour. They show as tags in the lists, on each page and on your Dashboard." },
+        { title: "Filter by label", text: "Projects and Tasks have an All labels filter, to see only those with a label." },
+      ],
+    },
+  },
+  {
     version: "1.14.0",
     date: "2026-12-14",
     summary: "Add a factory or club with the person you deal with, see each person's sign-in at a glance, and friendlier contact pages.",
