@@ -441,7 +441,8 @@ export function AdminTasksSection() {
       <p>
         <em>Labels</em> are coloured tags, such as &quot;Shoot&quot;, on projects and tasks. Everyone sees them. Put them on in a
         project&apos;s or task&apos;s form, where <Ui>New label</Ui> makes one with its colour, and use the <em>All labels</em> filter
-        on Projects and Tasks to see only those with a label. <Link to="/labels">Labels</Link>, under Settings, renames,
+        on Projects and Tasks to see only those with a label. Click a label anywhere to open its page, which lists every
+        project and task with it. <Link to="/labels">Labels</Link>, under Settings, renames,
         recolours and deletes them.
       </p>
     </>

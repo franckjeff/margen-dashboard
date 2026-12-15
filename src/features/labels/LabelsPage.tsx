@@ -7,7 +7,7 @@ import { invalidate } from "../../data/mutations";
 import { useLabels, useProjects, useTasks, type Label } from "../../data/queries";
 import { plural } from "../../lib/format";
 import { messageOf, supabase } from "../../lib/supabase";
-import { ColorChoice, LabelTag, type LabelColor } from "./labels";
+import { ColorChoice, LabelLink, type LabelColor } from "./labels";
 
 // Admins rename, recolour and delete labels here. They're made where they're used: in a project's or task's form.
 export function LabelsPage() {
@@ -103,7 +103,7 @@ function LabelRow({ label, uses }: { label: Label; uses: { projects: number; tas
       ) : (
         <>
           <div>
-            <LabelTag label={label} />
+            <LabelLink label={label} />
             <span className="muted small block">{used ? `On ${used}` : "Not used yet"}</span>
           </div>
           <div className="people-badges">

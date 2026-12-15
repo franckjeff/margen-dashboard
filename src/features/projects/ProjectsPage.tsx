@@ -388,9 +388,9 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
 function ProjectTasks({ project, tasks, manages, seesAll }: { project: Project; tasks: Task[]; manages: boolean; seesAll: boolean }) {
   const { userId } = useSignedIn();
   const toggle = useToggleDone();
-  const [showDone, setShowDone] = useUiState("projectShowDone", false);
   const open = tasks.filter((t) => t.status !== "done");
-  const done = tasks.filter((t) => t.status === "done");
+  // Done tasks stay in the list, crossed out, below the open ones: the most recently finished first.
+  const done = tasks.filter((t) => t.status === "done").sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
   const row = (t: Task) => (
     <li key={t.id} className={t.status === "done" ? "task-row done" : "task-row"}>
       <DoneTick task={t} toggle={toggle} canChange={manages || t.assignee_id === userId} />
@@ -401,7 +401,7 @@ function ProjectTasks({ project, tasks, manages, seesAll }: { project: Project; 
         <LabelTags links={t.labels} />
         {t.status === "in_progress" && <TaskBadge status={t.status} />}
         <span className="muted">{t.assignee_id === userId ? "You" : (t.assignee_name ?? "Nobody yet")}</span>
-        {t.due_date && <DueDate task={t} />}
+        {t.status === "done" ? t.completed_at && <span className="muted">Done {formatDay(t.completed_at.slice(0, 10))}</span> : t.due_date && <DueDate task={t} />}
       </span>
     </li>
   );
@@ -409,7 +409,12 @@ function ProjectTasks({ project, tasks, manages, seesAll }: { project: Project; 
     <>
       <div className="section-head">
         <h2>
-          {seesAll ? "Tasks" : "Your tasks"} <Count n={open.length} />
+          {seesAll ? "Tasks" : "Your tasks"}{" "}
+          {tasks.length > 0 && (
+            <span className="task-counts">
+              <Count n={open.length} /> open <Count n={done.length} /> done
+            </span>
+          )}
         </h2>
         {manages && (
           <Link to={`/tasks/new?project=${project.id}`} className="button small">
@@ -420,17 +425,7 @@ function ProjectTasks({ project, tasks, manages, seesAll }: { project: Project; 
       {tasks.length === 0 && (
         <p className="empty">{manages ? "No tasks yet. Add one, and give it to someone." : seesAll ? "No tasks yet." : "No tasks for you here."}</p>
       )}
-      {open.length > 0 && <ul className="task-list">{open.map(row)}</ul>}
-      {done.length > 0 && (
-        <div className="task-group task-group-done">
-          <h2>
-            <button type="button" className="link-button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-              Completed <Count n={done.length} />
-            </button>
-          </h2>
-          {showDone && <ul className="task-list">{done.map(row)}</ul>}
-        </div>
-      )}
+      {tasks.length > 0 && <ul className="task-list">{[...open, ...done].map(row)}</ul>}
     </>
   );
 }

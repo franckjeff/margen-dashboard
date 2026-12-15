@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNotice } from "../../components/Notice";
 import { invalidate } from "../../data/mutations";
@@ -29,7 +30,14 @@ export const makesLabels = (role: Role | null) => role === "admin" || role === "
 
 export const LabelTag = ({ label }: { label: Pick<Label, "name" | "color"> }) => <span className={`label-tag label-${label.color}`}>{label.name}</span>;
 
-// A project's or task's labels, A to Z, as coloured tags.
+// A label that opens its own page, with everything that has it.
+export const LabelLink = ({ label }: { label: Pick<Label, "id" | "name" | "color"> }) => (
+  <Link to={`/label/${label.id}`} className={`label-tag label-link label-${label.color}`} title={`Everything labelled ${label.name}`}>
+    {label.name}
+  </Link>
+);
+
+// A project's or task's labels, A to Z, as coloured tags; each opens the label's page.
 export function LabelTags({ links }: { links: { label_id: string }[] | undefined }) {
   const labels = useLabels();
   const mine = (labels.data ?? []).filter((l) => links?.some((x) => x.label_id === l.id));
@@ -37,7 +45,7 @@ export function LabelTags({ links }: { links: { label_id: string }[] | undefined
   return (
     <span className="label-tags">
       {mine.map((l) => (
-        <LabelTag key={l.id} label={l} />
+        <LabelLink key={l.id} label={l} />
       ))}
     </span>
   );

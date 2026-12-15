@@ -260,7 +260,7 @@ function ProjectsSection({ marketing }: { marketing: boolean }) {
           <p>
             Labels are coloured tags on projects and tasks, which everyone sees. On a project you run, and its tasks, choose
             them in the form; <Ui>New label</Ui> makes one with its colour. The <em>All labels</em> filter on Projects and Tasks
-            shows only those with a label.
+            shows only those with a label, and clicking a label opens its page, with every project and task that has it.
           </p>
         </>
       )}

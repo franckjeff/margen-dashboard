@@ -1099,6 +1099,7 @@ th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { 
 .task-row:hover { background: var(--surface-2); }
 .task-title { flex: 1; min-width: 0; color: var(--text); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-row.done .task-title, .task-done-title { color: var(--muted); text-decoration: line-through; font-weight: 400; }
+.task-counts { font-size: 0.75rem; letter-spacing: 0.04em; color: var(--muted); margin-left: 6px; }
 .task-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; font-size: 0.85rem; }
 .due.overdue { color: var(--danger); font-weight: 600; }
 /* A project's Delegate Admins, calls and orders: one per line, its details, then the button that takes it out. */
@@ -1479,6 +1480,9 @@ img.logo-mark { filter: brightness(0) invert(1); }
 .label-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
 .label-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; font: 500 0.7rem/1.6 var(--body); letter-spacing: 0.02em; white-space: nowrap; border-radius: 999px; }
 h1 + .label-tags { margin: 4px 0 2px; }
+a.label-link { text-decoration: none; cursor: pointer; }
+.label-page h1 .label-tag { margin-left: 10px; font-size: 0.85rem; vertical-align: middle; }
+a.label-link:hover, a.label-link:focus-visible { box-shadow: inset 0 0 0 1px currentColor; text-decoration: none; }
 .label-remove { padding: 0 2px; border: 0; background: transparent; color: inherit; font-size: 0.9rem; line-height: 1; min-width: 0; cursor: pointer; }
 .label-picker { display: grid; gap: 6px; }
 .label-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }

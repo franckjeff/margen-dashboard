@@ -137,7 +137,8 @@ export type PageName =
   | "whats-new"
   | "bugs"
   | "status-colors"
-  | "labels";
+  | "labels"
+  | "label";
 
 // inMenu false: the page isn't in the menu, but the roles can still open it (from a button or a link).
 export type Page = { name: PageName; label: string; roles: Role[]; group?: string; inMenu?: false };
@@ -198,6 +199,8 @@ export const PAGES: Page[] = [
   // The color of each status badge, for everyone.
   { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Settings" },
   { name: "labels", label: "Labels", roles: ["admin"], group: "Settings" },
+  // One label's page, opened by clicking a label: the projects and tasks with it that the user sees.
+  { name: "label", label: "Label", roles: [...TASK_ROLES], inMenu: false },
   // How the app works: a guide for admins, one for factory users and one for club users; admins can read all three.
   { name: "guide", label: "User guide", roles: EVERYONE, group: "Help" },
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
