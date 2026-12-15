@@ -21,8 +21,8 @@ export const TASK_STATUSES: Record<string, string> = {
 };
 export const TASK_TONES: Record<string, string> = { todo: "muted", in_progress: "yellow", done: "success" };
 // Must match the check constraint on projects.status.
-export const PROJECT_STATUSES: Record<string, string> = { active: "Active", done: "Done", archived: "Archived" };
-export const PROJECT_TONES: Record<string, string> = { active: "yellow", done: "success", archived: "muted" };
+export const PROJECT_STATUSES: Record<string, string> = { active: "Active", in_progress: "In progress", done: "Done", archived: "Archived" };
+export const PROJECT_TONES: Record<string, string> = { active: "yellow", in_progress: "orange", done: "success", archived: "muted" };
 // Who a task can be given to, and so who has My tasks (the database's check_task() holds the same list).
 export const TASK_ROLES = ["admin", "factory", "marketing", "designer"] as const satisfies readonly Role[];
 // Their headings in the Assigned to menu.

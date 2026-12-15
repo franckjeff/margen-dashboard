@@ -23,9 +23,12 @@ export const choosesDelegates = (project: Pick<Project, "owner_id">, role: Role,
 export const projectPersonName = (p: Pick<ProjectPerson, "first_name" | "last_name" | "email">) =>
   [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || p.email || "Someone";
 
-// Whether a project is past its due date, or due within the next 3 days, while it's still active.
+// Whether a project is still open: Active or In progress, not Done or Archived.
+export const isOpenProject = (project: Pick<Project, "status">) => project.status === "active" || project.status === "in_progress";
+
+// Whether a project is past its due date, or due within the next 3 days, while it's still open.
 export function dueSoon(project: Pick<Project, "due_date" | "status">, today = new Date()) {
-  if (project.status !== "active" || !project.due_date) return false;
+  if (!isOpenProject(project) || !project.due_date) return false;
   const due = new Date(`${project.due_date}T00:00:00`);
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return due.getTime() - start.getTime() <= 3 * 24 * 60 * 60 * 1000;

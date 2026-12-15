@@ -3,7 +3,7 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, loadingState } from "../../components/ui";
 import { useMeetingPeople, useMeetings, useProjects, useTasks, type Project } from "../../data/queries";
 import { formatDay } from "../../lib/format";
-import { dueSoon, managesProject } from "../projects/projects";
+import { dueSoon, isOpenProject, managesProject } from "../projects/projects";
 import { dayLabel, myAnswer, namesList, timeLabel } from "../availability/Meetings";
 import { MEETING_KINDS } from "../../lib/constants";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
@@ -71,7 +71,7 @@ export function UpcomingProjects() {
   const tasks = useTasks();
   const waiting = loadingState([projects, tasks]);
   const active = (projects.data ?? [])
-    .filter((p) => p.status === "active")
+    .filter(isOpenProject)
     .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.name.localeCompare(b.name));
   // Admins manage every project: theirs are the ones they own or are a Delegate Admin of.
   const mine = active.filter((p) =>

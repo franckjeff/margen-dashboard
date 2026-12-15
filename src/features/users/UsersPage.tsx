@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
@@ -8,7 +8,7 @@ import { useNotice } from "../../components/Notice";
 import { Count, Dash, EmailInput, OrDash, Optional, loadingState, Needed } from "../../components/ui";
 import { createUser, manageUser, type AccountAction, type Created } from "../../data/createUser";
 import { expectRows, invalidate, useDbAction } from "../../data/mutations";
-import { useAthletes, useContacts, useFactories, useOrganizations, useUsers, type User } from "../../data/queries";
+import { keys, useAthletes, useContacts, useFactories, useOrganizations, useUsers, type User } from "../../data/queries";
 import { ROLE_LABELS, roleLink, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, fullName } from "../../lib/format";
 import { formValues } from "../../lib/forms";
@@ -16,6 +16,7 @@ import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { useConfirm } from "../../components/Confirm";
 import { openViewAs } from "../../lib/viewAs";
+import { PRESENCE_EVERY_MS, isOnline, timeAgo } from "../../lib/presence";
 
 type NameField = "first_name" | "last_name";
 // Kept short: shown next to the user's email on the Users page.
@@ -26,7 +27,7 @@ const MIN_PASSWORD = 8;
 
 // How the Users table is ordered: click a column name to sort by it, click again to reverse it.
 // Kept while moving between pages, like the access level filter.
-type SortColumn = "email" | "last_sign_in_at" | "created_at";
+type SortColumn = "email" | "last_seen_at" | "last_sign_in_at" | "created_at";
 type UserSort = { column: SortColumn; descending: boolean };
 const BY_EMAIL: UserSort = { column: "email", descending: false };
 // Dates start newest first; the email starts A to Z.
@@ -224,6 +225,12 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
 export function UsersPage() {
   const ask = useConfirm();
   const users = useUsers();
+  // Who's online changes by the minute: look again every minute while the list is open.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const timer = window.setInterval(() => void queryClient.invalidateQueries({ queryKey: keys.users }), PRESENCE_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [queryClient]);
   const contacts = useContacts();
   const factories = useFactories();
   const organizations = useOrganizations();
@@ -304,7 +311,6 @@ export function UsersPage() {
   };
 
   // Accounts other than admins' ticked in the table, for Disable, Enable and Delete beside Add.
-  const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const manage = useDbAction({
     tables: ["profiles"],
@@ -430,7 +436,8 @@ export function UsersPage() {
                   <th>Access level</th>
                   <th>Linked to</th>
                   <th>Status</th>
-                  <SortHeader label="Last signed in" column="last_sign_in_at" sort={sort} onSort={setSort} />
+                  <SortHeader label="Last seen" column="last_seen_at" sort={sort} onSort={setSort} />
+                  <SortHeader label="Last signed in" column="last_sign_in_at" sort={sort} onSort={setSort} className="hide-sm" />
                   <SortHeader label="Added" column="created_at" sort={sort} onSort={setSort} className="hide-sm" />
                 </tr>
               </thead>
@@ -575,6 +582,9 @@ export function UsersPage() {
                       )}
                     </td>
                     <td>
+                      <LastSeen at={u.last_seen_at} />
+                    </td>
+                    <td className="hide-sm">
                       {u.last_sign_in_at ? (
                         <time dateTime={u.last_sign_in_at} title={formatDateTime(u.last_sign_in_at)}>
                           {formatDate(u.last_sign_in_at)}
@@ -705,5 +715,21 @@ function AccessLevels() {
         </tbody>
       </table>
     </section>
+  );
+}
+
+// A green dot and "Online now" for someone who had the app open in the last few minutes; otherwise when they were.
+function LastSeen({ at }: { at: string | null }) {
+  if (!at) return <span className="muted">Not yet</span>;
+  if (isOnline(at))
+    return (
+      <span className="presence online" title={`Seen ${formatDateTime(at)}`}>
+        <span className="presence-dot" aria-hidden="true" /> Online now
+      </span>
+    );
+  return (
+    <span className="presence" title={`Seen ${formatDateTime(at)}`}>
+      <span className="presence-dot" aria-hidden="true" /> {timeAgo(at)}
+    </span>
   );
 }

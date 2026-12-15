@@ -188,6 +188,8 @@ export type NoteSubject =
 export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
+  // When they last had the app open (admins only; null for everyone else, and for people not seen yet).
+  last_seen_at: string | null;
 };
 
 // The signed-in user's access level and first name. A missing profile row means no access.
@@ -1032,6 +1034,11 @@ export type Email = Tables<"email_outbox"> & {
     athlete: { id: string; first_name: string; last_name: string } | null;
     order: { id: string; margen_order_id: string } | null;
   } | null;
+  task: { id: string; title: string } | null;
+  project: { id: string; name: string } | null;
+  bug: { id: string; title: string } | null;
+  // Admins see only the meetings they're in, so other meetings show by kind alone.
+  meeting: { id: string; title: string } | null;
 };
 
 // Admins only: the latest emails in the outbox, with what each one is about.
@@ -1042,7 +1049,9 @@ export function useEmails() {
       unwrap(
         await supabase
           .from("email_outbox")
-          .select("*, order:orders(id, margen_order_id), request:order_requests(id, organization_name), lead:leads(id, first_name, last_name, organization_name), note:notes(id, athlete:athletes(id, contact:contacts(first_name, last_name)), order:orders(id, margen_order_id))")
+          .select(
+            "*, order:orders(id, margen_order_id), request:order_requests(id, organization_name), lead:leads(id, first_name, last_name, organization_name), note:notes(id, athlete:athletes(id, contact:contacts(first_name, last_name)), order:orders(id, margen_order_id)), task:tasks(id, title), project:projects(id, name), bug:bug_reports(id, title), meeting:meeting_proposals(id, title)",
+          )
           .order("created_at", { ascending: false })
           .limit(500),
       ).map((e) => ({ ...e, note: e.note && { ...e.note, athlete: e.note.athlete && withPerson(e.note.athlete) } })),
@@ -1124,12 +1133,14 @@ export function useUsers() {
   return useQuery({
     queryKey: keys.users,
     queryFn: async (): Promise<User[]> => {
-      const [users, signIns] = await Promise.all([
+      const [users, signIns, presence] = await Promise.all([
         supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, factory_id, organization_id, athlete_id, contact_id, created_at, disabled_at").order("email"),
         supabase.rpc("user_last_sign_ins"),
+        supabase.from("user_presence").select("user_id, last_seen_at"),
       ]);
       const lastSignIn = new Map(unwrap(signIns).map((s) => [s.id, s.last_sign_in_at]));
-      return unwrap(users).map((u) => ({ ...u, role: u.role as Role, last_sign_in_at: lastSignIn.get(u.id) ?? null }));
+      const lastSeen = new Map(unwrap(presence).map((p) => [p.user_id, p.last_seen_at]));
+      return unwrap(users).map((u) => ({ ...u, role: u.role as Role, last_sign_in_at: lastSignIn.get(u.id) ?? null, last_seen_at: lastSeen.get(u.id) ?? null }));
     },
   });
 }

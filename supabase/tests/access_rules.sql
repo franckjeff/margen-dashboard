@@ -2236,6 +2236,15 @@ update public.profiles set disabled_at = null where id = pg_temp.user_id('club')
 delete from public.organization_contacts where organization_id = '0000ace5-0000-4000-8000-0000000b0092' and contact_id = '0000ace5-0000-4000-8000-0000000b0093';
 select pg_temp.check('several organizations: when the contact leaves, so does the access', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0092'$q$, '0');
 
+-- Who's online: anyone signed in notes that they're here; only admins read it, and nobody writes it directly.
+select pg_temp.check('presence: a club user notes they''re here', 'club', $q$with x as (select public.note_presence()) select count(*) from x$q$, '1');
+insert into public.user_presence (user_id) values (pg_temp.user_id('club_b'));
+select pg_temp.check('presence: admins see when people were last seen', 'admin', $q$select count(*) from public.user_presence where user_id = pg_temp.user_id('club_b')$q$, '1');
+select pg_temp.check('presence: others can''t read it', 'marketing', $q$select count(*) from public.user_presence$q$, '0');
+select pg_temp.check('presence: a club user can''t read even their own', 'club', $q$select count(*) from public.user_presence$q$, '0');
+select pg_temp.check('presence: nobody writes it directly', 'club', $q$insert into public.user_presence (user_id) values (pg_temp.user_id('club_b'))$q$, 'denied');
+select pg_temp.check('presence: admins can''t change it either', 'admin', $q$update public.user_presence set last_seen_at = now() - interval '1 day'$q$, 'denied');
+
 -- Report, and undo everything above.
 do $$
 declare

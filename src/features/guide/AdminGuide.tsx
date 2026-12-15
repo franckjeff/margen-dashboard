@@ -413,7 +413,8 @@ export function AdminTasksSection() {
         about, with an owner, a description and a due date. Click <Ui>Add</Ui> on <Ui>Projects</Ui>, then add tasks from its{" "}
         <em>Tasks</em> section, and orders and calls from theirs (an order or a call is in one project at most). You can also
         choose an order&apos;s or a call&apos;s project when you <Ui>Edit</Ui> it. Its <Ui>Status</Ui> menu marks it{" "}
-        <em>Done</em>, then <em>Archived</em> to take it out of the list.
+        <em>In progress</em> once work starts, <em>Done</em> when it&apos;s finished, then <em>Archived</em> to take it out of the
+        list. Projects shows the open ones (Active and In progress) unless you choose another status.
       </p>
       <ul>
         <li>Admins see and change every project, and only admins delete one, change its owner or add orders to it.</li>
@@ -605,6 +606,11 @@ export function AdminUsersSection() {
         </li>
       </ul>
       <p>Admin accounts, and your own, can't be disabled or deleted. A disabled account can't be made an Admin.</p>
+      <p>
+        <Ui>Last seen</Ui> shows a green dot and <em>Online now</em> for people who had the Dashboard open in the last few
+        minutes, and otherwise how long ago they last had it open (<em>2 hours ago</em>). It updates every minute. Viewing
+        as someone doesn&apos;t count as them being there.
+      </p>
       <p>
         <Ui>View as</Ui>, under an active user&apos;s status, opens the Dashboard in a new tab exactly as they see it, without
         their password. It&apos;s read only: nothing can be saved, changed or emailed, and OneDrive files are listed but not

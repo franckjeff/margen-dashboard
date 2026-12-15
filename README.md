@@ -330,6 +330,11 @@ Counting a factory's orders by status in the database (`20261211120000_factory_o
 reverting the commit, then running its rollback.
 Projects (`20261211130000_projects.sql`) are undone by reverting the commit, then running its rollback: each project
 becomes a task group of its owner's again, and projects' notes, history and Delegate Admins are lost.
+Projects' In progress status (`20261215120000_project_in_progress.sql`) is undone by reverting the commit, then
+running its rollback (In progress projects go back to Active). Task notes emailing the person the task is for
+(`20261215130000_task_notes_email_assignee.sql`) is undone by running its rollback, then redeploying `send-emails`
+from the commit before. Who's online (`20261215140000_user_presence.sql`) is undone by reverting the commit, then
+running its rollback.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

@@ -21,6 +21,7 @@ const person = (id: string, role: User["role"], extra: Partial<User> = {}): User
   created_at: "2026-11-01T09:00:00Z",
   disabled_at: null,
   last_sign_in_at: "2026-11-20T15:42:00Z",
+  last_seen_at: null,
   ...extra,
 });
 

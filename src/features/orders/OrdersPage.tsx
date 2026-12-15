@@ -42,6 +42,7 @@ import {
 } from "../../lib/statusFlow";
 import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { OrderDelivery } from "./OrderDelivery";
+import { isOpenProject } from "../projects/projects";
 import { NeededByAndRaceFields, neededByAndRace, neededByAndRaceRow } from "./OrderRace";
 import { NotesSection } from "../notes/NotesSection";
 import { OrderFiles } from "./OrderFiles";
@@ -150,7 +151,7 @@ function OrderForm({ order }: { order?: Order }) {
   const organizations = useOrganizations();
   const projects = useProjects();
   // Active projects, and the one the order is in now, whatever its status.
-  const projectChoices = (projects.data ?? []).filter((p) => p.status === "active" || p.id === order?.project_id);
+  const projectChoices = (projects.data ?? []).filter((p) => isOpenProject(p) || p.id === order?.project_id);
   const factories = useFactories();
   const { notify } = useNotice();
   const queryClient = useQueryClient();

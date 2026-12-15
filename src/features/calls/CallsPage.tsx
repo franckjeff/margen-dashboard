@@ -10,7 +10,7 @@ import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, Optional, Qu
 import { saveRow, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { storeHeldPictures } from "../../lib/pictures";
 import { useCallLinkOwners, useCalls, useContactDirectory, useProjects, type Call, type DirectoryContact } from "../../data/queries";
-import { managesProject } from "../projects/projects";
+import { isOpenProject, managesProject } from "../projects/projects";
 import { formatDateTime, fullName, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
@@ -43,10 +43,10 @@ function CallForm({ call }: { call?: Call }) {
   // The active projects this user manages (every one for admins), and the call's project now, whatever it is.
   const current = call?.project_id ? projects.data?.find((p) => p.id === call.project_id) : undefined;
   const projectChoices = [
-    ...(call?.project_id && !(current && current.status === "active" && managesProject(current, role, userId))
+    ...(call?.project_id && !(current && isOpenProject(current) && managesProject(current, role, userId))
       ? [{ id: call.project_id, name: current?.name ?? "A project you don't manage" }]
       : []),
-    ...(projects.data ?? []).filter((p) => p.status === "active" && managesProject(p, role, userId)),
+    ...(projects.data ?? []).filter((p) => isOpenProject(p) && managesProject(p, role, userId)),
   ];
   return (
     <>

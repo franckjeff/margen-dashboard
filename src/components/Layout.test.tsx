@@ -12,7 +12,7 @@ let role = "factory";
 vi.mock("../auth/AuthProvider", () => ({
   useSignedIn: () => ({ email: `${role}@example.com`, role }),
 }));
-vi.mock("../lib/supabase", () => ({ supabase: { auth: { signOut: vi.fn() } } }));
+vi.mock("../lib/supabase", () => ({ supabase: { auth: { signOut: vi.fn() }, rpc: vi.fn(async () => ({ data: null, error: null })) } }));
 vi.mock("../data/queries", () => ({
   hasMenuCount: (page: string) => ["customs", "production-orders", "shipped-orders", "archived-orders", "my-organization", "my-factory"].includes(page),
   useMenuCount: (page: string) => ({ data: { customs: 7, "production-orders": 4, "shipped-orders": 5, "archived-orders": 3, "my-organization": 2, "my-factory": 2 }[page] }),

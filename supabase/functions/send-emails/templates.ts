@@ -417,7 +417,12 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
           subject: `${d.written_by || "Someone"} added a note to the task "${d.task_title}"`,
           ...page(
             `Note on the task "${d.task_title}"`,
-            [hello, `${d.written_by || "Someone"} added a note to a task you gave. You can answer with a note on the task in the Dashboard.`],
+            [
+              hello,
+              d.for_assignee
+                ? `${d.written_by || "Someone"} added a note to your task. You can answer with a note on the task in the Dashboard.`
+                : `${d.written_by || "Someone"} added a note to a task you gave. You can answer with a note on the task in the Dashboard.`,
+            ],
             [
               ["Task", d.task_title],
               ["For", d.assignee_name],

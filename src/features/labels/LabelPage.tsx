@@ -11,7 +11,7 @@ import { useLabels, useProjects, useTasks } from "../../data/queries";
 import { formatDay } from "../../lib/format";
 import { useUiState } from "../../lib/uiState";
 import { ProjectBadge } from "../projects/ProjectsPage";
-import { dueSoon, byDueDate } from "../projects/projects";
+import { dueSoon, byDueDate, isOpenProject } from "../projects/projects";
 import { DueDate } from "../tasks/TaskTick";
 import { TaskBadge } from "../tasks/TasksPage";
 import { personName } from "../tasks/tasks";
@@ -38,7 +38,7 @@ export function LabelPage() {
     (projects.data ?? []).filter((p) => has(p.labels)),
   );
   const allTasks = (tasks.data ?? []).filter((t) => has(t.labels));
-  const openProjects = allProjects.filter((p) => p.status === "active");
+  const openProjects = allProjects.filter(isOpenProject);
   const openTasks = allTasks.filter((t) => t.status !== "done");
   const doneCount =
     allProjects.length -

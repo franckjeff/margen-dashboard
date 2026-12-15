@@ -20,7 +20,7 @@ import { useUiState } from "../../lib/uiState";
 import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels } from "../labels/labels";
 import { RichText } from "../../components/RichText";
 import { NotesSection } from "../notes/NotesSection";
-import { managesProject, projectPersonName } from "../projects/projects";
+import { isOpenProject, managesProject, projectPersonName } from "../projects/projects";
 import { DUE_GROUPS, groupTasks, personName } from "./tasks";
 
 // Tasks, Asana style: admins give tasks to each other and to factory, Marketing and Designer users, and Marketing users
@@ -50,7 +50,7 @@ function useChangesTask() {
 function useTaskProjects() {
   const { role, userId } = useSignedIn();
   const projects = useProjects();
-  return { ...projects, data: (projects.data ?? []).filter((p) => p.status === "active" && managesProject(p, role, userId)) };
+  return { ...projects, data: (projects.data ?? []).filter((p) => isOpenProject(p) && managesProject(p, role, userId)) };
 }
 
 // The description's formatting toolbar, loaded when the form opens.

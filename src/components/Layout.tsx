@@ -10,6 +10,7 @@ import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
 import { APP_VERSION, RELEASES, notesFor } from "../features/whatsNew/releases";
 import { useRememberPage } from "../features/bugs/lastPage";
+import { usePresence } from "../lib/presence";
 import { audienceOf } from "../features/guide/guideText";
 import { useUnseenVersion } from "../features/whatsNew/seenVersion";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -77,6 +78,7 @@ export function Layout() {
   const [menuPage, setMenuPage] = useState<string | null>(null);
   const page = menuPage ?? pathname.split("/")[1];
   useRememberPage();
+  usePresence();
 
   // A notice is dropped on navigation, except the one that announced the navigation itself.
   useEffect(() => {

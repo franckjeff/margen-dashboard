@@ -253,8 +253,8 @@ function ProjectsSection({ marketing }: { marketing: boolean }) {
           </p>
           <p>
             You get an email when you&apos;re made a project&apos;s owner or Delegate Admin, when someone else adds a note to a
-            project you run, and 3 days before it&apos;s due. Mark it <em>Done</em> from its <Ui>Status</Ui> menu when it&apos;s
-            finished, and <em>Archived</em> to take it out of the list. Only an admin can delete a project or give it to
+            project you run, and 3 days before it&apos;s due. Mark it <em>In progress</em> from its <Ui>Status</Ui> menu once work
+            starts, <em>Done</em> when it&apos;s finished, and <em>Archived</em> to take it out of the list. Only an admin can delete a project or give it to
             someone else.
           </p>
           <p>

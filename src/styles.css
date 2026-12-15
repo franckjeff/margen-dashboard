@@ -1543,3 +1543,9 @@ a.label-link:hover, a.label-link:focus-visible { box-shadow: inset 0 0 0 1px cur
 /* My organization, for a club user with several: each organization's name over its sections. */
 .my-organization + .my-organization { margin-top: 40px; }
 .my-organization-name { grid-column: 1 / -1; margin: 0; }
+
+/* Who's online, on the Users list: a grey dot, green when they had the app open in the last few minutes. */
+.presence { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted); }
+.presence.online { color: var(--text); }
+.presence-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line, #bbb); flex-shrink: 0; }
+.presence.online .presence-dot { background: #2fbf4a; box-shadow: 0 0 0 3px rgb(47 191 74 / 0.2); }

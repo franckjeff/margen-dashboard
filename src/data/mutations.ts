@@ -74,6 +74,8 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   project_labels: [keys.projects],
   task_labels: [keys.tasks],
   view_as_sessions: [["view_as_sessions"]],
+  // Written by the app every minute, read only by the Users list.
+  user_presence: [keys.users],
 };
 
 export const invalidate = (queryClient: QueryClient, table: TableName) =>

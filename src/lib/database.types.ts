@@ -2370,6 +2370,30 @@ export type Database = {
           },
         ]
       }
+      user_presence: {
+        Row: {
+          last_seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_seen_at?: string
+          user_id: string
+        }
+        Update: {
+          last_seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_presence_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       view_as_sessions: {
         Row: {
           expires_at: string
@@ -2683,6 +2707,7 @@ export type Database = {
         Returns: undefined
       }
       my_order_counts: { Args: Record<PropertyKey, never>; Returns: Json }
+      note_presence: { Args: Record<PropertyKey, never>; Returns: undefined }
       order_entry_items: {
         Args: Record<PropertyKey, never>
         Returns: {
