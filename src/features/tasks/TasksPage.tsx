@@ -642,7 +642,12 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
 
   return (
     <>
-      <BackLink to="/tasks">My tasks</BackLink>
+      {/* Back to the project it's in, where it was most likely added from; otherwise My tasks. */}
+      {task.project_id && task.project ? (
+        <BackLink to={`/projects/${task.project_id}`}>{task.project.name}</BackLink>
+      ) : (
+        <BackLink to="/tasks">My tasks</BackLink>
+      )}
       <div className="page-head">
         <div className="title-block">
           <h1>
