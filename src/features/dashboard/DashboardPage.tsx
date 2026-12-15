@@ -3,11 +3,12 @@ import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useNotice } from "../../components/Notice";
 import { Count, loadingState } from "../../components/ui";
-import { keys, useDashboardNotes, type Note } from "../../data/queries";
+import { keys, useDashboardNotes, useMyMentions, type Mention, type Note } from "../../data/queries";
 import { ROLE_LABELS } from "../../lib/constants";
 import { fullName } from "../../lib/format";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { NoteMeta } from "../notes/NotesSection";
+import { NoteBody } from "../notes/mentions";
 import { AppErrors } from "./AppErrors";
 import { FactoryOrderFlow, OrderFlow } from "./OrderFlow";
 import { ArrangedDashboard, type DashboardSection } from "./Arranged";
@@ -74,11 +75,13 @@ const projects: DashboardSection = { id: "projects", label: "My projects", rende
 const projectsHalf: DashboardSection = { ...projects, half: true };
 const tasksHalf: DashboardSection = { ...tasks, half: true };
 const scrapbook: DashboardSection = { id: "scrapbook", label: "Scrapbook", render: () => <Scrapbook /> };
+const mentions: DashboardSection = { id: "mentions", label: "Mentions", render: () => <Mentions /> };
 const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
   admin: [
     welcome,
     quote,
     actions,
+    mentions,
     projectsHalf,
     tasksHalf,
     { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> },
@@ -89,8 +92,8 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
   ],
   factory: [welcome, quote, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, scrapbook],
   club: [welcome, quote, actions, scrapbook],
-  marketing: [welcome, quote, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, scrapbook],
-  designer: [welcome, quote, tasks, scrapbook],
+  marketing: [welcome, quote, mentions, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, scrapbook],
+  designer: [welcome, quote, mentions, tasks, scrapbook],
 };
 
 export function DashboardPage() {
@@ -131,18 +134,6 @@ function DashboardNotes() {
   if (waiting) return <section className="card section dashboard-notes">{waiting}</section>;
 
   const { notes: visible, total } = notes.data!;
-  // Each note comes with the name of what it's about (see useDashboardNotes).
-  const subjectOf = (n: (typeof visible)[number]) => {
-    if (n.contact_id) return { kind: "Contact", to: `/contacts/${n.contact_id}`, name: n.contact && fullName(n.contact) };
-    if (n.organization_id) return { kind: "Organization", to: `/organizations/${n.organization_id}`, name: n.organization?.name };
-    if (n.factory_id) return { kind: "Factory", to: `/factories/${n.factory_id}`, name: n.factory?.name };
-    if (n.order_id) return { kind: "Order", to: `/customs/${n.order_id}`, name: n.order?.margen_order_id };
-    if (n.lead_id) return { kind: "Lead", to: `/leads/${n.lead_id}`, name: n.lead && fullName(n.lead) };
-    if (n.task_id) return { kind: "Task", to: `/tasks/${n.task_id}`, name: n.task?.title };
-    if (n.bug_report_id) return { kind: "Bug report", to: `/bugs/${n.bug_report_id}`, name: n.bug?.title };
-    if (n.project_id) return { kind: "Project", to: `/projects/${n.project_id}`, name: n.project?.name };
-    return { kind: "Athlete", to: `/athletes/${n.athlete_id}`, name: n.athlete && fullName(n.athlete) };
-  };
 
   return (
     <section className="card section dashboard-notes">
@@ -152,7 +143,7 @@ function DashboardNotes() {
       {visible.length ? (
         <ol className="notes-list">
           {visible.map((n) => {
-            const { kind, to, name } = subjectOf(n);
+            const { kind, to, name } = noteSubject(n);
             return (
               <li key={n.id} className="note">
                 <NoteMeta
@@ -177,7 +168,7 @@ function DashboardNotes() {
                     </button>
                   }
                 />
-                <p className="note-body">{n.body}</p>
+                <NoteBody note={n} />
               </li>
             );
           })}
@@ -191,6 +182,77 @@ function DashboardNotes() {
         <p className="muted small">
           The newest {visible.length} of {total}. Hide some to see older ones.
         </p>
+      )}
+    </section>
+  );
+}
+
+// What a note is about, with a link: each note comes with the name of its record (see NOTE_COLUMNS).
+function noteSubject(n: Note) {
+  if (n.contact_id) return { kind: "Contact", to: `/contacts/${n.contact_id}`, name: n.contact && fullName(n.contact) };
+  if (n.organization_id) return { kind: "Organization", to: `/organizations/${n.organization_id}`, name: n.organization?.name };
+  if (n.factory_id) return { kind: "Factory", to: `/factories/${n.factory_id}`, name: n.factory?.name };
+  if (n.order_id) return { kind: "Order", to: `/customs/${n.order_id}`, name: n.order?.margen_order_id };
+  if (n.lead_id) return { kind: "Lead", to: `/leads/${n.lead_id}`, name: n.lead && fullName(n.lead) };
+  if (n.task_id) return { kind: "Task", to: `/tasks/${n.task_id}`, name: n.task?.title };
+  if (n.bug_report_id) return { kind: "Bug report", to: `/bugs/${n.bug_report_id}`, name: n.bug?.title };
+  if (n.project_id) return { kind: "Project", to: `/projects/${n.project_id}`, name: n.project?.name };
+  return { kind: "Athlete", to: `/athletes/${n.athlete_id}`, name: n.athlete && fullName(n.athlete) };
+}
+
+// Notes this person is tagged in with @, newest first, until they tick each one off with Done.
+function Mentions() {
+  const { userId } = useSignedIn();
+  const mentions = useMyMentions(userId);
+  const queryClient = useQueryClient();
+  const { notify } = useNotice();
+  const done = useMutation({
+    mutationFn: async (noteId: string) => {
+      const { error } = await supabase.rpc("mention_done", { note_id: noteId });
+      if (error) throw new DbError(error);
+    },
+    onMutate: (noteId) => queryClient.setQueryData<Mention[]>(keys.myMentions, (shown) => shown?.filter((m) => m.note_id !== noteId)),
+    onError: (error) => notify("error", `Couldn't tick off the mention: ${messageOf(error)}`),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.myMentions }),
+  });
+
+  const waiting = loadingState([mentions]);
+  if (waiting) return <section className="card section dashboard-notes">{waiting}</section>;
+  const list = mentions.data!;
+  return (
+    <section className="card section dashboard-notes">
+      <h2>
+        Mentions <Count n={list.length} />
+      </h2>
+      {list.length ? (
+        <ol className="notes-list">
+          {list.map(({ note }) => {
+            const { kind, to, name } = noteSubject(note);
+            return (
+              <li key={note.id} className="note">
+                <NoteMeta
+                  note={note}
+                  before={
+                    <>
+                      <span className="status tone-accent">{kind}</span>
+                      <Link to={to} className="strong">
+                        {name ?? "Unknown"}
+                      </Link>
+                    </>
+                  }
+                  after={
+                    <button type="button" className="small mention-done" onClick={() => done.mutate(note.id)} title="Take it off your Dashboard">
+                      Done
+                    </button>
+                  }
+                />
+                <NoteBody note={note} />
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="empty">No mentions. When someone tags you with @ in a note, it shows here.</p>
       )}
     </section>
   );

@@ -32,6 +32,7 @@ vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useDashboardLayout: () => ({ data: saved.layout, isPending: false, isError: false }),
   useDashboardNotes: () => ({ data: { notes: [], total: 0 }, isPending: false, isError: false }),
+  useMyMentions: () => ({ data: [], isPending: false, isError: false }),
 }));
 
 const renderPage = () =>
@@ -49,7 +50,7 @@ const renderPage = () =>
 const order = () =>
   Array.from(document.querySelectorAll(".dash-block"), (b) => {
     const text = b.textContent ?? "";
-    return ["Tasks", "Projects", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : text.includes("Submit an order") ? "Actions" : "?");
+    return ["Tasks", "Projects", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Mentions") ? "Mentions" : text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : text.includes("Submit an order") ? "Actions" : "?");
   });
 
 beforeEach(() => {
@@ -61,7 +62,7 @@ beforeEach(() => {
 describe("Dashboard layout", () => {
   it("shows the usual layout when nothing is saved", () => {
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Mentions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
     // The action bar's button does what Add does on New.
     expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/customs/new");
     expect(screen.queryByRole("link", { name: "Upload an order" })).not.toBeInTheDocument();
@@ -77,7 +78,7 @@ describe("Dashboard layout", () => {
     saved.layout = [{ id: "notes", half: true }, { id: "tasks", half: true }, { id: "welcome", hidden: true }, { id: "errors", hidden: true }];
     renderPage();
     // The quote and the actions weren't in the saved layout: they go where they usually are, after Welcome back.
-    expect(order()).toEqual(["Notes", "Tasks", "Quote", "Actions", "Projects", "Meetings", "Flow", "Scrapbook"]);
+    expect(order()).toEqual(["Notes", "Tasks", "Quote", "Actions", "Mentions", "Projects", "Meetings", "Flow", "Scrapbook"]);
     expect(screen.getByText("Tasks section").closest(".dash-block")).toHaveClass("half");
     expect(screen.queryByText("Welcome back")).not.toBeInTheDocument();
   });
@@ -85,7 +86,7 @@ describe("Dashboard layout", () => {
   it("drops the old Counts section from a layout saved before it was removed", () => {
     saved.layout = [{ id: "counts", tiles: ["orders", "open_leads"] }, { id: "notes" }];
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Mentions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
   });
 
   it("customizes it: moves, hides and halves sections, then saves", async () => {
@@ -104,6 +105,7 @@ describe("Dashboard layout", () => {
         { id: "welcome", hidden: false, half: true },
         { id: "quote", hidden: false, half: false },
         { id: "actions", hidden: false, half: false },
+        { id: "mentions", hidden: false, half: false },
         { id: "projects", hidden: false, half: true },
         { id: "tasks", hidden: false, half: true },
         { id: "meetings", hidden: false, half: true },

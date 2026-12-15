@@ -1,9 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, DateTime } from "../../components/ui";
+import { useNotice } from "../../components/Notice";
 import { expectRows, useDbAction } from "../../data/mutations";
-import { useNotesAbout, type Note, type NoteSubject } from "../../data/queries";
-import { supabase, unwrap } from "../../lib/supabase";
+import { useMentionable, useNotesAbout, type Note, type NoteSubject } from "../../data/queries";
+import { plural } from "../../lib/format";
+import { NoteBody, stillTagged, useMentionPicker } from "./mentions";
+import { DbError, supabase, unwrap } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
 
 type Subject =
@@ -64,14 +67,29 @@ export function NotesSection({
   const own = notes.data ?? [];
   const [privateNote, setPrivateNote] = useState(false);
   const offerPrivate = adminsOnly && role === "admin";
+  const { notify } = useNotice();
+  // Admins, Marketing and Designers tag people with @: the ones who can read this note.
+  const canTag = role === "admin" || role === "marketing" || role === "designer";
+  const people = useMentionable(column, subjectId, offerPrivate && privateNote, canTag).data ?? [];
+  const picker = useMentionPicker(input, people);
 
-  // The database stamps the time and author.
+  // The database stamps the time and author. Then the people still tagged in it are recorded, and emailed.
   const add = useDbAction({
-    tables: ["notes"],
-    run: async (body: string) =>
-      unwrap(await supabase.from("notes").insert({ ...subject, body, ...(offerPrivate && privateNote ? { admins_only: true } : {}) })),
+    tables: ["notes", "note_mentions"],
+    run: async (body: string) => {
+      const { data: note, error } = await supabase
+        .from("notes")
+        .insert({ ...subject, body, ...(offerPrivate && privateNote ? { admins_only: true } : {}) })
+        .select("id")
+        .single();
+      if (error) throw new DbError(error);
+      const tagged = stillTagged(body, picker.picked);
+      if (!tagged.length) return 0;
+      return unwrap(await supabase.rpc("mention_in_note", { note_id: note.id, people: tagged }));
+    },
     success: () => {
       if (input.current) input.current.value = "";
+      picker.reset();
       return null;
     },
     // What was typed stays in the box, so nothing is lost.
@@ -92,23 +110,36 @@ export function NotesSection({
         onSubmit={(event) => {
           event.preventDefault();
           const body = input.current?.value.trim();
-          if (body) add.mutate(body, { onSettled: refocus });
+          if (body)
+            add.mutate(body, {
+              onSettled: refocus,
+              onSuccess: (tagged) => {
+                if (tagged) notify("success", `Note saved. ${plural(Number(tagged), "person", "people")} tagged will get an email and see it on their Dashboard.`);
+              },
+            });
         }}
       >
-        <textarea
-          ref={input}
-          name="body"
-          rows={2}
-          aria-label="New note"
-          disabled={add.isPending}
-          placeholder={placeholder ?? "Add a note: a call, a conversation, something to remember…"}
-          // Enter saves the note; Shift+Enter adds a line break.
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }}
-        />
+        <div className="mention-box">
+          <textarea
+            ref={input}
+            name="body"
+            rows={2}
+            aria-label="New note"
+            disabled={add.isPending}
+            placeholder={placeholder ?? "Add a note: a call, a conversation, something to remember…"}
+            onInput={picker.look}
+            onClick={picker.look}
+            onBlur={picker.close}
+            // Enter saves the note; Shift+Enter adds a line break. While the @ list is open, Enter picks a name.
+            onKeyDown={(event) => {
+              if (picker.onKeyDown(event)) return;
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
+          />
+          {picker.list}
+        </div>
         {offerPrivate && (
           <label className="check">
             <input type="checkbox" checked={privateNote} onChange={(e) => setPrivateNote(e.target.checked)} disabled={add.isPending} />
@@ -116,7 +147,7 @@ export function NotesSection({
           </label>
         )}
         <p className="muted small">
-          {hint && `${hint} `}Press Enter to save. Shift+Enter starts a new line.
+          {hint && `${hint} `}Press Enter to save. Shift+Enter starts a new line.{people.length > 0 && " Type @ to tag someone."}
         </p>
       </form>
       {own.length ? (
@@ -139,7 +170,7 @@ export function NotesSection({
                   )
                 }
               />
-              <p className="note-body">{n.body}</p>
+              <NoteBody note={n} />
             </li>
           ))}
         </ol>

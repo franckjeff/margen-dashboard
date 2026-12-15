@@ -67,10 +67,10 @@ describe("My athlete page", () => {
     show();
     expect(screen.getByRole("heading", { name: "Kai Lenny" })).toBeInTheDocument();
     expect(screen.getAllByText("Hawaii, United States")).not.toHaveLength(0);
-    // Each section has its own Edit, opening the same window; Clubs & sponsors has none, since MARGEN sets it.
-    for (const section of ["athlete details", "contact", "kit"])
+    // Each section has its own Edit, opening the same window, Clubs & sponsors included: athletes keep their own.
+    for (const section of ["athlete details", "clubs & sponsors", "contact", "kit"])
       expect(screen.getByRole("link", { name: `Edit ${section}` })).toHaveAttribute("href", "/my-athlete/edit");
-    expect(screen.queryByRole("link", { name: "Edit clubs & sponsors" })).not.toBeInTheDocument();
+    expect(screen.getByText("Your status (active or former) is set by MARGEN.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByText(/notes/i)).not.toBeInTheDocument();
     for (const text of ["Hawaiian Canoe Club", "Red Bull, Naish", "OC1, SUP", "+1 808 555 0100", "KAI"]) expect(screen.getByText(text)).toBeInTheDocument();
@@ -85,9 +85,9 @@ describe("My athlete page", () => {
     expect(screen.getByLabelText("First name")).toHaveValue("Kai");
     expect(screen.getByLabelText(/Country/)).toHaveValue("United States");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
-    // Sponsors and status are MARGEN's to set.
-    expect(screen.queryByLabelText(/Clubs/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Sponsors/)).not.toBeInTheDocument();
+    // Their clubs and sponsors are theirs to change; their status is MARGEN's to set.
+    expect(screen.getByLabelText(/Clubs/)).toHaveValue("Hawaiian Canoe Club");
+    expect(screen.getByLabelText(/Sponsors/)).toHaveValue("Red Bull\nNaish");
     expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Top size/)).toHaveValue("M");
   });

@@ -272,6 +272,11 @@ export function AdminOrderSection() {
         person who gets the factory's emails, and a note from the factory emails the admins. The order's history lists every change, who
         made it and when.
       </p>
+      <p>
+        In any Notes box, type <Ui>@</Ui> to tag someone: pick a name from the list, which only shows admins, Marketing and
+        Designer users who can read that note (on an order, admins only). Each person tagged gets an email, and the note
+        shows under <strong>Mentions</strong> on their Dashboard until they click <Ui>Done</Ui>.
+      </p>
     </>
   );
 }

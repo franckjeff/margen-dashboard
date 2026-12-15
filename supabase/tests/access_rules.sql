@@ -1357,13 +1357,14 @@ begin
   return (select (n.created_by = auth.uid() and pg_temp.note_emails(note, 'athlete_note_added') = admins)::int
           from public.notes n where n.id = note);
 end $f$;
--- The signed-in athlete saves their page with clubs, sponsors and status: how many of those it changed (none).
+-- The signed-in athlete saves their page with clubs, sponsors and status: 1 when clubs and sponsors changed, 10 when
+-- status did too (it mustn't: status is MARGEN's).
 create function pg_temp.athlete_sets_margen_fields() returns int language plpgsql as $f$
 begin
   perform public.save_athlete('0000ace5-0000-4000-8000-0000000b0003', '{"first_name":"Access","last_name":"Test"}',
                               '{"clubs":["Mine"],"sponsors":["Me"],"status":"former"}');
-  return (select count(*) from public.athletes
-          where id = '0000ace5-0000-4000-8000-0000000b0003' and ('Mine' = any(clubs) or 'Me' = any(sponsors) or status = 'former'));
+  return (select (('Mine' = any(clubs) and 'Me' = any(sponsors))::int) + 10 * ((status = 'former')::int) from public.athletes
+          where id = '0000ace5-0000-4000-8000-0000000b0003');
 end $f$;
 -- The signed-in admin deletes the other test athlete: 1 when their contact went with them. Deleting the test athlete's
 -- contact on its own is refused (checked below).
@@ -1439,7 +1440,7 @@ select pg_temp.check('athletes: an athlete edits their own', 'athlete',
   $q$with x as (update public.athletes set jersey_name = 'CHANGED' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('athletes: an athlete saves their own details and contact', 'athlete',
   $q$select count(*) from (select public.save_athlete('0000ace5-0000-4000-8000-0000000b0003', '{"first_name":"Changed","last_name":"Test","city":"Hilo"}', '{"top_size":"M"}')) x$q$, '1');
-select pg_temp.check('athletes: saving keeps an athlete''s clubs, sponsors and status', 'athlete', 'select pg_temp.athlete_sets_margen_fields()', '0');
+select pg_temp.check('athletes: an athlete changes their own clubs and sponsors, not their status', 'athlete', 'select pg_temp.athlete_sets_margen_fields()', '1');
 select pg_temp.check('athletes: an athlete can''t save another', 'athlete',
   $q$select public.save_athlete('0000ace5-0000-4000-8000-0000000b0007', '{"first_name":"A","last_name":"B"}', '{}')$q$, 'denied');
 select pg_temp.check('athletes: an athlete can''t save a new one', 'athlete',
@@ -1474,10 +1475,8 @@ select pg_temp.check('orders: a linked athlete still sees none', 'athlete', 'sel
 -- Athletes' details. Clubs, sponsors and status are MARGEN's to set.
 select pg_temp.check('athletes: an athlete edits their own details', 'athlete',
   $q$with x as (update public.athletes set date_of_birth = '1995-04-01', top_size = 'M', jersey_name = 'ACCESS', disciplines = '{OC1}' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('athletes: an athlete can''t change their clubs', 'athlete',
-  $q$update public.athletes set clubs = '{Mine}' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
-select pg_temp.check('athletes: an athlete can''t change their sponsors', 'athlete',
-  $q$update public.athletes set sponsors = '{Me}' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
+select pg_temp.check('athletes: an athlete changes their own clubs and sponsors', 'athlete',
+  $q$with x as (update public.athletes set clubs = '{Mine}', sponsors = '{Me}' where id = '0000ace5-0000-4000-8000-0000000b0003' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('athletes: an athlete can''t change their status', 'athlete',
   $q$update public.athletes set status = 'former' where id = '0000ace5-0000-4000-8000-0000000b0003'$q$, 'denied');
 select pg_temp.check('athletes: marketing sets clubs, sponsors and status', 'marketing',
@@ -2264,6 +2263,38 @@ select set_config('request.jwt.claims', '', true);
 select pg_temp.check('messages: admins see it read', 'admin', $q$select count(*) from public.user_messages where user_id = pg_temp.user_id('club') and read_at is not null$q$, '1');
 select pg_temp.check('messages: a new message shows again', 'admin', $q$with u as (update public.user_messages set body = 'Hello again' where user_id = pg_temp.user_id('club') returning read_at) select count(*) from u where read_at is null$q$, '1');
 select pg_temp.check('messages: an empty message is refused', 'admin', $q$insert into public.user_messages (user_id, body) values (pg_temp.user_id('club_b'), '  ')$q$, 'error');
+
+-- @ mentions in notes. The signed-in person writes a note about the test athlete and tags Marketing, a designer and
+-- a club user: how many were tagged (Marketing only: designers don't read athlete notes, clubs can't be tagged).
+create function pg_temp.tag_on_athlete_note() returns int language plpgsql as $f$
+declare note uuid;
+begin
+  insert into public.notes (athlete_id, body) values ('0000ace5-0000-4000-8000-0000000b0003', 'Hi @Someone') returning id into note;
+  return public.mention_in_note(note, array[pg_temp.user_id('marketing'), pg_temp.user_id('designer'), pg_temp.user_id('club')]);
+end $f$;
+select pg_temp.check('mentions: on an athlete note, only Marketing (not designers or clubs) can be tagged', 'admin', 'select pg_temp.tag_on_athlete_note()', '1');
+-- The same, then how many mention emails wait for the Marketing user (a separate statement, so it sees them).
+create function pg_temp.tag_and_count_emails() returns int language plpgsql as $f$
+begin
+  perform pg_temp.tag_on_athlete_note();
+  return (select count(*) from public.email_outbox where kind = 'note_mention' and recipient_id = pg_temp.user_id('marketing'));
+end $f$;
+select pg_temp.check('mentions: tagging queues an email for the person tagged', 'admin', 'select pg_temp.tag_and_count_emails()', '1');
+select pg_temp.check('mentions: the @ list on an order note offers admins only', 'admin',
+  $q$select count(*) from public.mentionable_people('order_id', gen_random_uuid()) where role <> 'admin'$q$, '0');
+select pg_temp.check('mentions: the @ list on a project note offers Marketing', 'admin',
+  $q$select count(*) from public.mentionable_people('project_id', gen_random_uuid()) where id = pg_temp.user_id('marketing')$q$, '1');
+select pg_temp.check('mentions: the @ list on an admins-only note offers admins only', 'admin',
+  $q$select count(*) from public.mentionable_people('athlete_id', gen_random_uuid(), true) where role <> 'admin'$q$, '0');
+select pg_temp.check('mentions: club users get no @ list', 'club',
+  $q$select count(*) from public.mentionable_people('order_id', gen_random_uuid())$q$, '0');
+select pg_temp.check('mentions: factory users get no @ list', 'factory',
+  $q$select count(*) from public.mentionable_people('order_id', gen_random_uuid())$q$, '0');
+select pg_temp.check('mentions: nobody tags people in a note they didn''t write', 'designer',
+  $q$select public.mention_in_note(gen_random_uuid(), array[pg_temp.user_id('admin')])$q$, 'denied');
+select pg_temp.check('mentions: nobody writes mentions directly', 'admin',
+  $q$insert into public.note_mentions (note_id, user_id, mentioned_name) select id, pg_temp.user_id('marketing'), 'X' from public.notes limit 1$q$, 'denied');
+select pg_temp.check('mentions: a club user sees no one''s mentions', 'club', 'select count(*) from public.note_mentions', '0');
 
 -- Report, and undo everything above.
 do $$

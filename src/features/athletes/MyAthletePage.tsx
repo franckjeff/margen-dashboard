@@ -49,7 +49,7 @@ function AthletePageBody({ athlete, editing }: { athlete: Athlete; editing: bool
         <AthleteSections
           athlete={athlete}
           editTo="/my-athlete/edit"
-          marginNote={<p className="muted small">Your clubs, sponsors and status are set by MARGEN.</p>}
+          marginNote={<p className="muted small">Your status (active or former) is set by MARGEN.</p>}
         />
         <section className="card section">
           <AthleteRaces athleteId={athlete.id} />

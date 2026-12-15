@@ -58,6 +58,9 @@ export const keys = {
   notesAbout: (column: NoteSubject, id: string) => ["notes", column, id] as const,
   // Under the notes' key, so a new note shows on the Dashboard too.
   dashboardNotes: ["notes", "dashboard"] as const,
+  // Under the notes' key, so a new note refreshes them.
+  myMentions: ["notes", "mentions"] as const,
+  mentionable: (column: string, id: string, adminsOnly: boolean) => ["mentionable", column, id, adminsOnly] as const,
   scrapbook: ["scrapbook"] as const,
   orderRequests: ["orderRequests"] as const,
   orderPrices: ["orderPrices"] as const,
@@ -176,6 +179,8 @@ export type Note = Pick<
   task: { title: string } | null;
   bug: { title: string } | null;
   project: { name: string } | null;
+  // The people tagged with @ in it, by the name it shows.
+  mentions?: { user_id: string; mentioned_name: string }[];
 };
 // The columns that say what a note is about; a note has exactly one of them.
 export type NoteSubject =
@@ -955,7 +960,7 @@ export function useItemLines(itemId: string) {
 // Newest notes first, with who wrote them. The foreign key is named because notes also
 // reach profiles through note_dismissals, which makes a bare "profiles" ambiguous.
 const NOTE_COLUMNS =
-  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title), bug:bug_reports(title), project:projects(name)";
+  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title), bug:bug_reports(title), project:projects(name), mentions:note_mentions(user_id, mentioned_name)";
 
 // A note's athlete comes with their contact, which holds the name.
 type NoteRow = Omit<Note, "athlete"> & { athlete: { contact: { first_name: string; last_name: string } | null } | null };
@@ -978,6 +983,37 @@ export function useDashboardNotes() {
       if (error) throw new DbError(error);
       return { notes: data.map(athleteNamed), total: count ?? 0 };
     },
+  });
+}
+
+// The notes the signed-in person is tagged in and hasn't ticked off, newest first, for Mentions on their Dashboard.
+export type Mention = { note_id: string; created_at: string; note: Note };
+export function useMyMentions(userId: string) {
+  return useQuery({
+    queryKey: keys.myMentions,
+    queryFn: async (): Promise<Mention[]> => {
+      const { data, error } = await supabase
+        .from("note_mentions")
+        .select(`note_id, created_at, note:notes(${NOTE_COLUMNS})`)
+        .eq("user_id", userId)
+        .is("done_at", null)
+        .order("created_at", { ascending: false })
+        .limit(30)
+        .overrideTypes<{ note_id: string; created_at: string; note: NoteRow | null }[], { merge: false }>();
+      if (error) throw new DbError(error);
+      return data.flatMap((m) => (m.note ? [{ note_id: m.note_id, created_at: m.created_at, note: athleteNamed(m.note) }] : []));
+    },
+  });
+}
+
+// Who can be tagged with @ on a note about this record (see mentionable_people): admins, and the Marketing and
+// Designer users who can read it. Only asked for by those who can tag.
+export function useMentionable(column: NoteSubject, id: string, adminsOnly: boolean, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.mentionable(column, id, adminsOnly),
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => unwrap(await supabase.rpc("mentionable_people", { subject: column, subject_id: id, admins_only: adminsOnly })),
   });
 }
 

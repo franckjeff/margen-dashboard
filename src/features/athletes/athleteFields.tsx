@@ -9,8 +9,8 @@ import { AddressFields, Phone, PhoneInputs } from "../contacts/ContactDetails";
 import { orNull } from "../../lib/forms";
 
 // What MARGEN keeps about an athlete, shared by the Athletes pages (admins and Marketing users) and an Athlete
-// account's own page. Clubs, sponsors and status are MARGEN's to set (the database refuses them from an athlete), so
-// `margen` adds those fields to the form. Clubs are just names, like sponsors.
+// account's own page. An athlete keeps their own clubs and sponsors; their status is MARGEN's to set (the database
+// refuses it from an athlete), so `margen` adds that field to the form. Clubs are just names, like sponsors.
 
 export const STATUS_LABELS: Record<string, string> = { active: "Active", former: "Former" };
 
@@ -36,7 +36,9 @@ export function athleteRow(v: Record<string, string>, margen: boolean): AthleteS
       jersey_colors: orNull(v.jersey_colors),
       social_handle: orNull(v.social_handle),
       disciplines: commas(v.disciplines),
-      ...(margen ? { clubs: lines(v.clubs), sponsors: lines(v.sponsors), status: v.status || "active" } : {}),
+      clubs: lines(v.clubs),
+      sponsors: lines(v.sponsors),
+      ...(margen ? { status: v.status || "active" } : {}),
     },
   };
 }
@@ -110,19 +112,19 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
           <input name="jersey_colors" autoComplete="off" maxLength={300} defaultValue={athlete?.jersey_colors ?? ""} placeholder="e.g. Black/ White/ Hi-Vis Yellow" />
         </label>
       </div>
+      <h3>Clubs &amp; sponsors</h3>
+      <div className="field-row">
+        <label>
+          <Optional>Clubs, one per line</Optional>
+          <textarea name="clubs" rows={3} defaultValue={athlete?.clubs?.join("\n") ?? ""} />
+        </label>
+        <label>
+          <Optional>Sponsors, one per line</Optional>
+          <textarea name="sponsors" rows={3} defaultValue={athlete?.sponsors?.join("\n") ?? ""} />
+        </label>
+      </div>
       {margen && (
         <>
-          <h3>Clubs &amp; sponsors</h3>
-          <div className="field-row">
-            <label>
-              <Optional>Clubs, one per line</Optional>
-              <textarea name="clubs" rows={3} defaultValue={athlete?.clubs?.join("\n") ?? ""} />
-            </label>
-            <label>
-              <Optional>Sponsors, one per line</Optional>
-              <textarea name="sponsors" rows={3} defaultValue={athlete?.sponsors?.join("\n") ?? ""} />
-            </label>
-          </div>
           <div className="field-row">
             <label>
               Status
@@ -147,8 +149,7 @@ const AddressLines = ({ lines }: { lines: string[] }) => (lines.length ? <span c
 
 // An athlete's details as four sections, two by two on wide screens: who they are beside who they're with, then
 // how to reach them beside their kit. Every field shows, empty ones as a dash, so it's clear what's missing. Each
-// section's Edit opens the same window, at editTo; an athlete's own page passes marginNote, and its Clubs & sponsors
-// section has no Edit, since MARGEN sets those.
+// section's Edit opens the same window, at editTo; an athlete's own page passes marginNote, shown under their details.
 export function AthleteSections({ athlete, editTo, marginNote }: { athlete: Athlete; editTo: string; marginNote?: ReactNode }) {
   const section = (title: string, body: ReactNode, editable = true) => (
     <section className="card section half">
@@ -167,6 +168,7 @@ export function AthleteSections({ athlete, editTo, marginNote }: { athlete: Athl
     <>
       {section(
         "Athlete details",
+        <>
         <dl className="details across">
         <Field label="First name">{athlete.first_name}</Field>
         <Field label="Last name">{athlete.last_name}</Field>
@@ -176,7 +178,9 @@ export function AthleteSections({ athlete, editTo, marginNote }: { athlete: Athl
         </Field>
         <Field label="Disciplines">{list(athlete.disciplines)}</Field>
         <Field label="Status">{STATUS_LABELS[athlete.status] ?? athlete.status}</Field>
-        </dl>,
+        </dl>
+        {marginNote}
+        </>,
       )}
       {section(
         "Clubs & sponsors",
@@ -185,9 +189,7 @@ export function AthleteSections({ athlete, editTo, marginNote }: { athlete: Athl
             <Field label="Clubs">{list(athlete.clubs)}</Field>
             <Field label="Sponsors">{list(athlete.sponsors)}</Field>
           </dl>
-          {marginNote}
         </>,
-        !marginNote,
       )}
       {section(
         "Contact",

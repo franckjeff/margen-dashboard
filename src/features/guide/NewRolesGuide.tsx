@@ -101,6 +101,11 @@ function DashboardSection() {
         not even MARGEN admins.
       </p>
       <p>
+        <strong>Mentions</strong> lists the notes someone tagged you in, newest first, with a link to each. Click{" "}
+        <Ui>Done</Ui> to take one off. You also get an email for each. To tag someone yourself, type <Ui>@</Ui> in a Notes
+        box and pick their name: the list only shows people who can read that note.
+      </p>
+      <p>
         To arrange it your way, click <Ui>Customize</Ui> at the top: drag each section by its bar, hide the ones you don&apos;t
         need, or set any to <Ui>Half width</Ui>. Click <Ui>Done</Ui> to keep it. <Ui>Reset to usual</Ui> brings back the
         usual layout.
@@ -162,8 +167,8 @@ function MyAthleteSection() {
     <>
       <p>
         <Ui>My athlete page</Ui> shows your details as MARGEN keeps them: your name, where you&apos;re from, your date of
-        birth, how to reach you and where to deliver your kit, your sizes and what goes on your jersey. Your clubs, sponsors
-        and status are set by MARGEN. MARGEN links your account to your page; until they have, it says so.
+        birth, how to reach you and where to deliver your kit, your sizes, what goes on your jersey, and your clubs and
+        sponsors. Click <Ui>Edit</Ui> on any section to change them. Only your status is set by MARGEN. MARGEN links your account to your page; until they have, it says so.
       </p>
       <p>
         Below your details are the events you&apos;re going to. Choose one and click <Ui>Add event</Ui>, or <Ui>Remove</Ui>{" "}

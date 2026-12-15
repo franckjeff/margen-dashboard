@@ -26,7 +26,8 @@ export type Kind =
   | "project_owner"
   | "project_delegate"
   | "project_due_soon"
-  | "project_note_added";
+  | "project_note_added"
+  | "note_mention";
 export type Details = Record<string, string | number | boolean | null | { name?: unknown; email?: unknown }[]>;
 
 // What a template needs to know about the email it writes.
@@ -396,6 +397,21 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the project", url: open(`projects/${d.project_id}`) },
           ),
         };
+      // To someone tagged with @ in a note: who tagged them, on what, and the note.
+      case "note_mention":
+        return {
+          subject: `${d.written_by || "Someone"} mentioned you in a note on ${d.where_name ? `"${d.where_name}"` : `a ${d.where_kind}`}`,
+          ...page(
+            "You were mentioned in a note",
+            [hello, `${d.written_by || "Someone"} mentioned you in a note on the ${d.where_kind}${d.where_name ? ` "${d.where_name}"` : ""}. It's also on your Dashboard, under Mentions.`],
+            [
+              [String(d.where_kind ?? "On").replace(/^./, (c) => c.toUpperCase()), d.where_name],
+              ["Note", d.body],
+              ["Written by", d.written_by],
+            ],
+            { label: "Open the note", url: open(String(d.path ?? "dashboard")) },
+          ),
+        };
       // To the admin who created a task: someone else marked it done.
       case "task_done":
         return {
@@ -654,5 +670,8 @@ export function sampleDetails(today = new Date()): Details {
     project_status: "active",
     owner_name: "Alex Sample",
     open_tasks: "Send the size chart (Sam Sample), due Jan 8\nApprove the artwork (Alex Sample)",
+    where_kind: "project",
+    where_name: "2027 team kit launch",
+    path: "dashboard",
   };
 }

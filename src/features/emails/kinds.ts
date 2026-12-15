@@ -24,4 +24,5 @@ export const KIND_LABELS: Record<string, string> = {
   project_delegate: "Made a project's Delegate Admin (to that Marketing user)",
   project_due_soon: "Project due in 3 days (to its owner and Delegate Admins)",
   project_note_added: "Project note added (to its owner and Delegate Admins)",
+  note_mention: "Mentioned in a note (to the person tagged with @)",
 };

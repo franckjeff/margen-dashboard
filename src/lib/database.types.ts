@@ -1093,6 +1093,46 @@ export type Database = {
           },
         ]
       }
+      note_mentions: {
+        Row: {
+          created_at: string
+          done_at: string | null
+          mentioned_name: string
+          note_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          done_at?: string | null
+          mentioned_name: string
+          note_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          done_at?: string | null
+          mentioned_name?: string
+          note_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_mentions_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "note_mentions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notes: {
         Row: {
           admins_only: boolean
@@ -2751,6 +2791,19 @@ export type Database = {
           user_agent: string
         }
         Returns: undefined
+      }
+      mention_done: { Args: { note_id: string }; Returns: undefined }
+      mention_in_note: {
+        Args: { note_id: string; people: string[] }
+        Returns: number
+      }
+      mentionable_people: {
+        Args: { admins_only?: boolean; subject: string; subject_id: string }
+        Returns: {
+          id: string
+          name: string
+          role: string
+        }[]
       }
       my_order_counts: { Args: Record<PropertyKey, never>; Returns: Json }
       note_presence: { Args: Record<PropertyKey, never>; Returns: undefined }
