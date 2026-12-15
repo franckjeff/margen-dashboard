@@ -76,6 +76,7 @@ const projectsHalf: DashboardSection = { ...projects, half: true };
 const tasksHalf: DashboardSection = { ...tasks, half: true };
 const scrapbook: DashboardSection = { id: "scrapbook", label: "Scrapbook", render: () => <Scrapbook /> };
 const mentions: DashboardSection = { id: "mentions", label: "Mentions", render: () => <Mentions /> };
+const notes: DashboardSection = { id: "notes", label: "Notes", render: () => <DashboardNotes /> };
 const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
   admin: [
     welcome,
@@ -87,13 +88,13 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> },
     { id: "flow", label: "Orders by status", render: () => <OrderFlow /> },
     scrapbook,
-    { id: "notes", label: "Notes", render: () => <DashboardNotes /> },
+    notes,
     { id: "errors", label: "App errors", render: () => <AppErrors /> },
   ],
-  factory: [welcome, quote, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, scrapbook],
+  factory: [welcome, quote, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, notes, scrapbook],
   club: [welcome, quote, actions, scrapbook],
-  marketing: [welcome, quote, mentions, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, scrapbook],
-  designer: [welcome, quote, mentions, tasks, scrapbook],
+  marketing: [welcome, quote, mentions, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, notes, scrapbook],
+  designer: [welcome, quote, mentions, tasks, notes, scrapbook],
 };
 
 export function DashboardPage() {
@@ -108,9 +109,11 @@ export function DashboardPage() {
 }
 
 // Notes this user hasn't hidden yet, newest first, each with the contact, organization, athlete, factory, order, lead or task
-// it's about. The newest 50 are shown; hiding one brings in the next.
+// it's about. The newest 50 are shown; hiding one brings in the next. Admins see every note; factory, Marketing and
+// Designer users see the notes they can read (their orders; athletes, projects and tasks; their tasks), not their own.
 function DashboardNotes() {
-  const notes = useDashboardNotes();
+  const { userId, role } = useSignedIn();
+  const notes = useDashboardNotes(role === "admin" ? undefined : userId);
   const queryClient = useQueryClient();
   const { notify } = useNotice();
 
@@ -143,7 +146,7 @@ function DashboardNotes() {
       {visible.length ? (
         <ol className="notes-list">
           {visible.map((n) => {
-            const { kind, to, name } = noteSubject(n);
+            const { kind, to, name } = noteSubject(n, role);
             return (
               <li key={n.id} className="note">
                 <NoteMeta
@@ -175,7 +178,11 @@ function DashboardNotes() {
         </ol>
       ) : (
         total === 0 && (
-          <p className="empty">No new notes. Notes added to contacts, organizations, athletes and factories appear here until you hide them.</p>
+          <p className="empty">
+            {role === "admin"
+              ? "No new notes. Notes added to contacts, organizations, athletes and factories appear here until you hide them."
+              : "No new notes. Notes others add on the pages you can see appear here until you hide them."}
+          </p>
         )
       )}
       {total > visible.length && (
@@ -188,10 +195,11 @@ function DashboardNotes() {
 }
 
 // What a note is about, with a link: each note comes with the name of its record (see NOTE_COLUMNS).
-function noteSubject(n: Note) {
+// A factory user's own factory opens as My factory.
+function noteSubject(n: Note, role?: string) {
   if (n.contact_id) return { kind: "Contact", to: `/contacts/${n.contact_id}`, name: n.contact && fullName(n.contact) };
   if (n.organization_id) return { kind: "Organization", to: `/organizations/${n.organization_id}`, name: n.organization?.name };
-  if (n.factory_id) return { kind: "Factory", to: `/factories/${n.factory_id}`, name: n.factory?.name };
+  if (n.factory_id) return { kind: "Factory", to: role === "factory" ? "/my-factory" : `/factories/${n.factory_id}`, name: n.factory?.name };
   if (n.order_id) return { kind: "Order", to: `/customs/${n.order_id}`, name: n.order?.margen_order_id };
   if (n.lead_id) return { kind: "Lead", to: `/leads/${n.lead_id}`, name: n.lead && fullName(n.lead) };
   if (n.task_id) return { kind: "Task", to: `/tasks/${n.task_id}`, name: n.task?.title };

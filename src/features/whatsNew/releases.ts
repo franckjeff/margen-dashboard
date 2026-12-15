@@ -15,6 +15,48 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.17.0",
+    date: "2026-12-16",
+    summary: "Tag people in notes, Notes on more Dashboards, and messages from MARGEN.",
+    notes: {
+      admin: [
+        { title: "Tag people in notes", text: "Type @ in any Notes box and pick a name. Each person tagged gets an email, and the note shows under Mentions on their Dashboard until they click Done. The list only offers people who can read that note." },
+        { title: "Notes on more Dashboards", text: "Factory, Marketing and Designer users now have Notes on their Dashboard too: the newest notes others added on the pages they can see, each with a link, which they hide with \u00d7." },
+        { title: "Messages for people", text: "Message, on Users, leaves someone a note shown in a blue bar at the top of every page until they click Got it, or until its Show until date. Users shows whether it's waiting or read." },
+        { title: "Who's online", text: "Users has a Last seen column, with a green dot for people using the Dashboard right now, and an Actions column holding View as and Message." },
+        { title: "Projects and labels", text: "Projects can be In progress as well as Active. Clicking a label opens a page of its projects and tasks. A project's Tasks shows its open and done counts, with done tasks crossed out at the bottom." },
+        { title: "Smaller improvements", text: "A club user can belong to several organizations, through their contact. Add order can add a new organization without leaving it. A note on a task now emails the person it's for. The email log names what each email was about. Athletes can change their own clubs and sponsors." },
+      ],
+      factory: [
+        { title: "Notes on your Dashboard", text: "Notes, on your Dashboard, lists the newest notes MARGEN added to your orders, each with a link to its order. Click \u00d7 to hide one; it stays on the order." },
+        { title: "Messages from MARGEN", text: "MARGEN can now leave you a message, shown in a blue bar at the top of every page until you click Got it." },
+        { title: "Projects and tasks", text: "Projects can be In progress. A project's Tasks shows its open and done counts, with done tasks crossed out at the bottom, and clicking a label lists everything with it. When MARGEN writes a note on a task given to you, you get an email." },
+        { title: "Smaller improvements", text: "A task's back link returns to its project. Signing in works even when a pasted password has a space around it." },
+      ],
+      club: [
+        { title: "Several organizations", text: "If you work with more than one organization, you now see all their orders, with an Organization column, and Submit an order asks which one it's for. My organization shows each of them." },
+        { title: "Messages from MARGEN", text: "MARGEN can now leave you a message, shown in a blue bar at the top of every page until you click Got it." },
+        { title: "Smaller improvements", text: "Signing in works even when a pasted password has a space around it." },
+      ],
+      marketing: [
+        { title: "Tag people in notes", text: "Type @ in a Notes box and pick a name. They get an email, and the note shows under Mentions on their Dashboard. Notes you're tagged in show under Mentions on yours, until you click Done." },
+        { title: "Notes on your Dashboard", text: "Notes lists the newest notes others added to athletes, projects and tasks, each with a link. Click \u00d7 to hide one." },
+        { title: "Projects", text: "Projects can be In progress, and Projects opens on Open. Clicking a label lists its projects and tasks. A project's Tasks shows open and done counts, with done tasks crossed out at the bottom." },
+        { title: "Smaller improvements", text: "MARGEN can leave you a message in a blue bar at the top of the page. A note on a task given to you now emails you. A task's back link returns to its project." },
+      ],
+      designer: [
+        { title: "Your own guide", text: "The User guide now explains your design work, and What's new is in your menu." },
+        { title: "Tag people in notes", text: "Type @ in a note on your task to tag an admin. Notes you're tagged in show under Mentions on your Dashboard, with an email, until you click Done." },
+        { title: "Notes on your Dashboard", text: "Notes lists the newest notes others added to your tasks, each with a link. Click \u00d7 to hide one. When someone writes a note on your task, you also get an email." },
+        { title: "Smaller improvements", text: "MARGEN can leave you a message in a blue bar at the top of the page. A project shows its done tasks crossed out, and clicking a label lists everything with it." },
+      ],
+      athlete: [
+        { title: "Your clubs and sponsors", text: "On My athlete page, Edit under Clubs & sponsors now lets you change them yourself. Only your status is set by MARGEN." },
+        { title: "Messages from MARGEN", text: "MARGEN can now leave you a message, shown in a blue bar at the top of every page until you click Got it." },
+      ],
+    },
+  },
+  {
     version: "1.16.0",
     date: "2026-12-15",
     summary: "See the app as someone else sees it, factory projects, and My factory and My organization pages.",

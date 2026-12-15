@@ -969,14 +969,18 @@ const athleteNamed = ({ athlete, ...note }: NoteRow): Note => ({ ...note, athlet
 // The Dashboard's notes: the newest 50 this user hasn't hidden, and how many that leaves in all. A note's
 // dismissals are only this user's own (the access rules show no others), so "none" means they haven't hidden it.
 const DASHBOARD_NOTES = 50;
-export function useDashboardNotes() {
+// `notBy` leaves out one person's own notes (everyone but admins, who see every note as before). The access rules
+// decide which notes each person can read at all.
+export function useDashboardNotes(notBy?: string) {
   return useQuery({
     queryKey: keys.dashboardNotes,
     queryFn: async (): Promise<{ notes: Note[]; total: number }> => {
-      const { data, count, error } = await supabase
+      let query = supabase
         .from("notes")
         .select(`${NOTE_COLUMNS}, note_dismissals!left(note_id)`, { count: "exact" })
-        .is("note_dismissals", null)
+        .is("note_dismissals", null);
+      if (notBy) query = query.or(`created_by.is.null,created_by.neq.${notBy}`);
+      const { data, count, error } = await query
         .order("created_at", { ascending: false })
         .limit(DASHBOARD_NOTES)
         .overrideTypes<NoteRow[], { merge: false }>();

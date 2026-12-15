@@ -12,7 +12,7 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
   return [
     { id: "account", title: "Your account", body: <AccountSection kind={kind} /> },
     { id: "sign-in", title: "Signing in and your password", body: signIn },
-    { id: "dashboard", title: "The Dashboard", body: <DashboardSection /> },
+    { id: "dashboard", title: "The Dashboard", body: <DashboardSection team={marketing || designer} /> },
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
     ...(marketing ? [{ id: "calls", title: "Calls", body: <CallsSection /> }] : []),
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
@@ -92,7 +92,8 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
   );
 }
 
-function DashboardSection() {
+// `team`: Marketing and Designers, who also have Mentions and Notes on their Dashboard.
+function DashboardSection({ team }: { team: boolean }) {
   return (
     <>
       <p>
@@ -100,11 +101,19 @@ function DashboardSection() {
         private page for notes and reminders, with bold, italics, lists and links. It saves itself a moment after you stop typing, and nobody else can read it,
         not even MARGEN admins.
       </p>
+      {team && (
+        <>
       <p>
         <strong>Mentions</strong> lists the notes someone tagged you in, newest first, with a link to each. Click{" "}
         <Ui>Done</Ui> to take one off. You also get an email for each. To tag someone yourself, type <Ui>@</Ui> in a Notes
         box and pick their name: the list only shows people who can read that note.
       </p>
+      <p>
+        <strong>Notes</strong> lists the newest notes others added on the pages you can see, newest first, with a link to
+        each page. Click the <Ui>×</Ui> beside one to hide it from your Dashboard; it stays where it was written.
+      </p>
+        </>
+      )}
       <p>
         To arrange it your way, click <Ui>Customize</Ui> at the top: drag each section by its bar, hide the ones you don&apos;t
         need, or set any to <Ui>Half width</Ui>. Click <Ui>Done</Ui> to keep it. <Ui>Reset to usual</Ui> brings back the

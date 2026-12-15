@@ -312,6 +312,10 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
             <strong>Orders by status</strong> shows how many of {yours}&apos;s orders are <em>In production</em>, at each
             production step, and <em>Shipped</em>. Click one to open those orders.
           </p>
+          <p>
+            <strong>Notes</strong> lists the newest notes MARGEN added to {yours}&apos;s orders, each with a link to its order.
+            Click the <Ui>×</Ui> beside one to hide it from your Dashboard; it stays on the order.
+          </p>
         </>
       )}
       <p>

@@ -141,13 +141,27 @@ describe("Dashboard layout", () => {
     expect(screen.queryByRole("link", { name: "Create an order" })).not.toBeInTheDocument();
   });
 
+  it("gives Marketing and Designer users Notes, and clubs none", () => {
+    signedIn.role = "marketing";
+    const { unmount } = renderPage();
+    expect(order()).toContain("Notes");
+    unmount();
+    signedIn.role = "designer";
+    const designer = renderPage();
+    expect(order()).toEqual(["Welcome", "Quote", "Mentions", "Tasks", "Notes", "Scrapbook"]);
+    designer.unmount();
+    signedIn.role = "club";
+    renderPage();
+    expect(order()).not.toContain("Notes");
+  });
+
   it("gives factory users their own sections, without meetings", async () => {
     signedIn.role = "factory";
     const user = userEvent.setup();
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Flow", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Flow", "Notes", "Scrapbook"]);
     await user.click(screen.getByRole("button", { name: "Customize" }));
     const bars = within(document.querySelector(".dashboard-layout") as HTMLElement).getAllByRole("button", { name: /^Hide / });
-    expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders by status", "Hide Scrapbook"]);
+    expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders by status", "Hide Notes", "Hide Scrapbook"]);
   });
 });
