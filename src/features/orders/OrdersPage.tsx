@@ -1,4 +1,6 @@
 import { AddOrderOrganization } from "./AddOrderOrganization";
+import { NewOrganizationForm } from "../organizations/OrganizationsPage";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMyOrganizations } from "../organizations/ShipsTo";
 import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
 import { useState, type ReactNode } from "react";
@@ -22,7 +24,7 @@ import {
   loadingState, Needed } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { DatePicker, todayIso } from "../../components/DatePicker";
-import { useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, useProjects, type Order } from "../../data/queries";
+import { keys, useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, useProjects, type Order } from "../../data/queries";
 import { ORDER_STATUSES, PAGES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
 import { formatDate, formatDay, plural } from "../../lib/format";
@@ -151,7 +153,13 @@ function OrderForm({ order }: { order?: Order }) {
   const projectChoices = (projects.data ?? []).filter((p) => p.status === "active" || p.id === order?.project_id);
   const factories = useFactories();
   const { notify } = useNotice();
+  const queryClient = useQueryClient();
   const back = order ? `/customs/${order.id}` : "/customs";
+  // Not in the list? Add organization opens over this window; the new one is then chosen here.
+  const [addingOrganization, setAddingOrganization] = useState(false);
+  const [chosenOrganization, setChosenOrganization] = useState(order?.organization_id ?? "");
+  // Bumped when one is added here, so the box starts again showing it.
+  const [organizationsAdded, setOrganizationsAdded] = useState(0);
   return (
     <>
       <form
@@ -193,11 +201,18 @@ function OrderForm({ order }: { order?: Order }) {
           name="organization_id"
           label={<Optional>Organization</Optional>}
           options={organizationOptions(organizations.data)}
-          defaultValue={order?.organization_id ?? ""}
+          defaultValue={chosenOrganization}
           emptyLabel="No organization"
           disabled={organizations.isPending}
-          key={organizations.data ? "ready" : "loading"}
+          onChange={setChosenOrganization}
+          key={`${organizations.data ? "ready" : "loading"}-${organizationsAdded}`}
         />
+        <p className="small muted">
+          Not in the list?{" "}
+          <button type="button" className="link-button" onClick={() => setAddingOrganization(true)}>
+            Add a new organization
+          </button>
+        </p>
         <div className="field-row">
           <label className="check">
             <input type="checkbox" name="hi_vis" defaultChecked={order?.hi_vis ?? false} />
@@ -247,6 +262,22 @@ function OrderForm({ order }: { order?: Order }) {
         {order && shippingDetails(order) && <ShippingFields order={order} />}
         <FormButtons label={order ? "Save changes" : "Add order"} cancel={back} busy={save.isPending} />
       </form>
+      {addingOrganization && (
+        <Dialog title="Add organization" onClose={() => setAddingOrganization(false)}>
+          <NewOrganizationForm
+            submitLabel="Add organization"
+            intro={<p className="muted small">It&apos;s chosen for this order once it&apos;s added. The rest of the order stays as you filled it in.</p>}
+            onCancel={() => setAddingOrganization(false)}
+            onAdded={async (organizationId) => {
+              // Wait for the list to have it, so the order's Organization box can show it.
+              await queryClient.refetchQueries({ queryKey: keys.organizations });
+              setChosenOrganization(organizationId);
+              setOrganizationsAdded((n) => n + 1);
+              setAddingOrganization(false);
+            }}
+          />
+        </Dialog>
+      )}
     </>
   );
 }
