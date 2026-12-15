@@ -281,6 +281,11 @@ export function UsersPage() {
     failure: ({ user }) => `Couldn't change ${user.email}`,
   });
   const organizationName = (id: string | null) => organizations.data?.find((o) => o.id === id)?.name ?? "";
+  // A club user's other organizations: the ones their person is with, besides the one set on the account.
+  const alsoOrganizations = (u: User) =>
+    u.role === "club" && u.contact_id
+      ? (organizations.data ?? []).filter((o) => o.id !== u.organization_id && o.contacts.some((c) => c.id === u.contact_id)).map((o) => o.name)
+      : [];
 
   // An athlete account sees and edits only the athlete page it's linked to.
   const setAthlete = useDbAction({
@@ -346,7 +351,7 @@ export function UsersPage() {
     roleLink(u.role) === "factory"
       ? factoryName(u.factory_id)
       : roleLink(u.role) === "organization"
-        ? organizationName(u.organization_id)
+        ? [organizationName(u.organization_id), ...alsoOrganizations(u)].join(" ")
         : roleLink(u.role) === "athlete"
           ? athleteName(u.athlete_id)
           : "";
@@ -510,6 +515,7 @@ export function UsersPage() {
                           ))}
                         </select>
                       ) : roleLink(u.role) === "organization" ? (
+                        <>
                         <select
                           aria-label={`Organization for ${u.email}`}
                           value={u.organization_id ?? ""}
@@ -523,6 +529,12 @@ export function UsersPage() {
                             </option>
                           ))}
                         </select>
+                        {alsoOrganizations(u).length > 0 && (
+                          <span className="muted small block" title="Through their person, who is with these organizations too">
+                            Also {alsoOrganizations(u).join(", ")}
+                          </span>
+                        )}
+                        </>
                       ) : roleLink(u.role) === "athlete" ? (
                         <select
                           aria-label={`Athlete for ${u.email}`}
@@ -652,7 +664,11 @@ function ViewAsLog() {
 const ACCESS_LEVELS: [Role, string, string][] = [
   ["admin", "—", "Everything: orders, clients, production, marketing, reports and settings, including this page."],
   ["factory", "A factory", "The orders assigned to that factory, with their files, delivery details and shipping, its details and contacts, and the tasks and projects MARGEN gives it. Never prices."],
-  ["club", "An organization", "That organization's orders and their prices, Submit an order, and its contacts."],
+  [
+    "club",
+    "One or more organizations",
+    "Those organizations' orders and their prices, Submit an order, and their contacts. A club user belongs to the organization set here and to every organization their contact belongs to.",
+  ],
   ["marketing", "—", "Athletes, Events and Calls, and every project and task, changing only the projects they run and the tasks they're given. Never orders."],
   ["designer", "—", "The tasks they're given, and the projects those tasks are in."],
   ["athlete", "An athlete", "Their own athlete page, and Events."],

@@ -642,6 +642,14 @@ function ContactsSection({ factory, yours }: { factory: boolean; yours: string }
           <Ui>Add contact</Ui> adds someone to your factory&apos;s contacts.
         </p>
       )}
+      {!factory && (
+        <p>
+          If you look after several organizations, <Link to="/my-organization">My organization</Link> shows each one in turn, with
+          its details, where its orders ship and its contacts. Your order lists show all their orders together, with an{" "}
+          <Ui>Organization</Ui> column, and <Ui>Submit an order</Ui> asks which organization the order is for. To be added to
+          another organization, ask MARGEN.
+        </p>
+      )}
       <ul>
         <li>
           <Ui>Add contact</Ui>: enter a first name, a last name and, so they can get emails, an email address, then click{" "}

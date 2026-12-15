@@ -51,6 +51,20 @@ vi.mock("../../data/queries", async (original) => ({
   useOrganizations: () => ({ data: ORGS, isPending: false, isError: false }),
   useOrdersOf: (_: string, id: string) => ({ data: id === "open" ? OPEN_ORDERS : [], isPending: false, isError: false }),
   useNotesAbout: () => ({ data: [], isPending: false, isError: false }),
+  // Kai already signs in as a club user, for another organization.
+  useContacts: () => ({
+    data: [{ id: "kai", first_name: "Kai", last_name: "Nalu", email: "kai@example.com", phone: "1", athlete: null, organizations: [], factories: [] }],
+    isPending: false,
+    isError: false,
+  }),
+  useUsers: () => ({
+    data: [
+      { id: "u-ann", role: "club", contact_id: "c1", organization_id: "open", disabled_at: null },
+      { id: "u-kai", role: "club", contact_id: "kai", organization_id: "other", disabled_at: null },
+    ],
+    isPending: false,
+    isError: false,
+  }),
   countNotes: async () => 0,
 }));
 
@@ -102,6 +116,20 @@ describe("Organizations page", () => {
     expect(screen.getByRole("checkbox", { name: /Let them sign in to the Dashboard/ })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Someone else signs in instead" }));
     expect(screen.getByRole("group", { name: "Who signs in instead" })).toBeInTheDocument();
+  });
+
+  it("can choose someone already in the Dashboard, whose club sign-in then covers it too", async () => {
+    const user = userEvent.setup();
+    renderPage("/organizations/new");
+    await user.click(screen.getByRole("button", { name: "Choose someone already in the Dashboard" }));
+    expect(screen.queryByRole("textbox", { name: /First name/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: /Someone already in the Dashboard/ }));
+    await user.click(screen.getByRole("option", { name: /Kai Nalu/ }));
+    const dialog = screen.getByRole("dialog", { name: "Add organization" });
+    expect(dialog).toHaveTextContent("Kai Nalu already signs in to the Dashboard, so they'll see this organization's orders too.");
+    expect(screen.queryByRole("checkbox", { name: /Let them sign in/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add someone new instead" }));
+    expect(screen.getByRole("checkbox", { name: /Let them sign in/ })).toBeChecked();
   });
 
   it("won't tick one with orders still going, or with club accounts linked", () => {

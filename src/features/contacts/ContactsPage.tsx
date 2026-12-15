@@ -414,7 +414,7 @@ function ContactOwners({ contact, owner, editing, onToggle }: { contact: Contact
   const account = users.data?.find((u) => u.contact_id === contact.id);
   const kind = owner === "factory" ? ("factory" as const) : ("organization" as const);
   const accountFor = (id: string) =>
-    account && (owner === "factory" ? account.role === "factory" && account.factory_id === id : account.role === "club" && account.organization_id === id) ? account : undefined;
+    account && (owner === "factory" ? account.role === "factory" && account.factory_id === id : account.role === "club") ? account : undefined;
   // The organization or factory with all its people, for the Remove window.
   const fullOwner = (id: string): PeopleOwner | null => {
     const found = (owner === "factory" ? factories.data : organizations.data)?.find((o) => o.id === id);

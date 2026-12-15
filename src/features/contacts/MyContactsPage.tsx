@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
@@ -12,7 +12,7 @@ import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/lin
 import { ContactDetailsFields, Phone } from "./ContactDetails";
 import { contactDetailsRow, type ContactDetails } from "./details";
 import { useConfirm } from "../../components/Confirm";
-import { ShipsTo, useMyOrganizationId } from "../organizations/ShipsTo";
+import { ShipsTo, useMyOrganizations } from "../organizations/ShipsTo";
 import { MyDetails, MyFactory } from "../factories/MyFactory";
 
 type Fields = { first_name: string; last_name: string; email: string | null } & ContactDetails;
@@ -21,6 +21,8 @@ type Fields = { first_name: string; last_name: string; email: string | null } & 
 function ContactForm({ contact }: { contact?: MyContact }) {
   const navigate = useNavigate();
   const { role } = useSignedIn();
+  // A club user with several organizations adds a contact from one of them (#/my-organization/new?organization=<id>).
+  const [params] = useSearchParams();
   const { notify } = useNotice();
   const save = useDbAction({
     tables: ["contacts", "factory_contacts", "organization_contacts"],
@@ -28,7 +30,14 @@ function ContactForm({ contact }: { contact?: MyContact }) {
       // A new contact is added and linked by the database first, then given its phone and addresses.
       const id = contact
         ? contact.id
-        : unwrap(await supabase.rpc("add_my_contact", { first_name: f.first_name, last_name: f.last_name, email: f.email ?? undefined }));
+        : unwrap(
+            await supabase.rpc("add_my_contact", {
+              first_name: f.first_name,
+              last_name: f.last_name,
+              email: f.email ?? undefined,
+              organization: params.get("organization") ?? undefined,
+            }),
+          );
       expectRows(
         unwrap(await supabase.from("contacts").update(f).eq("id", id).select("id")),
         "The contact wasn't saved. You may not have permission.",
@@ -95,9 +104,9 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
   const owner: LinkOwner = role === "factory" ? "factory" : "organization";
   const yours = role === "factory" ? "your factory" : "your organization";
   const all = contacts.data ?? [];
-  const def = all.find((c) => c.is_default);
   const editingContact = editing ? all.find((c) => c.id === id) : undefined;
-  const myOrganization = useMyOrganizationId(role === "club");
+  const myOrganizations = useMyOrganizations(role === "club");
+  const organizations = myOrganizations.data ?? [];
   const base = contactsBase(role);
   const factory = role === "factory";
 
@@ -110,10 +119,10 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
 
   // My factory or My organization, laid out like the other record pages: the factory's details (which its users change,
   // apart from its name) or where the organization's orders ship, then its contacts.
-  const list = (
+  const list = (rows: MyContact[]) => (
     <>
       {loadingState([contacts]) ??
-        (all.length ? (
+        (rows.length ? (
           <table className="static">
             <thead>
               <tr>
@@ -127,7 +136,7 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
               </tr>
             </thead>
             <tbody>
-              {all.map((c) => {
+              {rows.map((c) => {
                 const l = { owner, owner_id: c.owner_id, contact_id: c.id };
                 return (
                   <tr key={c.id}>
@@ -167,16 +176,20 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
         ))}
     </>
   );
-  const hint = (
+  // Who gets the emails for one factory or organization (`who`: "your factory", or the organization's name).
+  const hint = (rows: MyContact[], who: string) => {
+    const def = rows.find((c) => c.is_default);
+    return (
     <p className="muted small hint">
       {def
         ? def.email
-          ? `The app's emails for ${yours} go to ${fullName(def)} (${def.email}).`
-          : `${fullName(def)} gets the emails but has no email address, so ${yours} gets none. Add one with Edit.`
-        : `Choose who gets the app's emails for ${yours}, with Give them the emails.`}{" "}
+          ? `The app's emails for ${who} go to ${fullName(def)} (${def.email}).`
+          : `${fullName(def)} gets the emails but has no email address, so ${who} gets none. Add one with Edit.`
+        : `Choose who gets the app's emails for ${who}, with Give them the emails.`}{" "}
       {role === "factory" ? "The app emails when an order is assigned to your factory." : "The app emails when one of your orders ships."}
     </p>
-  );
+    );
+  };
 
   return (
     <>
@@ -185,36 +198,54 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
       </div>
       {id === "new" && <ContactForm />}
       {editingContact && <ContactForm key={editingContact.id} contact={editingContact} />}
-      <div className="detail-grid stacked titles-outside">
-        {factory ? (
+      {factory ? (
+        <div className="detail-grid stacked titles-outside">
           <section className="card section">
             <MyFactory />
           </section>
-        ) : (
-          myOrganization.data && (
-            <>
+          <section className="card section">
+            <div className="section-head">
+              <h2>
+                Contacts <Count n={all.length} />
+              </h2>
+              <Link to={`${base}/new`} className="button small">
+                Add contact
+              </Link>
+            </div>
+            {list(all)}
+            {hint(all, yours)}
+          </section>
+        </div>
+      ) : (
+        // A club user can belong to several organizations: each gets its details, where its orders ship and its contacts.
+        organizations.map((org) => {
+          const rows = all.filter((c) => c.owner_id === org.id);
+          const several = organizations.length > 1;
+          return (
+            <div key={org.id} className="detail-grid stacked titles-outside my-organization">
+              {several && <h2 className="my-organization-name">{org.name}</h2>}
               <section className="card section half">
-                <MyDetails kind="organization" id={myOrganization.data} />
+                <MyDetails kind="organization" id={org.id} />
               </section>
               <section className="card section half">
-                <ShipsTo organizationId={myOrganization.data} canEdit yours />
+                <ShipsTo organizationId={org.id} canEdit yours />
               </section>
-            </>
-          )
-        )}
-        <section className="card section">
-          <div className="section-head">
-            <h2>
-              Contacts <Count n={all.length} />
-            </h2>
-            <Link to={`${base}/new`} className="button small">
-              Add contact
-            </Link>
-          </div>
-          {list}
-          {hint}
-        </section>
-      </div>
+              <section className="card section">
+                <div className="section-head">
+                  <h2>
+                    Contacts <Count n={rows.length} />
+                  </h2>
+                  <Link to={several ? `${base}/new?organization=${org.id}` : `${base}/new`} className="button small">
+                    Add contact
+                  </Link>
+                </div>
+                {list(rows)}
+                {hint(rows, several ? org.name : yours)}
+              </section>
+            </div>
+          );
+        })
+      )}
     </>
   );
 }

@@ -182,7 +182,10 @@ export function RemovePerson({
   const [nextDefault, setNextDefault] = useState(others[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const name = fullName(person);
-  const canSignIn = account && !account.disabled_at;
+  // A club user whose account is set to another organization only reaches this one through their person: taking them
+  // off it is enough, and their sign-in stays on for the other.
+  const throughPerson = owner.kind === "organization" && account?.organization_id !== owner.id;
+  const canSignIn = account && !account.disabled_at && !throughPerson;
 
   const remove = async () => {
     setBusy(true);
@@ -247,6 +250,9 @@ export function RemovePerson({
                 </label>
               </li>
             ))}
+          {account && !account.disabled_at && throughPerson && (
+            <li>They keep their sign-in for their other organizations, but won&apos;t see {owner.name}&apos;s orders any more.</li>
+          )}
           <li>
             They stay in <Link to={`/contacts/${person.id}`}>Contacts</Link>, where you can delete them for good.
           </li>
@@ -309,7 +315,13 @@ export function People({ owner, users }: { owner: PeopleOwner; users?: User[] })
   const [pickerKey, setPickerKey] = useState(0);
   const who = owner.name;
 
-  const ownUsers = (users ?? []).filter((u) => u.role === KIND[owner.kind].role && u[KIND[owner.kind].column] === owner.id);
+  // Its sign-ins: those set to it, and, for an organization, club users whose person is one of its people (a club user
+  // belongs to every organization their person is with).
+  const ownUsers = (users ?? []).filter(
+    (u) =>
+      u.role === KIND[owner.kind].role &&
+      (u[KIND[owner.kind].column] === owner.id || (owner.kind === "organization" && Boolean(u.contact_id) && owner.contacts.some((c) => c.id === u.contact_id))),
+  );
   const accountOf = (contactId: string) => ownUsers.find((u) => u.contact_id === contactId);
   // Users still able to sign in who aren't any of its people (added before people and sign-ins were linked).
   const otherAccounts = ownUsers.filter((u) => !u.disabled_at && (!u.contact_id || !owner.contacts.some((c) => c.id === u.contact_id)));

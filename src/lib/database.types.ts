@@ -2559,7 +2559,12 @@ export type Database = {
         Returns: string
       }
       add_my_contact: {
-        Args: { email?: string; first_name: string; last_name: string }
+        Args: {
+          email?: string
+          first_name: string
+          last_name: string
+          organization?: string
+        }
         Returns: string
       }
       add_organization: {

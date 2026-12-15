@@ -1431,10 +1431,11 @@ img.logo-mark { filter: brightness(0) invert(1); }
 .search-select-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 2px); max-height: 280px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--surface); border: 1px solid var(--text); border-radius: var(--radius); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); font-weight: 400; }
 .search-select-list li[role="option"] { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; cursor: pointer; }
 .search-select-list li.active { background: var(--surface-dim); }
+/* In a window, the list opens in place and pushes what's below it down, so it stays inside the window and scrolls with it. */
+.dialog .search-select-list { position: static; margin-top: 2px; max-height: 240px; box-shadow: none; }
+.dialog .search-select-arrow { top: 20px; }
 .search-select-list li[aria-selected="true"] > span:first-child { font-weight: 600; }
 .search-select-none { padding: 7px 10px; }
-/* In a window, the open list may hang below it instead of making the window scroll. */
-.dialog:has(.search-select-list) { overflow: visible; }
 
 /* Organizations already named like the one being typed. */
 .name-check { padding: 10px 12px; border: 1px solid var(--border); background: var(--surface-dim); font-size: 0.875rem; }
@@ -1534,3 +1535,7 @@ h1 + .label-tags { margin: 4px 0 2px; }
 .view-as-bar { gap: 16px; background: #7cf74e; color: #111; }
 .view-as-bar button { min-height: 0; padding: 2px 10px; background: #111; color: #7cf74e; border-color: #111; }
 .view-as-ended { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: var(--bg); text-align: center; }
+
+/* My organization, for a club user with several: each organization's name over its sections. */
+.my-organization + .my-organization { margin-top: 40px; }
+.my-organization-name { grid-column: 1 / -1; margin: 0; }

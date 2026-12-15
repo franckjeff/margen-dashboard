@@ -44,10 +44,12 @@ function SignIn({
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: String(values.get("email")),
-      password: String(values.get("password")),
-    });
+    const email = String(values.get("email")).trim();
+    const password = String(values.get("password"));
+    let { error } = await supabase.auth.signInWithPassword({ email, password });
+    // A password copied from the welcome email often brings a space or line break with it, which the password field
+    // keeps: if it's refused, try once more without them.
+    if (error && password !== password.trim()) ({ error } = await supabase.auth.signInWithPassword({ email, password: password.trim() }));
     // On success the auth listener swaps this page for the app.
     setBusy(false);
     // A disabled account is banned in Supabase Auth, which answers "User is banned".

@@ -179,11 +179,12 @@ function ShipsToDialog({ organizationId, data, onClose }: { organizationId: stri
   );
 }
 
-// A club user's organization: the only one the database lets them read.
-export function useMyOrganizationId(enabled: boolean) {
+// A club user's organizations, by name: the only ones the database lets them read (the one on their account, and every
+// one their contact belongs to).
+export function useMyOrganizations(enabled: boolean) {
   return useQuery({
     queryKey: [...keys.organizations, "mine"],
-    queryFn: async (): Promise<string | null> => (unwrap(await supabase.from("organizations").select("id").limit(1)) as { id: string }[])[0]?.id ?? null,
+    queryFn: async (): Promise<{ id: string; name: string }[]> => unwrap(await supabase.from("organizations").select("id, name").order("name")),
     enabled,
   });
 }

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMyOrganizations } from "../organizations/ShipsTo";
 import { useState, type FormEvent } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { EmailInput, Optional, SizeOptions, Needed } from "../../components/ui";
-import { keys, useOrganizations, usePrices } from "../../data/queries";
+import { keys, usePrices } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
 import { formValues } from "../../lib/forms";
 import { downloadSheets, readSheets } from "../../lib/spreadsheet";
@@ -55,9 +56,10 @@ export function OrderEntryPage() {
 
 function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: { organization: string; email: string }) => void }) {
   const { role, email, firstName } = useSignedIn();
-  // A club sees only their own organization, so its name fills in the form.
-  const organizations = useOrganizations();
-  const ownOrganization = role === "club" ? organizations.data?.[0]?.name ?? "" : "";
+  // A club sees only their own organizations: with one, its name fills in the form; with several, they choose.
+  const organizations = useMyOrganizations(role === "club");
+  const own = role === "club" ? (organizations.data ?? []).map((o) => o.name) : [];
+  const ownOrganization = own.length === 1 ? own[0] : "";
   const [lines, setLines] = useState<EntryLine[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileProblems, setFileProblems] = useState<string[]>([]);
@@ -156,7 +158,20 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         <h2>Your details</h2>
         <label>
           <Needed>Organization or club</Needed>
-          <input name="organization_name" key={ownOrganization} defaultValue={ownOrganization} required maxLength={200} autoComplete="organization" />
+          {own.length > 1 ? (
+            <select name="organization_name" required defaultValue="">
+              <option value="" disabled>
+                Choose which organization the order is for
+              </option>
+              {own.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input name="organization_name" key={ownOrganization} defaultValue={ownOrganization} required maxLength={200} autoComplete="organization" />
+          )}
         </label>
         <div className="field-row">
           <label>

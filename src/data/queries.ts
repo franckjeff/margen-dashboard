@@ -84,7 +84,9 @@ export const keys = {
 // disabled: an admin disabled the account; it keeps its profile but has no access.
 // mustChangePassword: they still have the temporary password from their welcome email.
 export type Profile = { role: Role | null; firstName: string | null; disabled: boolean; mustChangePassword: boolean };
-export type LinkedContact = Pick<Tables<"contacts">, "id" | "first_name" | "last_name" | "email" | "phone" | "whatsapp" | "city" | "country"> & { is_default: boolean };
+export type LinkedContact = Pick<Tables<"contacts">, "id" | "first_name" | "last_name" | "email" | "phone" | "whatsapp" | "address_line1" | "city" | "country"> & {
+  is_default: boolean;
+};
 export type LinkedOrganization = Pick<Tables<"organizations">, "id" | "name" | "state" | "country"> & { is_default: boolean };
 export type LinkedFactory = Pick<Tables<"factories">, "id" | "name" | "country"> & { is_default: boolean };
 // The counts after each record's own columns are worked out by the database (see the list_summaries migration;
@@ -212,7 +214,7 @@ export function useDashboardLayout(userId: string) {
   });
 }
 
-const LINKED_CONTACT = "id, first_name, last_name, email, phone, whatsapp, city, country";
+const LINKED_CONTACT = "id, first_name, last_name, email, phone, whatsapp, address_line1, city, country";
 
 // Link rows to contacts, as organizations and factories embed them.
 type ContactLinks = { is_default: boolean; contacts: Omit<LinkedContact, "is_default"> | null }[];

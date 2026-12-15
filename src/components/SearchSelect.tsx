@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 // One choice in a SearchSelect: what's saved, what's shown, and an optional detail to tell similar names apart.
 export type SearchOption = { value: string; label: string; hint?: string };
@@ -38,6 +38,7 @@ export function SearchSelect({
   emptyLabel,
   disabled,
   label,
+  onChange,
 }: {
   name: string;
   options: SearchOption[];
@@ -45,6 +46,8 @@ export function SearchSelect({
   emptyLabel: string;
   disabled?: boolean;
   label: ReactNode;
+  // Told each time a choice is made, for forms that change with it.
+  onChange?: (value: string) => void;
 }) {
   const [value, setValue] = useState(defaultValue);
   const [text, setText] = useState<string | null>(null); // what's typed, while searching
@@ -52,6 +55,11 @@ export function SearchSelect({
   const [active, setActive] = useState(0);
   const listId = useId();
   const listRef = useRef<HTMLUListElement>(null);
+
+  // Once open, the whole list is brought into view (in a window, it opens in place below the box).
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [open]);
 
   const chosen = options.find((o) => o.value === value);
   const shown = useMemo(() => {
@@ -67,6 +75,7 @@ export function SearchSelect({
   };
   const pick = (o: SearchOption) => {
     setValue(o.value);
+    onChange?.(o.value);
     close();
   };
   const move = (by: number) => {

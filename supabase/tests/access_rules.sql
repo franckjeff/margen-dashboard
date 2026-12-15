@@ -2208,6 +2208,34 @@ select set_config('request.jwt.claims', '', true);
 delete from auth.users where id = pg_temp.user_id('factory');
 select pg_temp.check('order_events: history keeps a deleted user''s name', 'admin', $q$select count(*) from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0001' and changed_by is null and changed_by_name = 'factory@access-test.invalid' and changes ? 'tracking_number'$q$, '1');
 
+-- A club user belongs to the organization on their account and to every organization their contact belongs to. Here
+-- the club user's contact joins a second organization: they then see its orders and change its address, and lose it
+-- when the contact leaves. A club user with several organizations says which one a new contact is for.
+insert into public.organizations (id, name) values ('0000ace5-0000-4000-8000-0000000b0092', 'Access test second organization');
+insert into public.orders (id, margen_order_id, organization_id) values ('0000ace5-0000-4000-8000-0000000d0092', 'ACCESS_TEST_SECOND', '0000ace5-0000-4000-8000-0000000b0092');
+insert into public.contacts (id, first_name, last_name, email) values ('0000ace5-0000-4000-8000-0000000b0093', 'Club', 'Person', 'club-person@access-test.invalid');
+insert into public.organization_contacts (organization_id, contact_id) values ('0000ace5-0000-4000-8000-0000000b0001', '0000ace5-0000-4000-8000-0000000b0093');
+update public.profiles set contact_id = '0000ace5-0000-4000-8000-0000000b0093' where id = pg_temp.user_id('club');
+select pg_temp.check('several organizations: a club user doesn''t see another organization''s orders', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0092'$q$, '0');
+select pg_temp.check('several organizations: add_my_contact needs no organization with one', 'club', $q$select (public.add_my_contact('One', 'Org') is not null)::int$q$, '1');
+insert into public.organization_contacts (organization_id, contact_id) values ('0000ace5-0000-4000-8000-0000000b0092', '0000ace5-0000-4000-8000-0000000b0093');
+select pg_temp.check('several organizations: a club user sees the orders of their contact''s organization', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0092'$q$, '1');
+select pg_temp.check('several organizations: a club user still sees their own organization''s orders', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '1');
+select pg_temp.check('several organizations: a club user reads both organizations', 'club', $q$select count(*) from public.organizations where id in ('0000ace5-0000-4000-8000-0000000b0001', '0000ace5-0000-4000-8000-0000000b0092')$q$, '2');
+select pg_temp.check('several organizations: a club user reads the second organization''s contacts', 'club', $q$select count(*) from public.organization_contacts where organization_id = '0000ace5-0000-4000-8000-0000000b0092'$q$, '1');
+select pg_temp.check('several organizations: a club user changes the second organization''s address', 'club', $q$with u as (update public.organizations set recipient_name = 'Kai', recipient_phone = '1', address_line1 = '1 Beach', city = 'Hilo', country = 'US' where id = '0000ace5-0000-4000-8000-0000000b0092' returning 1) select count(*) from u$q$, '1');
+select pg_temp.check('several organizations: still not an organization they don''t belong to', 'club', $q$with u as (update public.organizations set city = 'x' where id = '0000ace5-0000-4000-8000-0000000b0091' returning 1) select count(*) from u$q$, '0');
+select pg_temp.check('several organizations: another club user doesn''t see it', 'club_b', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0092'$q$, '0');
+select pg_temp.check('several organizations: factory users don''t see it', 'factory_b', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0092'$q$, '0');
+select pg_temp.check('several organizations: add_my_contact asks which organization', 'club', $q$select public.add_my_contact('No', 'Org')$q$, 'error');
+select pg_temp.check('several organizations: add_my_contact adds to the one chosen', 'club', $q$select (public.add_my_contact('Second', 'Org', null, '0000ace5-0000-4000-8000-0000000b0092') is not null)::int$q$, '1');
+select pg_temp.check('several organizations: add_my_contact refuses an organization not theirs', 'club', $q$select public.add_my_contact('Other', 'Org', null, '0000ace5-0000-4000-8000-0000000b0091')$q$, 'denied');
+update public.profiles set disabled_at = now() where id = pg_temp.user_id('club');
+select pg_temp.check('several organizations: a disabled club user sees neither', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0092' or organization_id = '0000ace5-0000-4000-8000-0000000b0001'$q$, '0');
+update public.profiles set disabled_at = null where id = pg_temp.user_id('club');
+delete from public.organization_contacts where organization_id = '0000ace5-0000-4000-8000-0000000b0092' and contact_id = '0000ace5-0000-4000-8000-0000000b0093';
+select pg_temp.check('several organizations: when the contact leaves, so does the access', 'club', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0092'$q$, '0');
+
 -- Report, and undo everything above.
 do $$
 declare

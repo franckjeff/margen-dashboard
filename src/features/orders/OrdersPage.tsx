@@ -1,4 +1,5 @@
 import { AddOrderOrganization } from "./AddOrderOrganization";
+import { useMyOrganizations } from "../organizations/ShipsTo";
 import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
 import { useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
@@ -52,10 +53,16 @@ import { CheckList, WarningSign } from "../../components/Checks";
 import { failing } from "../../lib/checks";
 import { useMenuPage } from "../../components/menuPage";
 
+// Admins open the organization's page; a club user, My organization.
+function OrganizationLink({ organization }: { organization: { id: string; name: string } }) {
+  const { role } = useSignedIn();
+  return <Link to={role === "club" ? "/my-organization" : `/organizations/${organization.id}`}>{organization.name}</Link>;
+}
+
 // An order whose organization was deleted shows the name it kept, without a link.
 const OrderOrganization = ({ order }: { order: Order }) =>
   order.organization ? (
-    <Link to={`/organizations/${order.organization.id}`}>{order.organization.name}</Link>
+    <OrganizationLink organization={order.organization} />
   ) : order.organization_name ? (
     <span title="This organization was deleted; the order keeps its name.">
       {order.organization_name} <span className="muted small">(deleted)</span>
@@ -297,6 +304,9 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
   // The menu's count: every order on the list, whatever the search.
   const total = useMenuCount(list, role, userId);
   const adminView = role === "admin";
+  // A club user with several organizations sees which one each order is for.
+  const myOrganizations = useMyOrganizations(role === "club");
+  const showsOrganization = adminView || (myOrganizations.data?.length ?? 0) > 1;
   const factoryView = role === "factory";
 
   // An order changed between two pages could come twice.
@@ -358,7 +368,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
                 Factory order ID
               </SortHeader>
             )}
-            {adminView && (
+            {showsOrganization && (
               <SortHeader column="organization" className="hide-sm">
                 Organization
               </SortHeader>
@@ -404,7 +414,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
                   </td>
                 )
               )}
-              {adminView && (
+              {showsOrganization && (
                 <td className="hide-sm">
                   <OrderOrganization order={o} />
                 </td>

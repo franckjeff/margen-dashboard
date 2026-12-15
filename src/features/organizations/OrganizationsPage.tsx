@@ -16,7 +16,8 @@ import {
   loadingState,
 } from "../../components/ui";
 import { deleteRow, invalidate, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
-import { countNotes, useNotesAbout, useOrdersOf, useOrganizations, useUsers, type Organization, type User } from "../../data/queries";
+import { countNotes, useContacts, useNotesAbout, useOrdersOf, useOrganizations, useUsers, type Organization, type User } from "../../data/queries";
+import { SearchSelect } from "../../components/SearchSelect";
 import { addressLines, formatDate, fullName, addressMessage, addressMissing, place, plural } from "../../lib/format";
 import { AddressFields } from "../contacts/ContactDetails";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
@@ -126,6 +127,14 @@ export function NewOrganizationForm({
   const [busy, setBusy] = useState(false);
   const [signIn, setSignIn] = useState(true);
   const [someoneElse, setSomeoneElse] = useState(false);
+  // Step 2: someone new, or someone already in the Dashboard (e.g. a club user who looks after another organization).
+  const [existing, setExisting] = useState(false);
+  const [picked, setPicked] = useState("");
+  const contacts = useContacts();
+  const users = useUsers();
+  const pickedContact = existing ? contacts.data?.find((c) => c.id === picked) : undefined;
+  // Their sign-in, if they have one: a club sign-in then covers this organization too; another kind can't.
+  const pickedUser = pickedContact ? users.data?.find((u) => u.contact_id === pickedContact.id && !u.disabled_at) : undefined;
 
   return (
     <>
@@ -133,7 +142,10 @@ export function NewOrganizationForm({
         className="stack add-factory"
         onSubmit={async (event) => {
           const v = formValues(event);
-          const person = personFrom(v);
+          if (existing && !pickedContact) return notify("error", "Choose who you deal with there, or add someone new.");
+          const person = pickedContact
+            ? { first_name: pickedContact.first_name, last_name: pickedContact.last_name, email: pickedContact.email ?? "", phone: pickedContact.phone ?? "" }
+            : personFrom(v);
           const other = someoneElse ? personFrom(v, "other_") : null;
           // The address's recipient and phone default to the person's.
           if (!v.recipient_name && (v.address_line1 || v.city)) v.recipient_name = `${person.first_name} ${person.last_name}`;
@@ -155,10 +167,26 @@ export function NewOrganizationForm({
               postal_code: orNull(v.postal_code),
               country: orNull(v.country),
             };
-            const added = unwrap(await supabase.rpc("add_organization", { name: v.name, address, person })) as { organization_id: string; contact_id: string };
+            const added = unwrap(await supabase.rpc("add_organization", { name: v.name, address, person: pickedContact ? null : person })) as {
+              organization_id: string;
+              contact_id: string;
+            };
+            if (pickedContact) {
+              // Their first person, so they get its emails.
+              unwrap(await supabase.from("organization_contacts").insert({ organization_id: added.organization_id, contact_id: pickedContact.id }));
+              added.contact_id = pickedContact.id;
+            }
             const name = `${person.first_name} ${person.last_name}`;
-            // Who signs in: the person, or someone else, who's added as a person too.
-            if (signIn) {
+            // Who signs in: the person, or someone else, who's added as a person too. A person who already signs in as a club
+            // user sees this organization too, through their contact; one with another kind of sign-in can't.
+            if (pickedUser && !other) {
+              notify(
+                "success",
+                pickedUser.role === "club"
+                  ? `${v.name} is added, with ${name} getting its emails. ${name} already signs in, and now sees ${v.name} too.`
+                  : `${v.name} is added, with ${name} getting its emails. ${name} signs in as a ${pickedUser.role} user, so they don't see ${v.name}'s orders.`,
+              );
+            } else if (signIn) {
               const signer = other ?? person;
               const signerName = `${signer.first_name} ${signer.last_name}`;
               try {
@@ -191,8 +219,36 @@ export function NewOrganizationForm({
         <h3 className="form-step">
           <span className="step-num">2</span> Who do you deal with there?
         </h3>
-        <PersonFields />
+        {existing ? (
+          <>
+            {/* Type a name or email to find them; the list scrolls. */}
+            <SearchSelect
+              name="existing_contact"
+              label={<span className="sr-only">Someone already in the Dashboard</span>}
+              emptyLabel="Choose someone already in the Dashboard…"
+              options={(contacts.data ?? []).filter((c) => !c.athlete).map((c) => ({ value: c.id, label: fullName(c), hint: c.email ?? undefined }))}
+              onChange={setPicked}
+            />
+            <button type="button" className="link-button small" onClick={() => (setExisting(false), setPicked(""))}>
+              Add someone new instead
+            </button>
+          </>
+        ) : (
+          <>
+            <PersonFields />
+            <button type="button" className="link-button small" onClick={() => setExisting(true)}>
+              Choose someone already in the Dashboard
+            </button>
+          </>
+        )}
         <p className="muted small">They get the organization&apos;s emails: when its orders ship.</p>
+        {pickedUser && !someoneElse ? (
+          <p className="muted small">
+            {pickedUser.role === "club"
+              ? `${fullName(pickedContact!)} already signs in to the Dashboard, so they'll see this organization's orders too.`
+              : `${fullName(pickedContact!)} signs in as a ${pickedUser.role} user, so they won't see this organization's orders.`}
+          </p>
+        ) : (
         <label className="check-row">
           <input type="checkbox" checked={signIn} onChange={(e) => setSignIn(e.target.checked)} />
           <span>
@@ -200,7 +256,8 @@ export function NewOrganizationForm({
             <span className="muted small block">{signInFor("organization")} They get a welcome email with a password.</span>
           </span>
         </label>
-        {signIn &&
+        )}
+        {signIn && !(pickedUser && !someoneElse) &&
           (someoneElse ? (
             <fieldset className="stack other-person">
               <legend>Who signs in instead</legend>
