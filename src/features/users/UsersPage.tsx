@@ -444,6 +444,7 @@ export function UsersPage() {
                   <th>Access level</th>
                   <th>Linked to</th>
                   <th>Status</th>
+                  <th>Actions</th>
                   <SortHeader label="Last seen" column="last_seen_at" sort={sort} onSort={setSort} />
                   <SortHeader label="Last signed in" column="last_sign_in_at" sort={sort} onSort={setSort} className="hide-sm" />
                 </tr>
@@ -572,7 +573,6 @@ export function UsersPage() {
                       )}
                     </td>
                     <td>
-                      <div className="status-cell">
                       {u.disabled_at ? (
                         <span className="badge disabled-badge" title={`Disabled on ${formatDate(u.disabled_at)}`}>
                           Disabled
@@ -580,6 +580,9 @@ export function UsersPage() {
                       ) : (
                         <span className="badge active-badge">Active</span>
                       )}
+                    </td>
+                    <td>
+                      <div className="action-cell">
                       {/* See the app as they do, read only, in a new tab. Not for admins, or accounts without access. */}
                       {u.role && u.role !== "admin" && !u.disabled_at && (
                         <button type="button" className="link-button small" onClick={() => openViewAs(u.id)}>
@@ -733,7 +736,7 @@ function AccessLevels() {
 
 // A green dot and "Online now" for someone who had the app open in the last few minutes; otherwise when they were.
 function LastSeen({ at }: { at: string | null }) {
-  if (!at) return <span className="muted">Not yet</span>;
+  if (!at) return <span className="muted">Never</span>;
   if (isOnline(at))
     return (
       <span className="presence online" title={`Seen ${formatDateTime(at)}`}>

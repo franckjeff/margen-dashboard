@@ -83,7 +83,8 @@ describe("Users page", () => {
     renderPage();
     expect(within(row("club@example.com")).getByText("Disabled")).toBeInTheDocument();
     expect(within(row("fab@example.com")).getByText("Active")).toBeInTheDocument();
-    expect(within(row("fab@example.com")).getByText("Never")).toBeInTheDocument();
+    // Never signed in, so never seen either.
+    expect(within(row("fab@example.com")).getAllByText("Never")).toHaveLength(2);
     expect(within(row("boss@example.com")).queryByText(/:42/)).not.toBeInTheDocument();
   });
 

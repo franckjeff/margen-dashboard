@@ -191,7 +191,7 @@ export type NoteSubject =
 export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
-  // When they last had the app open (admins only; null for everyone else, and for people not seen yet).
+  // When they last had the app open, or else last signed in (admins only; null for people who never signed in).
   last_seen_at: string | null;
 };
 
@@ -1143,7 +1143,14 @@ export function useUsers() {
       ]);
       const lastSignIn = new Map(unwrap(signIns).map((s) => [s.id, s.last_sign_in_at]));
       const lastSeen = new Map(unwrap(presence).map((p) => [p.user_id, p.last_seen_at]));
-      return unwrap(users).map((u) => ({ ...u, role: u.role as Role, last_sign_in_at: lastSignIn.get(u.id) ?? null, last_seen_at: lastSeen.get(u.id) ?? null }));
+      // Being seen in the app is only noted since 15 December 2026, so a sign-in since counts too.
+      const latest = (a: string | null | undefined, b: string | null | undefined) => (!a ? (b ?? null) : !b ? a : a > b ? a : b);
+      return unwrap(users).map((u) => ({
+        ...u,
+        role: u.role as Role,
+        last_sign_in_at: lastSignIn.get(u.id) ?? null,
+        last_seen_at: latest(lastSeen.get(u.id), lastSignIn.get(u.id)),
+      }));
     },
   });
 }

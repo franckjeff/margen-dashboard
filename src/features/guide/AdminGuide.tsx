@@ -608,17 +608,17 @@ export function AdminUsersSection() {
       <p>Admin accounts, and your own, can't be disabled or deleted. A disabled account can't be made an Admin.</p>
       <p>
         <Ui>Last seen</Ui> shows a green dot and <em>Online now</em> for people who had the Dashboard open in the last few
-        minutes, and otherwise how long ago they last had it open (<em>2 hours ago</em>). It updates every minute. Viewing
+        minutes, and otherwise how long ago they last had it open or signed in (<em>2 hours ago</em>), or <em>Never</em>. It updates every minute. Viewing
         as someone doesn&apos;t count as them being there.
       </p>
       <p>
-        <Ui>Message</Ui>, under a user&apos;s status, leaves them a note: it shows in a blue bar at the top of every page
+        <Ui>Message</Ui>, under <em>Actions</em>, leaves them a note: it shows in a blue bar at the top of every page
         for them until they click <Ui>Got it</Ui>, or until its <em>Show until</em> date. Each person has one message at a
         time, and a new one replaces it. The link then says <em>Message waiting</em> or <em>Message read</em> (hover it for when). Tick several users and
         click <Ui>Message</Ui> beside Delete to send them all the same one.
       </p>
       <p>
-        <Ui>View as</Ui>, under an active user&apos;s status, opens the Dashboard in a new tab exactly as they see it, without
+        <Ui>View as</Ui>, under <em>Actions</em> for an active user, opens the Dashboard in a new tab exactly as they see it, without
         their password. It&apos;s read only: nothing can be saved, changed or emailed, and OneDrive files are listed but not
         opened. An amber bar says whose view it is; <Ui>Stop</Ui> ends it, and it ends by itself after 30 minutes. Your own
         sign-in in your other tabs isn&apos;t affected, and the person isn&apos;t told. The <em>View as log</em> at the bottom
