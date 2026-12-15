@@ -50,7 +50,7 @@ describe("What's new", () => {
     expect(screen.queryByLabelText("Notes for")).not.toBeInTheDocument();
   });
 
-  it("tells Dealer, Athlete and Designer users there are no notes for them yet", () => {
+  it("tells Dealer users there are no notes for them yet", () => {
     show("dealer");
     expect(screen.getByText("There are no release notes for your account yet.")).toBeInTheDocument();
   });

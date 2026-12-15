@@ -3,10 +3,12 @@ import { Ui, type Section } from "./GuideUi";
 
 // The guide for Dealer, Athlete, Marketing and Designer accounts: the menu, the Dashboard, signing in and reporting
 // problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, Athlete
-// accounts their own athlete page, all but Designers have Events, and Marketing and Designers have My tasks and Projects.
-export type NewRolesGuide = "new" | "marketing" | "athlete" | "dealer";
-export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "new"): Section[] {
+// accounts their own athlete page, all but Designers have Events, Marketing and Designers have My tasks and Projects,
+// and Designers a section on how their design work comes and goes.
+export type NewRolesGuide = "designer" | "marketing" | "athlete" | "dealer";
+export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "designer"): Section[] {
   const marketing = kind === "marketing";
+  const designer = kind === "designer";
   return [
     { id: "account", title: "Your account", body: <AccountSection kind={kind} /> },
     { id: "sign-in", title: "Signing in and your password", body: signIn },
@@ -14,23 +16,33 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
     ...(marketing ? [{ id: "calls", title: "Calls", body: <CallsSection /> }] : []),
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
-    ...(kind !== "new" ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
-    ...(marketing || kind === "new" ? [{ id: "tasks", title: "My tasks", body: <TasksSection /> }] : []),
-    ...(marketing || kind === "new" ? [{ id: "projects", title: "Projects", body: <ProjectsSection marketing={marketing} /> }] : []),
+    ...(!designer ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
+    ...(designer ? [{ id: "design-work", title: "Your design work", body: <DesignWorkSection /> }] : []),
+    ...(marketing || designer ? [{ id: "tasks", title: "My tasks", body: <TasksSection /> }] : []),
+    ...(marketing || designer ? [{ id: "projects", title: "Projects", body: <ProjectsSection marketing={marketing} /> }] : []),
     ...(marketing ? [{ id: "availability", title: "Availability", body: <AvailabilitySection /> }] : []),
-    { id: "questions", title: "Questions and problems", body: <QuestionsSection /> },
+    { id: "questions", title: "Questions and problems", body: <QuestionsSection kind={kind} /> },
   ];
 }
 
 function AccountSection({ kind }: { kind: NewRolesGuide }) {
   const marketing = kind === "marketing";
   const athlete = kind === "athlete";
+  const designer = kind === "designer";
   return (
     <>
-      <p>
-        The MARGEN Dashboard is where MARGEN works on custom orders with its clubs and factories. Your account is new: MARGEN
-        is still setting up what it shows you, and more pages will appear in your menu as they do.
-      </p>
+      {designer ? (
+        <p>
+          The MARGEN Dashboard is where MARGEN works on custom orders with its clubs and factories. As a designer, you see the
+          design work MARGEN gives you: your tasks, and the projects they&apos;re part of. Orders, prices and clients stay with
+          MARGEN&apos;s team.
+        </p>
+      ) : (
+        <p>
+          The MARGEN Dashboard is where MARGEN works on custom orders with its clubs and factories. Your account is new: MARGEN
+          is still setting up what it shows you, and more pages will appear in your menu as they do.
+        </p>
+      )}
       <h3>The menu</h3>
       <p>
         For now your menu has <Ui>Dashboard</Ui>, your home page,{" "}
@@ -44,12 +56,12 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
             <Ui>My athlete page</Ui>, with your details as MARGEN keeps them,{" "}
           </>
         )}
-        {kind !== "new" && !marketing && (
+        {!designer && !marketing && (
           <>
             <Ui>Events</Ui>, the races,{" "}
           </>
         )}
-        {(marketing || kind === "new") && (
+        {(marketing || designer) && (
           <>
             <Ui>Projects</Ui>, the projects you&apos;re part of, <Ui>My tasks</Ui>, the tasks MARGEN gives you,
             {marketing && (
@@ -62,7 +74,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
           </>
         )}
         and, under <em>Help</em> at the foot of the menu, this <Ui>User guide</Ui>,{" "}
-        {(marketing || athlete) && (
+        {(marketing || athlete || designer) && (
           <>
             <Ui>What&apos;s new</Ui>, which lists what changes for you in each version,{" "}
           </>
@@ -198,7 +210,7 @@ function TasksSection() {
   return (
     <>
       <p>
-        A MARGEN admin can give you a task, a to-do with a title, often a due date and some details. You get an email when they
+        Someone at MARGEN can give you a task, a to-do with a title, often a due date and some details. You get an email when they
         do. <Ui>My tasks</Ui> lists yours by when they&apos;re due: <em>Overdue</em>, <em>Today</em>, then later ones, with the
         ones you finished folded away under <em>Completed</em>. Your next ones are also on your Dashboard, under{" "}
         <em>Upcoming tasks</em>. A task&apos;s details can include pictures: open the task to see them.
@@ -256,9 +268,14 @@ function ProjectsSection({ marketing }: { marketing: boolean }) {
   );
 }
 
-function QuestionsSection() {
+function QuestionsSection({ kind }: { kind: NewRolesGuide }) {
   const faq: [string, ReactNode][] = [
-    ["When will I see more?", "MARGEN is deciding what each kind of account sees. New pages appear in your menu as soon as they're opened to you; there's nothing to do on your side."],
+    kind === "designer"
+      ? [
+          "I can't add a task or change a task's details.",
+          "Tasks and projects are set up by MARGEN. Add a note on the task to ask for a change, or for a new task, and the person who gave it to you will sort it out.",
+        ]
+      : ["When will I see more?", "MARGEN is deciding what each kind of account sees. New pages appear in your menu as soon as they're opened to you; there's nothing to do on your side."],
     [
       "Something in the app doesn't work.",
       <>
@@ -310,6 +327,29 @@ function AvailabilitySection() {
       <p>
         Everyone who uses Availability sees everyone&apos;s free times, but only you can change yours, and a meeting is seen only by
         the people in it.
+      </p>
+    </>
+  );
+}
+
+function DesignWorkSection() {
+  return (
+    <>
+      <p>
+        Your work comes to you as tasks, for example a jersey design for a club or a new logo, often inside a project that
+        gathers everything for one club or launch. You get an email when you&apos;re given one, and it shows on your
+        Dashboard under <em>Upcoming tasks</em>.
+      </p>
+      <p>
+        Open the task to read what&apos;s needed and by when. Its details can hold pictures, such as the club&apos;s colours, its
+        logo or a sketch. If something is missing or unclear, add a note on the task: the
+        person who gave it to you reads it, and the conversation stays with the task.
+      </p>
+      <p>
+        Set the task to <em>In progress</em> while you work on it, and <em>Done</em> once you&apos;ve handed the design over.
+        Notes are text only, so to hand over a file, put a link to it in a note (for example a OneDrive or Dropbox link), unless
+        MARGEN has asked you to send it another way. If changes are needed, MARGEN sets the task back to <em>To do</em> or gives
+        you a new one.
       </p>
     </>
   );

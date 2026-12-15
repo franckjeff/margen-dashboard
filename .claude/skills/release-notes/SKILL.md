@@ -40,7 +40,8 @@ each version's notes for the signed-in user's kind of account. Admins can read a
    - **major** (1.x to 2.0.0): only when the user asks, e.g. a redesign or a change in how people work.
    Say which you chose and why.
 
-3. **Draft the notes** for admin, factory and club users, and a one-line summary for everyone. Show them to the
+3. **Draft the notes** for admin, factory and club users, and for Marketing, Athlete and Designer users when something
+   changed for them, and a one-line summary for everyone. Show them to the
    user as they'll read in the app: one heading per audience, then each note's title and sentence. Say which commits
    you left out and why. Ask for changes, and redraft until the user approves.
 

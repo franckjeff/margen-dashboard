@@ -128,12 +128,12 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     expect(document.querySelector(".tab-group")).toBeNull();
   });
 
-  it("gives designer users My tasks and Projects under My work", () => {
+  it("gives designer users My tasks and Projects under My work, and What's new", () => {
     role = "designer";
     markVersionSeen();
     renderLayout("/dashboard");
     expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks"]);
-    expect(linksIn("Help")).toEqual(["User guide", "Bug reports"]);
+    expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bug reports"]);
   });
 
   it("gives marketing users Projects, My tasks and Availability, then Calls, Athletes and Events under Marketing, and What's new", () => {

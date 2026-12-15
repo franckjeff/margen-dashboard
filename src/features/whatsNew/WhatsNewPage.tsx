@@ -7,21 +7,23 @@ import { notesFor, releasesFor } from "./releases";
 import { markVersionSeen } from "./seenVersion";
 
 // What's new: each version's changes, newest first, for the signed-in user's kind of account. Like the User guide,
-// admins read their own notes, or choose those factory, club, Marketing or Athlete users see.
+// admins read their own notes, or choose those factory, club, Marketing, Athlete or Designer users see.
 const AUDIENCE_LABELS: Record<NotesFor, string> = {
   admin: "Admin users",
   factory: "Factory users",
   club: "Club users",
   marketing: "Marketing users",
   athlete: "Athlete users",
+  designer: "Designer users",
 };
 
 const longDate = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 export function WhatsNewPage() {
   const { role } = useSignedIn();
-  const [chosen, setChosen] = useUiState<NotesFor>("whatsNewAudience", "admin");
-  // Dealer and Designer accounts have no notes yet (and no What's new in their menu).
+  const [stored, setChosen] = useUiState<NotesFor>("whatsNewAudience", "admin");
+  const chosen: NotesFor = stored in AUDIENCE_LABELS ? stored : "admin";
+  // Dealer accounts have no notes yet (and no What's new in their menu).
   const audience: NotesFor | null = role === "admin" ? chosen : audienceOf(role);
 
   // Opening the page reads the newest notes, so the menu stops marking it.

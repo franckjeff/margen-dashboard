@@ -9,8 +9,8 @@ export type Release = {
   version: string; // major.minor.patch
   date: string; // YYYY-MM-DD, the day it went live
   summary: string; // one line, for everyone
-  // Marketing's notes start with 1.3.0 and Athlete users' after it, so earlier releases leave them out.
-  notes: Record<Audience, ReleaseNote[]> & { marketing?: ReleaseNote[]; athlete?: ReleaseNote[] };
+  // Marketing's notes start with 1.3.0, Athlete users' after it and Designers' after 1.16.0, so earlier releases leave them out.
+  notes: Record<Audience, ReleaseNote[]> & { marketing?: ReleaseNote[]; athlete?: ReleaseNote[]; designer?: ReleaseNote[] };
 };
 
 export const RELEASES: Release[] = [

@@ -26,8 +26,8 @@ import { Ui, type Section } from "./GuideUi";
 
 // The User guide: how the app works for the signed-in account. Each kind of user sees only what their own
 // account can do and see; admins read their own guide, or choose any of the others. Which guide each role reads is
-// set in src/lib/roles.ts: Designers have a short guide ("new") until MARGEN decides what they see; Dealers' adds
-// Events, Marketing's the Athletes page and Events, and Athletes' their own athlete page and Events.
+// set in src/lib/roles.ts: Designers' covers their tasks, projects and design work; Dealers' adds Events, Marketing's
+// the Athletes page and Events, and Athletes' their own athlete page and Events.
 const AUDIENCE_LABELS: Record<GuideFor, string> = {
   admin: "Admin users",
   factory: "Factory users",
@@ -35,7 +35,7 @@ const AUDIENCE_LABELS: Record<GuideFor, string> = {
   marketing: "Marketing users",
   athlete: "Athlete users",
   dealer: "Dealer users",
-  new: "Designer users",
+  designer: "Designer users",
 };
 const SUBTITLES: Record<GuideFor, string> = {
   admin: "How to run MARGEN's side of the Dashboard: orders, factories, clubs, users and emails.",
@@ -44,7 +44,7 @@ const SUBTITLES: Record<GuideFor, string> = {
   marketing: "How to keep MARGEN's athletes and their notes up to date.",
   athlete: "How to keep your athlete page and your events up to date.",
   dealer: "How to find and add MARGEN's events.",
-  new: "How to get around the Dashboard while MARGEN sets up what your account shows.",
+  designer: "How to find and work on the design tasks MARGEN gives you.",
 };
 
 // What each order page holds, in plain words.
@@ -59,10 +59,12 @@ const pageLabel = (name: string) => PAGES.find((p) => p.name === name)?.label;
 
 export function GuidePage() {
   const { role } = useSignedIn();
-  const [chosen, setChosen] = useUiState<GuideFor>("guideAudience", "admin");
+  const [stored, setChosen] = useUiState<GuideFor>("guideAudience", "admin");
+  // A guide chosen before it was renamed falls back to admins'.
+  const chosen: GuideFor = stored in AUDIENCE_LABELS ? stored : "admin";
   const audience: GuideFor = role === "admin" ? chosen : ROLES[role].guide;
   const sections =
-    audience === "admin" ? adminGuideSections() : audience === "new" || audience === "marketing" || audience === "athlete" || audience === "dealer" ? newRolesGuideSections(<SignInSection />, audience) : guideSections(audience);
+    audience === "admin" ? adminGuideSections() : audience === "designer" || audience === "marketing" || audience === "athlete" || audience === "dealer" ? newRolesGuideSections(<SignInSection />, audience) : guideSections(audience);
 
   const jump = (id: string) => document.getElementById(`guide-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 

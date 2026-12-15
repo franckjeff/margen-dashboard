@@ -9,10 +9,10 @@
 
 // The release notes and guides written for factory and club users, besides admins' own.
 export type Audience = "admin" | "factory" | "club";
-// The release notes written for each kind of account: the audiences, and Marketing's.
-export type NotesFor = Audience | "marketing" | "athlete";
-// The User guide each role reads: one of the audiences, Marketing's, Athletes', or the short one for roles still being set up.
-export type GuideFor = Audience | "marketing" | "athlete" | "dealer" | "new";
+// The release notes written for each kind of account: the audiences, and Marketing's, Athletes' and Designers'.
+export type NotesFor = Audience | "marketing" | "athlete" | "designer";
+// The User guide each role reads: one of the audiences, or Marketing's, Athletes', Dealers' or Designers'.
+export type GuideFor = Audience | "marketing" | "athlete" | "dealer" | "designer";
 
 export type Link = "factory" | "organization" | "athlete";
 
@@ -34,7 +34,7 @@ export const ROLES = {
   dealer: { label: "Dealer", link: null, guide: "dealer", releaseNotes: null },
   athlete: { label: "Athlete", link: "athlete", guide: "athlete", releaseNotes: "athlete" },
   marketing: { label: "Marketing", link: null, guide: "marketing", releaseNotes: "marketing" },
-  designer: { label: "Designer", link: null, guide: "new", releaseNotes: null },
+  designer: { label: "Designer", link: null, guide: "designer", releaseNotes: "designer" },
 } as const satisfies Record<string, RoleSettings>;
 
 export type Role = keyof typeof ROLES;
