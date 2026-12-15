@@ -2245,6 +2245,26 @@ select pg_temp.check('presence: a club user can''t read even their own', 'club',
 select pg_temp.check('presence: nobody writes it directly', 'club', $q$insert into public.user_presence (user_id) values (pg_temp.user_id('club_b'))$q$, 'denied');
 select pg_temp.check('presence: admins can''t change it either', 'admin', $q$update public.user_presence set last_seen_at = now() - interval '1 day'$q$, 'denied');
 
+-- Messages for people: admins write them; each person reads only their own and marks it read with read_my_message.
+select pg_temp.check('messages: admins write one, with their name on it', 'admin', $q$with i as (insert into public.user_messages (user_id, body) values (pg_temp.user_id('club_b'), 'Hello') returning created_by_name is not null as named) select count(*) from i where named$q$, '1');
+insert into public.user_messages (user_id, body) values (pg_temp.user_id('club'), 'Hello club');
+select pg_temp.check('messages: the club user reads their own', 'club', $q$select count(*) from public.user_messages where body = 'Hello club' and read_at is null$q$, '1');
+select pg_temp.check('messages: another club user doesn''t see it', 'club_b', $q$select count(*) from public.user_messages$q$, '0');
+select pg_temp.check('messages: factory users don''t see it', 'factory_b', $q$select count(*) from public.user_messages$q$, '0');
+select pg_temp.check('messages: people can''t write their own', 'club', $q$insert into public.user_messages (user_id, body) values (pg_temp.user_id('club'), 'Mine')$q$, 'denied');
+select pg_temp.check('messages: people can''t change theirs', 'club', $q$with u as (update public.user_messages set body = 'Changed' returning 1) select count(*) from u$q$, '0');
+select pg_temp.check('messages: people can''t delete theirs', 'club', $q$with d as (delete from public.user_messages returning 1) select count(*) from d$q$, '0');
+select pg_temp.check('messages: Marketing can''t write them', 'marketing', $q$insert into public.user_messages (user_id, body) values (pg_temp.user_id('club_b'), 'Hi')$q$, 'denied');
+select pg_temp.check('messages: Got it can be clicked', 'club', $q$with x as (select public.read_my_message()) select count(*) from x$q$, '1');
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('club'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+select public.read_my_message();
+reset role;
+select set_config('request.jwt.claims', '', true);
+select pg_temp.check('messages: admins see it read', 'admin', $q$select count(*) from public.user_messages where user_id = pg_temp.user_id('club') and read_at is not null$q$, '1');
+select pg_temp.check('messages: a new message shows again', 'admin', $q$with u as (update public.user_messages set body = 'Hello again' where user_id = pg_temp.user_id('club') returning read_at) select count(*) from u where read_at is null$q$, '1');
+select pg_temp.check('messages: an empty message is refused', 'admin', $q$insert into public.user_messages (user_id, body) values (pg_temp.user_id('club_b'), '  ')$q$, 'error');
+
 -- Report, and undo everything above.
 do $$
 declare

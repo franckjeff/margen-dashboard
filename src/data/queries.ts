@@ -67,6 +67,9 @@ export const keys = {
   emailSettings: ["emailSettings"] as const,
   myContacts: ["myContacts"] as const,
   users: ["users"] as const,
+  // Messages for people, from the Users list (all of them, for admins), and the signed-in person's own.
+  userMessages: ["userMessages"] as const,
+  myMessage: (userId: string) => ["myMessage", userId] as const,
   statusColors: ["statusColors"] as const,
   tasks: ["tasks"] as const,
   labels: ["labels"] as const,

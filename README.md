@@ -335,6 +335,8 @@ running its rollback (In progress projects go back to Active). Task notes emaili
 (`20261215130000_task_notes_email_assignee.sql`) is undone by running its rollback, then redeploying `send-emails`
 from the commit before. Who's online (`20261215140000_user_presence.sql`) is undone by reverting the commit, then
 running its rollback.
+Messages for people (`20261215150000_user_messages.sql`) are undone by reverting the commit, then running its
+rollback (any messages written are lost).
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

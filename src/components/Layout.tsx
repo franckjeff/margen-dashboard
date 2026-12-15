@@ -11,6 +11,7 @@ import { useUiState } from "../lib/uiState";
 import { APP_VERSION, RELEASES, notesFor } from "../features/whatsNew/releases";
 import { useRememberPage } from "../features/bugs/lastPage";
 import { usePresence } from "../lib/presence";
+import { MessageBar } from "../features/users/userMessages";
 import { audienceOf } from "../features/guide/guideText";
 import { useUnseenVersion } from "../features/whatsNew/seenVersion";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -253,6 +254,7 @@ export function Layout() {
         </div>
       </aside>
       <main className="page">
+        <MessageBar />
         <NoticeBar />
         {/* Shown while a page's code downloads the first time it's opened. */}
         {/* Moving to another page clears the crash message. */}

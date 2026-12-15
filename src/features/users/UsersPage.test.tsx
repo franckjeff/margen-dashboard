@@ -137,9 +137,6 @@ describe("Users page", () => {
     await user.click(screen.getByRole("button", { name: /^Last signed in/ }));
     expect(order()).toEqual(["me", "boss", "club", "fab"]);
 
-    await user.click(screen.getByRole("button", { name: /^Added/ }));
-    expect(order()).toEqual(["me", "boss", "fab", "club"]);
-
     await user.click(screen.getByRole("button", { name: /^Email/ }));
     expect(order()).toEqual(["me", "boss", "club", "fab"]);
   });

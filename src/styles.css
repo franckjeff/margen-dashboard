@@ -1549,3 +1549,15 @@ a.label-link:hover, a.label-link:focus-visible { box-shadow: inset 0 0 0 1px cur
 .presence.online { color: var(--text); }
 .presence-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line, #bbb); flex-shrink: 0; }
 .presence.online .presence-dot { background: #2fbf4a; box-shadow: 0 0 0 3px rgb(47 191 74 / 0.2); }
+
+/* A message an admin left for this person (src/features/users/userMessages.tsx): blue, above every page, until Got it. */
+.message-bar { display: flex; align-items: flex-start; gap: 16px; margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: #185fa5; color: #fff; }
+.message-bar-text { flex: 1; min-width: 0; }
+.message-bar-text p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.message-bar .message-bar-from { margin-top: 2px; font-size: 0.8rem; color: #b5d4f4; }
+.message-bar button { flex-shrink: 0; min-height: 0; padding: 6px 14px; background: #fff; color: #0c447c; border-color: #fff; }
+.message-bar button:disabled { opacity: 0.6; }
+
+/* Users: a person's status, View as and Message on one line. */
+.status-cell { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.status-cell .link-button { white-space: nowrap; }

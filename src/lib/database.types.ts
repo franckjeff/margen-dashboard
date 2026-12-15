@@ -2370,6 +2370,52 @@ export type Database = {
           },
         ]
       }
+      user_messages: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          read_at: string | null
+          show_until: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          read_at?: string | null
+          show_until?: string | null
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          read_at?: string | null
+          show_until?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_messages_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_presence: {
         Row: {
           last_seen_at: string
@@ -2789,6 +2835,7 @@ export type Database = {
         }
         Returns: string
       }
+      read_my_message: { Args: Record<PropertyKey, never>; Returns: undefined }
       save_athlete: {
         Args: {
           athlete_id: string

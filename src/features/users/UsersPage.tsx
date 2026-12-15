@@ -17,6 +17,7 @@ import { useUiState } from "../../lib/uiState";
 import { useConfirm } from "../../components/Confirm";
 import { openViewAs } from "../../lib/viewAs";
 import { PRESENCE_EVERY_MS, isOnline, timeAgo } from "../../lib/presence";
+import { MessageDialog, MessageStatus, useUserMessages, type UserMessage } from "./userMessages";
 
 type NameField = "first_name" | "last_name";
 // Kept short: shown next to the user's email on the Users page.
@@ -27,7 +28,7 @@ const MIN_PASSWORD = 8;
 
 // How the Users table is ordered: click a column name to sort by it, click again to reverse it.
 // Kept while moving between pages, like the access level filter.
-type SortColumn = "email" | "last_seen_at" | "last_sign_in_at" | "created_at";
+type SortColumn = "email" | "last_seen_at" | "last_sign_in_at";
 type UserSort = { column: SortColumn; descending: boolean };
 const BY_EMAIL: UserSort = { column: "email", descending: false };
 // Dates start newest first; the email starts A to Z.
@@ -312,6 +313,9 @@ export function UsersPage() {
 
   // Accounts other than admins' ticked in the table, for Disable, Enable and Delete beside Add.
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const messages = useUserMessages();
+  const [messaging, setMessaging] = useState<{ people: { id: string; name: string }[]; current?: UserMessage } | null>(null);
+  const personName = (u: User) => [u.first_name, u.last_name].filter(Boolean).join(" ") || u.email || "this user";
   const manage = useDbAction({
     tables: ["profiles"],
     run: manageUsers,
@@ -396,6 +400,9 @@ export function UsersPage() {
           <button type="button" className="danger" disabled={manage.isPending || nothing} onClick={confirmDelete}>
             Delete
           </button>
+          <button type="button" disabled={nothing} onClick={() => setMessaging({ people: selected.map((u) => ({ id: u.id, name: personName(u) })) })}>
+            Message
+          </button>
         </div>
         <button type="button" className="primary" onClick={() => setAdding(true)}>
           Add
@@ -403,6 +410,7 @@ export function UsersPage() {
       </div>
       <AccessLevels />
       {adding && <AddUserForm onDone={() => setAdding(false)} />}
+      {messaging && <MessageDialog people={messaging.people} current={messaging.current} onDone={() => setMessaging(null)} />}
       <section className="card list">
         {loadingState([users]) ?? (
           <>
@@ -438,7 +446,6 @@ export function UsersPage() {
                   <th>Status</th>
                   <SortHeader label="Last seen" column="last_seen_at" sort={sort} onSort={setSort} />
                   <SortHeader label="Last signed in" column="last_sign_in_at" sort={sort} onSort={setSort} className="hide-sm" />
-                  <SortHeader label="Added" column="created_at" sort={sort} onSort={setSort} className="hide-sm" />
                 </tr>
               </thead>
               <tbody>
@@ -485,9 +492,7 @@ export function UsersPage() {
                     ))}
                     {/* Long addresses are cut short; the whole one shows on hover. */}
                     <td className="email-cell" title={u.email ?? undefined}>
-                      <span className="strong">
-                        <OrDash>{u.email}</OrDash>
-                      </span>
+                      <OrDash>{u.email}</OrDash>
                       {u.id === userId && <span className="muted small"> (you)</span>}
                     </td>
                     <td className="role-cell">
@@ -567,6 +572,7 @@ export function UsersPage() {
                       )}
                     </td>
                     <td>
+                      <div className="status-cell">
                       {u.disabled_at ? (
                         <span className="badge disabled-badge" title={`Disabled on ${formatDate(u.disabled_at)}`}>
                           Disabled
@@ -576,10 +582,18 @@ export function UsersPage() {
                       )}
                       {/* See the app as they do, read only, in a new tab. Not for admins, or accounts without access. */}
                       {u.role && u.role !== "admin" && !u.disabled_at && (
-                        <button type="button" className="link-button small block" onClick={() => openViewAs(u.id)}>
+                        <button type="button" className="link-button small" onClick={() => openViewAs(u.id)}>
                           View as
                         </button>
                       )}
+                      {/* Not for your own account: you'd only be leaving yourself a note. */}
+                      {u.id !== userId && (
+                        <MessageStatus
+                          message={messages.get(u.id)}
+                          onOpen={() => setMessaging({ people: [{ id: u.id, name: personName(u) }], current: messages.get(u.id) })}
+                        />
+                      )}
+                      </div>
                     </td>
                     <td>
                       <LastSeen at={u.last_seen_at} />
@@ -593,7 +607,6 @@ export function UsersPage() {
                         <span className="muted">Never</span>
                       )}
                     </td>
-                    <td className="muted hide-sm">{formatDate(u.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
