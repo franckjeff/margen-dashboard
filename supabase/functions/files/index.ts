@@ -1,11 +1,15 @@
-// Pictures in formatted text, kept in Cloudflare R2 (private: nothing in the bucket is public).
+// Pictures in formatted text, bug report screenshots and item front images, kept in Cloudflare R2 (private: nothing
+// in the bucket is public).
 //
-//   upload  a form with `file` and `call_id`, `task_id` or `bug_report_id`: adds the picture's row as the signed-in user, so the
-//           database decides whether they may (see the files migration), then puts the file in R2 under its id.
+//   upload  a form with `file` and `call_id`, `task_id`, `bug_report_id` or `item_id`: adds the picture's row as the
+//           signed-in user, so the database decides whether they may (see the files migration), then puts the file in
+//           R2 at the path the database gave it, in a folder for what it belongs to (see the item_images migration):
+//           items/<item>/front-<file>.jpg, tasks/<task>/<file>.png, calls/…, bug-reports/…. An item keeps one front
+//           image: adding one removes the one before.
 //   links   JSON { action: "links", ids: [...] }: a link for each picture the user may see, valid for an hour.
 //           Pictures they may not see are left out.
-// Each call also deletes from R2 a few files whose rows were removed (private.removed_files): pictures taken out of
-// their text, and those of deleted calls and tasks (see the remove_unused_pictures migration).
+// Each call also tidies a little: it deletes from R2 a few files whose rows were removed (private.removed_files), and
+// moves a few files stored before folders existed (at the top of the bucket, under their id) into their folder.
 //
 // It needs these secrets on the project (scripts/set-r2-secrets.mjs sets them): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
 // R2_SECRET_ACCESS_KEY and R2_BUCKET. The R2 keys never reach the browser.
@@ -33,7 +37,8 @@ function storage() {
   if (!account || !accessKeyId || !secretAccessKey || !bucket) return null;
   return {
     client: new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" }),
-    url: (id: string) => `https://${account}.r2.cloudflarestorage.com/${bucket}/${id}`,
+    bucket,
+    url: (key: string) => `https://${account}.r2.cloudflarestorage.com/${bucket}/${key}`,
   };
 }
 
@@ -55,15 +60,26 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-  // Deletes from R2 a few of the files whose rows are gone. One that fails stays on the list for another time.
+  // Deletes from R2 a few of the files whose rows are gone, then moves a few old files into their folder (a copy, then
+  // the old one deleted). One that fails stays on its list for another time.
   const tidy = async () => {
-    const { data: ids } = await admin.rpc("take_removed_files", { how_many: 10 });
+    const { data: removed } = await admin.rpc("take_removed_file_keys", { how_many: 10 });
     const done: string[] = [];
-    for (const id of (ids as string[] | null) ?? []) {
-      const res = await r2.client.fetch(r2.url(id), { method: "DELETE" }).catch(() => null);
+    for (const { id, key } of (removed as { id: string; key: string }[] | null) ?? []) {
+      const res = await r2.client.fetch(r2.url(key), { method: "DELETE" }).catch(() => null);
       if (res && (res.ok || res.status === 404)) done.push(id);
     }
     if (done.length) await admin.rpc("forget_removed_files", { done });
+
+    const { data: moving } = await admin.rpc("files_to_move", { how_many: 10 });
+    for (const f of (moving as { id: string; old_key: string; path: string; content_type: string }[] | null) ?? []) {
+      const copied = await r2.client
+        .fetch(r2.url(f.path), { method: "PUT", headers: { "x-amz-copy-source": `/${r2.bucket}/${f.old_key}`, "Content-Type": f.content_type } })
+        .catch(() => null);
+      if (!copied?.ok) continue;
+      const removedOld = await r2.client.fetch(r2.url(f.old_key), { method: "DELETE" }).catch(() => null);
+      if (removedOld && (removedOld.ok || removedOld.status === 404)) await admin.rpc("file_moved", { file_id: f.id });
+    }
   };
 
   const type = req.headers.get("Content-Type") ?? "";
@@ -78,10 +94,11 @@ Deno.serve(async (req) => {
     const callId = String(form.get("call_id") ?? "");
     const taskId = String(form.get("task_id") ?? "");
     const bugId = String(form.get("bug_report_id") ?? "");
+    const itemId = String(form.get("item_id") ?? "");
     if (!(file instanceof File)) return reply(400, { error: "No picture was sent." });
     if (!TYPES.includes(file.type)) return reply(400, { error: "Only JPEG, PNG, WebP and GIF pictures can be added." });
     if (file.size > MAX_BYTES) return reply(400, { error: "The picture is too large: 10 MB at most." });
-    if ([callId, taskId, bugId].filter((id) => UUID.test(id)).length !== 1) return reply(400, { error: "Say which call, task or bug report the picture is for." });
+    if ([callId, taskId, bugId, itemId].filter((id) => UUID.test(id)).length !== 1) return reply(400, { error: "Say which call, task, bug report or item the picture is for." });
 
     const { data: row, error } = await asUser
       .from("files")
@@ -89,23 +106,26 @@ Deno.serve(async (req) => {
         call_id: callId || null,
         task_id: taskId || null,
         bug_report_id: bugId || null,
+        item_id: itemId || null,
         name: (file.name || "picture").slice(0, 200),
         content_type: file.type,
         size_bytes: file.size,
         uploaded_by: caller.user.id,
       })
-      .select("id")
+      .select("id, path")
       .single();
     if (error || !row) return reply(403, { error: "You can't add pictures here." });
 
     const put = await r2.client
-      .fetch(r2.url(row.id), { method: "PUT", body: await file.arrayBuffer(), headers: { "Content-Type": file.type } })
+      .fetch(r2.url(row.path), { method: "PUT", body: await file.arrayBuffer(), headers: { "Content-Type": file.type } })
       .catch(() => null);
     if (!put?.ok) {
       // No file, no row. Removing the row also queues the id for deletion, which does no harm.
       await admin.from("files").delete().eq("id", row.id);
       return reply(502, { error: "The picture couldn't be stored. Try again in a moment." });
     }
+    // An item has one front image: the one before is removed (and its file deleted from R2 by the tidy-up).
+    if (itemId) await admin.from("files").delete().eq("item_id", itemId).neq("id", row.id);
     await tidy().catch(() => {});
     return reply(200, { id: row.id });
   }
@@ -120,11 +140,12 @@ Deno.serve(async (req) => {
   const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((id): id is string => typeof id === "string" && UUID.test(id)))].slice(0, 100) : [];
   if (!ids.length) return reply(200, { links: {} });
 
-  const { data: rows, error } = await asUser.from("files").select("id").in("id", ids);
+  const { data: rows, error } = await asUser.from("files").select("id, path, old_key").in("id", ids);
   if (error) return reply(400, { error: error.message });
   const links: Record<string, string> = {};
-  for (const { id } of rows ?? []) {
-    const signed = await r2.client.sign(`${r2.url(id)}?X-Amz-Expires=${LINK_SECONDS}`, { aws: { signQuery: true } });
+  // A file not moved into its folder yet is still under its old key.
+  for (const { id, path, old_key } of rows ?? []) {
+    const signed = await r2.client.sign(`${r2.url(old_key ?? path)}?X-Amz-Expires=${LINK_SECONDS}`, { aws: { signQuery: true } });
     links[id] = signed.url;
   }
   await tidy().catch(() => {});

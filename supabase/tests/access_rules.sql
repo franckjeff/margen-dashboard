@@ -2309,6 +2309,41 @@ select pg_temp.check('contact list: admins see every contact', 'admin',
 -- Bug reports have no In progress status any more.
 select pg_temp.check('bug_reports: In progress is no longer a status', 'admin', $q$update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, 'error');
 
+-- Item front images (item_images migration): everyone signed in sees them, only admins add and remove them, and every
+-- file gets its folder path from the database.
+select pg_temp.check('item images: admin adds one', 'admin', $q$with x as (insert into public.files (item_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000e0001', 'f.jpg', 'image/jpeg', 10, auth.uid()) returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('item images: marketing can''t add one', 'marketing', $q$insert into public.files (item_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000e0001', 'f.jpg', 'image/jpeg', 10, auth.uid())$q$, 'denied');
+select pg_temp.check('item images: a club can''t add one', 'club', $q$insert into public.files (item_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000e0001', 'f.jpg', 'image/jpeg', 10, auth.uid())$q$, 'denied');
+select pg_temp.check('item images: a factory can''t add one', 'factory', $q$insert into public.files (item_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000e0001', 'f.jpg', 'image/jpeg', 10, auth.uid())$q$, 'denied');
+select pg_temp.check('files: the path goes in the item''s folder, whatever is sent', 'admin', $q$with x as (insert into public.files (item_id, name, content_type, size_bytes, uploaded_by, path) values ('0000ace5-0000-4000-8000-0000000e0001', 'f.png', 'image/png', 10, auth.uid(), 'elsewhere/x.png') returning path, id) select count(*) from x where x.path = 'items/0000ace5-0000-4000-8000-0000000e0001/front-' || x.id || '.png'$q$, '1');
+insert into public.files (id, item_id, name, content_type, size_bytes, created_at) values
+  ('0000ace5-0000-4000-8000-0000000e3001', '0000ace5-0000-4000-8000-0000000e0001', 'front.webp', 'image/webp', 10, now() - interval '3 days');
+select pg_temp.check('files: an item image sits in items/<item>/', 'admin', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000e3001' and path = 'items/0000ace5-0000-4000-8000-0000000e0001/front-0000ace5-0000-4000-8000-0000000e3001.webp' and old_key is null$q$, '1');
+select pg_temp.check('item images: a club sees them', 'club', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000e3001'$q$, '1');
+select pg_temp.check('item images: a factory sees them', 'factory_b', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000e3001'$q$, '1');
+select pg_temp.check('item images: marketing sees them', 'marketing', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000e3001'$q$, '1');
+select pg_temp.check('item images: a designer sees them', 'designer', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000e3001'$q$, '1');
+select pg_temp.check('item images: anon sees none', 'anon', $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000e3001'$q$, 'denied');
+select pg_temp.check('item images: marketing can''t remove one', 'marketing', $q$with x as (delete from public.files where id = '0000ace5-0000-4000-8000-0000000e3001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('item images: a club can''t remove one', 'club', $q$with x as (delete from public.files where id = '0000ace5-0000-4000-8000-0000000e3001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('item images: admin removes one, queued for deletion at its path', 'admin', $q$with x as (delete from public.files where id = '0000ace5-0000-4000-8000-0000000e3001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('item images: Submit an order gives each item''s image', 'club', $q$select count(*) from public.order_entry_items() where id = '0000ace5-0000-4000-8000-0000000e0001' and image_id = '0000ace5-0000-4000-8000-0000000e3001'$q$, '1');
+select pg_temp.check('item images: the files function''s helpers aren''t for users', 'admin', $q$select count(*) from public.files_to_move(10)$q$, 'denied');
+select pg_temp.check('item images: nor the removed files list', 'admin', $q$select count(*) from public.take_removed_file_keys(10)$q$, 'denied');
+create function pg_temp.item_image_survives_cleanup() returns bigint language plpgsql security definer as $f$
+begin
+  perform private.remove_abandoned_pictures();
+  return (select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000e3001');
+end $f$;
+select pg_temp.check('item images: the daily clean-up leaves them alone', 'admin', $q$select pg_temp.item_image_survives_cleanup()$q$, '1');
+create function pg_temp.removed_item_image_key() returns bigint language plpgsql security definer as $f$
+begin
+  delete from public.files where id = '0000ace5-0000-4000-8000-0000000e3001';
+  return (select count(*) from private.removed_files where id = '0000ace5-0000-4000-8000-0000000e3001'
+          and key = 'items/0000ace5-0000-4000-8000-0000000e0001/front-0000ace5-0000-4000-8000-0000000e3001.webp');
+end $f$;
+select pg_temp.check('item images: a removed one is deleted from its folder', 'admin', $q$select pg_temp.removed_item_image_key()$q$, '1');
+
 -- Report, and undo everything above.
 do $$
 declare

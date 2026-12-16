@@ -11,6 +11,7 @@ import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { byCustomName, CUSTOM_NAME_MAX, cleanCustomName } from "../orders/lines";
 import { QuoteSummary } from "../prices/QuoteSummary";
 import { formatMoney } from "../prices/pricing";
+import { ItemThumb } from "../items/ItemImage";
 import { linesFromWorkbook, mergeLines, MAX_QUANTITY, NAMES_COLUMNS, TEMPLATE_COLUMNS, templateRows, type EntryItem, type EntryLine } from "./orderTemplate";
 
 // The Order Entry page (#/order): signed-in clubs (and admins) send an order request with
@@ -216,6 +217,8 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
       <section className="card section stack">
         <h2>Items</h2>
         <div className="line-form">
+          {/* The chosen item's front image, so clubs see what they're ordering. */}
+          <ItemThumb imageId={items.find((i) => i.id === itemId)?.image_id} name="the chosen item" />
           <select name="item_id" aria-label="Item" value={itemId} onChange={(e) => setItemId(e.target.value)}>
             <option value="">Choose an item…</option>
             {items.map((i) => (
@@ -310,7 +313,12 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
               <tbody>
                 {sorted.map((l) => (
                   <tr key={`${l.item_id}-${l.size}-${l.custom_name ?? ""}`}>
-                    <td>{nameOf(l.item_id)}</td>
+                    <td>
+                      <span className="with-thumb">
+                        <ItemThumb imageId={items.find((i) => i.id === l.item_id)?.image_id} name={nameOf(l.item_id)} />
+                        {nameOf(l.item_id)}
+                      </span>
+                    </td>
                     <td>{l.size}</td>
                     <td className="num">{l.quantity}</td>
                     <td>{l.custom_name ?? ""}</td>

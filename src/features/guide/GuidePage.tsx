@@ -476,8 +476,9 @@ function OrderPageSection({ factory }: { factory: boolean }) {
             <strong>Files</strong>: your order&apos;s artwork, once MARGEN adds it. Click <Ui>Download</Ui> to save a copy.
           </li>
           <li>
-            <strong>Order items</strong>: each item with its size, the custom name printed on it if any, and its quantity, and the
-            total number of pieces. If something looks wrong, contact MARGEN.
+            <strong>Order items</strong>: each item, with a small picture of its front when MARGEN has added one, its size, the
+            custom name printed on it if any, and its quantity, and the total number of pieces. If something looks wrong, contact
+            MARGEN.
           </li>
           <li>
             <strong>Order amount</strong>: what your order costs, style by style, with the extras, before shipping, and the shipping
@@ -516,7 +517,8 @@ function OrderPageSection({ factory }: { factory: boolean }) {
           together. All four are optional; leave a field empty if you don't know it yet.
         </li>
         <li>
-          <strong>Order items</strong>: each item with its size and quantity, and the total number of pieces. A line with a{" "}
+          <strong>Order items</strong>: each item, with a small picture of its front when there is one, its size and quantity,
+          and the total number of pieces. A line with a{" "}
           <em>Custom name</em> is printed with that name on each of its pieces. This list is read only. If something looks
           wrong, contact MARGEN.
         </li>

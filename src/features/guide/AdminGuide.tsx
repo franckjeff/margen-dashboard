@@ -253,6 +253,13 @@ export function AdminOrderSection() {
         fill in; the window can download it). It shows what it read before saving, asks whether to add to the order's items or
         replace them, and keeps the spreadsheet in the order's MARGEN Files folder, so the order needs its OneDrive folder first.
       </p>
+      <p>
+        Each item can have a front image. On the item's page (<Ui>Items</Ui> in the menu), <em>Front image</em> has{" "}
+        <Ui>Add image</Ui>: choose a JPEG, PNG or WebP, or drop one on the section. It's made at most 1600 pixels wide before
+        it's stored. <Ui>Replace</Ui> swaps it and <Ui>Remove</Ui> deletes it. The image shows as a small picture on the Items
+        list and beside the item on every order, for everyone who sees the order, factories and clubs included, and when clubs
+        pick items on Submit an order.
+      </p>
       <h3>Shipping, cancelling and archiving</h3>
       <ul>
         <li>

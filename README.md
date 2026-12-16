@@ -342,7 +342,9 @@ then redeploying send-emails from the commit before (notes keep their text; who 
 Athletes editing their clubs and sponsors (`20261216100000_athletes_edit_clubs.sql`) is undone by reverting the commit,
 then running its rollback. The Contacts list loading a page at a time (`20261216110000_contact_list.sql`) is undone the same way:
 revert the commit first, since the list reads the new view. Bug reports without In progress (`20261216120000_bug_status_no_in_progress.sql`) is undone by running its rollback, then
-reverting the commit.
+reverting the commit. Item images and file folders (`20261216130000_item_images.sql`): revert the commit and redeploy the
+files function from before it first, then run the rollback, and only while no stored file has been moved into its
+folder yet; once files are moved, the rollback would leave them unreachable.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

@@ -138,7 +138,13 @@ export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
   // Whether the organization's default contact has an email, so they're told when the order ships.
   has_contact_email: boolean;
 };
-export type Item = Tables<"items"> & { order_count: number; pieces: number; price_group: { id: string; name: string } | null };
+// image_id: the item's front image (see the item_images migration), or null when it has none.
+export type Item = Tables<"items"> & {
+  order_count: number;
+  pieces: number;
+  price_group: { id: string; name: string } | null;
+  image_id?: string | null;
+};
 export type Factory = Tables<"factories"> & { contacts: LinkedContact[]; order_count: number; open_order_count: number };
 // A factory or club user's own contacts (see the emails_to_default_contacts migration).
 export type MyContact = Omit<Tables<"contacts">, "created_at"> & { owner_id: string; is_default: boolean };
@@ -956,14 +962,22 @@ export function useRecordHistory(column: HistorySubject, id: string) {
 export function useItems() {
   return useQuery({
     queryKey: keys.items,
-    queryFn: async (): Promise<Item[]> =>
-      unwrap(
+    queryFn: async (): Promise<Item[]> => {
+      const rows = unwrap(
         await supabase
           .from("items")
-          .select("id, item_code, name, created_at, price_group_id, price_group:price_groups(id, name), order_count:item_order_count, pieces:item_pieces")
+          .select(
+            "id, item_code, name, created_at, price_group_id, price_group:price_groups(id, name), order_count:item_order_count, pieces:item_pieces, images:files(id, created_at)",
+          )
           .order("name")
-          .overrideTypes<Item[], { merge: false }>(),
-      ),
+          .overrideTypes<(Omit<Item, "image_id"> & { images: { id: string; created_at: string }[] | null })[], { merge: false }>(),
+      );
+      // An item has one front image; while one is being replaced, the newest.
+      return rows.map(({ images, ...i }) => ({
+        ...i,
+        image_id: [...(images ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.id ?? null,
+      }));
+    },
   });
 }
 

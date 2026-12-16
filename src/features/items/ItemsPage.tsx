@@ -9,6 +9,7 @@ import { formatDate, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
 import { sortBySize } from "../orders/lines";
 import { useConfirm } from "../../components/Confirm";
+import { ItemImageSection, ItemThumb } from "./ItemImage";
 
 function ItemForm({ item }: { item?: Item }) {
   const save = useSaveRecord("items");
@@ -104,6 +105,9 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
         }}
         head={
           <>
+            <th className="thumb-col">
+              <span className="sr-only">Image</span>
+            </th>
             <SortHeader column="code">Item ID</SortHeader>
             <SortHeader column="name">Name</SortHeader>
             <SortHeader column="style" className="hide-sm">
@@ -126,6 +130,9 @@ export function ItemsPage({ id, editing = false }: { id?: string; editing?: bool
           search: `${i.item_code} ${i.name}`.toLowerCase(),
           cells: (
             <>
+              <td className="thumb-col">
+                <ItemThumb imageId={i.image_id} name={i.name} />
+              </td>
               <td>
                 <Link to={`/items/${i.id}`} className="strong mono">
                   {i.item_code}
@@ -195,6 +202,7 @@ function ItemPage({ item, editing }: { item: Item; editing: boolean }) {
             </div>
           </dl>
         </section>
+        <ItemImageSection item={item} />
         <section className="card section">
           <ItemOrders item={item} />
         </section>

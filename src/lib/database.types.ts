@@ -810,7 +810,10 @@ export type Database = {
           content_type: string
           created_at: string
           id: string
+          item_id: string | null
           name: string
+          old_key: string | null
+          path: string
           size_bytes: number
           task_id: string | null
           uploaded_by: string | null
@@ -822,7 +825,10 @@ export type Database = {
           content_type: string
           created_at?: string
           id?: string
+          item_id?: string | null
           name: string
+          old_key?: string | null
+          path: string
           size_bytes: number
           task_id?: string | null
           uploaded_by?: string | null
@@ -833,7 +839,10 @@ export type Database = {
           content_type?: string
           created_at?: string
           id?: string
+          item_id?: string | null
           name?: string
+          old_key?: string | null
+          path?: string
           size_bytes?: number
           task_id?: string | null
           uploaded_by?: string | null
@@ -851,6 +860,13 @@ export type Database = {
             columns: ["call_id"]
             isOneToOne: false
             referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "files_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
             referencedColumns: ["id"]
           },
           {
@@ -2914,6 +2930,16 @@ export type Database = {
         Returns: number
       }
       factory_order_counts: { Args: { factory: string }; Returns: Json }
+      file_moved: { Args: { file_id: string }; Returns: undefined }
+      files_to_move: {
+        Args: { how_many: number }
+        Returns: {
+          content_type: string
+          id: string
+          old_key: string
+          path: string
+        }[]
+      }
       finish_email: {
         Args: {
           email_id: string
@@ -2975,6 +3001,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           id: string
+          image_id: string
           item_code: string
           name: string
           price_group_id: string
@@ -3123,6 +3150,13 @@ export type Database = {
           website?: string
         }
         Returns: undefined
+      }
+      take_removed_file_keys: {
+        Args: { how_many: number }
+        Returns: {
+          id: string
+          key: string
+        }[]
       }
       take_removed_files: { Args: { how_many: number }; Returns: string[] }
       user_last_sign_ins: {

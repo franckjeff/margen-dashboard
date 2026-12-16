@@ -4,8 +4,8 @@ import { supabase } from "./supabase";
 // picture's id, as <img data-file="…">; showing it takes a link the files function hands out, valid for an hour, and
 // only to people who can see the call or task the picture belongs to.
 
-// What a picture belongs to: the call or task whose text it's in.
-export type PictureOwner = { call_id: string } | { task_id: string } | { bug_report_id: string };
+// What a picture belongs to: the call or task whose text it's in, a bug report, or an item (its front image).
+export type PictureOwner = { call_id: string } | { task_id: string } | { bug_report_id: string } | { item_id: string };
 
 export const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_SIDE = 2000;
@@ -81,6 +81,49 @@ export async function shrinkPicture(file: File): Promise<File> {
   if (!blob || blob.size >= file.size) return file;
   const name = file.name.replace(/\.[^.]*$/, "") + (type === "image/png" ? ".png" : ".jpg");
   return new File([blob], name, { type });
+}
+
+// An item's front image: JPEG, PNG or WebP, made at most 1600 pixels on its longest side before it's sent, keeping
+// its type. The original isn't kept. Stored in R2 under items/<item>/ (see the item_images migration); adding one
+// replaces the item's image before.
+export const ITEM_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const ITEM_IMAGE_SIDE = 1600;
+
+export async function shrinkItemImage(file: File): Promise<File> {
+  if (typeof createImageBitmap !== "function") return file;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return file;
+  }
+  const scale = Math.min(1, ITEM_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext("2d");
+  if (!context) return file;
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, file.type, 0.9));
+  // A browser that can't write this type hands back another one: keep the file as it was.
+  if (!blob || blob.type !== file.type) return file;
+  return new File([blob], file.name, { type: file.type });
+}
+
+export async function uploadItemImage(file: File, itemId: string): Promise<string> {
+  if (!ITEM_IMAGE_TYPES.includes(file.type)) throw new Error("Only JPEG, PNG and WebP images can be added.");
+  const small = await shrinkItemImage(file);
+  if (small.size > MAX_BYTES) throw new Error("The image is too large: 10 MB at most.");
+  const form = new FormData();
+  form.append("file", small);
+  form.append("item_id", itemId);
+  const { data, error } = await supabase.functions.invoke("files", { body: form });
+  if (error) throw await failure(error);
+  const id = (data as { id?: string }).id;
+  if (!isPictureId(id)) throw new Error("The image couldn't be stored.");
+  links.set(id, { at: Date.now(), link: Promise.resolve(URL.createObjectURL(small)) });
+  return id;
 }
 
 // Stores a picture for a call or task and gives back its id, for the text.

@@ -4,6 +4,7 @@ import { useNotice } from "../../components/Notice";
 import { Count, SizeOptions } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useItems, useOrderLines, type Order } from "../../data/queries";
+import { ItemThumb } from "../items/ItemImage";
 import { DbError, isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { CUSTOM_NAME_MAX, cleanCustomName, orderLinesOf, parseQuantity, type LineWithItem } from "./lines";
 import { useConfirm } from "../../components/Confirm";
@@ -61,13 +62,16 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
             <tr key={l.id}>
               <td>
                 {/* Only admins have the Items page. */}
-                {canEdit ? (
-                  <Link to={`/items/${l.item.id}`} className="strong">
-                    {l.item.name}
-                  </Link>
-                ) : (
-                  <span className="strong">{l.item.name}</span>
-                )}
+                <span className="with-thumb">
+                  <ItemThumb imageId={l.item.image_id} name={l.item.name} />
+                  {canEdit ? (
+                    <Link to={`/items/${l.item.id}`} className="strong">
+                      {l.item.name}
+                    </Link>
+                  ) : (
+                    <span className="strong">{l.item.name}</span>
+                  )}
+                </span>
               </td>
               <td>{l.size}</td>
               {editing ? (
