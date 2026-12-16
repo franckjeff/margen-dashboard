@@ -1409,6 +1409,13 @@ img.logo-mark { filter: brightness(0) invert(1); }
 .file-part.can-drop { border-radius: 6px; transition: background 0.15s, outline-color 0.15s; outline: 2px dashed transparent; outline-offset: 4px; }
 .file-part.drop-over { background: var(--surface-dim); outline-color: var(--ocean); }
 .file-part .drop-hint { margin: 4px 0 0; }
+/* Upload items: drop the spreadsheet on the box, or choose it. */
+.drop-zone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 16px; border: 2px dashed var(--border); border-radius: 8px; text-align: center; transition: background 0.15s, border-color 0.15s; }
+.drop-zone.drop-over { background: var(--surface-dim); border-color: var(--ocean); }
+.drop-zone .drop-hint { margin: 0; }
+.drop-zone label.button { cursor: pointer; }
+.dialog-body.upload-folder { border-bottom: 1px solid var(--border); padding-bottom: 18px; }
+.dialog-body.upload-folder p { margin: 0; }
 .upload-list { margin-top: 10px; }
 .upload-list ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
 .upload-line { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

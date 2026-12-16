@@ -21,7 +21,8 @@ export type OrderFile = {
   web_url: string | null;
 };
 type Part = { key: "artwork" | "margen" | "factory"; title: string; can_add: boolean; can_delete: boolean; files: OrderFile[] };
-export type Listing = { set_up: boolean; path: string | null; web_url?: string | null; parts: Part[] };
+// suggested_path: for an order with no folder, a client folder in OneDrive named after its organization.
+export type Listing = { set_up: boolean; path: string | null; suggested_path?: string | null; web_url?: string | null; parts: Part[] };
 
 const HINTS: Record<Part["key"], string> = {
   artwork: "Seen by the factory and the club.",
@@ -125,7 +126,7 @@ export function OrderFiles({ order }: { order: Order }) {
         <p className="error-text">Couldn't load the files: {files.error.message}</p>
       ) : !data?.set_up || choosing ? (
         admin ? (
-          <FolderForm order={order} current={data?.path ?? null} close={data?.set_up ? () => setChoosing(false) : undefined} />
+          <FolderForm order={order} current={data?.path ?? null} suggested={data?.suggested_path ?? null} close={data?.set_up ? () => setChoosing(false) : undefined} />
         ) : (
           <p className="muted">No files yet.</p>
         )
@@ -146,7 +147,8 @@ export function OrderFiles({ order }: { order: Order }) {
 }
 
 // Where the order's folder goes: the client's folder under CLIENTS, picked from those already there or typed.
-function FolderForm({ order, current, close }: { order: Order; current: string | null; close?: () => void }) {
+// suggested: a client folder found in OneDrive with the organization's name.
+export function FolderForm({ order, current, suggested = null, close }: { order: Order; current: string | null; suggested?: string | null; close?: () => void }) {
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   // Starts from the order's folder, or its organization's.
@@ -161,7 +163,8 @@ function FolderForm({ order, current, close }: { order: Order; current: string |
       )?.onedrive_path ?? null,
   });
   const [typed, setTyped] = useState<string | null>(null);
-  const path = typed ?? current ?? organizationPath.data ?? "";
+  const path = typed ?? current ?? organizationPath.data ?? suggested ?? "";
+  const usingSuggested = typed === null && !current && !organizationPath.data && Boolean(suggested);
   const [saving, setSaving] = useState(false);
 
   // The folders under what's typed so far, to pick from: countries first, then that country's clients.
@@ -205,6 +208,7 @@ function FolderForm({ order, current, close }: { order: Order; current: string |
           ? "Moving the order's folder takes its files with it."
           : "The client's folder in OneDrive, under CLIENTS. The order gets its own folder in it, with MARGEN Files/Artwork and Factory Files."}
       </p>
+      {usingSuggested && <p className="muted small">Found in OneDrive: a folder named after {order.organization?.name ?? order.organization_name ?? "the club"}.</p>}
       <label>
         Client folder
         <input
@@ -225,7 +229,8 @@ function FolderForm({ order, current, close }: { order: Order; current: string |
       </label>
       {path && (
         <p className="muted small">
-          Folder: CLIENTS / {cleanFolderPath(path).split("/").join(" / ")} / {order.margen_order_id}
+          Folder: CLIENTS / {cleanFolderPath(path).split("/").join(" / ")} / {order.margen_order_id}. If it&apos;s already there, it&apos;s
+          used as it is, with its files.
         </p>
       )}
       <div className="form-actions">

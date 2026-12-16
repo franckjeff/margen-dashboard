@@ -183,7 +183,9 @@ export function AdminNewOrdersSection() {
         <em>CLIENTS / USA / LANAKILA / 2026_4_LANAKILA</em>, with <em>MARGEN Files / Artwork</em> and <em>Factory Files</em> in
         it. On the order&apos;s <em>Files</em> card, give the client&apos;s folder (pick it from the list or type it, e.g.{" "}
         <em>USA/LANAKILA</em>) and click <Ui>Create the folders</Ui>; the organization remembers it for its next orders. An order
-        whose folder is already there just uses it. <Ui>Change folder</Ui> moves the folder, files and all.
+        whose folder is already there just uses it: a folder made by hand in OneDrive and named with the order ID (e.g.{" "}
+        <em>2026_4_LANAKILA</em>) is found and linked by itself when the order opens, and a client folder named after the
+        organization is suggested. <Ui>Change folder</Ui> moves the folder, files and all.
       </p>
       <ul>
         <li>
@@ -249,9 +251,10 @@ export function AdminOrderSection() {
         a custom name if one is printed on the jersey, enter the quantity and click <Ui>Add</Ui>. Adding the same item, size
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
         Item changes are saved as you make them, and the order's history records them.
-        To read them from a spreadsheet, click <Ui>Upload items</Ui> and choose a filled-in order template (the one clubs
-        fill in; the window can download it). It shows what it read before saving, asks whether to add to the order's items or
-        replace them, and keeps the spreadsheet in the order's MARGEN Files folder, so the order needs its OneDrive folder first.
+        To read them from a spreadsheet, click <Ui>Upload items</Ui> and drop a filled-in order template on the window, or
+        choose it (it's the one clubs fill in; the window can download it). It shows what it read before saving, asks whether to
+        add to the order's items or replace them, and keeps the spreadsheet in the order's MARGEN Files folder. An order without
+        its OneDrive folder yet gets it set up right there, in the same window.
       </p>
       <p>
         Each item can have a front image. On the item's page (<Ui>Items</Ui> in the menu), <em>Front image</em> has{" "}

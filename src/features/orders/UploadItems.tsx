@@ -9,7 +9,7 @@ import { downloadSheets, readSheets } from "../../lib/spreadsheet";
 import { supabase, unwrap } from "../../lib/supabase";
 import { SIZES } from "../../lib/constants";
 import { NAMES_COLUMNS, TEMPLATE_COLUMNS, linesFromWorkbook, mergeLines, templateRows, type EntryLine } from "../orderEntry/orderTemplate";
-import { call, filesKey, sendFile, type Listing } from "./OrderFiles";
+import { FolderForm, call, filesKey, sendFile, type Listing } from "./OrderFiles";
 import { planItemChanges, type UploadMode } from "./itemChanges";
 
 const messageOf = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem));
@@ -28,6 +28,7 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
   const [problems, setProblems] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<UploadMode>("add");
+  const [over, setOver] = useState(false);
 
   const current = orderLines.data ?? [];
   const known = items.data ?? [];
@@ -88,6 +89,16 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
 
   return (
     <Dialog title="Upload items" onClose={onClose}>
+      {/* Its own form, outside the window's: forms can't hold forms. */}
+      {files.data && !folderReady && (
+        <div className="dialog-body upload-folder">
+          <p>
+            <strong>First, the order&apos;s OneDrive folder.</strong> This order doesn&apos;t have one yet, so the spreadsheet has
+            nowhere to go. Say which client folder it goes in; then choose the spreadsheet below.
+          </p>
+          <FolderForm order={order} current={files.data.path ?? null} suggested={files.data.suggested_path ?? null} />
+        </div>
+      )}
       <form
         className="dialog-body"
         onSubmit={async (event) => {
@@ -107,16 +118,30 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
           <p className="muted">Checking the order&apos;s OneDrive folder…</p>
         ) : files.isError ? (
           <p className="error">Couldn&apos;t reach the order&apos;s OneDrive folder: {messageOf(files.error)}</p>
-        ) : !folderReady ? (
-          <p className="error">
-            This order has no OneDrive folder yet, so the spreadsheet has nowhere to go. Set up the folder on the order&apos;s Files card
-            first, then upload the items.
-          </p>
-        ) : (
-          <label>
-            Spreadsheet
-            <input type="file" accept=".xlsx,.xls,.csv" data-autofocus onChange={(e) => read(e.target.files?.[0])} disabled={items.isPending} />
-          </label>
+        ) : !folderReady ? null : (
+          // Drop the spreadsheet anywhere on the box, or choose it.
+          <div
+            className={`drop-zone${over ? " drop-over" : ""}`}
+            onDragOver={(e) => {
+              if (![...e.dataTransfer.types].includes("Files")) return;
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              if (!items.isPending) void read(e.dataTransfer.files[0]);
+            }}
+          >
+            <p className="drop-hint">{over ? "Drop the spreadsheet to read it" : file ? file.name : "Drop the spreadsheet here, or"}</p>
+            <label className="button small">
+              {file ? "Choose another" : "Choose a spreadsheet"}
+              <input type="file" accept=".xlsx,.xls,.csv" hidden data-autofocus onChange={(e) => read(e.target.files?.[0])} disabled={items.isPending} />
+            </label>
+          </div>
         )}
 
         {error && (

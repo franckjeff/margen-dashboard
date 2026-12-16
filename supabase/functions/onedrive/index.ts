@@ -12,7 +12,10 @@
 //   folders  { path }                     admins: the folders under ROOT/path, to pick a client's folder from.
 //   setup    { order_id, path }           admins: makes (or finds) the order's folders under ROOT/path, moving them
 //                                         there if the order had them elsewhere, and saves where they are.
-//   list     { order_id }                 the parts this user may see, with their files.
+//   list     { order_id }                 the parts this user may see, with their files. For admins, an order without
+//                                         a folder is linked to one already in OneDrive with its order ID's name (made
+//                                         by hand, say); failing that, a client folder with its organization's name is
+//                                         suggested (suggested_path).
 //   upload   { order_id, part, name, size }  a one-off upload link into that part; the browser sends the file
 //                                         straight to Microsoft, in pieces, so large artwork never passes through here.
 //   download { order_id, item_id }        a short-lived download link, for a file in a part this user may see.
@@ -114,7 +117,7 @@ type Item = {
   webUrl?: string;
   lastModifiedDateTime?: string;
   lastModifiedBy?: { user?: { displayName?: string }; application?: { displayName?: string } };
-  parentReference?: { id?: string };
+  parentReference?: { id?: string; path?: string };
 };
 
 // The item at a path under a folder (or the drive's top), or null when there's nothing there.
@@ -144,6 +147,27 @@ async function ensurePath(parentId: string, parts: string[]) {
   for (const part of parts) folder = await ensureFolder(folder.id, part);
   return folder;
 }
+// Where a folder is, under the order files' folder: "USA/LANAKILA". Null when it isn't under it.
+async function pathUnderRoot(id: string): Promise<string | null> {
+  const item: Item = await graphJson(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name,parentReference`);
+  const parent = item.parentReference?.path?.split("root:")[1];
+  if (parent === undefined) return null;
+  const full = [...decodeURIComponent(parent).split("/").filter(Boolean), item.name];
+  const root = env("ONEDRIVE_ROOT").split("/").filter(Boolean);
+  if (full.length <= root.length || root.some((r, i) => r.toLowerCase() !== full[i].toLowerCase())) return null;
+  return full.slice(root.length).join("/");
+}
+// The folders under the order files' folder named exactly this (in any case), with where each is. OneDrive's search
+// can take a few minutes to see a folder just made.
+async function foldersNamed(root: Item, name: string): Promise<{ item: Item; path: string }[]> {
+  const res = await graph(`${drive()}/items/${root.id}/search(q='${encodeURIComponent(name.replace(/'/g, "''"))}')?$top=50&$select=id,name,folder`);
+  if (!res.ok) return [];
+  const page: { value: Item[] } = await res.json();
+  const same = page.value.filter((i) => i.folder && i.name.toLowerCase() === name.toLowerCase()).slice(0, 5);
+  const found = await Promise.all(same.map(async (item) => ({ item, path: await pathUnderRoot(item.id).catch(() => null) })));
+  return found.filter((f): f is { item: Item; path: string } => f.path !== null);
+}
+
 async function rootFolder(): Promise<Item> {
   const root = await itemAt(null, env("ONEDRIVE_ROOT").split("/").filter(Boolean));
   if (!root) throw new Problem(503, "The OneDrive folder for order files isn't there any more.");
@@ -245,7 +269,7 @@ Deno.serve(async (req) => {
     if (!UUID.test(orderId)) throw new Problem(400, "Say which order.");
     const { data: order } = await asUser
       .from("orders")
-      .select("id, margen_order_id, organization_id, onedrive_path, onedrive_folder_id")
+      .select("id, margen_order_id, organization_id, onedrive_path, onedrive_folder_id, organization:organizations(name)")
       .eq("id", orderId)
       .maybeSingle();
     if (!order) throw new Problem(404, "That order isn't there, or isn't yours to see.");
@@ -299,9 +323,44 @@ Deno.serve(async (req) => {
       return reply(200, { path, folder_id: folder!.id });
     }
 
+    // For an admin, an order with no folder: one already in OneDrive named after the order (made by hand, say) becomes
+    // its folder, if there's just one, inside a client's folder. Failing that, a client folder named after its
+    // organization is suggested. Saves looking, and making the same folders twice.
+    const findExisting = async (): Promise<{ folder: Item | null; suggested: string | null }> => {
+      const root = await rootFolder();
+      const name = safeName(order.margen_order_id ?? order.id);
+      const organization = (order.organization as { name?: string } | null)?.name;
+      // Folders follow CLIENTS / country / club / order: look in each country for the club's folder, and the order's in
+      // it. That sees a folder made a moment ago, which OneDrive's search can take a while to.
+      const at = (parentId: string, parts: string[]) => itemAt(parentId, parts).then((i) => (i?.folder ? i : null)).catch(() => null);
+      const club = organization ? safeName(organization) : null;
+      const countries = club
+        ? ((await graphJson(`${drive()}/items/${root.id}/children?$top=500&$select=id,name,folder`)) as { value: Item[] }).value.filter((i) => i.folder)
+        : [];
+      const clubs = (await Promise.all(countries.map(async (c) => ({ country: c, client: await at(c.id, [club!]) })))).filter((x) => x.client);
+      const inClubs = (await Promise.all(clubs.map(async (x) => ({ ...x, order: await at(x.client!.id, [name]) })))).filter((x) => x.order);
+      // Failing that, OneDrive's search, for an order folder somewhere else.
+      const orders = inClubs.length
+        ? inClubs.map((x) => ({ item: x.order!, path: `${x.country.name}/${x.client!.name}/${x.order!.name}` }))
+        : (await foldersNamed(root, name)).filter((f) => f.path.includes("/"));
+      if (orders.length === 1) {
+        const { item, path: full } = orders[0];
+        const path = full.slice(0, full.lastIndexOf("/"));
+        await Promise.all([ensurePath(item.id, PARTS.artwork.path), ensurePath(item.id, PARTS.factory.path)]);
+        const { error } = await asUser.from("orders").update({ onedrive_path: path, onedrive_folder_id: item.id }).eq("id", order.id);
+        if (error) throw new Problem(400, error.message);
+        if (order.organization_id)
+          await asUser.from("organizations").update({ onedrive_path: path }).eq("id", order.organization_id).is("onedrive_path", null);
+        order.onedrive_path = path;
+        order.onedrive_folder_id = item.id;
+        return { folder: (await orderFolder()) ?? null, suggested: null };
+      }
+      return { folder: null, suggested: clubs.length === 1 ? `${clubs[0].country.name}/${clubs[0].client!.name}` : null };
+    };
+
     if (body.action === "list") {
       // The folder and its files at the same time; the files only count if the folder is still there.
-      const [folder, found, addedBy] = await Promise.all([
+      let [folder, found, addedBy] = await Promise.all([
         orderFolder(),
         order.onedrive_folder_id ? visibleFiles(order.onedrive_folder_id).catch(() => new Map()) : new Map(),
         // Who added each file through the app (admins only: see the order_file_events migration).
@@ -315,7 +374,13 @@ Deno.serve(async (req) => {
               .then(({ data }) => new Map((data ?? []).map((e) => [e.item_id as string, e.changed_by_name as string | null])))
           : new Map<string, string | null>(),
       ]);
-      if (!folder) return reply(200, { set_up: false, path: order.onedrive_path, parts: [] });
+      if (!folder) {
+        if (role !== "admin") return reply(200, { set_up: false, path: order.onedrive_path, parts: [] });
+        const existing = await findExisting().catch(() => ({ folder: null, suggested: null }));
+        if (!existing.folder) return reply(200, { set_up: false, path: order.onedrive_path, suggested_path: existing.suggested, parts: [] });
+        folder = existing.folder;
+        found = await visibleFiles(folder.id);
+      }
       const files = [...found.values()] as (Item & { folderPath: string; part: PartKey })[];
       const parts = partsFor(role).map((key) => ({
         key,
