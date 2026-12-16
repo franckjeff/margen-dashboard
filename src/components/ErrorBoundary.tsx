@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { logError } from "../lib/errorLog";
-import { isOutdatedBuild, reloadForNewVersion } from "../lib/newVersion";
+import { freshReload, isOutdatedBuild, reloadForNewVersion } from "../lib/newVersion";
 import { messageOf } from "../lib/supabase";
 
 type Props = { children: ReactNode; whole?: boolean; resetOn?: string };
@@ -21,8 +21,12 @@ export class ErrorBoundary extends Component<Props, { error: unknown }> {
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
-    // A page from the version before the one now live: reload to get the new one, once, and log nothing.
-    if (isOutdatedBuild(messageOf(error)) && reloadForNewVersion()) return;
+    // A page from the version before the one now live: reload to get the new one, once. It isn't a bug, so it's never
+    // logged; if the reload didn't help, the screen below says a new version is available.
+    if (isOutdatedBuild(messageOf(error))) {
+      reloadForNewVersion();
+      return;
+    }
     logError("crash", error, info.componentStack ?? undefined);
   }
 
@@ -41,7 +45,7 @@ export class ErrorBoundary extends Component<Props, { error: unknown }> {
         </p>
         <p className="muted small">{messageOf(error)}</p>
         <div className="form-actions">
-          <button type="button" className="primary" onClick={() => window.location.reload()}>
+          <button type="button" className="primary" onClick={() => (outdated ? freshReload() : window.location.reload())}>
             Reload
           </button>
         </div>

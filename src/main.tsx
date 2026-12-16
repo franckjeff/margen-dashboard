@@ -7,10 +7,12 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ConfirmProvider } from "./components/Confirm";
 import { NoticeProvider } from "./components/Notice";
 import { isExpected, logBackgroundErrors, logError } from "./lib/errorLog";
+import { dropFreshMark } from "./lib/newVersion";
 import { startViewAs } from "./lib/viewAs";
 import "./styles.css";
 
 logBackgroundErrors();
+dropFreshMark();
 
 const queryClient = new QueryClient({
   // Every failed load or save is logged for admins, except the ones the user can fix themselves.

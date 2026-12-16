@@ -1,3 +1,4 @@
+import { isOutdatedBuild } from "./newVersion";
 import { DbError, messageOf, supabase } from "./supabase";
 import { readViewAs } from "./viewAs";
 
@@ -13,6 +14,8 @@ export function logError(kind: ErrorKind, error: unknown, detail?: string) {
   // A View as tab can't save anything, and its refusals aren't bugs.
   if (readViewAs()) return;
   const message = messageOf(error);
+  // A tab still on the version before a release, asking for a page file that's gone: expected, and the app reloads.
+  if (isOutdatedBuild(message)) return;
   const key = `${kind}:${message}`;
   if (reported.has(key) || reported.size >= MAX_REPORTS) return;
   reported.add(key);
