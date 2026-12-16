@@ -278,7 +278,8 @@ export function AdminOrderSection() {
       <p>
         In any Notes box, type <Ui>@</Ui> to tag someone: pick a name from the list, which only shows admins, Marketing and
         Designer users who can read that note (on an order, admins only). Each person tagged gets an email, and the note
-        shows under <strong>Mentions</strong> on their Dashboard until they click <Ui>Done</Ui>.
+        shows under <strong>Mentions</strong> on their Dashboard until they click <Ui>Done</Ui>. <Ui>Reply</Ui> on a note
+        in Notes or Mentions opens the page it&apos;s on with the Notes box ready, its author already tagged.
       </p>
     </>
   );
@@ -731,8 +732,8 @@ export function AdminMoreSection() {
         On a report you see where they were, the app&apos;s version, their browser and screen, and the app errors logged for
         them around then. Ask a question with a note: they get an email, and the report waits for their answer (tick{" "}
         <Ui>Admins only</Ui> for a note between admins, which they never see and which emails nobody). Their answer emails
-        you and puts it back in progress. <Ui>Mark fixed</Ui>, or Fixed or Closed in the <Ui>Status</Ui> menu, asks for a closing note, emailed to them; they
-        can reopen it if it isn&apos;t right. <em>History</em> on each report shows every change to it, its status included, with
+        you and puts it back to <em>New</em>. <Ui>Mark fixed</Ui>, or Fixed or Closed in the <Ui>Status</Ui> menu, asks for a closing note, emailed to them; they
+        can reopen it if it isn&apos;t right, which puts it back to <em>New</em>. <em>History</em> on each report shows every change to it, its status included, with
         when and who made it.
       </li>
     </ul>

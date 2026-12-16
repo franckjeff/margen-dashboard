@@ -101,7 +101,10 @@ export function useMentionPicker(box: RefObject<HTMLTextAreaElement | null>, peo
     </ul>
   ) : null;
 
-  return { look, onKeyDown, list, picked, reset: () => setPicked(new Map()), close: () => setTag(null) };
+  // Counts someone as picked without the list, for a box that starts with their name (Reply on the Dashboard).
+  const preset = (person: Person) => setPicked((m) => new Map(m).set(person.name, person.id));
+
+  return { look, onKeyDown, list, picked, preset, reset: () => setPicked(new Map()), close: () => setTag(null) };
 }
 
 // A note's text, with the people it tags highlighted.

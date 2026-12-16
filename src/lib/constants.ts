@@ -37,12 +37,11 @@ export const TASK_ROLE_HEADINGS: Record<(typeof TASK_ROLES)[number], string> = {
 // reported one sees "Waiting for reply" as "Waiting for you".
 export const BUG_STATUSES: Record<string, string> = {
   new: "New",
-  in_progress: "In progress",
   waiting: "Waiting for reply",
   fixed: "Fixed",
   closed: "Closed",
 };
-export const BUG_TONES: Record<string, string> = { new: "orange", in_progress: "yellow", waiting: "accent", fixed: "success", closed: "muted" };
+export const BUG_TONES: Record<string, string> = { new: "orange", waiting: "accent", fixed: "success", closed: "muted" };
 export const CLOSED_BUG_STATUSES = ["fixed", "closed"];
 
 // Must match the check constraint on meeting_proposals.status.

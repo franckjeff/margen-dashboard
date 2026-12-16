@@ -112,6 +112,10 @@ function DashboardSection({ team }: { team: boolean }) {
         <strong>Notes</strong> lists the newest notes others added on the pages you can see, newest first, with a link to
         each page. Click the <Ui>×</Ui> beside one to hide it from your Dashboard; it stays where it was written.
       </p>
+      <p>
+        To answer a note in either list, click <Ui>Reply</Ui>: the page it&apos;s on opens with its Notes box ready, and the
+        note&apos;s author already tagged so they get an email. Your answer shows there, just above their note.
+      </p>
         </>
       )}
       <p>

@@ -314,7 +314,8 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
           </p>
           <p>
             <strong>Notes</strong> lists the newest notes MARGEN added to {yours}&apos;s orders, each with a link to its order.
-            Click the <Ui>×</Ui> beside one to hide it from your Dashboard; it stays on the order.
+            Click <Ui>Reply</Ui> to answer it on the order&apos;s page, or the <Ui>×</Ui> beside one to hide it from your
+            Dashboard; it stays on the order.
           </p>
         </>
       )}

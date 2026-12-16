@@ -110,6 +110,15 @@ export function DashboardPage() {
   return <ArrangedDashboard sections={sections} />;
 }
 
+// Opens the page a note is on with its Notes box ready, tagging the note's author (see NotesSection).
+function ReplyLink({ to, noteId }: { to: string; noteId: string }) {
+  return (
+    <Link to={`${to}?reply=${noteId}`} className="button small note-reply" title="Answer on the page this note is on">
+      Reply
+    </Link>
+  );
+}
+
 // Notes this user hasn't hidden yet, newest first, each with the contact, organization, athlete, factory, order, lead or task
 // it's about. The newest 50 are shown; hiding one brings in the next. Admins see every note; factory, Marketing and
 // Designer users see the notes they can read (their orders; athletes, projects and tasks; their tasks), not their own.
@@ -162,6 +171,8 @@ function DashboardNotes() {
                     </>
                   }
                   after={
+                    <>
+                    <ReplyLink to={to} noteId={n.id} />
                     <button
                       type="button"
                       className="icon-btn"
@@ -171,6 +182,7 @@ function DashboardNotes() {
                     >
                       ×
                     </button>
+                    </>
                   }
                 />
                 <NoteBody note={n} />
@@ -251,9 +263,12 @@ function Mentions() {
                     </>
                   }
                   after={
-                    <button type="button" className="small mention-done" onClick={() => done.mutate(note.id)} title="Take it off your Dashboard">
-                      Done
-                    </button>
+                    <>
+                      <ReplyLink to={to} noteId={note.id} />
+                      <button type="button" className="small mention-done" onClick={() => done.mutate(note.id)} title="Take it off your Dashboard">
+                        Done
+                      </button>
+                    </>
                   }
                 />
                 <NoteBody note={note} />

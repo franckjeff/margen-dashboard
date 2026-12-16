@@ -283,7 +283,7 @@ function ReopenBug({ bug, onClose }: { bug: BugReport; onClose: () => void }) {
     tables: ["bug_reports", "notes"],
     run: async (body: string) => {
       expectRows(
-        unwrap(await supabase.from("bug_reports").update({ status: "in_progress" }).eq("id", bug.id).select("id")),
+        unwrap(await supabase.from("bug_reports").update({ status: "new" }).eq("id", bug.id).select("id")),
         `${label} wasn't reopened. You may not have permission.`,
       );
       unwrap(await supabase.from("notes").insert({ bug_report_id: bug.id, body }));

@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, DateTime } from "../../components/ui";
 import { useNotice } from "../../components/Notice";
@@ -70,8 +71,29 @@ export function NotesSection({
   const { notify } = useNotice();
   // Admins, Marketing and Designers tag people with @: the ones who can read this note.
   const canTag = role === "admin" || role === "marketing" || role === "designer";
-  const people = useMentionable(column, subjectId, offerPrivate && privateNote, canTag).data ?? [];
+  const mentionable = useMentionable(column, subjectId, offerPrivate && privateNote, canTag);
+  const people = mentionable.data ?? [];
   const picker = useMentionPicker(input, people);
+
+  // Reply on the Dashboard opens this page with ?reply=<note>: the box starts ready, tagging the note's author when
+  // they can be tagged here (so they get an email), and scrolled into view.
+  const [params] = useSearchParams();
+  const replyTo = params.get("reply");
+  const replied = useRef<string | null>(null);
+  useEffect(() => {
+    const el = input.current;
+    if (!replyTo || replied.current === replyTo || !el || notes.isPending || (canTag && mentionable.isPending)) return;
+    replied.current = replyTo;
+    const note = own.find((n) => n.id === replyTo);
+    const author = note && note.created_by !== userId ? people.find((p) => p.id === note.created_by) : undefined;
+    if (author && !el.value) {
+      el.value = `@${author.name} `;
+      picker.preset(author);
+    }
+    el.scrollIntoView({ block: "center" });
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [replyTo, notes.isPending, mentionable.isPending, canTag, own, people, userId, picker]);
 
   // The database stamps the time and author. Then the people still tagged in it are recorded, and emailed.
   const add = useDbAction({

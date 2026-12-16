@@ -1240,12 +1240,12 @@ $f$;
 create function pg_temp.bug_status(bug uuid) returns text language sql security definer as $f$
   select status from public.bug_reports where id = bug;
 $f$;
--- The club answers on A (waiting for them since the admin's note): the admins are emailed, and it's back in progress.
+-- The club answers on A (waiting for them since the admin's note): the admins are emailed, and it's back to New.
 create function pg_temp.bug_reply() returns int language plpgsql as $f$
 begin
   insert into public.notes (bug_report_id, body) values ('0000ace5-0000-4000-8000-0000000b1001', 'The order page');
   return (pg_temp.bug_emails('0000ace5-0000-4000-8000-0000000b1001', 'bug_note_from_reporter') > 0
-          and pg_temp.bug_status('0000ace5-0000-4000-8000-0000000b1001') = 'in_progress')::int;
+          and pg_temp.bug_status('0000ace5-0000-4000-8000-0000000b1001') = 'new')::int;
 end $f$;
 -- The admin marks B fixed: club_b is emailed.
 create function pg_temp.bug_fix() returns int language plpgsql as $f$
@@ -1275,9 +1275,9 @@ select pg_temp.check('bug pictures: the reporter can''t remove them', 'club', $q
 delete from public.files where id = '0000ace5-0000-4000-8000-0000000b2001';
 select pg_temp.check('bug_reports: a new report emails the admins', 'admin', $q$select (pg_temp.bug_emails('0000ace5-0000-4000-8000-0000000b1002', 'bug_reported') > 0)::int$q$, '1');
 select pg_temp.check('bug_reports: can''t mark their own fixed', 'club', $q$update public.bug_reports set status = 'fixed', resolution = 'x' where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, 'denied');
-select pg_temp.check('bug_reports: can''t change someone else''s', 'club', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1002' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('bug_reports: reopens their fixed report', 'club', $q$with x as (update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1003' returning resolution) select count(*) from x where resolution is null$q$, '1');
-select pg_temp.check('bug_reports: can''t edit it while reopening', 'club', $q$update public.bug_reports set status = 'in_progress', title = 'x' where id = '0000ace5-0000-4000-8000-0000000b1003'$q$, 'denied');
+select pg_temp.check('bug_reports: can''t change someone else''s', 'club', $q$with x as (update public.bug_reports set status = 'new' where id = '0000ace5-0000-4000-8000-0000000b1002' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('bug_reports: reopens their fixed report', 'club', $q$with x as (update public.bug_reports set status = 'new' where id = '0000ace5-0000-4000-8000-0000000b1003' returning resolution) select count(*) from x where resolution is null$q$, '1');
+select pg_temp.check('bug_reports: can''t edit it while reopening', 'club', $q$update public.bug_reports set status = 'new', title = 'x' where id = '0000ace5-0000-4000-8000-0000000b1003'$q$, 'denied');
 select pg_temp.check('bug_reports: can''t delete their own', 'club', $q$with x as (delete from public.bug_reports returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('bug_reports: closing needs a note', 'admin', $q$update public.bug_reports set status = 'closed' where id = '0000ace5-0000-4000-8000-0000000b1002'$q$, 'error');
 select pg_temp.check('bug_reports: marking it fixed emails the person who reported it', 'admin', $q$select pg_temp.bug_fix()$q$, '1');
@@ -2305,6 +2305,9 @@ select pg_temp.check('contact list: places count only the contacts a factory use
   $q$select (coalesce(sum(contacts), 0) = (select count(*) from public.contacts))::int from public.contact_places()$q$, '1');
 select pg_temp.check('contact list: admins see every contact', 'admin',
   $q$select ((select count(*) from public.contact_list) = (select count(*) from public.contacts))::int$q$, '1');
+
+-- Bug reports have no In progress status any more.
+select pg_temp.check('bug_reports: In progress is no longer a status', 'admin', $q$update public.bug_reports set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000b1001'$q$, 'error');
 
 -- Report, and undo everything above.
 do $$

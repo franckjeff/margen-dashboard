@@ -8,6 +8,7 @@ import { DashboardPage } from "./DashboardPage";
 const signedIn = vi.hoisted(() => ({ userId: "me", role: "admin", firstName: "Me" }));
 const saved = vi.hoisted(() => ({ layout: null as unknown }));
 const rpc = vi.hoisted(() => vi.fn());
+const dashboardNotes = vi.hoisted(() => ({ notes: [] as unknown[] }));
 
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => signedIn }));
 vi.mock("../../lib/supabase", async (original) => ({
@@ -32,7 +33,7 @@ vi.mock("./Counts", () => ({ Counts: () => <section>Counts section</section> }))
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useDashboardLayout: () => ({ data: saved.layout, isPending: false, isError: false }),
-  useDashboardNotes: () => ({ data: { notes: [], total: 0 }, isPending: false, isError: false }),
+  useDashboardNotes: () => ({ data: { notes: dashboardNotes.notes, total: dashboardNotes.notes.length }, isPending: false, isError: false }),
   useMyMentions: () => ({ data: [], isPending: false, isError: false }),
 }));
 
@@ -57,6 +58,7 @@ const order = () =>
 beforeEach(() => {
   rpc.mockReset();
   saved.layout = null;
+  dashboardNotes.notes = [];
   signedIn.role = "admin";
 });
 
@@ -165,5 +167,15 @@ describe("Dashboard layout", () => {
     await user.click(screen.getByRole("button", { name: "Customize" }));
     const bars = within(document.querySelector(".dashboard-layout") as HTMLElement).getAllByRole("button", { name: /^Hide / });
     expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders by status", "Hide Notes", "Hide Scrapbook"]);
+  });
+
+  it("shows what each note is about, with a Reply that opens it ready to answer", () => {
+    signedIn.role = "marketing";
+    dashboardNotes.notes = [
+      { id: "n1", task_id: "t1", body: "3 shirts, 2 hats", created_at: "2026-12-16T02:09:41Z", created_by: "franck", author_name: "Franck Tetard", task: { title: "Check for branded boxes" }, mentions: [] },
+    ];
+    renderPage();
+    expect(screen.getByRole("link", { name: "Check for branded boxes" })).toHaveAttribute("href", "/tasks/t1");
+    expect(screen.getByRole("link", { name: "Reply" })).toHaveAttribute("href", "/tasks/t1?reply=n1");
   });
 });
