@@ -15,6 +15,41 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.18.0",
+    date: "2026-12-16",
+    summary: "Item pictures, Reply on Dashboard notes, and a tidier Contacts list.",
+    notes: {
+      admin: [
+        { title: "Item pictures", text: "Each item can have a front image: on the item's page, Front image has Add image (or drop a picture on it), Replace and Remove. It shows on the Items list, beside each line of every order, and on Submit an order." },
+        { title: "Reply from the Dashboard", text: "Notes and Mentions on your Dashboard have Reply: the page the note is on opens with the Notes box ready, the writer already tagged." },
+        { title: "Contacts list", text: "Contacts opens with its filters first: choose a country, state or link, or search, or click Show all contacts. It loads 100 at a time and sorts by country, then name." },
+        { title: "Counts on the Dashboard", text: "Counts is back on admins' Dashboards, starting with the number of open bug reports. Click it to open Bug reports." },
+        { title: "Create an order from an organization", text: "An organization's page has Create an order, which starts a new order with that organization filled in." },
+        { title: "Smaller improvements", text: "Bug reports no longer have In progress: your note sets a report to Waiting for reply, and the reporter's answer or Reopen puts it back to New. After a new version goes live, the app moves onto it by itself instead of showing an error." },
+      ],
+      factory: [
+        { title: "Item pictures", text: "Order items shows a small picture of each item's front when MARGEN has added one." },
+        { title: "Reply from the Dashboard", text: "Notes on your Dashboard has Reply: the page the note is on opens with its Notes box ready for your answer." },
+        { title: "Smaller improvements", text: "After a new version goes live, the app moves onto it by itself instead of showing an error. A bug report you reopen goes back to New." },
+      ],
+      club: [
+        { title: "Item pictures", text: "Your orders and Submit an order show a small picture of each item's front when MARGEN has added one." },
+        { title: "Smaller improvements", text: "After a new version goes live, the app moves onto it by itself instead of showing an error. A bug report you reopen goes back to New." },
+      ],
+      marketing: [
+        { title: "Reply from the Dashboard", text: "Notes and Mentions on your Dashboard have Reply: the page the note is on opens with the Notes box ready, the writer already tagged." },
+        { title: "Smaller improvements", text: "After a new version goes live, the app moves onto it by itself instead of showing an error. A bug report you reopen goes back to New." },
+      ],
+      designer: [
+        { title: "Reply from the Dashboard", text: "Notes and Mentions on your Dashboard have Reply: the task opens with its Notes box ready, the writer already tagged." },
+        { title: "Smaller improvements", text: "After a new version goes live, the app moves onto it by itself instead of showing an error." },
+      ],
+      athlete: [
+        { title: "Smaller improvements", text: "After a new version goes live, the app moves onto it by itself instead of showing an error. A bug report you reopen goes back to New." },
+      ],
+    },
+  },
+  {
     version: "1.17.0",
     date: "2026-12-16",
     summary: "Tag people in notes, Notes on more Dashboards, and messages from MARGEN.",
