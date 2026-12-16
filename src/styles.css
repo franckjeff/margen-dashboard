@@ -1573,3 +1573,10 @@ mark.mention { padding: 0 3px; border-radius: 4px; background: rgb(43 163 219 / 
 /* The Contacts list before a filter or search is chosen. */
 .contacts-start { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .contacts-start p { margin: 0; }
+
+/* The admin Dashboard's Counts. */
+.stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.stat { display: grid; gap: 6px; padding: 20px 22px; color: var(--text); border-top: 3px solid var(--line); }
+.stat:hover { border-color: var(--text); text-decoration: none; }
+.stat-label { font: 500 0.7rem var(--heading); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.stat-value { font: 400 2.2rem/1.1 var(--heading); font-variant-numeric: tabular-nums; }

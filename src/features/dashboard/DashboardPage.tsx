@@ -12,6 +12,7 @@ import { NoteBody } from "../notes/mentions";
 import { AppErrors } from "./AppErrors";
 import { FactoryOrderFlow, OrderFlow } from "./OrderFlow";
 import { ArrangedDashboard, type DashboardSection } from "./Arranged";
+import { Counts } from "./Counts";
 import { Scrapbook } from "./Scrapbook";
 import { UpcomingMeetings, UpcomingProjects, UpcomingTasks } from "./Upcoming";
 import { dailyLine, greeting, quoteOfTheDay } from "./welcome";
@@ -82,6 +83,7 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     welcome,
     quote,
     actions,
+    { id: "counts", label: "Counts", render: () => <Counts /> },
     mentions,
     projectsHalf,
     tasksHalf,

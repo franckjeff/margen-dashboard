@@ -20,7 +20,8 @@ export function AdminAccountSection() {
       <ul>
         <li>
           <Ui>Dashboard</Ui>: your next 10 tasks, the meetings you've agreed on with other admins, how many orders are at each status (and, for those in
-          production, at each production step), and the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
+          production, at each production step), <em>Counts</em> (how many bug reports are still open; click it to open Bug
+          reports), and the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
           stays on the page it was added to. Click <Ui>Customize</Ui> to arrange the Dashboard your way: drag sections by their
           bar (or use the arrows), hide the ones you don't use, and set any to <Ui>Half width</Ui> so two sit side by side,
           then click <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
