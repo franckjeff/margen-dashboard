@@ -146,7 +146,9 @@ function FactoryOptions({ allowNone = true }: { allowNone?: boolean }) {
   );
 }
 
-function OrderForm({ order }: { order?: Order }) {
+// `forOrganization`: a new order started from an organization's page (Create an order), which has it chosen and goes
+// back there on Cancel.
+function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?: string }) {
   const save = useSaveRecord("orders");
   const organizations = useOrganizations();
   const projects = useProjects();
@@ -155,10 +157,10 @@ function OrderForm({ order }: { order?: Order }) {
   const factories = useFactories();
   const { notify } = useNotice();
   const queryClient = useQueryClient();
-  const back = order ? `/customs/${order.id}` : "/customs";
+  const back = order ? `/customs/${order.id}` : forOrganization ? `/organizations/${forOrganization}` : "/customs";
   // Not in the list? Add organization opens over this window; the new one is then chosen here.
   const [addingOrganization, setAddingOrganization] = useState(false);
-  const [chosenOrganization, setChosenOrganization] = useState(order?.organization_id ?? "");
+  const [chosenOrganization, setChosenOrganization] = useState(order?.organization_id ?? forOrganization ?? "");
   // Bumped when one is added here, so the box starts again showing it.
   const [organizationsAdded, setOrganizationsAdded] = useState(0);
   return (
@@ -290,11 +292,15 @@ function OrderForm({ order }: { order?: Order }) {
 // Factory users see the same pages without club details, and change only production and shipping;
 // club users see them read only, without factory details. The database only returns each one's own orders.
 // Adding an order happens in a window over the list (#/customs/new); it opens the new one's page.
+// Add order, over the New list. From an organization's page (#/customs/new?organization=<id>) it has that organization
+// chosen, and closing it goes back there.
 function AddOrder() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const forOrganization = params.get("organization") ?? undefined;
   return (
-    <Dialog title="Add order" onClose={() => navigate("/customs")}>
-      <OrderForm />
+    <Dialog title="Add order" onClose={() => navigate(forOrganization ? `/organizations/${forOrganization}` : "/customs")}>
+      <OrderForm forOrganization={forOrganization} />
     </Dialog>
   );
 }

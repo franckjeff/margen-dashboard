@@ -192,6 +192,11 @@ describe("Organizations page", () => {
     expect(screen.queryByRole("region", { name: "Missing information" })).not.toBeInTheDocument();
   });
 
+  it("starts an order for it from its Orders section", () => {
+    renderPage("/organizations/open");
+    expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/customs/new?organization=open");
+  });
+
   it("can't be deleted from its own page while it has orders still going", () => {
     renderPage("/organizations/open");
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();

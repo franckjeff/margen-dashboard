@@ -545,9 +545,15 @@ function OrganizationOrders({ org }: { org: Organization }) {
   const own = orders.data ?? [];
   return (
     <>
-      <h2>
-        Orders <Count n={own.length} />
-      </h2>
+      {/* Create an order opens Add order with this organization chosen, like Create an order on the Dashboard. */}
+      <div className="section-head">
+        <h2>
+          Orders <Count n={own.length} />
+        </h2>
+        <Link to={`/customs/new?organization=${org.id}`} className="button small">
+          Create an order
+        </Link>
+      </div>
       {own.length ? (
         <div className="table-wrap">
           <table className="static">

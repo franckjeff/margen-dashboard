@@ -148,7 +148,9 @@ export function AdminNewOrdersSection() {
       <h3>By hand</h3>
       <ol className="guide-steps">
         <li>
-          On <Link to="/customs">New</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard).
+          On <Link to="/customs">New</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard). On an
+          organization&apos;s page, <Ui>Create an order</Ui> in its <em>Orders</em> section starts one with that organization
+          already chosen.
         </li>
         <li>
           Enter its Margen order ID and, if you have it, its organization. The factory order ID and the estimated shipping
@@ -318,6 +320,12 @@ export function AdminPeopleSection() {
           it's on WhatsApp) and address. The email is required; the phone too once there's an address. One contact can be linked to several organizations or
           factories. An athlete is a contact too: their name, email, phone and address are the same on the athlete&apos;s page
           and the contact&apos;s. <Ui>Make athlete</Ui> on a contact&apos;s page makes them one.
+        </li>
+        <li>
+          The Contacts list starts empty, so it stays quick however many contacts there are: choose a country, a state or
+          what they&apos;re linked to, or search, or click <Ui>Show all contacts</Ui>. Each filter says how many contacts it
+          holds. The list is sorted by country, then first name; click a column to sort by it instead. It shows 100 at a time,
+          with <Ui>Show more</Ui> for the rest, and <Ui>Clear</Ui> starts again.
         </li>
       </ul>
       <p className="guide-tip">

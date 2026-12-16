@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
-import { ListPage, SortHeader } from "../../components/ListPage";
+import { ListPage, SortHeader, useRemoteList } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, QueryGate, loadingState, Needed } from "../../components/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidate, saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { ADDRESS_FIELDS } from "../../lib/constants";
 import { messageOf } from "../../lib/supabase";
-import { countNotes, useAthletes, useCalls, useContacts, useFactories, useNotesAbout, useOrganizations, useUsers, type Contact, type User } from "../../data/queries";
+import { NO_PLACE, countNotes, useAthletes, useCalls, useContact, useContactList, useContactPlaces, useFactories, useNotesAbout, useOrganizations, useUsers, type Contact, type ContactFilter, type User } from "../../data/queries";
 import { AthleteSignIn } from "../athletes/AthleteSignIn";
 import { STATUS_LABELS } from "../athletes/athleteFields";
 import { RemovePerson, letSignIn, signInMessage, type PeopleOwner } from "./People";
@@ -80,53 +80,122 @@ function AddContact() {
 }
 
 export function ContactsPage({ id, editing = false }: { id?: string; editing?: boolean }) {
+  // A selected contact gets its own page, which loads only that contact; adding one (#/contacts/new) opens a window
+  // over the list.
+  if (id && id !== "new") return <ContactRecord id={id} editing={editing} />;
+  return <ContactList adding={id === "new"} />;
+}
+
+function ContactRecord({ id, editing }: { id: string; editing: boolean }) {
+  const contact = useContact(id);
+  return (
+    <QueryGate queries={[contact]}>
+      {() => (contact.data ? <ContactPage contact={contact.data} editing={editing} /> : <Missing back="/contacts" backLabel="Contacts" what="contact" />)}
+    </QueryGate>
+  );
+}
+
+// The Contacts list. It starts empty, asking for a country, state, link or search, so it stays quick with thousands
+// of contacts; then the database filters, searches and sorts it (by country, then first name, unless a column is
+// chosen) and sends 100 at a time.
+function ContactList({ adding }: { adding: boolean }) {
   const ask = useConfirm();
-  const contacts = useContacts();
   const removeMany = useDeleteRecords("contacts", "contacts");
   const users = useUsers();
   const { notify } = useNotice();
-  // "" shows every contact; the others, those linked to that kind of record, or to nothing.
-  const [linkedFilter, setLinkedFilter] = useUiState<string>("contactsLinkedFilter", "");
+  const remote = useRemoteList("Contacts");
+  const [filter, setFilter] = useUiState<ContactFilter>("contactsFilter", { country: "", state: "", linked: "" });
+  const [showAll, setShowAll] = useUiState<boolean>("contactsShowAll", false);
+  const chosen = showAll || Boolean(filter.country || filter.state || filter.linked || remote.search);
+  const contacts = useContactList(filter, remote.search, remote.sort, chosen);
+  const places = useContactPlaces();
+  const change = (next: Partial<ContactFilter>) => setFilter({ ...filter, ...next });
 
-  // A selected contact gets its own page; adding one (#/contacts/new) opens a window over the list.
-  if (id && id !== "new") {
-    return (
-      <QueryGate queries={[contacts]}>
-        {() => {
-          const contact = contacts.data!.find((c) => c.id === id);
-          return contact ? <ContactPage contact={contact} editing={editing} /> : <Missing back="/contacts" backLabel="Contacts" what="contact" />;
-        }}
-      </QueryGate>
-    );
-  }
+  // A contact changed between two pages could come twice.
+  const all = chosen ? [...new Map((contacts.data?.pages ?? []).flatMap((p) => p.contacts).map((c) => [c.id, c])).values()] : [];
+  const matching = contacts.data?.pages[0]?.total ?? 0;
+  const countries = [...new Set((places.data ?? []).map((p) => p.country ?? NO_PLACE))];
+  const states = [...new Set((places.data ?? []).filter((p) => !filter.country || (p.country ?? NO_PLACE) === filter.country).map((p) => p.state ?? NO_PLACE))].sort(
+    (a, b) => Number(a === NO_PLACE) - Number(b === NO_PLACE) || a.localeCompare(b),
+  );
+  const countIn = (country: string) => (places.data ?? []).filter((p) => (p.country ?? NO_PLACE) === country).reduce((n, p) => n + Number(p.contacts), 0);
+  const countInState = (state: string) =>
+    (places.data ?? [])
+      .filter((p) => (!filter.country || (p.country ?? NO_PLACE) === filter.country) && (p.state ?? NO_PLACE) === state)
+      .reduce((n, p) => n + Number(p.contacts), 0);
+  const reset = () => {
+    setFilter({ country: "", state: "", linked: "" });
+    remote.list.search.setQuery("");
+    setShowAll(false);
+  };
 
-  const all = contacts.data ?? [];
-  const shown = (c: Contact) =>
-    linkedFilter === "" ||
-    (linkedFilter === "none" && !c.athlete && !c.organizations.length && !c.factories.length) ||
-    (linkedFilter === "factory" && c.factories.length > 0) ||
-    (linkedFilter === "organization" && c.organizations.length > 0) ||
-    (linkedFilter === "athlete" && !!c.athlete);
   return (
     <>
-      {id === "new" && <AddContact />}
+      {adding && <AddContact />}
       <ListPage
         title="Contacts"
-        count={all.filter(shown).length}
+        count={chosen ? matching : (places.data ?? []).reduce((n, p) => n + Number(p.contacts), 0)}
         newTo="/contacts/new"
         newLabel="Add"
         placeholder="Search contacts"
-        empty="No contacts yet."
-        loading={loadingState([contacts])}
-        filters={
-          <select className="filter" aria-label="Filter by what they're linked to" value={linkedFilter} onChange={(e) => setLinkedFilter(e.target.value)}>
-            <option value="">All contacts</option>
-            <option value="none">Not linked</option>
-            <option value="factory">Factories</option>
-            <option value="athlete">Athletes</option>
-            <option value="organization">Organizations</option>
-          </select>
+        empty="No contacts match."
+        loading={
+          chosen ? (
+            loadingState([contacts])
+          ) : (
+            <div className="empty contacts-start">
+              <p>Choose a country, state or link, or search, to see contacts.</p>
+              <button type="button" className="link-button" onClick={() => setShowAll(true)}>
+                Show all contacts
+              </button>
+            </div>
+          )
         }
+        filters={
+          <>
+            <select className="filter" aria-label="Filter by country" value={filter.country} onChange={(e) => change({ country: e.target.value, state: "" })}>
+              <option value="">All countries</option>
+              {countries.map((c) => (
+                <option key={c} value={c}>
+                  {c === NO_PLACE ? "No country" : c} ({countIn(c)})
+                </option>
+              ))}
+            </select>
+            <select className="filter" aria-label="Filter by state" value={filter.state} onChange={(e) => change({ state: e.target.value })}>
+              <option value="">All states</option>
+              {states.map((st) => (
+                <option key={st} value={st}>
+                  {st === NO_PLACE ? "No state" : st} ({countInState(st)})
+                </option>
+              ))}
+            </select>
+            <select className="filter" aria-label="Filter by what they're linked to" value={filter.linked} onChange={(e) => change({ linked: e.target.value })}>
+              <option value="">All links</option>
+              <option value="none">Not linked</option>
+              <option value="factory">Factories</option>
+              <option value="athlete">Athletes</option>
+              <option value="organization">Organizations</option>
+            </select>
+            {chosen && (
+              <button type="button" className="link-button small" onClick={reset}>
+                Clear
+              </button>
+            )}
+          </>
+        }
+        remote={{
+          ...remote.list,
+          more: contacts.hasNextPage && (
+            <div className="list-more">
+              <span className="muted small">
+                Showing {all.length} of {matching}
+              </span>
+              <button type="button" onClick={() => contacts.fetchNextPage()} disabled={contacts.isFetchingNextPage}>
+                {contacts.isFetchingNextPage ? "Loading…" : "Show more"}
+              </button>
+            </div>
+          ),
+        }}
         deletion={{
           nouns: "contacts",
           busy: removeMany.isPending,
@@ -171,9 +240,6 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
           key: c.id,
           to: `/contacts/${c.id}`,
           label: fullName(c),
-          filteredOut: !shown(c),
-          sort: { first_name: c.first_name, last_name: c.last_name, email: c.email, location: contactLocation(c), linked: linkedNames(c) },
-          search: `${fullName(c)} ${c.email ?? ""} ${c.phone ?? ""} ${addressLines(c).join(" ")} ${linkedNames(c)}`.toLowerCase(),
           cells: (
             <>
               <td>
@@ -186,7 +252,7 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
                 <OrDash>{c.email}</OrDash>
               </td>
               <td className="hide-sm">
-                <OrDash>{contactLocation(c)}</OrDash>
+                <OrDash>{listLocation(c)}</OrDash>
               </td>
               <td>
                 <OrDash>{linkedNames(c)}</OrDash>
@@ -198,6 +264,9 @@ export function ContactsPage({ id, editing = false }: { id?: string; editing?: b
     </>
   );
 }
+
+// Where a contact is, for the list: city, state, country.
+const listLocation = (c: Contact) => [c.city, c.state, c.country].map((v) => v?.trim()).filter(Boolean).join(", ");
 
 // Full page for one contact, laid out like the organization page.
 function ContactPage({ contact, editing }: { contact: Contact; editing: boolean }) {

@@ -154,6 +154,13 @@ export type Database = {
             foreignKeyName: "athletes_contact_id_fkey"
             columns: ["contact_id"]
             isOneToOne: true
+            referencedRelation: "contact_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "athletes_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: true
             referencedRelation: "contacts"
             referencedColumns: ["id"]
           },
@@ -287,6 +294,13 @@ export type Database = {
             columns: ["call_id"]
             isOneToOne: false
             referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_contacts_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contact_list"
             referencedColumns: ["id"]
           },
           {
@@ -509,6 +523,13 @@ export type Database = {
             columns: ["bug_report_id"]
             isOneToOne: false
             referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contact_list"
             referencedColumns: ["id"]
           },
           {
@@ -759,6 +780,13 @@ export type Database = {
           is_default?: boolean
         }
         Relationships: [
+          {
+            foreignKeyName: "factory_contacts_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contact_list"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "factory_contacts_contact_id_fkey"
             columns: ["contact_id"]
@@ -1202,6 +1230,13 @@ export type Database = {
             columns: ["bug_report_id"]
             isOneToOne: false
             referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contact_list"
             referencedColumns: ["id"]
           },
           {
@@ -1752,6 +1787,13 @@ export type Database = {
             foreignKeyName: "organization_contacts_contact_id_fkey"
             columns: ["contact_id"]
             isOneToOne: false
+            referencedRelation: "contact_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_contacts_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
             referencedRelation: "contacts"
             referencedColumns: ["id"]
           },
@@ -1818,6 +1860,13 @@ export type Database = {
           state?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "organizations_ship_to_contact_id_fkey"
+            columns: ["ship_to_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contact_list"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "organizations_ship_to_contact_id_fkey"
             columns: ["ship_to_contact_id"]
@@ -2005,6 +2054,13 @@ export type Database = {
             columns: ["athlete_id"]
             isOneToOne: false
             referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contact_list"
             referencedColumns: ["id"]
           },
           {
@@ -2537,6 +2593,106 @@ export type Database = {
       }
     }
     Views: {
+      contact_list: {
+        Row: {
+          address_line1: string | null
+          address_line2: string | null
+          billing_address_line1: string | null
+          billing_address_line2: string | null
+          billing_city: string | null
+          billing_country: string | null
+          billing_postal_code: string | null
+          billing_same_as_delivery: boolean | null
+          billing_state: string | null
+          city: string | null
+          country: string | null
+          created_at: string | null
+          email: string | null
+          first_name: string | null
+          has_factory: boolean | null
+          has_organization: boolean | null
+          id: string | null
+          is_athlete: boolean | null
+          last_name: string | null
+          phone: string | null
+          postal_code: string | null
+          search_text: string | null
+          sort_country: string | null
+          sort_email: string | null
+          sort_first_name: string | null
+          sort_last_name: string | null
+          sort_linked: string | null
+          sort_location: string | null
+          state: string | null
+          whatsapp: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          address_line1?: string | null
+          address_line2?: string | null
+          billing_address_line1?: string | null
+          billing_address_line2?: string | null
+          billing_city?: string | null
+          billing_country?: string | null
+          billing_postal_code?: string | null
+          billing_same_as_delivery?: boolean | null
+          billing_state?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string | null
+          email?: string | null
+          first_name?: string | null
+          has_factory?: never
+          has_organization?: never
+          id?: string | null
+          is_athlete?: never
+          last_name?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          search_text?: never
+          sort_country?: never
+          sort_email?: never
+          sort_first_name?: never
+          sort_last_name?: never
+          sort_linked?: never
+          sort_location?: never
+          state?: string | null
+          whatsapp?: boolean | null
+        }
+        Update: {
+          address_line1?: string | null
+          address_line2?: string | null
+          billing_address_line1?: string | null
+          billing_address_line2?: string | null
+          billing_city?: string | null
+          billing_country?: string | null
+          billing_postal_code?: string | null
+          billing_same_as_delivery?: boolean | null
+          billing_state?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string | null
+          email?: string | null
+          first_name?: string | null
+          has_factory?: never
+          has_organization?: never
+          id?: string | null
+          is_athlete?: never
+          last_name?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          search_text?: never
+          sort_country?: never
+          sort_email?: never
+          sort_first_name?: never
+          sort_last_name?: never
+          sort_linked?: never
+          sort_location?: never
+          state?: string | null
+          whatsapp?: boolean | null
+        }
+        Relationships: []
+      }
       order_list: {
         Row: {
           actual_ship_date: string | null
@@ -2721,6 +2877,14 @@ export type Database = {
           last_name: string
           linked: string[]
           phone: string
+        }[]
+      }
+      contact_places: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          contacts: number
+          country: string
+          state: string
         }[]
       }
       convert_order_request: {

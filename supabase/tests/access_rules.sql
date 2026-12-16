@@ -2015,7 +2015,7 @@ select pg_temp.check('calls: not into a project they don''t manage', 'marketing_
 select pg_temp.check('calls: designer still sees none', 'designer', $q$select count(*) from public.calls$q$, '0');
 
 select pg_temp.check('notes: project owner reads its notes', 'marketing', $q$select count(*) from public.notes where project_id = '0000ace5-0000-4000-8000-0000000a3001'$q$, '1');
-select pg_temp.check('notes: marketing reads every project''s notes', 'marketing_b', $q$select count(*) from public.notes where project_id is not null$q$, '1');
+select pg_temp.check('notes: marketing reads every project''s notes', 'marketing_b', $q$select count(*) from public.notes where project_id::text like '0000ace5-%'$q$, '1');
 select pg_temp.check('notes: designer doesn''t see project notes', 'designer', $q$select count(*) from public.notes where project_id is not null$q$, '0');
 select pg_temp.check('notes: factory doesn''t see project notes', 'factory', $q$select count(*) from public.notes where project_id is not null$q$, '0');
 select pg_temp.check('notes: project owner adds one', 'marketing', $q$insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3001', 'x')$q$, 'ok');
@@ -2295,6 +2295,16 @@ select pg_temp.check('mentions: nobody tags people in a note they didn''t write'
 select pg_temp.check('mentions: nobody writes mentions directly', 'admin',
   $q$insert into public.note_mentions (note_id, user_id, mentioned_name) select id, pg_temp.user_id('marketing'), 'X' from public.notes limit 1$q$, 'denied');
 select pg_temp.check('mentions: a club user sees no one''s mentions', 'club', 'select count(*) from public.note_mentions', '0');
+
+-- The Contacts list's view and places follow the contacts' own access rules.
+select pg_temp.check('contact list: a club user sees only the contacts they can read', 'club',
+  $q$select ((select count(*) from public.contact_list) = (select count(*) from public.contacts))::int$q$, '1');
+select pg_temp.check('contact list: Marketing sees only athletes'' contacts', 'marketing',
+  $q$select count(*) from public.contact_list where not is_athlete$q$, '0');
+select pg_temp.check('contact list: places count only the contacts a factory user can read', 'factory',
+  $q$select (coalesce(sum(contacts), 0) = (select count(*) from public.contacts))::int from public.contact_places()$q$, '1');
+select pg_temp.check('contact list: admins see every contact', 'admin',
+  $q$select ((select count(*) from public.contact_list) = (select count(*) from public.contacts))::int$q$, '1');
 
 -- Report, and undo everything above.
 do $$

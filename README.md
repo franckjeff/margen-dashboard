@@ -340,7 +340,8 @@ rollback (any messages written are lost).
 @ mentions in notes (`20261216090000_note_mentions.sql`) are undone by reverting the commit, then running its rollback,
 then redeploying send-emails from the commit before (notes keep their text; who they tagged is lost).
 Athletes editing their clubs and sponsors (`20261216100000_athletes_edit_clubs.sql`) is undone by reverting the commit,
-then running its rollback.
+then running its rollback. The Contacts list loading a page at a time (`20261216110000_contact_list.sql`) is undone the same way:
+revert the commit first, since the list reads the new view.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.
