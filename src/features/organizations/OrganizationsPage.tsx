@@ -23,7 +23,7 @@ import { AddressFields } from "../contacts/ContactDetails";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
-import { People, PersonFields, addPerson, letSignIn, personFrom, signInFor, signInMessage } from "../contacts/People";
+import { People, PersonFields, addPerson, letSignIn, personAddressProblem, personFrom, savePersonAddress, signInFor, signInMessage } from "../contacts/People";
 import { useQueryClient } from "@tanstack/react-query";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
@@ -153,6 +153,8 @@ export function NewOrganizationForm({
           if (!v.name) return notify("error", "The organization needs a name.");
           const missing = addressMissing(v, { recipient: "recipient_name", phone: "recipient_phone" });
           if (missing.length) return notify("error", addressMessage(missing));
+          const personProblem = (pickedContact ? null : personAddressProblem(v)) ?? (someoneElse ? personAddressProblem(v, "other_") : null);
+          if (personProblem) return notify("error", personProblem);
           const same = duplicateOf(v.name, organizations.data ?? []);
           if (same) return notify("error", `${same.name} is already an organization, so ${v.name} can't be added again.`);
           setBusy(true);
@@ -167,7 +169,7 @@ export function NewOrganizationForm({
               postal_code: orNull(v.postal_code),
               country: orNull(v.country),
             };
-            const added = unwrap(await supabase.rpc("add_organization", { name: v.name, address, person: pickedContact ? null : person })) as {
+            const added = unwrap(await supabase.rpc("add_organization", { name: v.name, address, person: pickedContact ? null : { ...person, address: undefined } })) as {
               organization_id: string;
               contact_id: string;
             };
@@ -175,7 +177,7 @@ export function NewOrganizationForm({
               // Their first person, so they get its emails.
               unwrap(await supabase.from("organization_contacts").insert({ organization_id: added.organization_id, contact_id: pickedContact.id }));
               added.contact_id = pickedContact.id;
-            }
+            } else await savePersonAddress(added.contact_id, person);
             const name = `${person.first_name} ${person.last_name}`;
             // Who signs in: the person, or someone else, who's added as a person too. A person who already signs in as a club
             // user sees this organization too, through their contact; one with another kind of sign-in can't.
@@ -192,6 +194,7 @@ export function NewOrganizationForm({
               try {
                 const owner = { kind: "organization" as const, id: added.organization_id };
                 const contactId = other ? await addPerson(owner, other) : added.contact_id;
+                if (other) await savePersonAddress(contactId, other);
                 const msg = signInMessage(signerName, await letSignIn(owner, contactId, signer));
                 notify(msg.kind, `${v.name} is added, with ${name} getting its emails. ${msg.text}`, { keep: msg.kind === "error" });
               } catch (error) {
@@ -235,7 +238,7 @@ export function NewOrganizationForm({
           </>
         ) : (
           <>
-            <PersonFields />
+            <PersonFields address="copy" />
             <button type="button" className="link-button small" onClick={() => setExisting(true)}>
               Choose someone already in the Dashboard
             </button>
@@ -261,7 +264,7 @@ export function NewOrganizationForm({
           (someoneElse ? (
             <fieldset className="stack other-person">
               <legend>Who signs in instead</legend>
-              <PersonFields prefix="other_" />
+              <PersonFields prefix="other_" address="copy" />
               <button type="button" className="link-button small" onClick={() => setSomeoneElse(false)}>
                 The person above signs in
               </button>

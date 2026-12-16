@@ -56,7 +56,7 @@ const Needed = ({ children }: { children: string }) => (
 );
 
 // The address lines themselves, inside AddressFields. required: address line 1, city and country must be filled in.
-function AddressInputs({ prefix = "", values, required = false }: { prefix?: "" | "delivery_"; values: Partial<Record<string, string | null>>; required?: boolean }) {
+export function AddressInputs({ prefix = "", values, required = false }: { prefix?: string; values: Partial<Record<string, string | null>>; required?: boolean }) {
   const field = (name: string) => ({
     name: `${prefix}${name}`,
     autoComplete: "off",

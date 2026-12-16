@@ -300,7 +300,8 @@ export function AdminPeopleSection() {
           <Link to="/organizations">Organizations</Link> are MARGEN's clubs, crews and teams. Each order belongs to one.
           Click <Ui>Add</Ui> and fill it in the same way as a factory: the organization and its address, then{" "}
           <em>Who do you deal with there?</em>, who gets its emails, and whether they (or someone else) can sign in to submit
-          and follow orders. For someone already in the Dashboard, such as a club user who looks after another organization, use{" "}
+          and follow orders. <Ui>Add their address</Ui> takes that person&apos;s own address at the same time, and{" "}
+          <Ui>Same as the address above</Ui> copies the organization&apos;s; it works the same when adding a factory or a person. For someone already in the Dashboard, such as a club user who looks after another organization, use{" "}
           <Ui>Choose someone already in the Dashboard</Ui>: if they already sign in, they see the new organization too. Its page has the same <em>People</em> section as a factory&apos;s. A club doesn&apos;t have to sign
           in: its page suggests it but doesn&apos;t insist. An organization can't be deleted while it has orders that aren't cancelled or archived, or club accounts linked to
           it. Its cancelled and archived orders are kept with its name, marked <em>(deleted)</em>, and can still be searched

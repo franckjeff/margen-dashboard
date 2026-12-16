@@ -118,6 +118,24 @@ describe("Organizations page", () => {
     expect(screen.getByRole("group", { name: "Who signs in instead" })).toBeInTheDocument();
   });
 
+  it("can take the person's own address too, copied from the organization's in one click", async () => {
+    const user = userEvent.setup();
+    renderPage("/organizations/new");
+    const dialog = screen.getByRole("dialog", { name: "Add organization" });
+    const lines = () => screen.getAllByRole("textbox", { name: /Address line 1/ });
+    await user.type(lines()[0], "1 Reef Road");
+    expect(screen.queryByRole("group", { name: /Their address/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add their address" }));
+    expect(screen.getByRole("group", { name: /Their address/ })).toBeInTheDocument();
+    expect(lines()).toHaveLength(2);
+    expect(lines()[1]).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Same as the address above" }));
+    expect(lines()[1]).toHaveValue("1 Reef Road");
+    await user.click(screen.getByRole("button", { name: "No address for them" }));
+    expect(lines()).toHaveLength(1);
+    expect(dialog).toContainElement(screen.getByRole("button", { name: "Add their address" }));
+  });
+
   it("can choose someone already in the Dashboard, whose club sign-in then covers it too", async () => {
     const user = userEvent.setup();
     renderPage("/organizations/new");

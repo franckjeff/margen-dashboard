@@ -19,7 +19,7 @@ import { countNotes, useFactories, useFactoryOrderCounts, useNotesAbout, useUser
 import { addressLines, addressMessage, addressMissing, formatDate, fullName, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { AddressFields } from "../contacts/ContactDetails";
-import { People, PersonFields, addPerson, letSignIn, personFrom, signInFor, signInMessage } from "../contacts/People";
+import { People, PersonFields, addPerson, letSignIn, personAddressProblem, personFrom, savePersonAddress, signInFor, signInMessage } from "../contacts/People";
 import { useQueryClient } from "@tanstack/react-query";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { NotesSection } from "../notes/NotesSection";
@@ -116,6 +116,8 @@ function AddFactory() {
           if (!v.name) return notify("error", "The factory needs a name.");
           const missing = addressMissing(v, { recipient: "recipient_name", phone: "recipient_phone" });
           if (missing.length) return notify("error", addressMessage(missing));
+          const personProblem = personAddressProblem(v) ?? (someoneElse ? personAddressProblem(v, "other_") : null);
+          if (personProblem) return notify("error", personProblem);
           setBusy(true);
           try {
             const added = unwrap(
@@ -124,9 +126,10 @@ function AddFactory() {
                 country: v.country ?? "",
                 description: v.description ?? "",
                 address: addressFrom(v),
-                person,
+                person: { ...person, address: undefined },
               }),
             ) as { factory_id: string; contact_id: string };
+            await savePersonAddress(added.contact_id, person);
             const name = `${person.first_name} ${person.last_name}`;
             // Who signs in: the person, or someone else, who's added as a person too.
             if (signIn) {
@@ -135,6 +138,7 @@ function AddFactory() {
               try {
                 const owner = { kind: "factory" as const, id: added.factory_id };
                 const contactId = other ? await addPerson(owner, other) : added.contact_id;
+                if (other) await savePersonAddress(contactId, other);
                 const msg = signInMessage(signerName, await letSignIn(owner, contactId, signer));
                 notify(msg.kind, `${v.name} is added, with ${name} getting its emails. ${msg.text}`, { keep: msg.kind === "error" });
               } catch (error) {
@@ -160,7 +164,7 @@ function AddFactory() {
         <h3 className="form-step">
           <span className="step-num">2</span> Who do you deal with there?
         </h3>
-        <PersonFields />
+        <PersonFields address="copy" />
         <p className="muted small">They get the factory&apos;s emails: new orders and notes from MARGEN.</p>
         <label className="check-row">
           <input type="checkbox" checked={signIn} onChange={(e) => setSignIn(e.target.checked)} />
@@ -173,7 +177,7 @@ function AddFactory() {
           (someoneElse ? (
             <fieldset className="stack other-person">
               <legend>Who signs in instead</legend>
-              <PersonFields prefix="other_" />
+              <PersonFields prefix="other_" address="copy" />
               <button type="button" className="link-button small" onClick={() => setSomeoneElse(false)}>
                 The person above signs in
               </button>

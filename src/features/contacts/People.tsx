@@ -8,10 +8,11 @@ import { Count, EmailInput, Needed, OrDash, Optional } from "../../components/ui
 import { createUser, manageUser, type Created } from "../../data/createUser";
 import { invalidate } from "../../data/mutations";
 import { useContacts, type LinkedContact, type User } from "../../data/queries";
-import { fullName } from "../../lib/format";
+import { addressMissing, fullName } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { isBusyWith, useLinkActions } from "../organizations/links";
+import { AddressInputs } from "./ContactDetails";
 
 // The people of a factory or an organization: everyone MARGEN deals with there (its contacts), who gets its emails (its
 // default contact, in the database) and who can sign in (a Factory or Club user linked to that contact). Admins don't need to know
@@ -37,10 +38,15 @@ const KIND = {
 } as const;
 export const signInFor = (kind: PeopleOwner["kind"]) => KIND[kind].signInFor;
 
-export type Person = { first_name: string; last_name: string; email: string; phone: string };
+// A person's own address, as on their contact page: deliveries to them use their phone.
+const ADDRESS = ["address_line1", "address_line2", "city", "state", "postal_code", "country"] as const;
+type Address = Record<(typeof ADDRESS)[number], string | null>;
+
+export type Person = { first_name: string; last_name: string; email: string; phone: string; address?: Address | null };
 
 // The name, email and phone of a person, as typed in a form. prefix: for a second person in the same form.
-export function PersonFields({ prefix = "", autoFocus = false }: { prefix?: string; autoFocus?: boolean }) {
+// address: also offer their own address; "copy" when the form has an address above it to copy.
+export function PersonFields({ prefix = "", autoFocus = false, address }: { prefix?: string; autoFocus?: boolean; address?: true | "copy" }) {
   return (
     <>
       <div className="field-row">
@@ -63,8 +69,58 @@ export function PersonFields({ prefix = "", autoFocus = false }: { prefix?: stri
           <input name={`${prefix}phone`} type="tel" autoComplete="off" maxLength={50} placeholder="With the country code" />
         </label>
       </div>
+      {address && <PersonAddress prefix={prefix} copy={address === "copy"} />}
     </>
   );
+}
+
+// A person's own address, folded away until asked for. Its fields are named person_address_line1 and so on.
+function PersonAddress({ prefix, copy }: { prefix: string; copy: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>({});
+  // Remounts the fields with the copied values.
+  const [copies, setCopies] = useState(0);
+  if (!open)
+    return (
+      <button type="button" className="link-button small" onClick={() => setOpen(true)}>
+        Add their address
+      </button>
+    );
+  return (
+    <fieldset className="stack address-fields">
+      <legend>
+        Their address <span className="muted">(optional)</span>
+      </legend>
+      <p className="muted small">
+        Deliveries to them use the phone above.{" "}
+        {copy && (
+          <button
+            type="button"
+            className="link-button small"
+            onClick={(e) => {
+              const form = e.currentTarget.form;
+              const from = (f: string) => (form?.elements.namedItem(f) as HTMLInputElement | null)?.value ?? "";
+              setValues(Object.fromEntries(ADDRESS.map((f) => [`${prefix}person_${f}`, from(f)])));
+              setCopies((n) => n + 1);
+            }}
+          >
+            Same as the address above
+          </button>
+        )}
+      </p>
+      <AddressInputs key={copies} prefix={`${prefix}person_`} values={values} />
+      <p className="muted small">* Needed once there&apos;s an address, with the phone above.</p>
+      <button type="button" className="link-button small" onClick={() => (setOpen(false), setValues({}))}>
+        No address for them
+      </button>
+    </fieldset>
+  );
+}
+
+// What's missing from a person's own address, as a message, or null when it's complete or empty.
+export function personAddressProblem(v: Record<string, string>, prefix = ""): string | null {
+  const missing = addressMissing(v, { prefix: `${prefix}person_`, recipient: null, phone: `${prefix}phone` });
+  return missing.length ? `Their address needs their ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")}: add ${missing.length > 1 ? "them" : "it"}.` : null;
 }
 
 export const personFrom = (v: Record<string, string>, prefix = ""): Person => ({
@@ -72,7 +128,15 @@ export const personFrom = (v: Record<string, string>, prefix = ""): Person => ({
   last_name: (v[`${prefix}last_name`] ?? "").trim(),
   email: (v[`${prefix}email`] ?? "").trim().toLowerCase(),
   phone: (v[`${prefix}phone`] ?? "").trim(),
+  address: ADDRESS.some((f) => v[`${prefix}person_${f}`]?.trim())
+    ? (Object.fromEntries(ADDRESS.map((f) => [f, v[`${prefix}person_${f}`]?.trim() || null])) as Address)
+    : null,
 });
+
+// Saves a person's own address on their contact, when one was typed.
+export async function savePersonAddress(contactId: string, p: Person) {
+  if (p.address) unwrap(await supabase.from("contacts").update(p.address).eq("id", contactId));
+}
 
 // Adds a person to a factory or organization: links the contact with that email if there is one, else adds them.
 // Gives the contact.
@@ -115,9 +179,12 @@ function AddPerson({ owner, onClose }: { owner: PeopleOwner; onClose: () => void
         onSubmit={async (event) => {
           const v = formValues(event);
           const p = personFrom(v);
+          const problem = personAddressProblem(v);
+          if (problem) return notify("error", problem);
           setBusy(true);
           try {
             const contactId = await addPerson(owner, p);
+            await savePersonAddress(contactId, p);
             const name = `${p.first_name} ${p.last_name}`;
             if (v.sign_in) {
               try {
@@ -138,7 +205,7 @@ function AddPerson({ owner, onClose }: { owner: PeopleOwner; onClose: () => void
           }
         }}
       >
-        <PersonFields autoFocus />
+        <PersonFields autoFocus address />
         <label className="check-row">
           <input type="checkbox" name="sign_in" defaultChecked />
           <span>
