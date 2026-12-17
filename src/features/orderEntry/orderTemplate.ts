@@ -20,11 +20,60 @@ export type EntryLine = { item_id: string; size: string; custom_name: string | n
 
 export const MAX_QUANTITY = 99999;
 
-// The club order template. Its Order sheet has one row per item, one column per size, quantities in the cells, for
-// pieces without a name. Its Names sheet has one row per name to print: the item, size, name and quantity.
+// The club order template. It has a sheet per style: one row per item, one column per size, quantities in the cells,
+// for pieces without a name, then the style's add-ons, each with a cell to type "yes" in. Its Names sheet has one row
+// per name to print: the item, size, name and quantity. (Older templates had one Order sheet for every item and no
+// add-ons: they're still read.)
 export const TEMPLATE_COLUMNS: [string, number][] = [["Item", 28], ...SIZES.map((s): [string, number] => [s, 6])];
 export const templateRows = (items: EntryItem[]) => items.map((i) => [i.name, ...SIZES.map(() => null)]);
 export const NAMES_COLUMNS: [string, number][] = [["Item", 28], ["Size", 8], ["Quantity", 10], ["Custom name", 24]];
+
+// What the template needs to know about the styles and their add-ons (see the style_addons migration).
+export type TemplateStyle = { id: string; name: string };
+export type TemplateAddon = { id: string; style_id: string; label: string; charge: string };
+const ADDON_HEADING = "Add-ons";
+const ADDON_WANTED = "Add it? (yes)";
+
+// A style's sheet name: Excel allows 31 characters and none of []:*?/\, and the Names sheet keeps its name.
+export const sheetNameOf = (style: string) => {
+  const name = style.replace(/[[\]:*?/\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Items";
+  return squash(name) === "names" ? `${name} items` : name;
+};
+
+// The template's sheets: one per style with items, in the styles' order (items without a style last, on "Other
+// items"), then Names. styleOf: the style of an item, or null.
+export function templateSheets(
+  items: EntryItem[],
+  styleOf: (item: EntryItem) => string | null,
+  styles: TemplateStyle[],
+  addons: TemplateAddon[],
+): { name: string; columns: [string, number][]; rows: unknown[][] }[] {
+  const blank = SIZES.map(() => null);
+  const used = new Set<string>();
+  const unique = (name: string) => {
+    let n = name;
+    for (let i = 2; used.has(squash(n)); i++) n = `${name.slice(0, 28)} ${i}`;
+    used.add(squash(n));
+    return n;
+  };
+  used.add("names");
+  const sheets = styles.flatMap((style) => {
+    const own = items.filter((i) => styleOf(i) === style.id);
+    if (!own.length) return [];
+    const ticks = addons.filter((a) => a.style_id === style.id && a.charge !== "named");
+    const named = addons.filter((a) => a.style_id === style.id && a.charge === "named");
+    const rows: unknown[][] = own.map((i) => [i.name, ...blank]);
+    if (ticks.length || named.length) {
+      rows.push([], [ADDON_HEADING, ADDON_WANTED]);
+      for (const a of ticks) rows.push([a.label, null]);
+      for (const a of named) rows.push([`${a.label}: added to every piece with a custom name (Names sheet)`]);
+    }
+    return [{ name: unique(sheetNameOf(style.name)), columns: TEMPLATE_COLUMNS, rows }];
+  });
+  const others = items.filter((i) => !styles.some((s) => s.id === styleOf(i)));
+  if (others.length) sheets.push({ name: unique("Other items"), columns: TEMPLATE_COLUMNS, rows: others.map((i) => [i.name, ...blank]) });
+  return [...sheets, { name: "Names", columns: NAMES_COLUMNS, rows: [] }];
+}
 
 const squash = (text: unknown) => String(text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 // Size headings as clubs may write them: "xl", "XXL" for 2XL, "Size 10".
@@ -42,19 +91,51 @@ const namesHeading = (row: string[]) => row.some((c) => squash(c) === "item") &&
 const isNamesSheet = (table: string[][]) => table.some(namesHeading);
 const findItem = (items: EntryItem[], name: string) => items.find((i) => squash(i.name) === squash(name) || squash(i.item_code) === squash(name));
 
-// Reads a filled-in template (each sheet's rows of cell text, as readSheets returns them) into order lines: the
-// Order sheet's quantities, and the Names sheet's named lines. Problems are listed per row, so the club can fix the
-// file; a file that is neither throws.
-export function linesFromWorkbook(sheets: { name: string; rows: string[][] }[], items: EntryItem[]): { lines: EntryLine[]; errors: string[] } {
+const lowerFirst = (e: string) => `${e.charAt(0).toLowerCase()}${e.slice(1)}`;
+const isAddonHeading = (cells: string[]) => squash(cells[0]) === squash(ADDON_HEADING);
+// "yes", "x" or a tick count as wanted; empty, "no", "0" or "false" don't.
+const wanted = (text: string) => text.trim() !== "" && !["no", "n", "0", "false"].includes(squash(text));
+
+// Reads a filled-in template (each sheet's rows of cell text, as readSheets returns them) into order lines: every
+// style sheet's quantities and the add-ons marked yes, and the Names sheet's named lines. Problems are listed per row,
+// so the club can fix the file; a file that is neither throws. addon_ids is null when the file has no add-ons part
+// (an older template), so the order's add-ons are left as they are.
+export function linesFromWorkbook(
+  sheets: { name: string; rows: string[][] }[],
+  items: EntryItem[],
+  styles: TemplateStyle[] = [],
+  addons: TemplateAddon[] = [],
+): { lines: EntryLine[]; errors: string[]; addon_ids: string[] | null } {
   const names = sheets.find((s) => isNamesSheet(s.rows));
-  const grid = sheets.find((s) => s !== names && s.rows.some((row) => row.some((c) => squash(c) === "item")));
-  if (!names && !grid) throw new Error(NOT_TEMPLATE);
-  const fromGrid = grid ? linesFromSheet(grid.rows, items, Boolean(names)) : { lines: [], errors: [] };
+  const grids = sheets.filter((s) => s !== names && s.rows.some((row) => row.some((c) => squash(c) === "item")));
+  if (!names && !grids.length) throw new Error(NOT_TEMPLATE);
+  const lines: EntryLine[] = [];
+  const errors: string[] = [];
+  let addonIds: string[] | null = null;
+  for (const grid of grids) {
+    const read = linesFromSheet(grid.rows, items, Boolean(names) || grids.length > 1);
+    lines.push(...read.lines);
+    errors.push(...(grids.length > 1 ? read.errors.map((e) => `${grid.name} sheet, ${lowerFirst(e)}`) : read.errors));
+    // The sheet's add-ons: its style's, found by the sheet's name, or any with that name.
+    const heading = grid.rows.findIndex(isAddonHeading);
+    if (heading < 0) continue;
+    addonIds ??= [];
+    const style = styles.find((s) => squash(sheetNameOf(s.name)) === squash(grid.name));
+    grid.rows.slice(heading + 1).forEach((cells, index) => {
+      const [label, mark] = [String(cells[0] ?? "").trim(), String(cells[1] ?? "")];
+      if (!wanted(mark)) return;
+      const same = addons.filter((a) => a.charge !== "named" && squash(a.label) === squash(label));
+      const addon = same.find((a) => a.style_id === style?.id) ?? (same.length === 1 ? same[0] : undefined);
+      const where = `${grid.name} sheet, row ${heading + index + 2}`;
+      if (!addon) errors.push(label ? `${where}: "${label}" isn't one of the add-ons.` : `${where}: no add-on name.`);
+      else if (!addonIds?.includes(addon.id)) addonIds?.push(addon.id);
+    });
+  }
   const fromNames = names ? namedLinesFromSheet(names.rows, items) : { lines: [], errors: [] };
-  const lines = [...fromGrid.lines, ...fromNames.lines];
-  const errors = [...fromGrid.errors, ...fromNames.errors.map((e) => `Names sheet, ${e.charAt(0).toLowerCase()}${e.slice(1)}`)];
+  lines.push(...fromNames.lines);
+  errors.push(...fromNames.errors.map((e) => `Names sheet, ${lowerFirst(e)}`));
   if (!lines.length && !errors.length) errors.push("No quantities are filled in.");
-  return { lines, errors };
+  return { lines, errors, addon_ids: addonIds };
 }
 
 // The Names sheet: one row per name, with its item, size and quantity. Like the Order sheet, a row counts only when
@@ -103,7 +184,9 @@ export function linesFromSheet(table: string[][], items: EntryItem[], allowEmpty
 
   const lines: EntryLine[] = [];
   const errors: string[] = [];
-  table.slice(headingRow + 1).forEach((cells, index) => {
+  // The items end where the style's add-ons start.
+  const addonsAt = table.findIndex((cells, i) => i > headingRow && isAddonHeading(cells));
+  table.slice(headingRow + 1, addonsAt < 0 ? undefined : addonsAt).forEach((cells, index) => {
     const row = headingRow + index + 2; // the spreadsheet's own row number
     const name = String(cells[itemColumn] ?? "").trim();
     const filled = sizeColumns.filter(({ index: column }) => String(cells[column] ?? "").trim() !== "");

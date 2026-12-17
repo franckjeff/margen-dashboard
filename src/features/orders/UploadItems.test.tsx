@@ -14,6 +14,7 @@ vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useItems: () => ({ data: [], isPending: false }),
   useOrderLines: () => ({ data: [] }),
+  usePrices: () => ({ data: { styles: [], addons: [] }, isPending: false }),
 }));
 const readSheets = vi.fn(async () => []);
 vi.mock("../../lib/spreadsheet", async (original) => ({

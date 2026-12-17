@@ -23,6 +23,7 @@ const AUDIT_FIELDS: Record<string, string> = {
   archived_at: "Archived",
   hi_vis: "Hi-Vis",
   heavyweight: "Heavyweight",
+  add_ons: "Add-ons",
   delivery_name: "Recipient",
   delivery_phone: "Recipient's phone",
   delivery_address_line1: "Delivery address line 1",
@@ -63,6 +64,8 @@ export function auditValue(field: string, value: unknown, currency: unknown = "U
   if (field === "order_status") return ORDER_STATUSES[value as string] ?? OLD_ORDER_STATUSES[value as string] ?? String(value);
   if (field === "production_status") return value ? (PRODUCTION_STATUSES[value as string] ?? String(value)) : "Not started";
   if (field === "archived_at" || field === "hi_vis" || field === "heavyweight") return value ? "Yes" : "No";
+  // The add-ons ticked, named with their style when the change was made.
+  if (field === "add_ons") return Array.isArray(value) && value.length ? value.join(", ") : "None";
   if (value == null) return field === "design_fee" ? "No design" : field === "price" || field === "shipping_cost" ? "Not known" : "None";
   if (field === "discount_percent") return `${Number(value)}%`;
   if (field === "discount_amount") return formatMoney(Number(value), asCurrency(currency));

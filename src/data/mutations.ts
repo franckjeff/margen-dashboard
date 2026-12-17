@@ -52,6 +52,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   price_tiers: [keys.prices],
   style_tiers: [keys.prices],
   price_extras: [keys.prices],
+  style_addons: [keys.prices],
   price_events: [keys.priceHistory],
   order_prices: [keys.orderPrices, keys.orderEvents],
   factories: [keys.factories, keys.orders, keys.notes],

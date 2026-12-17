@@ -1,4 +1,4 @@
-import { linesFromSheet, linesFromWorkbook, mergeLines, namedLinesFromSheet, type EntryItem } from "./orderTemplate";
+import { linesFromSheet, linesFromWorkbook, mergeLines, namedLinesFromSheet, sheetNameOf, templateSheets, type EntryItem } from "./orderTemplate";
 
 const items: EntryItem[] = [
   { id: "i1", item_code: "MEN-TANK", name: "Men's Tank" },
@@ -98,6 +98,7 @@ describe("linesFromWorkbook", () => {
         { item_id: "i1", size: "M", custom_name: "KEALOHA", quantity: 1 },
       ],
       errors: [],
+      addon_ids: null,
     });
   });
 
@@ -123,5 +124,73 @@ describe("mergeLines", () => {
       m("L", null, 1),
       m("M", "BEA", 1),
     ]);
+  });
+});
+
+describe("a sheet per style", () => {
+  const styles = [
+    { id: "jerseys", name: "Racer Jerseys" },
+    { id: "hats", name: "Hats" },
+  ];
+  const styled = [...items, { id: "i3", item_code: "CAP", name: "Cap" }];
+  const styleOf = (i: EntryItem) => ({ i1: "jerseys", i2: "jerseys", i3: "hats" })[i.id as "i1"] ?? null;
+  const addons = [
+    { id: "a1", style_id: "jerseys", label: "Hi-Vis", charge: "piece" },
+    { id: "a2", style_id: "jerseys", label: "Name print", charge: "named" },
+    { id: "a3", style_id: "hats", label: "Rubber patch", charge: "piece" },
+  ];
+
+  it("makes a sheet per style with its items and add-ons, then Names", () => {
+    const sheets = templateSheets(styled, styleOf, styles, addons);
+    expect(sheets.map((s) => s.name)).toEqual(["Racer Jerseys", "Hats", "Names"]);
+    expect(sheets[0].rows.map((r) => r[0])).toEqual([
+      "Men's Tank",
+      "Junior Short Sleeve",
+      undefined,
+      "Add-ons",
+      "Hi-Vis",
+      "Name print: added to every piece with a custom name (Names sheet)",
+    ]);
+    expect(sheets[1].rows.map((r) => r[0])).toEqual(["Cap", undefined, "Add-ons", "Rubber patch"]);
+  });
+
+  it("puts items without a style on Other items, and skips styles without items", () => {
+    const sheets = templateSheets([...styled, { id: "i4", item_code: "X", name: "Sticker" }], styleOf, [...styles, { id: "empty", name: "Polos" }], []);
+    expect(sheets.map((s) => s.name)).toEqual(["Racer Jerseys", "Hats", "Other items", "Names"]);
+  });
+
+  it("names sheets as Excel allows", () => {
+    expect(sheetNameOf("Tops / Bottoms: 2027 [new] collection for the club")).toBe("Tops Bottoms 2027 new collectio");
+    expect(sheetNameOf("Names")).toBe("Names items");
+  });
+
+  it("reads every style sheet's quantities and the add-ons marked yes", () => {
+    const sheets = [
+      { name: "Racer Jerseys", rows: [["Item", "M", "L"], ["Men's Tank", "2", ""], ["", "", ""], ["Add-ons", "Add it? (yes)"], ["Hi-Vis", "yes"], ["Name print: added…", ""]] },
+      { name: "Hats", rows: [["Item", "M"], ["Cap", "5"], [], ["Add-ons", "Add it? (yes)"], ["Rubber patch", "no"]] },
+      { name: "Names", rows: [["Item", "Size", "Quantity", "Custom name"]] },
+    ];
+    expect(linesFromWorkbook(sheets, styled, styles, addons)).toEqual({
+      lines: [
+        { item_id: "i1", size: "M", custom_name: null, quantity: 2 },
+        { item_id: "i3", size: "M", custom_name: null, quantity: 5 },
+      ],
+      errors: [],
+      addon_ids: ["a1"],
+    });
+  });
+
+  it("lists an unknown add-on by sheet and row, and leaves the add-ons alone for an older template", () => {
+    const sheets = [{ name: "Hats", rows: [["Item", "M"], ["Cap", "5"], ["Add-ons", ""], ["Glitter", "x"]] }];
+    expect(linesFromWorkbook(sheets, styled, styles, addons).errors).toEqual(['Hats sheet, row 4: "Glitter" isn\'t one of the add-ons.']);
+    expect(linesFromWorkbook([{ name: "Order", rows: [["Item", "M"], ["Cap", "5"]] }], styled, styles, addons).addon_ids).toBeNull();
+  });
+
+  it("labels problems with their sheet when there are several", () => {
+    const sheets = [
+      { name: "Racer Jerseys", rows: [["Item", "M"], ["Men's Tank", "two"]] },
+      { name: "Hats", rows: [["Item", "M"], ["Cap", "1"]] },
+    ];
+    expect(linesFromWorkbook(sheets, styled, styles, addons).errors).toEqual(['Racer Jerseys sheet, row 2, size M: "two" isn\'t a whole number from 1 to 99999.']);
   });
 });

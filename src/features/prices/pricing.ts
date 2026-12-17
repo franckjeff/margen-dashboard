@@ -5,9 +5,11 @@
 // styles together: the tier is the one with the highest starting quantity the order reaches (15 tanks and 15 hoodies
 // are 30 pieces, priced at the 21-50 tier for both). A style has a minimum per order (11 pieces), counted over all its
 // groups; fewer is still priced, at its first tier, and flagged. Each style has its own tiers (see the style_tiers
-// migration), and its minimum is where its first tier starts. Extras cost a fixed amount per piece: Hi-Vis and Heavyweight on every piece
-// when chosen for the order, the name print on every piece with a custom name. Design is charged once per order, only
-// on orders an admin adds it to (so never here, where clubs see their price). Shipping is added later.
+// migration), and its minimum is where its first tier starts. Add-ons belong to a style (see the style_addons
+// migration): one charged per piece is added to every piece of its style when ticked for the order, one charged per
+// order once when ticked and the order has its style, and the name print to every piece of its style with a custom
+// name, ticked or not. Design is charged once per order, only on orders an admin adds it to (so never here, where clubs
+// see their price). Shipping is added later.
 
 // A style: its name, its place in the lists, and its minimum per order (where its first tier starts).
 export type Style = { id: string; name: string; position: number; min_quantity: number };
@@ -20,9 +22,22 @@ export type PricedItem = { id: string; name: string; style_id: string; price_gro
 export type StyleTier = { id: string; style_id: string; min_quantity: number };
 // unit_price_hkd: the same price in the HKD price list, null until entered.
 export type PriceTier = { id: string; price_group_id: string; min_quantity: number; unit_price: number; unit_price_hkd?: number | null; style_tier_id?: string };
-export type ExtraCode = "hi_vis" | "heavyweight" | "name_print" | "design";
+// The design fee, the one extra for the whole order whatever its styles.
+export type ExtraCode = "design";
 // per_order: charged once per order (Design) rather than per piece.
 export type PriceExtra = { code: ExtraCode; label: string; unit_price: number; unit_price_hkd?: number | null; per_order: boolean };
+// How an add-on is charged: on each piece of its style, once per order, or on each piece of its style with a custom name.
+export const ADDON_CHARGES = [
+  { value: "piece", label: "A piece" },
+  { value: "order", label: "Per order" },
+  { value: "named", label: "A named piece" },
+] as const;
+export type AddonCharge = (typeof ADDON_CHARGES)[number]["value"];
+// A style's add-on, e.g. Racer Jerseys: Hi-Vis colour (Fluro), $2 a piece. A named one is never ticked: it's charged
+// on every piece of its style with a custom name.
+export type StyleAddon = { id: string; style_id: string; label: string; unit_price: number; unit_price_hkd?: number | null; charge: AddonCharge; position: number };
+// An add-on's name, as everyone signed in can read it (without its price): factories see an order's add-ons too.
+export type AddonName = { id: string; style_id: string; style: string; label: string; charge: AddonCharge; position: number };
 
 // The currencies an organization can be priced in (see the currencies migration): USD, or the HKD price list.
 export const CURRENCIES = ["USD", "HKD"] as const;
@@ -32,10 +47,11 @@ export const currencyName = (c: Currency) => (c === "HKD" ? "HKD (Hong Kong doll
 // A price in a currency's list; null when the HKD price isn't entered yet.
 export const priceIn = (p: { unit_price: number; unit_price_hkd?: number | null }, currency: Currency): number | null =>
   currency === "HKD" ? (p.unit_price_hkd ?? null) : p.unit_price;
-export type PriceList = { styles: Style[]; styleTiers: StyleTier[]; groups: PriceGroup[]; tiers: PriceTier[]; extras: PriceExtra[]; items: PricedItem[] };
+export type PriceList = { styles: Style[]; styleTiers: StyleTier[]; groups: PriceGroup[]; tiers: PriceTier[]; extras: PriceExtra[]; addons: StyleAddon[]; items: PricedItem[] };
 
 export type QuoteLine = { item_id: string; quantity: number; custom_name: string | null };
-export type QuoteOptions = { hi_vis: boolean; heavyweight: boolean };
+// The add-ons ticked for the order.
+export type QuoteOptions = { addon_ids: string[] };
 
 // group: the price group, named by its label, with its style's minimum.
 export type StyleQuote = {
@@ -48,8 +64,10 @@ export type StyleQuote = {
   // Fewer pieces of the group's style (all its groups) than the style's minimum.
   below_minimum: boolean;
 };
-// A per-order extra counts as 1 piece at its fee. unit_price and total are null when it has no price in the currency.
-export type ExtraQuote = { code: ExtraCode; label: string; pieces: number; unit_price: number | null; total: number | null; per_order?: boolean };
+// An add-on (code: its id; style: its style's name) or the design fee (code "design"). A per-order one counts as 1 piece
+// at its fee. unit_price and total are null when it has no price in the currency. Quotes saved before add-ons had codes
+// such as "hi_vis", and no style.
+export type ExtraQuote = { code: string; label: string; style?: string; pieces: number; unit_price: number | null; total: number | null; per_order?: boolean };
 export type Quote = {
   pieces: number;
   // The currency the amounts are in; quotes saved before currencies were added are in USD.
@@ -61,9 +79,6 @@ export type Quote = {
   // The order's total before shipping; null when part of it can't be priced.
   total: number | null;
 };
-
-// The order extras are listed in, as the database lists them.
-const EXTRA_ORDER: ExtraCode[] = ["hi_vis", "heavyweight", "name_print", "design"];
 
 // Rounds to cents, so totals add up as they're shown.
 const cents = (n: number) => Math.round(n * 100) / 100;
@@ -111,29 +126,31 @@ export function quote(
       };
     });
 
-  const named = lines.reduce((sum, l) => sum + (l.custom_name ? l.quantity : 0), 0);
-  // How many pieces each extra applies to. A per-order one (Design) is only added by an admin, on the order.
-  const appliesTo = (e: PriceExtra) =>
-    e.per_order
-      ? 0
-      : e.code === "hi_vis"
-        ? options.hi_vis
-          ? pieces
-          : 0
-        : e.code === "heavyweight"
-          ? options.heavyweight
-            ? pieces
-            : 0
-          : e.code === "name_print"
-            ? named
-            : 0;
-  const extras = [...prices.extras]
-    .sort((a, b) => EXTRA_ORDER.indexOf(a.code) - EXTRA_ORDER.indexOf(b.code))
-    .flatMap((extra): ExtraQuote[] => {
-      const extraPieces = appliesTo(extra);
-      const unit = priceIn(extra, currency);
-      return extraPieces
-        ? [{ code: extra.code, label: extra.label, pieces: extraPieces, unit_price: unit, total: unit === null ? null : cents(unit * extraPieces), per_order: extra.per_order }]
+  // Each style's add-ons on its own pieces, in the Prices page's order. A per-order one (Design) is only added by an
+  // admin, on the order.
+  const ticked = new Set(options.addon_ids);
+  const stylePosition = (id: string) => prices.styles.find((st) => st.id === id)?.position ?? 0;
+  const namedOfStyle = (styleId: string) =>
+    lines.reduce((sum, l) => {
+      const group = prices.groups.find((g) => g.id === styleOf(l.item_id));
+      return sum + (l.custom_name && group?.style_id === styleId ? l.quantity : 0);
+    }, 0);
+  const extras = [...prices.addons]
+    .sort((a, b) => stylePosition(a.style_id) - stylePosition(b.style_id) || a.position - b.position || a.id.localeCompare(b.id))
+    .flatMap((addon): ExtraQuote[] => {
+      const stylePieces = piecesOfStyle(addon.style_id);
+      const addonPieces =
+        addon.charge === "named"
+          ? namedOfStyle(addon.style_id)
+          : !ticked.has(addon.id)
+            ? 0
+            : addon.charge === "order"
+              ? Math.min(stylePieces, 1)
+              : stylePieces;
+      const unit = priceIn(addon, currency);
+      const style = prices.styles.find((st) => st.id === addon.style_id)?.name;
+      return addonPieces
+        ? [{ code: addon.id, label: addon.label, style, pieces: addonPieces, unit_price: unit, total: unit === null ? null : cents(unit * addonPieces), per_order: addon.charge === "order" }]
         : [];
     });
 
@@ -155,19 +172,25 @@ export function tierRange(starts: number[], start: number): string {
   return next === undefined ? `${start}+ pieces` : `${start}–${next - 1} pieces`;
 }
 
-// The options chosen for the whole order, in words: "Hi-Vis, Heavyweight", or "Standard" with none.
-export const optionsText = (o: { hi_vis: boolean; heavyweight: boolean }) =>
-  [o.hi_vis && "Hi-Vis", o.heavyweight && "Heavyweight"].filter(Boolean).join(", ") || "Standard";
+// The add-ons ticked for an order, in words: "Racer Jerseys: Hi-Vis colour (Fluro)", or "None".
+export const addonsText = (ids: string[] | null | undefined, names: AddonName[]) =>
+  names
+    .filter((a) => (ids ?? []).includes(a.id))
+    .map((a) => `${a.style}: ${a.label}`)
+    .join(", ") || "None";
 
 // A quote saved by the database on a request or an order (see the order_prices migration): the same shape, with the
 // options it was worked out for. Numbers come back from the database as numbers.
-export type SavedQuote = Quote & { options: QuoteOptions };
+export type SavedQuote = Quote & { options: Partial<QuoteOptions> };
 export const savedQuote = (json: unknown): SavedQuote | null =>
   json && typeof json === "object" && Array.isArray((json as SavedQuote).styles) ? (json as SavedQuote) : null;
 
 // Whether an order's items or options changed since its price was worked out, so it should be priced again.
-export const priceIsStale = (q: SavedQuote, order: { pieces: number; hi_vis: boolean; heavyweight: boolean }) =>
-  q.pieces !== order.pieces || q.options.hi_vis !== order.hi_vis || q.options.heavyweight !== order.heavyweight;
+export const priceIsStale = (q: SavedQuote, order: { pieces: number; addon_ids: string[] }) => {
+  const saved = [...(q.options.addon_ids ?? [])].sort();
+  const now = [...order.addon_ids].sort();
+  return q.pieces !== order.pieces || saved.length !== now.length || saved.some((id, i) => id !== now[i]);
+};
 
 // A saved price with another design fee, as set_order_design_fee would save it: to show the result while an admin
 // types the fee, before it's saved.

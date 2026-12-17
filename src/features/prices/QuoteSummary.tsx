@@ -54,7 +54,7 @@ export function QuoteTable({ q, unpriced, note = true }: { q: Quote; unpriced?: 
             ))}
             {q.extras.map((e) => (
               <tr key={e.code}>
-                <td>{e.label}</td>
+                <td>{e.style ? `${e.style}: ${e.label}` : e.label}</td>
                 <td className="num">{e.per_order ? "" : e.pieces}</td>
                 <td className="num">{e.per_order ? "Per order" : money(e.unit_price)}</td>
                 <td className="num">{money(e.total)}</td>

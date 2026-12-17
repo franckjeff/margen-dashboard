@@ -1621,6 +1621,16 @@ span.item-image-large { width: 240px; height: 240px; }
 /* Prices: one table per style, its name above; columns of the same width, centred. */
 .style-prices + .style-prices { margin-top: 20px; }
 .style-prices h3 { margin-top: 0; }
+/* A style's add-ons under its prices, and the add-ons to tick on an order, under each style (style_addons migration). */
+.style-addons { margin-top: 14px; }
+.style-addons h4 { margin: 0 0 8px; font-size: 0.95rem; }
+.addon-picker { gap: 10px; }
+.addon-style, .addon-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.addon-style legend, .addon-fieldset > legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.addon-style p { margin: 4px 0 0; }
+.style-addons .line-form input.custom-name { flex: 0 1 240px; }
+.style-addons .line-form select { width: auto; flex: none; }
+.style-addons .line-form input.qty { width: 90px; flex: none; }
 table.price-table { table-layout: fixed; }
 table.price-table th:first-child, table.price-table td:first-child { width: 150px; }
 table.price-table th:last-child, table.price-table td.tier-remove { width: 48px; }

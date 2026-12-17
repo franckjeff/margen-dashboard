@@ -701,23 +701,6 @@ select pg_temp.check('submit_order_request: factories are refused', 'factory',
 select pg_temp.check('submit_order_request: refuses unknown items', 'club',
   $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-000000000000", "size": "M", "quantity": 2}]', '')$q$, 'error');
 
--- Hi-Vis and Heavyweight are chosen for the whole order: the request keeps them, and the order made from it too.
--- Returns the request's then the order's choices, as 1s and 0s.
-create function pg_temp.request_options() returns text language plpgsql as $f$
-declare
-  request uuid;
-  made uuid;
-begin
-  perform public.submit_order_request('Club', 'Name', 'options@access-test.invalid', '', '', '',
-    '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '', true, false);
-  select id into request from public.order_requests where email = 'options@access-test.invalid';
-  made := public.convert_order_request(request, 'ACCESS_OPTIONS');
-  return (select format('%s%s', hi_vis::int, heavyweight::int) from public.order_requests where id = request)
-    || (select format('%s%s', hi_vis::int, heavyweight::int) from public.orders where id = made);
-end;
-$f$;
-select pg_temp.check('order options: a request keeps Hi-Vis and Heavyweight, and its order too', 'admin', $q$select pg_temp.request_options()$q$, '1010');
-
 -- Puts test item X in the first priced group (moving it to that group's style); returns 1 when its gender got the
 -- group too.
 create function pg_temp.give_price_group() returns int language plpgsql as $f$
@@ -743,8 +726,8 @@ select pg_temp.check('items: visitors can''t read items', 'anon', $q$select coun
 select pg_temp.check('items: clubs can''t add a style', 'club', $q$insert into public.styles (name) values ('x')$q$, 'denied');
 select pg_temp.check('items: factories can''t add an item', 'factory', $q$insert into public.catalog_items (name, style_id) values ('x', '0000ace5-0000-4000-8000-0000000e5001')$q$, 'denied');
 select pg_temp.check('items: marketing can''t rename an item', 'marketing', $q$with x as (update public.catalog_items set name = 'x' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('prices: admins change an extra', 'admin', $q$with x as (update public.price_extras set unit_price = 9 where code = 'hi_vis' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('prices: clubs read the styles, prices and extras', 'club', $q$select ((select count(*) from public.price_groups) > 0 and (select count(*) from public.price_tiers) > 0 and (select count(*) from public.price_extras) = 4)::int$q$, '1');
+select pg_temp.check('prices: admins change an extra', 'admin', $q$with x as (update public.price_extras set unit_price = 9 where code = 'design' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('prices: clubs read the styles, prices and extras', 'club', $q$select ((select count(*) from public.price_groups) > 0 and (select count(*) from public.price_tiers) > 0 and (select count(*) from public.price_extras) = 1)::int$q$, '1');
 select pg_temp.check('prices: clubs can''t change a price', 'club', $q$with x as (update public.price_tiers set unit_price = 1 returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('prices: clubs can''t add a price group', 'club', $q$insert into public.price_groups (style_id, number, name) values ('0000ace5-0000-4000-8000-0000000e5001', 9, 'x')$q$, 'denied');
 select pg_temp.check('prices: clubs can''t change an extra', 'club', $q$with x as (update public.price_extras set unit_price = 0 returning 1) select count(*) from x$q$, '0');
@@ -752,6 +735,50 @@ select pg_temp.check('prices: factories see none', 'factory', $q$select (select 
 select pg_temp.check('prices: factories can''t change a price', 'factory', $q$with x as (update public.price_tiers set unit_price = 1 returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('prices: visitors can''t see them', 'anon', $q$select count(*) from public.price_tiers$q$, 'denied');
 select pg_temp.check('prices: an item''s price group is kept with it and its genders', 'admin', $q$select pg_temp.give_price_group()$q$, '1');
+
+-- Add-ons belong to a style (style_addons migration): a request keeps the ticked ones (not an automatic or unknown
+-- one), its order too, and its price charges them on that style's pieces only. Returns 1s for each of those.
+create function pg_temp.request_addons() returns text language plpgsql as $f$
+declare
+  fluro uuid;
+  named uuid;
+  other uuid;
+  request uuid;
+  made uuid;
+  st uuid;
+begin
+  perform pg_temp.give_price_group();
+  -- The test item's style, after give_price_group.
+  select c.style_id into st from public.items i join public.catalog_items c on c.id = i.catalog_item_id where i.id = '0000ace5-0000-4000-8000-0000000e0001';
+  insert into public.style_addons (style_id, label, unit_price, charge, position) values (st, 'Access Fluro', 2, 'piece', 101) returning id into fluro;
+  insert into public.style_addons (style_id, label, unit_price, charge, position) values (st, 'Access name', 5, 'named', 102) returning id into named;
+  insert into public.style_addons (style_id, label, unit_price, charge)
+    values ((select id from public.styles where id <> st limit 1), 'Access patch', 40, 'order') returning id into other;
+  perform public.submit_order_request('Club', 'Name', 'options@access-test.invalid', '', '', '',
+    '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2, "custom_name": "ANA"}]', '',
+    array[fluro, named, other, gen_random_uuid()]);
+  select id into request from public.order_requests where email = 'options@access-test.invalid';
+  made := public.convert_order_request(request, 'ACCESS_OPTIONS');
+  return format('%s%s%s%s',
+    (select (addon_ids @> array[fluro, other] and cardinality(addon_ids) = 2)::int from public.order_requests where id = request),
+    (select (addon_ids @> array[fluro, other] and cardinality(addon_ids) = 2)::int from public.orders where id = made),
+    -- Fluro and the name print on the 2 pieces of their style; the other style's patch not at all.
+    (select (jsonb_path_query_array(quote, '$.extras[*].code') = jsonb_build_array(fluro, named)
+       and (quote #>> '{extras,0,total}')::numeric = 4)::int from public.order_requests where id = request),
+    (select count(*) from public.order_events where order_id = made and action = 'created' and changes #> '{add_ons,to}' ? (select s.name || ': Access Fluro' from public.styles s where s.id = st)));
+end;
+$f$;
+select pg_temp.check('add-ons: a request keeps the ticked ones, its order too, priced on their style only, in the history', 'admin', $q$select pg_temp.request_addons()$q$, '1111');
+select pg_temp.check('add-ons: admins add one to a style', 'admin', $q$insert into public.style_addons (style_id, label, unit_price) values ('0000ace5-0000-4000-8000-0000000e5001', 'x', 1)$q$, 'ok');
+select pg_temp.check('add-ons: a charge is a piece, an order or a named piece', 'admin', $q$insert into public.style_addons (style_id, label, unit_price, charge) values ('0000ace5-0000-4000-8000-0000000e5001', 'x', 1, 'year')$q$, 'error');
+select pg_temp.check('add-ons: clubs read them, with prices', 'club', $q$select (count(*) > 0)::int from public.style_addons where unit_price is not null$q$, '1');
+select pg_temp.check('add-ons: clubs can''t add one', 'club', $q$insert into public.style_addons (style_id, label, unit_price) values ('0000ace5-0000-4000-8000-0000000e5001', 'x', 1)$q$, 'denied');
+select pg_temp.check('add-ons: clubs can''t change a price', 'club', $q$with x as (update public.style_addons set unit_price = 0 returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('add-ons: factories don''t see their prices', 'factory', $q$select count(*) from public.style_addons$q$, '0');
+select pg_temp.check('add-ons: factories read their names', 'factory', $q$select (count(*) > 0)::int from public.addon_names()$q$, '1');
+select pg_temp.check('add-ons: marketing can''t remove one', 'marketing', $q$with x as (delete from public.style_addons returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('add-ons: visitors can''t read them', 'anon', $q$select count(*) from public.style_addons$q$, 'denied');
+select pg_temp.check('add-ons: visitors can''t read their names', 'anon', $q$select count(*) from public.addon_names()$q$, 'denied');
 
 -- Tiers belong to a style: its minimum is where its first tier starts, a moved tier moves its prices, and a price can
 -- only sit in its own style's tiers. Returns 1s for each of those.
@@ -791,7 +818,7 @@ declare
   before int := (select count(*) from public.price_events);
 begin
   update public.price_tiers set unit_price = unit_price + 1 where id = (select id from public.price_tiers order by min_quantity, id limit 1);
-  update public.price_extras set unit_price = unit_price where code = 'hi_vis';
+  update public.price_extras set unit_price = unit_price where code = 'design';
   return format('%s%s', (select count(*) from public.price_events) - before,
     (select count(*) from public.price_events where kind = 'tier' and changed_by = (select auth.uid()) and changed_by_name is not null and changes ? 'unit_price'));
 end;
@@ -812,7 +839,7 @@ declare
 begin
   perform pg_temp.give_price_group();
   perform public.submit_order_request('Club', 'Name', 'prices@access-test.invalid', '', '', '',
-    '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 12}]', '', false, false);
+    '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 12}]', '', '{}');
   select id into request from public.order_requests where email = 'prices@access-test.invalid';
   made := public.convert_order_request(request, 'ACCESS_PRICES');
   perform public.price_order('0000ace5-0000-4000-8000-0000000d0001');
@@ -843,7 +870,7 @@ begin
   update public.order_prices set shipping_cost = 10 where order_id = '0000ace5-0000-4000-8000-0000000d0001';
   update public.organizations set currency = 'HKD' where id = '0000ace5-0000-4000-8000-0000000b0001';
   perform public.submit_order_request('Access test organization', 'Name', 'hkd@access-test.invalid', '', '', '',
-    '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 12}]', '', false, false);
+    '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 12}]', '', '{}');
   select id into request from public.order_requests where email = 'hkd@access-test.invalid';
   perform public.price_order('0000ace5-0000-4000-8000-0000000d0001');
   return format('%s%s%s%s',
@@ -1345,7 +1372,7 @@ select pg_temp.check('order lists: admins search an order by its organization an
 select pg_temp.check('order lists: a factory can''t search or sort by the club''s organization', 'factory', $q$select format('%s%s', (search_text like '%access test organization%')::int, (sort_organization is null)::int) from public.order_list where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '01');
 select pg_temp.check('order lists: numbers in IDs sort by value', 'factory', $q$select ('ACCESS_2' collate public.natural_sort < 'access_10' collate public.natural_sort)::int$q$, '1');
 select pg_temp.check('order lists: a factory lists only its own orders', 'factory', $q$select count(*) from public.order_list$q$, '1');
-select pg_temp.check('order lists: the lists have each order''s Hi-Vis and Heavyweight choices', 'factory', $q$select count(*) from public.order_list where not hi_vis and not heavyweight$q$, '1');
+select pg_temp.check('order lists: the lists have each order''s add-ons', 'factory', $q$select count(*) from public.order_list where addon_ids = '{}'$q$, '1');
 select pg_temp.check('order lists: a club of another organization lists none', 'club_b', $q$select count(*) from public.order_list$q$, '0');
 select pg_temp.check('order lists: visitors can''t', 'anon', $q$select count(*) from public.order_list$q$, 'denied');
 select pg_temp.check('order counts: a factory counts only its own orders', 'factory', $q$select public.my_order_counts()->>'orders'$q$, '1');
@@ -1974,9 +2001,9 @@ begin
 end $f$;
 select pg_temp.check('order_events: Needed by is in the order''s history', 'admin', 'select pg_temp.needed_by_history()', '1');
 select pg_temp.check('submit_order_request: a club gives Needed by and a race', 'club',
-  $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '', false, false, (current_date + 30), (current_date + 40), 'Club race')$q$, 'ok');
+  $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '', '{}', (current_date + 30), (current_date + 40), 'Club race')$q$, 'ok');
 select pg_temp.check('submit_order_request: refuses a Needed by in the past', 'club',
-  $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '', false, false, (current_date - 1))$q$, 'error');
+  $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}]', '', '{}', (current_date - 1))$q$, 'error');
 update public.order_requests set needed_by = '2027-04-01', race_name = 'Request race', race_date = '2027-04-10'
 where id = '0000ace5-0000-4000-8000-0000000b0006';
 -- The admin turns the test request, needed by 2027-04-01 for Request race on 2027-04-10, into an order: 1 when the

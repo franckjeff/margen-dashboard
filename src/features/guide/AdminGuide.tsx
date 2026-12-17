@@ -166,7 +166,7 @@ export function AdminNewOrdersSection() {
         Clubs send orders with items, sizes and quantities from <Ui>Submit an order</Ui>; they arrive on{" "}
         <Link to="/order-requests">Requests</Link>, under <em>Orders</em>, and every admin who chose to gets an email. Open a request, check it,
         then click <Ui>Turn into an order</Ui> at the top: give it a Margen order ID and the organization (picked for you when the name
-        matches). The order is created with the request's items, its Hi-Vis and Heavyweight choices, and the <em>Needed by</em>{" "}
+        matches). The order is created with the request's items, its add-ons, and the <em>Needed by</em>{" "}
         date and race the club gave, and opens. The request shows its price as the club saw it when sending it, and the order
         keeps that price.
       </p>
@@ -252,8 +252,10 @@ export function AdminOrderSection() {
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
         Item changes are saved as you make them, and the order's history records them.
         To read them from a spreadsheet, click <Ui>Upload items</Ui> and drop a filled-in order template on the window, or
-        choose it (it's the one clubs fill in; the window can download it). It shows what it read before saving, asks whether to
-        add to the order's items or replace them, and keeps the spreadsheet in the order's MARGEN Files folder. An order without
+        choose it (it's the one clubs fill in, with a sheet per style and its add-ons; the window can download it). It shows what
+        it read before saving, asks whether to add to the order's items or replace them, and keeps the spreadsheet in the
+        order's MARGEN Files folder. The add-ons marked yes are added to the order's (with Replace, they take their place); an
+        older template without add-ons leaves them as they are. An order without
         its OneDrive folder yet gets it set up right there, in the same window.
       </p>
       <p>
@@ -731,13 +733,17 @@ export function AdminMoreSection() {
         with a price per piece for each of its price groups. Each style has its own tiers, added under its table; its first
         tier is its minimum per order. Each price has a USD box and an HKD box below it (HK$), for organizations priced in
         Hong Kong dollars; the HKD box opens once there&apos;s a USD price, and an HKD order isn&apos;t priced until its HKD
-        prices are entered. It also holds the extras, each with a USD and an HKD price
-        (Hi-Vis, Heavyweight, name print per piece; Design once per order, on orders you add it to, $200 to start with), and
-        the styles. Each style has numbered price groups (Group 1, Group 2…): every item in a group costs the same, whatever its
+        prices are entered. Under each style&apos;s prices are its <em>add-ons</em>, the options clubs can choose for that
+        style (Racer Jerseys: Hi-Vis, Heavyweight, the name print). Add one with its name, how it&apos;s charged and its US$
+        price, then type its HK$ price: <em>A piece</em> is added to every piece of that style when it&apos;s ticked for the
+        order, <em>Per order</em> once, and <em>A named piece</em> to every piece of that style with a custom name, without being
+        ticked. An add-on is only ever charged on its own style&apos;s pieces, so Hats get their own. <em>For the whole order</em>{" "}
+        holds the design fee, once per order on orders you add it to ($200 to start with). On an order, <Ui>Edit</Ui> has the
+        add-ons to tick, under each style. Each style has numbered price groups (Group 1, Group 2…): every item in a group costs the same, whatever its
         gender; styles and their groups are set up on <Link to="/items">Items</Link>. Click a price or a tier's first quantity to change it; it's
         saved when you leave the box. The tier is picked from the pieces in the whole order, all styles together. Clubs see the price on{" "}
         <Ui>Submit an order</Ui> as they fill it in, before shipping, which is added once it's known. <em>History</em> at the
-        bottom lists every change to the prices, price groups, extras and items' price groups, newest first, with who made it and when.
+        bottom lists every change to the prices, price groups, add-ons, the design fee and items' price groups, newest first, with who made it and when.
         Changing a price doesn't change orders already priced.
       </li>
       <li>

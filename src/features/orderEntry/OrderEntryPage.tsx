@@ -10,10 +10,11 @@ import { downloadSheets, readSheets } from "../../lib/spreadsheet";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { byCustomName, CUSTOM_NAME_MAX, cleanCustomName } from "../orders/lines";
 import { QuoteSummary } from "../prices/QuoteSummary";
-import { asCurrency, formatMoney, priceIn } from "../prices/pricing";
+import { AddonPicker } from "../prices/AddonPicker";
+import { asCurrency } from "../prices/pricing";
 import { ItemThumb } from "../items/ItemImage";
 import { ItemGenderSelect } from "../items/ItemGenderSelect";
-import { linesFromWorkbook, mergeLines, MAX_QUANTITY, NAMES_COLUMNS, TEMPLATE_COLUMNS, templateRows, type EntryItem, type EntryLine } from "./orderTemplate";
+import { linesFromWorkbook, mergeLines, MAX_QUANTITY, templateSheets, type EntryItem, type EntryLine } from "./orderTemplate";
 
 // The Order Entry page (#/order): signed-in clubs (and admins) send an order request with
 // items, sizes and quantities. It reads only item names and sends the request through one
@@ -77,15 +78,15 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
   const [size, setSize] = useState("");
   const [quantity, setQuantity] = useState("");
   const [customName, setCustomName] = useState("");
-  // Chosen for the whole order; each adds to the price of every piece.
-  const [hiVis, setHiVis] = useState(false);
-  const [heavyweight, setHeavyweight] = useState(false);
+  // The add-ons ticked for the order; each is charged on the pieces of its own style.
+  const [addonIds, setAddonIds] = useState<string[]>([]);
   const prices = usePrices();
-  const extraPrice = (code: string) => {
-    const extra = prices.data?.extras.find((e) => e.code === code);
-    const amount = extra ? priceIn(extra, currency) : null;
-    return amount === null ? "" : ` (+${formatMoney(amount, currency)} a piece)`;
-  };
+  const groupOf = (id: string) => items.find((i) => i.id === id)?.price_group_id ?? null;
+  // The styles in the order so far, whose add-ons can be ticked.
+  const orderStyles = [...new Set(lines.map((l) => prices.data?.groups.find((g) => g.id === groupOf(l.item_id))?.style_id).filter((s): s is string => !!s))];
+  const addons = (prices.data?.addons ?? []).map((a) => ({ ...a, style: prices.data?.styles.find((s) => s.id === a.style_id)?.name ?? "" }));
+  // Only add-ons of styles still in the order are sent.
+  const ticked = addonIds.filter((id) => orderStyles.includes(addons.find((a) => a.id === id)?.style_id ?? ""));
 
   const nameOf = (id: string) => items.find((i) => i.id === id)?.name ?? "Unknown item";
   const sorted = [...lines].sort(
@@ -106,10 +107,9 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
 
   async function downloadTemplate() {
     try {
-      await downloadSheets("margen-order-template.xlsx", [
-        { name: "Order", columns: TEMPLATE_COLUMNS, rows: templateRows(items) },
-        { name: "Names", columns: NAMES_COLUMNS, rows: [] },
-      ]);
+      // A sheet per style, with its add-ons.
+      const styleOf = (i: EntryItem) => prices.data?.groups.find((g) => g.id === i.price_group_id)?.style_id ?? null;
+      await downloadSheets("margen-order-template.xlsx", templateSheets(items, styleOf, prices.data?.styles ?? [], prices.data?.addons ?? []));
     } catch (problem) {
       setError(`Couldn't create the template: ${messageOf(problem)}`);
     }
@@ -117,8 +117,10 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
 
   async function readTemplate(file: File) {
     try {
-      const read = linesFromWorkbook(await readSheets(file), items);
+      const read = linesFromWorkbook(await readSheets(file), items, prices.data?.styles ?? [], prices.data?.addons ?? []);
       setFileProblems(read.errors);
+      // The add-ons marked yes are ticked, with any already ticked.
+      if (read.addon_ids?.length) setAddonIds((current) => [...new Set([...current, ...(read.addon_ids ?? [])])]);
       if (read.lines.length) {
         setLines((current) => mergeLines(current, read.lines));
         setFileName(file.name);
@@ -144,8 +146,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
       file_name: fileName ?? "",
       lines,
       website: v.website ?? "",
-      hi_vis: hiVis,
-      heavyweight,
+      addon_ids: ticked,
       needed_by: v.needed_by,
       race_date: v.race_date || undefined,
       race_name: v.race_name ?? "",
@@ -283,8 +284,9 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
 
         <div className="public-upload">
           <p className="muted small">
-            Ordering a lot? <button type="button" className="link-button" onClick={downloadTemplate}>Download the order template</button>, fill in
-            a quantity for each item and size, and on its Names sheet one row for each name to print, with its quantity, then upload it here.
+            Ordering a lot? <button type="button" className="link-button" onClick={downloadTemplate} disabled={prices.isPending}>Download the order template</button>:
+            it has a sheet per style. Fill in a quantity for each item and size, type yes beside the style&apos;s add-ons you want, and on
+            its Names sheet one row for each name to print, with its quantity, then upload it here.
           </p>
           <label>
             <Optional>Upload the filled-in template</Optional>
@@ -363,17 +365,15 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
       </section>
 
       <section className="card section stack">
-        <h2>Options and price</h2>
-        <div className="field-row">
-          <label className="check">
-            <input type="checkbox" checked={hiVis} onChange={(e) => setHiVis(e.target.checked)} />
-            Hi-Vis color (Fluro){extraPrice("hi_vis")}
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={heavyweight} onChange={(e) => setHeavyweight(e.target.checked)} />
-            Heavyweight fabric, thicker and warmer{extraPrice("heavyweight")}
-          </label>
-        </div>
+        <h2>Add-ons and price</h2>
+        <AddonPicker
+          addons={addons}
+          styleIds={orderStyles}
+          chosen={ticked}
+          onChange={setAddonIds}
+          currency={currency}
+          emptyText={lines.length ? "No add-ons for the styles in your order." : "Add items to see the add-ons for their styles."}
+        />
         {prices.isPending ? (
           <p className="empty">Loading prices…</p>
         ) : prices.isError ? (
@@ -381,9 +381,9 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         ) : (
           <QuoteSummary
             lines={lines}
-            styleOf={(id) => items.find((i) => i.id === id)?.price_group_id ?? null}
+            styleOf={groupOf}
             prices={prices.data}
-            options={{ hi_vis: hiVis, heavyweight }}
+            options={{ addon_ids: ticked }}
             nameOf={nameOf}
             currency={currency}
           />

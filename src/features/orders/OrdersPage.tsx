@@ -24,7 +24,7 @@ import {
   loadingState, Needed } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { DatePicker, todayIso } from "../../components/DatePicker";
-import { keys, useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, useProjects, type Order } from "../../data/queries";
+import { keys, useAddonNames, useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, useProjects, type Order } from "../../data/queries";
 import { ORDER_STATUSES, PAGES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
 import { formatDate, formatDay, plural } from "../../lib/format";
@@ -48,7 +48,8 @@ import { NotesSection } from "../notes/NotesSection";
 import { OrderFiles } from "./OrderFiles";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
-import { optionsText } from "../prices/pricing";
+import { AddonPicker } from "../prices/AddonPicker";
+import { addonsText } from "../prices/pricing";
 import { OrderPrice } from "../prices/OrderPrice";
 import { isReady, listWarnings, readinessOf } from "./readiness";
 import { useConfirm } from "../../components/Confirm";
@@ -146,6 +147,13 @@ function FactoryOptions({ allowNone = true }: { allowNone?: boolean }) {
   );
 }
 
+// The add-ons ticked for an order, named with their style: everyone who sees the order sees them, factories too.
+function OrderAddons({ order }: { order: Order }) {
+  const names = useAddonNames();
+  if (!order.addon_ids?.length) return <>None</>;
+  return <>{names.data ? addonsText(order.addon_ids, names.data) : "…"}</>;
+}
+
 // `forOrganization`: a new order started from an organization's page (Create an order), which has it chosen and goes
 // back there on Cancel.
 function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?: string }) {
@@ -155,6 +163,7 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
   // Active projects, and the one the order is in now, whatever its status.
   const projectChoices = (projects.data ?? []).filter((p) => isOpenProject(p) || p.id === order?.project_id);
   const factories = useFactories();
+  const addonNames = useAddonNames();
   const { notify } = useNotice();
   const queryClient = useQueryClient();
   const back = order ? `/customs/${order.id}` : forOrganization ? `/organizations/${forOrganization}` : "/customs";
@@ -172,9 +181,8 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
           const row = {
             margen_order_id: v.margen_order_id,
             organization_id: orNull(v.organization_id),
-            // Chosen for the whole order.
-            hi_vis: v.hi_vis === "on",
-            heavyweight: v.heavyweight === "on",
+            // Each ticked add-on is charged on the pieces of its own style.
+            addon_ids: new FormData(event.currentTarget).getAll("addon_ids").map(String),
             ...neededByAndRaceRow(v),
             project_id: orNull(v.project_id),
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
@@ -216,16 +224,15 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
             Add a new organization
           </button>
         </p>
-        <div className="field-row">
-          <label className="check">
-            <input type="checkbox" name="hi_vis" defaultChecked={order?.hi_vis ?? false} />
-            Hi-Vis color (Fluro)
-          </label>
-          <label className="check">
-            <input type="checkbox" name="heavyweight" defaultChecked={order?.heavyweight ?? false} />
-            Heavyweight fabric
-          </label>
-        </div>
+        <fieldset className="addon-fieldset">
+          <legend>Add-ons</legend>
+          <AddonPicker
+            key={addonNames.data ? "ready" : "loading"}
+            addons={addonNames.data ?? []}
+            defaultChosen={order?.addon_ids ?? []}
+            emptyText={addonNames.isPending ? "Loading add-ons…" : "No style has add-ons yet: add them on Prices."}
+          />
+        </fieldset>
         <NeededByAndRaceFields order={order} />
         <label>
           <Optional>Project</Optional>
@@ -924,7 +931,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
                   ),
                 )}
                 {showsFactory(order) && detail("Factory", <OrderFactory order={order} />)}
-                {detail("Options", optionsText(order))}
+                {detail("Add-ons", <OrderAddons order={order} />)}
                 {detail("Project", <OrderProject order={order} />)}
                 {neededByAndRace(order, detail, true)}
                 {shippingDetails(order)}
@@ -1038,7 +1045,7 @@ function FactoryOrderPage({ order }: { order: Order }) {
           <dl className="details across">
             {detail("Margen order ID", order.margen_order_id, "mono")}
             {showsFactoryOrderId(order) && detail("Factory order ID", <OrDash>{order.factory_order_id}</OrDash>, "mono")}
-            {detail("Options", optionsText(order))}
+            {detail("Add-ons", <OrderAddons order={order} />)}
             {neededByAndRace(order, detail)}
             {detail("Added", formatDate(order.created_at))}
           </dl>
@@ -1085,7 +1092,7 @@ function ClubOrderPage({ order }: { order: Order }) {
         <section className="card section half">
           <h2>Order details</h2>
           <dl className="details across">
-            {detail("Options", optionsText(order))}
+            {detail("Add-ons", <OrderAddons order={order} />)}
             {neededByAndRace(order, detail)}
             {shippingDetails(order)}
           </dl>

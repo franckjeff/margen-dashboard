@@ -22,7 +22,7 @@ export function OrderPrice({
   order,
   canEdit,
 }: {
-  order: Pick<Order, "id" | "pieces" | "hi_vis" | "heavyweight"> & { organization?: Order["organization"] };
+  order: Pick<Order, "id" | "pieces" | "addon_ids"> & { organization?: Order["organization"] };
   canEdit: boolean;
 }) {
   const price = useOrderPrice(order.id);

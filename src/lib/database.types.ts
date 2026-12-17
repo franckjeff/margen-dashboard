@@ -1638,13 +1638,12 @@ export type Database = {
       }
       order_requests: {
         Row: {
+          addon_ids: string[]
           contact_name: string
           created_at: string
           currency: string
           email: string
           file_name: string | null
-          heavyweight: boolean
-          hi_vis: boolean
           id: string
           needed_by: string | null
           notes: string | null
@@ -1658,13 +1657,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          addon_ids?: string[]
           contact_name: string
           created_at?: string
           currency?: string
           email: string
           file_name?: string | null
-          heavyweight?: boolean
-          hi_vis?: boolean
           id?: string
           needed_by?: string | null
           notes?: string | null
@@ -1677,13 +1675,12 @@ export type Database = {
           status?: string
         }
         Update: {
+          addon_ids?: string[]
           contact_name?: string
           created_at?: string
           currency?: string
           email?: string
           file_name?: string | null
-          heavyweight?: boolean
-          hi_vis?: boolean
           id?: string
           needed_by?: string | null
           notes?: string | null
@@ -1715,6 +1712,7 @@ export type Database = {
       orders: {
         Row: {
           actual_ship_date: string | null
+          addon_ids: string[]
           archived_at: string | null
           created_at: string
           delivery_address_line1: string | null
@@ -1731,8 +1729,6 @@ export type Database = {
           event_id: string | null
           factory_id: string | null
           factory_order_id: string | null
-          heavyweight: boolean
-          hi_vis: boolean
           id: string
           margen_order_id: string
           needed_by: string | null
@@ -1753,6 +1749,7 @@ export type Database = {
         ComputedFields: "order_has_contact_email"
         Insert: {
           actual_ship_date?: string | null
+          addon_ids?: string[]
           archived_at?: string | null
           created_at?: string
           delivery_address_line1?: string | null
@@ -1769,8 +1766,6 @@ export type Database = {
           event_id?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
-          heavyweight?: boolean
-          hi_vis?: boolean
           id?: string
           margen_order_id: string
           needed_by?: string | null
@@ -1789,6 +1784,7 @@ export type Database = {
         }
         Update: {
           actual_ship_date?: string | null
+          addon_ids?: string[]
           archived_at?: string | null
           created_at?: string
           delivery_address_line1?: string | null
@@ -1805,8 +1801,6 @@ export type Database = {
           event_id?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
-          heavyweight?: boolean
-          hi_vis?: boolean
           id?: string
           margen_order_id?: string
           needed_by?: string | null
@@ -2472,6 +2466,48 @@ export type Database = {
         }
         Relationships: []
       }
+      style_addons: {
+        Row: {
+          charge: string
+          created_at: string
+          id: string
+          label: string
+          position: number
+          style_id: string
+          unit_price: number
+          unit_price_hkd: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          charge?: string
+          created_at?: string
+          id?: string
+          label: string
+          position?: number
+          style_id: string
+          unit_price: number
+          unit_price_hkd?: number | null
+        }
+        Update: {
+          charge?: string
+          created_at?: string
+          id?: string
+          label?: string
+          position?: number
+          style_id?: string
+          unit_price?: number
+          unit_price_hkd?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "style_addons_style_id_fkey"
+            columns: ["style_id"]
+            isOneToOne: false
+            referencedRelation: "styles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       style_tiers: {
         Row: {
           id: string
@@ -2873,13 +2909,12 @@ export type Database = {
       order_list: {
         Row: {
           actual_ship_date: string | null
+          addon_ids: string[] | null
           archived_at: string | null
           created_at: string | null
           estimated_ship_date: string | null
           factory_id: string | null
           factory_order_id: string | null
-          heavyweight: boolean | null
-          hi_vis: boolean | null
           id: string | null
           margen_order_id: string | null
           order_has_contact_email: boolean | null
@@ -2901,13 +2936,12 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actual_ship_date?: string | null
+          addon_ids?: string[] | null
           archived_at?: string | null
           created_at?: string | null
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
-          heavyweight?: boolean | null
-          hi_vis?: boolean | null
           id?: string | null
           margen_order_id?: string | null
           order_has_contact_email?: never
@@ -2928,13 +2962,12 @@ export type Database = {
         }
         Update: {
           actual_ship_date?: string | null
+          addon_ids?: string[] | null
           archived_at?: string | null
           created_at?: string | null
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
-          heavyweight?: boolean | null
-          hi_vis?: boolean | null
           id?: string | null
           margen_order_id?: string | null
           order_has_contact_email?: never
@@ -3023,6 +3056,17 @@ export type Database = {
           phone: string
         }
         Returns: string
+      }
+      addon_names: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          charge: string
+          id: string
+          label: string
+          position: number
+          style: string
+          style_id: string
+        }[]
       }
       answer_meeting: {
         Args: { answer: string; meeting_id: string }
@@ -3317,11 +3361,10 @@ export type Database = {
       }
       submit_order_request: {
         Args: {
+          addon_ids?: string[]
           contact_name: string
           email: string
           file_name: string
-          heavyweight?: boolean
-          hi_vis?: boolean
           lines: Json
           needed_by?: string
           notes: string

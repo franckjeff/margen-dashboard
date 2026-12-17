@@ -2,7 +2,7 @@ import type { ListSort } from "../components/ListPage";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { CONTACT_DETAIL_COLUMNS, OPEN_ORDER_STATUSES, ORDER_LISTS, type OrderList, type PageName, type Role } from "../lib/constants";
-import { groupLabel, type PriceList } from "../features/prices/pricing";
+import { groupLabel, type AddonName, type PriceList } from "../features/prices/pricing";
 import type { Database, Json, Tables } from "../lib/database.types";
 import { byName, byPerson } from "../lib/format";
 import { DbError, supabase, unwrap } from "../lib/supabase";
@@ -52,6 +52,8 @@ export const keys = {
   prices: ["prices"] as const,
   // Under prices, so every price change refreshes it.
   priceHistory: ["prices", "history"] as const,
+  // Under prices, so a change to the add-ons refreshes their names too.
+  addonNames: ["prices", "addon-names"] as const,
   factories: ["factories"] as const,
   orderItems: ["orderItems"] as const,
   orderLines: (orderId: string) => ["orderItems", orderId] as const,
@@ -411,7 +413,7 @@ export function useLeads() {
 // (has_contact_email on orders), so the orders queries type their rows themselves.
 // An order's columns without has_contact_email, which the database works out one order at a time: reports leave it out.
 const ORDER_REPORT_COLUMNS =
-  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name, currency), factory:factories(id, name), pieces, hi_vis, heavyweight";
+  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name, currency), factory:factories(id, name), pieces, addon_ids";
 const ORDER_COLUMNS = `${ORDER_REPORT_COLUMNS}, has_contact_email:order_has_contact_email`;
 
 // Where an order goes. Only its page reads them: the order lists and reports don't.
@@ -1309,12 +1311,13 @@ export function usePrices() {
   return useQuery({
     queryKey: keys.prices,
     queryFn: async (): Promise<PriceList> => {
-      const [styles, styleTiers, groups, tiers, extras, items] = await Promise.all([
+      const [styles, styleTiers, groups, tiers, extras, addons, items] = await Promise.all([
         supabase.from("styles").select("id, name, position, min_quantity").order("position").order("name").then(unwrap),
         supabase.from("style_tiers").select("id, style_id, min_quantity").order("min_quantity").then(unwrap),
         supabase.from("price_groups").select("id, name, min_quantity, position, style_id, number").order("position").then(unwrap),
         supabase.from("price_tiers").select("id, price_group_id, min_quantity, unit_price, unit_price_hkd, style_tier_id").order("min_quantity").then(unwrap),
         supabase.from("price_extras").select("code, label, unit_price, unit_price_hkd, per_order").order("unit_price").then(unwrap),
+        supabase.from("style_addons").select("id, style_id, label, unit_price, unit_price_hkd, charge, position").order("position").order("created_at").then(unwrap),
         supabase.from("catalog_items").select("id, name, style_id, price_group_id, position").order("position").then(unwrap),
       ]);
       return {
@@ -1323,9 +1326,19 @@ export function usePrices() {
         groups: groups.map((g) => ({ ...g, label: groupLabel(g, styles, items) })),
         tiers,
         extras: extras as PriceList["extras"],
+        addons: addons as PriceList["addons"],
         items,
       };
     },
+  });
+}
+
+// Every style's add-ons by name, without prices, in the Prices page's order: everyone signed in reads them, so
+// factories see which add-ons an order has (see the style_addons migration).
+export function useAddonNames() {
+  return useQuery({
+    queryKey: keys.addonNames,
+    queryFn: async (): Promise<AddonName[]> => unwrap(await supabase.rpc("addon_names")) as AddonName[],
   });
 }
 

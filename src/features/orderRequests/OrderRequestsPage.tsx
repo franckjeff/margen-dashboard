@@ -7,7 +7,7 @@ import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, DateTime, FormButtons, Missing, OrDash, Optional, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
 import { invalidate, useDbAction, useDeleteRecord } from "../../data/mutations";
-import { useOrderRequests, useOrganizations, usePrices, type OrderRequest } from "../../data/queries";
+import { useAddonNames, useOrderRequests, useOrganizations, usePrices, type OrderRequest } from "../../data/queries";
 import { SIZES } from "../../lib/constants";
 import { formatDate, formatDay, plural } from "../../lib/format";
 import { deleteMessage, formValues } from "../../lib/forms";
@@ -15,7 +15,7 @@ import { DbError, isDuplicate, messageOf, supabase } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
 import { byCustomName } from "../orders/lines";
 import { QuoteSummary, QuoteTable } from "../prices/QuoteSummary";
-import { optionsText, savedQuote } from "../prices/pricing";
+import { addonsText, savedQuote } from "../prices/pricing";
 
 const STATUS_LABELS: Record<string, string> = { new: "New", converted: "Turned into an order", rejected: "Rejected" };
 const STATUS_TONES: Record<string, string> = { new: "tone-accent", converted: "tone-success", rejected: "tone-muted" };
@@ -93,6 +93,7 @@ export function OrderRequestsPage({ id }: { id?: string }) {
 }
 
 function OrderRequestPage({ request }: { request: OrderRequest }) {
+  const addonNames = useAddonNames();
   const ask = useConfirm();
   const remove = useDeleteRecord("order_requests");
   const [converting, setConverting] = useState(false);
@@ -174,8 +175,8 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
               </dd>
             </div>
             <div>
-              <dt>Options</dt>
-              <dd>{optionsText(request)}</dd>
+              <dt>Add-ons</dt>
+              <dd>{addonsText(request.addon_ids, addonNames.data ?? [])}</dd>
             </div>
             <div>
               <dt>Needed by</dt>
@@ -329,7 +330,7 @@ function TodaysQuote({ request }: { request: OrderRequest }) {
       lines={request.lines}
       styleOf={(id) => byId.get(id)?.price_group_id ?? null}
       prices={prices.data}
-      options={{ hi_vis: request.hi_vis, heavyweight: request.heavyweight }}
+      options={{ addon_ids: request.addon_ids }}
       nameOf={(id) => byId.get(id)?.name ?? "Unknown item"}
     />
   );

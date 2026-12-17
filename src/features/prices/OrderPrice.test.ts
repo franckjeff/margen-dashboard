@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parsePercent, parseShipping } from "./OrderPrice";
 import { priceIsStale, savedQuote, withDesignFee, type SavedQuote } from "./pricing";
 
-const saved: SavedQuote = { pieces: 30, styles: [], extras: [], unpriced_pieces: 0, total: 990, options: { hi_vis: false, heavyweight: false } };
+const saved: SavedQuote = { pieces: 30, styles: [], extras: [], unpriced_pieces: 0, total: 990, options: { addon_ids: ["a"] } };
 
 describe("saved prices", () => {
   it("reads a quote saved by the database, and nothing else", () => {
@@ -12,9 +12,12 @@ describe("saved prices", () => {
   });
 
   it("is out of date once the pieces or options change", () => {
-    expect(priceIsStale(saved, { pieces: 30, hi_vis: false, heavyweight: false })).toBe(false);
-    expect(priceIsStale(saved, { pieces: 31, hi_vis: false, heavyweight: false })).toBe(true);
-    expect(priceIsStale(saved, { pieces: 30, hi_vis: true, heavyweight: false })).toBe(true);
+    expect(priceIsStale(saved, { pieces: 30, addon_ids: ["a"] })).toBe(false);
+    expect(priceIsStale(saved, { pieces: 31, addon_ids: ["a"] })).toBe(true);
+    expect(priceIsStale(saved, { pieces: 30, addon_ids: ["a", "b"] })).toBe(true);
+    expect(priceIsStale(saved, { pieces: 30, addon_ids: [] })).toBe(true);
+    // A price saved before add-ons had none ticked.
+    expect(priceIsStale({ ...saved, options: {} }, { pieces: 30, addon_ids: [] })).toBe(false);
   });
 
   it("takes a shipping cost in dollars, empty as not known, and refuses anything else", () => {

@@ -7,11 +7,12 @@ import { expectRows, useDbAction } from "../../data/mutations";
 import { usePrices } from "../../data/queries";
 import { supabase, unwrap } from "../../lib/supabase";
 import { PriceHistory } from "./PriceHistory";
+import { StyleAddons } from "./StyleAddons";
 import { COUNT_RULE, MONEY_RULE, SavedInput, parseCount, parseMoney } from "./SavedInput";
 import { CURRENCIES, formatMoney, priceIn, tierRange, type Currency, type PriceExtra, type PriceGroup, type PriceList, type Style, type StyleTier } from "./pricing";
 
 // The price table for custom orders (admins only): a price per piece for each style's price group and quantity tier,
-// and the extras (see the styles_items_genders migration). Every value is saved when its box is left, like an order's
+// each style's add-ons, and the design fee (see the styles_items_genders and style_addons migrations). Every value is saved when its box is left, like an order's
 // lines. Styles, their minimums and price groups are kept on the Items page, beside the items in them.
 // The tier is picked by the quantity of the whole order (see pricing.ts); clubs see the result as a quote when
 // they order.
@@ -238,6 +239,7 @@ function StyleTiers({ style, groups, prices }: { style: Style; groups: PriceGrou
           Add tier
         </button>
       </form>
+      <StyleAddons style={style} addons={prices.addons} />
     </div>
   );
 }
@@ -254,14 +256,11 @@ function ExtrasTable({ extras }: { extras: PriceExtra[] }) {
     failure: ({ extra }) => `Couldn't save ${extra.label}`,
   });
   const appliesTo: Record<PriceExtra["code"], string> = {
-    hi_vis: "Every piece, when chosen for the order",
-    heavyweight: "Every piece, when chosen for the order",
-    name_print: "Every piece with a custom name",
     design: "Once per order, when an admin adds a design in the order's Order amount section (they can change its price there)",
   };
   return (
     <>
-      <h2>Extras</h2>
+      <h2>For the whole order</h2>
       <div className="table-wrap">
         <table className="static">
           <thead>
