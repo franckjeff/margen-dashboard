@@ -1223,6 +1223,10 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .picture-thumbs li { position: relative; }
 .picture-thumbs img { display: block; width: 120px; height: 90px; object-fit: cover; border: 1px solid var(--border); }
 .picture-thumbs .icon-btn { position: absolute; top: 2px; right: 2px; background: var(--surface); padding: 0 6px; }
+.picture-thumbs .file-chip { display: flex; align-items: center; width: 120px; height: 90px; padding: 8px 22px 8px 8px; border: 1px solid var(--border); overflow-wrap: anywhere; font-size: 0.8rem; }
+/* A bug report's documents: one per line, downloaded under their own name. */
+.file-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.file-list .file-chip { display: inline-flex; gap: 8px; align-items: baseline; padding: 6px 10px; border: 1px solid var(--border); overflow-wrap: anywhere; }
 .picture-loading { display: block; width: 120px; height: 90px; background: var(--surface-2); }
 .section-head label.button { cursor: pointer; }
 /* On an order's page each section's title sits above its card, on the page background: the title row covers the card's

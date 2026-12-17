@@ -1,13 +1,14 @@
-// Pictures in formatted text, bug report screenshots and item front images, kept in Cloudflare R2 (private: nothing
-// in the bucket is public).
+// Pictures in formatted text, bug report screenshots and files, and item front images, kept in Cloudflare R2
+// (private: nothing in the bucket is public).
 //
 //   upload  a form with `file` and `call_id`, `task_id`, `bug_report_id` or `item_id`: adds the picture's row as the
 //           signed-in user, so the database decides whether they may (see the files migration), then puts the file in
 //           R2 at the path the database gave it, in a folder for what it belongs to (see the item_images migration):
 //           items/<item>/front-<file>.jpg, tasks/<task>/<file>.png, calls/…, bug-reports/…. An item keeps one front
-//           image: adding one removes the one before.
-//   links   JSON { action: "links", ids: [...] }: a link for each picture the user may see, valid for an hour.
-//           Pictures they may not see are left out.
+//           image: adding one removes the one before. A bug report also takes documents (DOCUMENTS below), whose
+//           type is set from the file name's extension (bug_report_files migration).
+//   links   JSON { action: "links", ids: [...] }: a link for each file the user may see, valid for an hour. Files
+//           they may not see are left out. A document's link downloads it under its own name, never opens it.
 // Each call also tidies a little: it deletes from R2 a few files whose rows were removed (private.removed_files), and
 // moves a few files stored before folders existed (at the top of the bucket, under their id) into their folder.
 //
@@ -17,6 +18,16 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { AwsClient } from "npm:aws4fetch@1";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+// Documents a bug report can carry, by extension. Their type comes from the name, as browsers don't always give one.
+const DOCUMENTS: Record<string, string> = {
+  pdf: "application/pdf",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  xls: "application/vnd.ms-excel",
+  csv: "text/csv",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  txt: "text/plain",
+};
+const documentType = (name: string) => DOCUMENTS[name.toLowerCase().split(".").pop() ?? ""] ?? null;
 const MAX_BYTES = 10 * 1024 * 1024;
 const LINK_SECONDS = 3600;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,8 +107,17 @@ Deno.serve(async (req) => {
     const bugId = String(form.get("bug_report_id") ?? "");
     const itemId = String(form.get("item_id") ?? "");
     if (!(file instanceof File)) return reply(400, { error: "No picture was sent." });
-    if (!TYPES.includes(file.type)) return reply(400, { error: "Only JPEG, PNG, WebP and GIF pictures can be added." });
-    if (file.size > MAX_BYTES) return reply(400, { error: "The picture is too large: 10 MB at most." });
+    const name = (file.name || "picture").slice(0, 200);
+    // A picture keeps its own type; a document on a bug report gets the one for its extension.
+    const contentType = TYPES.includes(file.type) ? file.type : UUID.test(bugId) ? documentType(name) : null;
+    if (!contentType) {
+      return reply(400, {
+        error: UUID.test(bugId)
+          ? "Only pictures (JPEG, PNG, WebP, GIF) and PDF, Excel, CSV, Word or text files can be added."
+          : "Only JPEG, PNG, WebP and GIF pictures can be added.",
+      });
+    }
+    if (file.size > MAX_BYTES) return reply(400, { error: `${TYPES.includes(contentType) ? "The picture" : "The file"} is too large: 10 MB at most.` });
     if ([callId, taskId, bugId, itemId].filter((id) => UUID.test(id)).length !== 1) return reply(400, { error: "Say which call, task, bug report or item the picture is for." });
 
     const { data: row, error } = await asUser
@@ -107,8 +127,8 @@ Deno.serve(async (req) => {
         task_id: taskId || null,
         bug_report_id: bugId || null,
         item_id: itemId || null,
-        name: (file.name || "picture").slice(0, 200),
-        content_type: file.type,
+        name,
+        content_type: contentType,
         size_bytes: file.size,
         uploaded_by: caller.user.id,
       })
@@ -117,12 +137,12 @@ Deno.serve(async (req) => {
     if (error || !row) return reply(403, { error: "You can't add pictures here." });
 
     const put = await r2.client
-      .fetch(r2.url(row.path), { method: "PUT", body: await file.arrayBuffer(), headers: { "Content-Type": file.type } })
+      .fetch(r2.url(row.path), { method: "PUT", body: await file.arrayBuffer(), headers: { "Content-Type": contentType } })
       .catch(() => null);
     if (!put?.ok) {
       // No file, no row. Removing the row also queues the id for deletion, which does no harm.
       await admin.from("files").delete().eq("id", row.id);
-      return reply(502, { error: "The picture couldn't be stored. Try again in a moment." });
+      return reply(502, { error: `${TYPES.includes(contentType) ? "The picture" : "The file"} couldn't be stored. Try again in a moment.` });
     }
     // An item has one front image: the one before is removed (and its file deleted from R2 by the tidy-up).
     if (itemId) await admin.from("files").delete().eq("item_id", itemId).neq("id", row.id);
@@ -140,12 +160,15 @@ Deno.serve(async (req) => {
   const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((id): id is string => typeof id === "string" && UUID.test(id)))].slice(0, 100) : [];
   if (!ids.length) return reply(200, { links: {} });
 
-  const { data: rows, error } = await asUser.from("files").select("id, path, old_key").in("id", ids);
+  const { data: rows, error } = await asUser.from("files").select("id, path, old_key, name, content_type").in("id", ids);
   if (error) return reply(400, { error: error.message });
   const links: Record<string, string> = {};
-  // A file not moved into its folder yet is still under its old key.
-  for (const { id, path, old_key } of rows ?? []) {
-    const signed = await r2.client.sign(`${r2.url(old_key ?? path)}?X-Amz-Expires=${LINK_SECONDS}`, { aws: { signQuery: true } });
+  // A file not moved into its folder yet is still under its old key. A document is downloaded under its own name.
+  for (const { id, path, old_key, name, content_type } of rows ?? []) {
+    const download = TYPES.includes(content_type)
+      ? ""
+      : `&response-content-disposition=${encodeURIComponent(`attachment; filename*=UTF-8''${encodeURIComponent(name)}`)}`;
+    const signed = await r2.client.sign(`${r2.url(old_key ?? path)}?X-Amz-Expires=${LINK_SECONDS}${download}`, { aws: { signQuery: true } });
     links[id] = signed.url;
   }
   await tidy().catch(() => {});

@@ -355,6 +355,7 @@ then need pricing again in USD.
 Order discounts (`20261217140000_order_discount.sql`) is undone by reverting the commit, then running its rollback; orders lose their discounts.
 Availability for Designers and Dealers, and tasks for Athletes (`20261217150000_meetings_and_tasks_for_more_roles.sql`), is undone by reverting the commit, then running its rollback; reassign athletes' tasks first.
 Create a task (`20261217160000_create_tasks.sql`) is undone by reverting the commit, then running its rollback; reassign Dealers' tasks first.
+Files on bug reports (`20261217170000_bug_report_files.sql`) is undone by reverting the commit and redeploying the files function, then running its rollback; documents already on reports are removed.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

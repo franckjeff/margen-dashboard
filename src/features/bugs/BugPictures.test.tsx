@@ -6,7 +6,7 @@ import { MAX_PICTURES, PicturePicker, storeBugPictures } from "./BugPictures";
 const upload = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/pictures", async (original) => ({
   ...(await original<typeof import("../../lib/pictures")>()),
-  uploadPicture: upload,
+  uploadBugFile: upload,
 }));
 
 beforeAll(() => {
@@ -16,6 +16,7 @@ beforeAll(() => {
 beforeEach(() => upload.mockReset());
 
 const png = (name: string) => new File(["x"], name, { type: "image/png" });
+const file = (name: string, type = "") => new File(["x"], name, { type });
 
 function Picker() {
   const [files, setFiles] = useState<File[]>([]);
@@ -39,6 +40,20 @@ describe("Bug report screenshots", () => {
   it("are stored on the report, counting any that fail", async () => {
     upload.mockResolvedValueOnce("id1").mockRejectedValueOnce(new Error("too large"));
     expect(await storeBugPictures("bug1", [png("a.png"), png("b.png")])).toBe(1);
-    expect(upload).toHaveBeenCalledWith(expect.any(File), { bug_report_id: "bug1" });
+    expect(upload).toHaveBeenCalledWith(expect.any(File), "bug1");
+  });
+
+  it("take documents too, shown by name, and say which files they don't take", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    render(<Picker />);
+    await user.upload(screen.getByLabelText(/Screenshots and files/), [
+      file("Order sizes.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+      file("notes.csv"),
+      file("tool.exe", "application/x-msdownload"),
+    ]);
+    expect(screen.getByText("Order sizes.xlsx")).toBeInTheDocument();
+    expect(screen.getByText("notes.csv")).toBeInTheDocument();
+    expect(screen.queryByText("tool.exe")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("tool.exe isn't added");
   });
 });

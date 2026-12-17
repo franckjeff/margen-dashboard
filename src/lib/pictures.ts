@@ -143,6 +143,30 @@ export async function uploadPicture(file: File, owner: PictureOwner): Promise<st
   return id;
 }
 
+// Documents a bug report can carry besides pictures (see the bug_report_files migration), known by their extension:
+// the files function sets their type from it, as browsers don't always give one.
+export const BUG_DOCUMENT_EXTENSIONS = ["pdf", "xlsx", "xls", "csv", "docx", "txt"];
+export const isBugDocument = (file: Pick<File, "name">) => BUG_DOCUMENT_EXTENSIONS.includes(file.name.toLowerCase().split(".").pop() ?? "");
+// For a file input on a bug report: pictures and those documents.
+export const BUG_FILE_ACCEPT = [...PICTURE_TYPES, ...BUG_DOCUMENT_EXTENSIONS.map((e) => `.${e}`)].join(",");
+export const BUG_FILE_KINDS = "pictures, or PDF, Excel, CSV, Word or text files";
+
+// Stores a picture or document on a bug report and gives back its id. Pictures are made smaller first; documents go
+// as they are.
+export async function uploadBugFile(file: File, bugId: string): Promise<string> {
+  if (PICTURE_TYPES.includes(file.type)) return uploadPicture(file, { bug_report_id: bugId });
+  if (!isBugDocument(file)) throw new Error(`Only ${BUG_FILE_KINDS} can be added.`);
+  if (file.size > MAX_BYTES) throw new Error("The file is too large: 10 MB at most.");
+  const form = new FormData();
+  form.append("file", file);
+  form.append("bug_report_id", bugId);
+  const { data, error } = await supabase.functions.invoke("files", { body: form });
+  if (error) throw await failure(error);
+  const id = (data as { id?: string }).id;
+  if (!isPictureId(id)) throw new Error("The file couldn't be stored.");
+  return id;
+}
+
 // Pictures added to the text of a record not saved yet (a new task or call) wait here, under a stand-in id, and show
 // from the file itself. Once the record is saved, storeHeldPictures stores them and swaps in their real ids.
 const held = new Map<string, File>();

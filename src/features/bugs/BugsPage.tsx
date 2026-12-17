@@ -66,7 +66,7 @@ function ReportBug() {
     onSuccess: async ({ id, failed }) => {
       await invalidate(queryClient, "bug_reports");
       if (failed)
-        notify("error", `Your bug report is sent, but ${failed === pictures.length ? "its screenshots" : `${failed} of its screenshots`} couldn't be added. Add them again on the report.`, { keep: true });
+        notify("error", `Your bug report is sent, but ${failed === pictures.length ? "its screenshots and files" : `${failed} of its screenshots and files`} couldn't be added. Add them again on the report.`, { keep: true });
       else notify("success", "Thank you. Your bug report is sent, and MARGEN will let you know here and by email.", { keep: true });
       navigate(`/bugs/${id}`);
     },
