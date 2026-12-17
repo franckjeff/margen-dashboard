@@ -207,6 +207,7 @@ export function ListPage({
   sortKey,
   remote,
   groups,
+  separate,
 }: {
   title: string;
   // Shown beside the title; leave out for a list with no count (Items, whose rows are genders, not items).
@@ -230,6 +231,8 @@ export function ListPage({
   remote?: RemoteList;
   // Sections to split the rows into, by each row's group; a section with no rows shown is left out.
   groups?: ListGroup[];
+  // With groups: a table of its own per section, its name above it (like the Prices page), not a heading row.
+  separate?: boolean;
 }) {
   const navigate = useNavigate();
   const ownSearch = useSearch();
@@ -242,9 +245,7 @@ export function ListPage({
 
   // Ticked rows: only those shown that can be deleted count, and the header box ticks every one of them.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
-  const deletable = rows.filter((r) => visible(r) && !r.blocker);
   const tickedKeys = sorted.filter((r) => visible(r) && !r.blocker && ticked.has(r.key)).map((r) => r.key);
-  const allTicked = deletable.length > 0 && tickedKeys.length === deletable.length;
   const tick = (keys: string[], on: boolean) =>
     setTicked((current) => {
       const next = new Set(current);
@@ -318,31 +319,62 @@ export function ListPage({
       <tbody>{tableRows.map(rowView)}</tbody>
     );
 
+  // The header row; its box ticks every row it's over that's shown and can be deleted (all of them, or one section's).
+  const headRow = (over: ListRow[], what: string) => {
+    const canTick = over.filter((r) => visible(r) && !r.blocker).map((r) => r.key);
+    const on = canTick.filter((k) => ticked.has(k)).length;
+    return (
+      <thead>
+        <tr>
+          {deletion && (
+            <th className="check-cell">
+              <input
+                type="checkbox"
+                aria-label={`Select all ${what} shown that can be deleted`}
+                checked={canTick.length > 0 && on === canTick.length}
+                ref={(box) => {
+                  if (box) box.indeterminate = on > 0 && on < canTick.length;
+                }}
+                disabled={canTick.length === 0}
+                onChange={(e) => tick(canTick, e.target.checked)}
+              />
+            </th>
+          )}
+          {head}
+        </tr>
+      </thead>
+    );
+  };
+
   const table = (tableRows: ListRow[], none: string) =>
     tableRows.length ? (
       <>
-        <table className={selection ? "selectable" : undefined}>
-          <thead>
-            <tr>
-              {deletion && (
-                <th className="check-cell">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select all ${deletion.nouns} shown that can be deleted`}
-                    checked={allTicked}
-                    ref={(box) => {
-                      if (box) box.indeterminate = tickedKeys.length > 0 && !allTicked;
-                    }}
-                    disabled={deletable.length === 0}
-                    onChange={(e) => tick(deletable.map((r) => r.key), e.target.checked)}
-                  />
-                </th>
-              )}
-              {head}
-            </tr>
-          </thead>
-          {bodies(tableRows)}
-        </table>
+        {groups && separate ? (
+          groups.map((group) => {
+            const own = tableRows.filter((r) => r.group === group.key);
+            const shown = own.filter(visible).length;
+            return (
+              own.length > 0 && (
+                <div key={group.key} className="list-section" hidden={shown === 0}>
+                  <h3>
+                    {group.label} <Count n={shown} />
+                  </h3>
+                  <div className="table-wrap">
+                    <table className={selection ? "selectable" : undefined}>
+                      {headRow(own, `${deletion?.nouns ?? "rows"} in ${group.label}`)}
+                      <tbody>{own.map(rowView)}</tbody>
+                    </table>
+                  </div>
+                </div>
+              )
+            );
+          })
+        ) : (
+          <table className={selection ? "selectable" : undefined}>
+            {headRow(tableRows, deletion?.nouns ?? "rows")}
+            {bodies(tableRows)}
+          </table>
+        )}
         <p className="empty no-match" hidden={tableRows.some(visible)}>
           No matches.
         </p>
@@ -399,7 +431,7 @@ export function ListPage({
         )}
       </div>
       <div className="layout">
-        <section className="card list">
+        <section className={`card list${groups && separate ? " sectioned" : ""}`}>
           {loading ?? (
             <SortContext.Provider value={{ sort, setSort }}>
               {/* A list the database searched has no rows left when nothing matches. */}

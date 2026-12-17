@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { Dash, FormButtons, loadingState, Needed } from "../../components/ui";
+import { FormButtons, loadingState, Needed } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { useCatalog, usePrices, type CatalogItem } from "../../data/queries";
 import { plural } from "../../lib/format";
@@ -297,6 +297,9 @@ export function ItemsPage({ id }: { id?: string; editing?: boolean }) {
         newLabel="Add"
         placeholder="Search items or item IDs"
         loading={loadingState([items, prices])}
+        // A table per style, its name above it, as on Prices.
+        groups={(prices.data?.styles ?? []).map((st) => ({ key: st.id, label: st.name }))}
+        separate
         deletion={{
           nouns: "items",
           busy: removeMany.isPending,
@@ -313,7 +316,6 @@ export function ItemsPage({ id }: { id?: string; editing?: boolean }) {
               <span className="sr-only">Image</span>
             </th>
             <SortHeader column="name">Name</SortHeader>
-            <SortHeader column="style">Style</SortHeader>
             <SortHeader column="group" className="hide-sm">
               Price group
             </SortHeader>
@@ -327,6 +329,7 @@ export function ItemsPage({ id }: { id?: string; editing?: boolean }) {
             key: g.id,
             to: `/items/${i.id}`,
             label: `${i.name} · ${genderLabel(g.gender)}`,
+            group: i.style_id,
             sort: {
               name: `${i.name} ${genderOrder(g.gender)}`,
               style: `${String(stylePosition(i.style_id)).padStart(4, "0")}${String(i.position).padStart(4, "0")}${genderOrder(g.gender)}`,
@@ -346,7 +349,6 @@ export function ItemsPage({ id }: { id?: string; editing?: boolean }) {
                     {i.name}
                   </Link>
                 </td>
-                <td>{styleName(prices.data, i.style_id) || <Dash />}</td>
                 <td className="hide-sm">{groupName(prices.data, i.price_group_id) ?? <span className="muted">Not priced</span>}</td>
                 <td>{genderLabel(g.gender)}</td>
                 <td className="mono">{g.item_code}</td>

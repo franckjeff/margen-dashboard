@@ -1624,3 +1624,7 @@ table.price-table th:last-child, table.price-table td.tier-remove { width: 48px;
 /* Order amount: the discount form fits on one line where it can. */
 .discount-form { flex-wrap: wrap; }
 .discount-form input[maxlength] { min-width: 220px; flex: 1; }
+/* A list split into a table per section (Items, by style): spaced like the Prices page's style tables. */
+.card.list.sectioned { padding: 22px; }
+.list-section + .list-section { margin-top: 20px; }
+.list-section h3 { margin: 0 0 8px; }
