@@ -116,25 +116,28 @@ const linksIn = (nav: "Main menu" | "Help") =>
     .map((a) => a.textContent);
 
 describe("the Dealer, Athlete, Marketing and Designer menus", () => {
-  it.each([
-    ["dealer", ["Events"], []],
-    ["athlete", ["My athlete page", "Events"], ["What's new"]],
-  ])("gives %s users the Dashboard, %j, the User guide, %j and Bug reports", (r, pages, about) => {
-    role = r;
+  it("gives dealer users Projects, My tasks and Availability under My work, Events, the User guide and Bug reports", () => {
+    role = "dealer";
     markVersionSeen(); // so What's new reads plainly, without its New mark, whatever the newest release says
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", ...pages]);
-    expect(linksIn("Help")).toEqual(["User guide", ...about, "Bug reports"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks", "Availability", "Events"]);
+    expect(linksIn("Help")).toEqual(["User guide", "Bug reports"]);
     expect(document.querySelector(".new-marker")).toBeNull();
-    // Each of their groups holds one page, so there are no group headings to open.
-    expect(document.querySelector(".tab-group")).toBeNull();
   });
 
-  it("gives designer users My tasks and Projects under My work, and What's new", () => {
+  it("gives athlete users Projects and My tasks under My work, their athlete page and Events, and What's new", () => {
+    role = "athlete";
+    markVersionSeen();
+    renderLayout("/dashboard");
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "My athlete page", "Projects", "My tasks", "Events"]);
+    expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bug reports"]);
+  });
+
+  it("gives designer users My tasks, Projects and Availability under My work, and What's new", () => {
     role = "designer";
     markVersionSeen();
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks", "Availability"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bug reports"]);
   });
 

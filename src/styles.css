@@ -1599,3 +1599,28 @@ span.item-image-large { width: 240px; height: 240px; }
 .item-image.drop-over { outline: 2px dashed var(--accent, #1e73be); outline-offset: -6px; }
 .line-form > .item-thumb { align-self: center; }
 .item-image label.button.disabled { opacity: 0.6; pointer-events: none; }
+
+/* Items: a gender's tick and its item ID side by side (see the styles_items_genders migration). */
+.gender-codes { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.gender-codes legend { padding: 0; margin-bottom: 4px; }
+.gender-codes p { margin: 0 0 4px; }
+.gender-code { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 10px; }
+.new-image { display: flex; align-items: center; gap: 6px; min-width: 110px; }
+.price-table th .group-items { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; color: var(--muted); white-space: normal; max-width: 180px; margin: 2px auto 0; }
+.style-groups { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; }
+.items-styles { margin-top: 24px; }
+.dialog-danger { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px; }
+.dialog-danger p { margin: 0; }
+/* Prices: one table per style, its name above; columns of the same width, centred. */
+.style-prices + .style-prices { margin-top: 20px; }
+.style-prices h3 { margin-top: 0; }
+table.price-table { table-layout: fixed; }
+table.price-table th:first-child, table.price-table td:first-child { width: 150px; }
+table.price-table th:last-child, table.price-table td.tier-remove { width: 48px; }
+/* Prices: a group's USD price above its HKD price. */
+.price-pair { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.price-in { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+.price-in .muted.small { width: 28px; text-align: right; }
+/* Order amount: the discount form fits on one line where it can. */
+.discount-form { flex-wrap: wrap; }
+.discount-form input[maxlength] { min-width: 220px; flex: 1; }

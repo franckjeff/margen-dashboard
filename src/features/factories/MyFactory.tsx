@@ -8,6 +8,7 @@ import { keys } from "../../data/queries";
 import { addressLines, addressMessage, addressMissing } from "../../lib/format";
 import { formValues, orNull } from "../../lib/forms";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
+import { asCurrency, currencyName } from "../prices/pricing";
 import { AddressFields } from "../contacts/ContactDetails";
 
 // The details at the top of My factory and My organization: the factory's or organization's name, description (factories
@@ -15,7 +16,7 @@ import { AddressFields } from "../contacts/ContactDetails";
 
 type Kind = "factory" | "organization";
 const ADDRESS = ["recipient_name", "recipient_phone", "address_line1", "address_line2", "city", "state", "postal_code", "country"] as const;
-type DetailsRow = { id: string; name: string; description?: string | null } & Record<(typeof ADDRESS)[number], string | null>;
+type DetailsRow = { id: string; name: string; description?: string | null; currency?: string } & Record<(typeof ADDRESS)[number], string | null>;
 
 const TABLE = { factory: "factories", organization: "organizations" } as const;
 const WORD = { factory: "factory", organization: "organization" } as const;
@@ -27,7 +28,7 @@ export function MyDetails({ kind, id }: { kind: Kind; id?: string }) {
     enabled: kind === "factory" || Boolean(id),
     // Factory users see only their own factory; a club user's organization is the one they belong to.
     queryFn: async () => {
-      const columns = `id, name, ${kind === "factory" ? "description, " : ""}${ADDRESS.join(", ")}`;
+      const columns = `id, name, ${kind === "factory" ? "description, " : "currency, "}${ADDRESS.join(", ")}`;
       const query = supabase.from(table).select(columns);
       const rows = unwrap(await (id ? query.eq("id", id) : query).limit(1)) as unknown as DetailsRow[];
       return rows[0] ?? null;
@@ -55,6 +56,8 @@ export function MyDetails({ kind, id }: { kind: Kind; id?: string }) {
         <div className="ships-to">
           <strong>{d.name}</strong>
           {d.description && <span className="muted">{d.description}</span>}
+          {/* Set by MARGEN: what the organization's orders are priced in. */}
+          {kind === "organization" && <span className="muted">Prices in {currencyName(asCurrency(d.currency))}</span>}
           {addressLines(d).length ? (
             <>
               {d.recipient_name && <span>{d.recipient_name}</span>}

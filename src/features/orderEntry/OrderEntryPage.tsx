@@ -10,8 +10,9 @@ import { downloadSheets, readSheets } from "../../lib/spreadsheet";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { byCustomName, CUSTOM_NAME_MAX, cleanCustomName } from "../orders/lines";
 import { QuoteSummary } from "../prices/QuoteSummary";
-import { formatMoney } from "../prices/pricing";
+import { asCurrency, formatMoney, priceIn } from "../prices/pricing";
 import { ItemThumb } from "../items/ItemImage";
+import { ItemGenderSelect } from "../items/ItemGenderSelect";
 import { linesFromWorkbook, mergeLines, MAX_QUANTITY, NAMES_COLUMNS, TEMPLATE_COLUMNS, templateRows, type EntryItem, type EntryLine } from "./orderTemplate";
 
 // The Order Entry page (#/order): signed-in clubs (and admins) send an order request with
@@ -57,10 +58,15 @@ export function OrderEntryPage() {
 
 function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: { organization: string; email: string }) => void }) {
   const { role, email, firstName } = useSignedIn();
-  // A club sees only their own organizations: with one, its name fills in the form; with several, they choose.
-  const organizations = useMyOrganizations(role === "club");
+  // A club sees only their own organizations: with one, its name fills in the form; with several, they choose. An
+  // admin types the name (their list is every organization, to find its currency).
+  const organizations = useMyOrganizations(role === "club" || role === "admin");
   const own = role === "club" ? (organizations.data ?? []).map((o) => o.name) : [];
   const ownOrganization = own.length === 1 ? own[0] : "";
+  // The order is priced in the chosen organization's currency, as the database will price it.
+  const [typedOrganization, setTypedOrganization] = useState<string | null>(null);
+  const chosenName = (typedOrganization ?? ownOrganization).trim().toLowerCase();
+  const currency = asCurrency(organizations.data?.find((o) => o.name.trim().toLowerCase() === chosenName)?.currency);
   const [lines, setLines] = useState<EntryLine[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileProblems, setFileProblems] = useState<string[]>([]);
@@ -77,7 +83,8 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
   const prices = usePrices();
   const extraPrice = (code: string) => {
     const extra = prices.data?.extras.find((e) => e.code === code);
-    return extra ? ` (+${formatMoney(extra.unit_price)} a piece)` : "";
+    const amount = extra ? priceIn(extra, currency) : null;
+    return amount === null ? "" : ` (+${formatMoney(amount, currency)} a piece)`;
   };
 
   const nameOf = (id: string) => items.find((i) => i.id === id)?.name ?? "Unknown item";
@@ -88,7 +95,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
 
   function addLine() {
     const n = Number(quantity);
-    if (!itemId || !size) return setError("Choose an item and a size.");
+    if (!itemId || !size) return setError("Choose an item, its gender and a size.");
     if (!Number.isInteger(n) || n < 1 || n > MAX_QUANTITY) return setError(`Enter a quantity from 1 to ${MAX_QUANTITY}.`);
     setLines((current) => mergeLines(current, [{ item_id: itemId, size, custom_name: cleanCustomName(customName), quantity: n }]));
     setError(null);
@@ -160,7 +167,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         <label>
           <Needed>Organization or club</Needed>
           {own.length > 1 ? (
-            <select name="organization_name" required defaultValue="">
+            <select name="organization_name" required defaultValue="" onChange={(e) => setTypedOrganization(e.target.value)}>
               <option value="" disabled>
                 Choose which organization the order is for
               </option>
@@ -171,7 +178,15 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
               ))}
             </select>
           ) : (
-            <input name="organization_name" key={ownOrganization} defaultValue={ownOrganization} required maxLength={200} autoComplete="organization" />
+            <input
+              name="organization_name"
+              key={ownOrganization}
+              defaultValue={ownOrganization}
+              required
+              maxLength={200}
+              autoComplete="organization"
+              onChange={(e) => setTypedOrganization(e.target.value)}
+            />
           )}
         </label>
         <div className="field-row">
@@ -219,14 +234,11 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         <div className="line-form">
           {/* The chosen item's front image, so clubs see what they're ordering. */}
           <ItemThumb imageId={items.find((i) => i.id === itemId)?.image_id} name="the chosen item" />
-          <select name="item_id" aria-label="Item" value={itemId} onChange={(e) => setItemId(e.target.value)}>
-            <option value="">Choose an item…</option>
-            {items.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name}
-              </option>
-            ))}
-          </select>
+          <ItemGenderSelect
+            items={items.map((i) => ({ id: i.id, gender: i.gender ?? "unisex", catalogId: i.catalog_item_id ?? i.id, itemName: i.item_name ?? i.name }))}
+            value={itemId}
+            onChange={setItemId}
+          />
           <select name="size" aria-label="Size" value={size} onChange={(e) => setSize(e.target.value)}>
             <option value="">Size</option>
             <SizeOptions />
@@ -373,6 +385,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
             prices={prices.data}
             options={{ hi_vis: hiVis, heavyweight }}
             nameOf={nameOf}
+            currency={currency}
           />
         )}
       </section>

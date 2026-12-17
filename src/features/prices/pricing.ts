@@ -1,37 +1,59 @@
 // What a custom order costs, from the price table admins keep on the Prices page (see the prices migration).
 //
-// Each item belongs to a style. The price per piece of a style depends on how many pieces the WHOLE order has, all
+// Each item belongs to a style (Racer Jerseys) and one of its numbered price groups (Group 1: Tank, Racerback); see the
+// styles_items_genders migration. The price per piece of a group depends on how many pieces the WHOLE order has, all
 // styles together: the tier is the one with the highest starting quantity the order reaches (15 tanks and 15 hoodies
-// are 30 pieces, priced at the 21-50 tier for both). A style has a minimum per order (11 pieces); fewer is still
-// priced, at its first tier, and flagged. Extras cost a fixed amount per piece: Hi-Vis and Heavyweight on every piece
+// are 30 pieces, priced at the 21-50 tier for both). A style has a minimum per order (11 pieces), counted over all its
+// groups; fewer is still priced, at its first tier, and flagged. Each style has its own tiers (see the style_tiers
+// migration), and its minimum is where its first tier starts. Extras cost a fixed amount per piece: Hi-Vis and Heavyweight on every piece
 // when chosen for the order, the name print on every piece with a custom name. Design is charged once per order, only
 // on orders an admin adds it to (so never here, where clubs see their price). Shipping is added later.
 
-// position: where the style comes in the Prices page's columns and in each price, chosen by admins.
-export type PriceGroup = { id: string; name: string; min_quantity: number; position: number };
-export type PriceTier = { id: string; price_group_id: string; min_quantity: number; unit_price: number };
+// A style: its name, its place in the lists, and its minimum per order (where its first tier starts).
+export type Style = { id: string; name: string; position: number; min_quantity: number };
+// A style's numbered price group. name ("Racer Jerseys · Group 1"), position and min_quantity come from its style;
+// label is what a price calls it, its style and items ("Racer Jerseys: Tank, Racerback").
+export type PriceGroup = { id: string; name: string; min_quantity: number; position: number; style_id: string; number: number; label: string };
+// An item, with its style and price group, as the prices need it.
+export type PricedItem = { id: string; name: string; style_id: string; price_group_id: string | null; position: number };
+// A style's quantity tier, and a group's price in one of its style's tiers.
+export type StyleTier = { id: string; style_id: string; min_quantity: number };
+// unit_price_hkd: the same price in the HKD price list, null until entered.
+export type PriceTier = { id: string; price_group_id: string; min_quantity: number; unit_price: number; unit_price_hkd?: number | null; style_tier_id?: string };
 export type ExtraCode = "hi_vis" | "heavyweight" | "name_print" | "design";
 // per_order: charged once per order (Design) rather than per piece.
-export type PriceExtra = { code: ExtraCode; label: string; unit_price: number; per_order: boolean };
-export type PriceList = { groups: PriceGroup[]; tiers: PriceTier[]; extras: PriceExtra[] };
+export type PriceExtra = { code: ExtraCode; label: string; unit_price: number; unit_price_hkd?: number | null; per_order: boolean };
+
+// The currencies an organization can be priced in (see the currencies migration): USD, or the HKD price list.
+export const CURRENCIES = ["USD", "HKD"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+export const asCurrency = (c: unknown): Currency => (c === "HKD" ? "HKD" : "USD");
+export const currencyName = (c: Currency) => (c === "HKD" ? "HKD (Hong Kong dollars)" : "USD (US dollars)");
+// A price in a currency's list; null when the HKD price isn't entered yet.
+export const priceIn = (p: { unit_price: number; unit_price_hkd?: number | null }, currency: Currency): number | null =>
+  currency === "HKD" ? (p.unit_price_hkd ?? null) : p.unit_price;
+export type PriceList = { styles: Style[]; styleTiers: StyleTier[]; groups: PriceGroup[]; tiers: PriceTier[]; extras: PriceExtra[]; items: PricedItem[] };
 
 export type QuoteLine = { item_id: string; quantity: number; custom_name: string | null };
 export type QuoteOptions = { hi_vis: boolean; heavyweight: boolean };
 
+// group: the price group, named by its label, with its style's minimum.
 export type StyleQuote = {
-  group: PriceGroup;
+  group: { id: string; name: string; min_quantity: number };
   pieces: number;
   // The tier used: the quantity it starts at, and its price per piece; null when the style has no prices yet.
   tier_from: number | null;
   unit_price: number | null;
   total: number | null;
-  // Fewer pieces than the style's minimum.
+  // Fewer pieces of the group's style (all its groups) than the style's minimum.
   below_minimum: boolean;
 };
-// A per-order extra counts as 1 piece at its fee.
-export type ExtraQuote = { code: ExtraCode; label: string; pieces: number; unit_price: number; total: number; per_order?: boolean };
+// A per-order extra counts as 1 piece at its fee. unit_price and total are null when it has no price in the currency.
+export type ExtraQuote = { code: ExtraCode; label: string; pieces: number; unit_price: number | null; total: number | null; per_order?: boolean };
 export type Quote = {
   pieces: number;
+  // The currency the amounts are in; quotes saved before currencies were added are in USD.
+  currency?: Currency;
   styles: StyleQuote[];
   extras: ExtraQuote[];
   // Pieces of items that have no style yet, so they can't be priced.
@@ -52,7 +74,13 @@ export function tierFor(tiers: PriceTier[], groupId: string, orderPieces: number
   return own.filter((t) => t.min_quantity <= orderPieces).at(-1) ?? own[0] ?? null;
 }
 
-export function quote(lines: QuoteLine[], styleOf: (itemId: string) => string | null, prices: PriceList, options: QuoteOptions): Quote {
+export function quote(
+  lines: QuoteLine[],
+  styleOf: (itemId: string) => string | null,
+  prices: PriceList,
+  options: QuoteOptions,
+  currency: Currency = "USD",
+): Quote {
   const pieces = lines.reduce((sum, l) => sum + l.quantity, 0);
   const piecesByGroup = new Map<string, number>();
   let unpriced = 0;
@@ -63,18 +91,23 @@ export function quote(lines: QuoteLine[], styleOf: (itemId: string) => string | 
     else unpriced += line.quantity;
   }
 
+  const piecesOfStyle = (styleId: string) =>
+    prices.groups.filter((g) => g.style_id === styleId).reduce((sum, g) => sum + (piecesByGroup.get(g.id) ?? 0), 0);
+  const styleOfGroup = (g: PriceGroup) => prices.styles.find((s) => s.id === g.style_id);
   const styles = prices.groups
     .filter((g) => piecesByGroup.has(g.id))
     .map((group): StyleQuote => {
       const groupPieces = piecesByGroup.get(group.id)!;
       const tier = tierFor(prices.tiers, group.id, pieces);
+      const unit = tier ? priceIn(tier, currency) : null;
+      const minimum = styleOfGroup(group)?.min_quantity ?? group.min_quantity;
       return {
-        group,
+        group: { id: group.id, name: group.label, min_quantity: minimum },
         pieces: groupPieces,
         tier_from: tier?.min_quantity ?? null,
-        unit_price: tier?.unit_price ?? null,
-        total: tier ? cents(tier.unit_price * groupPieces) : null,
-        below_minimum: groupPieces < group.min_quantity,
+        unit_price: unit,
+        total: unit === null ? null : cents(unit * groupPieces),
+        below_minimum: piecesOfStyle(group.style_id) < minimum,
       };
     });
 
@@ -98,26 +131,28 @@ export function quote(lines: QuoteLine[], styleOf: (itemId: string) => string | 
     .sort((a, b) => EXTRA_ORDER.indexOf(a.code) - EXTRA_ORDER.indexOf(b.code))
     .flatMap((extra): ExtraQuote[] => {
       const extraPieces = appliesTo(extra);
+      const unit = priceIn(extra, currency);
       return extraPieces
-        ? [{ code: extra.code, label: extra.label, pieces: extraPieces, unit_price: extra.unit_price, total: cents(extra.unit_price * extraPieces), per_order: extra.per_order }]
+        ? [{ code: extra.code, label: extra.label, pieces: extraPieces, unit_price: unit, total: unit === null ? null : cents(unit * extraPieces), per_order: extra.per_order }]
         : [];
     });
 
-  const priced = unpriced === 0 && styles.every((s) => s.total !== null);
-  const total = priced ? cents([...styles.map((s) => s.total!), ...extras.map((e) => e.total)].reduce((a, b) => a + b, 0)) : null;
-  return { pieces, styles, extras, unpriced_pieces: unpriced, total };
+  const priced = unpriced === 0 && styles.every((s) => s.total !== null) && extras.every((e) => e.total !== null);
+  const total = priced ? cents([...styles.map((s) => s.total!), ...extras.map((e) => e.total!)].reduce((a, b) => a + b, 0)) : null;
+  return { pieces, currency, styles, extras, unpriced_pieces: unpriced, total };
 }
 
-// Prices are in US dollars.
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-export const formatMoney = (n: number) => usd.format(n);
+// An amount in its currency: $1,234.00 or HK$1,234.00.
+const money: Record<Currency, Intl.NumberFormat> = {
+  USD: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }),
+  HKD: new Intl.NumberFormat("en-US", { style: "currency", currency: "HKD" }),
+};
+export const formatMoney = (n: number, currency: Currency = "USD") => money[currency].format(n);
 
-// A tier's range, e.g. "11–20 pieces" or "101+ pieces", from the style's tiers in order.
-export function tierRange(tiers: PriceTier[], tier: PriceTier): string {
-  const next = tiers
-    .filter((t) => t.price_group_id === tier.price_group_id && t.min_quantity > tier.min_quantity)
-    .sort((a, b) => a.min_quantity - b.min_quantity)[0];
-  return next ? `${tier.min_quantity}–${next.min_quantity - 1} pieces` : `${tier.min_quantity}+ pieces`;
+// A tier's range, e.g. "11–20 pieces" or "101+ pieces", from where the style's tiers start.
+export function tierRange(starts: number[], start: number): string {
+  const next = starts.filter((s) => s > start).sort((a, b) => a - b)[0];
+  return next === undefined ? `${start}+ pieces` : `${start}–${next - 1} pieces`;
 }
 
 // The options chosen for the whole order, in words: "Hi-Vis, Heavyweight", or "Standard" with none.
@@ -140,5 +175,30 @@ export function withDesignFee(q: SavedQuote, fee: number): SavedQuote {
   const old = q.extras.find((e) => e.code === "design");
   if (!old) return q;
   const extras = q.extras.map((e) => (e.code === "design" ? { ...e, unit_price: fee, total: fee } : e));
-  return { ...q, extras, total: q.total === null ? null : cents(q.total - old.total + fee) };
+  return { ...q, extras, total: q.total === null ? null : cents(q.total - (old.total ?? 0) + fee) };
 }
+
+// A group's label: its style and its items, e.g. "Racer Jerseys: Tank, Racerback" (as the database's
+// price_group_label), or the style alone while it has none.
+export function groupLabel(group: { id: string; style_id: string }, styles: Style[], items: PricedItem[]): string {
+  const style = styles.find((s) => s.id === group.style_id)?.name ?? "";
+  const names = items
+    .filter((i) => i.price_group_id === group.id)
+    .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
+    .map((i) => i.name);
+  return names.length ? `${style}: ${names.join(", ")}` : style;
+}
+
+// The genders an item comes in, in this order, each with its own item ID (code).
+export const GENDERS = [
+  { value: "men", label: "Men" },
+  { value: "women", label: "Women" },
+  { value: "junior", label: "Junior" },
+  { value: "unisex", label: "Unisex" },
+] as const;
+export type Gender = (typeof GENDERS)[number]["value"];
+export const genderLabel = (g: string) => GENDERS.find((x) => x.value === g)?.label ?? g;
+export const genderOrder = (g: string) => {
+  const n = GENDERS.findIndex((x) => x.value === g);
+  return n < 0 ? GENDERS.length : n;
+};

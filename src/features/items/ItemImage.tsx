@@ -2,12 +2,12 @@ import { useEffect, useState, type ChangeEvent, type DragEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useConfirm } from "../../components/Confirm";
 import { useNotice } from "../../components/Notice";
-import { keys, type Item } from "../../data/queries";
+import { keys } from "../../data/queries";
 import { ITEM_IMAGE_TYPES, pictureLink, uploadItemImage } from "../../lib/pictures";
 import { messageOf, supabase } from "../../lib/supabase";
 
-// An item's front image (see the item_images migration): one per item, kept privately in R2 under items/<item>/,
-// seen by everyone signed in, and added, replaced or removed by admins on the item's page.
+// A front image (see the item_images and item_images_per_gender migrations): one per gender of an item, kept privately in R2 under items/<item>/,
+// seen by everyone signed in, and added, replaced or removed by admins in the item's Edit window.
 
 function useImageLink(id: string | null | undefined) {
   const [link, setLink] = useState<{ id: string; link: string | null } | null>(null);
@@ -33,8 +33,9 @@ export function ItemThumb({ imageId, name }: { imageId?: string | null; name: st
 
 const imagesIn = (files: FileList | null) => [...(files ?? [])].filter((f) => ITEM_IMAGE_TYPES.includes(f.type));
 
-// The Front image section on an item's page. Admins choose a file, or drop one on the section.
-export function ItemImageSection({ item }: { item: Item }) {
+// The Front image section in an item's Edit window. Admins choose a file, or drop one on the section.
+// item: one gender of an item: its id, name ("Short Sleeve · Women") and front image. title: the section's heading.
+export function ItemImageSection({ item, title = "Front image" }: { item: { id: string; name: string; image_id: string | null }; title?: string }) {
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   const ask = useConfirm();
@@ -46,6 +47,7 @@ export function ItemImageSection({ item }: { item: Item }) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: keys.items }),
       queryClient.invalidateQueries({ queryKey: keys.orderEntryItems }),
+      queryClient.invalidateQueries({ queryKey: keys.catalog }),
     ]);
 
   const add = async (files: FileList | null) => {
@@ -99,7 +101,7 @@ export function ItemImageSection({ item }: { item: Item }) {
       onDrop={drop}
     >
       <div className="section-head">
-        <h2>Front image</h2>
+        <h2>{title}</h2>
         <div className="row-actions">
           <label className={`button small${busy ? " disabled" : ""}`}>
             {busy === "adding" ? "Adding…" : item.image_id ? "Replace" : "Add image"}

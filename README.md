@@ -344,7 +344,17 @@ then running its rollback. The Contacts list loading a page at a time (`20261216
 revert the commit first, since the list reads the new view. Bug reports without In progress (`20261216120000_bug_status_no_in_progress.sql`) is undone by running its rollback, then
 reverting the commit. Item images and file folders (`20261216130000_item_images.sql`): revert the commit and redeploy the
 files function from before it first, then run the rollback, and only while no stored file has been moved into its
-folder yet; once files are moved, the rollback would leave them unreachable.
+folder yet; once files are moved, the rollback would leave them unreachable. Styles, items and genders
+(`20261216150000_styles_items_genders.sql`) is undone by reverting the commit, then running its rollback; old styles
+that were merged stay merged. Item images per gender (`20261216160000_item_images_per_gender.sql`) is undone by reverting
+the commit, then running its rollback, which keeps only each item's newest image.
+Tiers per style (`20261217090000_style_tiers.sql`) is undone by reverting the commit, then running its rollback; every
+price stays, from the same quantity.
+Currencies (`20261217110000_currencies.sql`) is undone by reverting the commit, then running its rollback; HKD orders
+then need pricing again in USD.
+Order discounts (`20261217140000_order_discount.sql`) is undone by reverting the commit, then running its rollback; orders lose their discounts.
+Availability for Designers and Dealers, and tasks for Athletes (`20261217150000_meetings_and_tasks_for_more_roles.sql`), is undone by reverting the commit, then running its rollback; reassign athletes' tasks first.
+Create a task (`20261217160000_create_tasks.sql`) is undone by reverting the commit, then running its rollback; reassign Dealers' tasks first.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

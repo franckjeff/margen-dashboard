@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseShipping } from "./OrderPrice";
+import { parsePercent, parseShipping } from "./OrderPrice";
 import { priceIsStale, savedQuote, withDesignFee, type SavedQuote } from "./pricing";
 
 const saved: SavedQuote = { pieces: 30, styles: [], extras: [], unpriced_pieces: 0, total: 990, options: { hi_vis: false, heavyweight: false } };
@@ -24,6 +24,19 @@ describe("saved prices", () => {
     expect(parseShipping("12.345")).toBeUndefined();
     expect(parseShipping("-3")).toBeUndefined();
     expect(parseShipping("abc")).toBeUndefined();
+  });
+
+  it("takes a discount percentage above 0, up to 100", () => {
+    expect(parsePercent("10")).toBe(10);
+    expect(parsePercent("12.5%")).toBe(12.5);
+    expect(parsePercent("100")).toBe(100);
+    expect(parsePercent("0")).toBeUndefined();
+    expect(parsePercent("101")).toBeUndefined();
+    expect(parsePercent("ten")).toBeUndefined();
+  });
+
+  it("takes an amount in Hong Kong dollars too", () => {
+    expect(parseShipping("HK$300")).toBe(300);
   });
 
   it("shows a typed design fee in the price and total before it's saved", () => {

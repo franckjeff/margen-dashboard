@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NoticeBar, NoticeProvider } from "../../components/Notice";
-import type { Item } from "../../data/queries";
 import { ItemImageSection, ItemThumb } from "./ItemImage";
 
 const upload = vi.fn(async () => "new-image");
@@ -11,19 +10,11 @@ vi.mock("../../lib/pictures", async (original) => ({
   uploadItemImage: (...args: unknown[]) => upload(...(args as [])),
 }));
 
-const ITEM: Item = {
-  id: "i1",
-  item_code: "SH-01",
-  name: "Short sleeve jersey",
-  created_at: "2026-12-01T00:00:00Z",
-  price_group_id: null,
-  price_group: null,
-  order_count: 0,
-  pieces: 0,
-  image_id: null,
-} as Item;
+// An item (not one of its genders), as the Items page shows it.
+type ImageItem = { id: string; name: string; image_id: string | null };
+const ITEM: ImageItem = { id: "i1", name: "Short sleeve jersey", image_id: null };
 
-const renderSection = (item: Item) =>
+const renderSection = (item: ImageItem) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NoticeProvider>

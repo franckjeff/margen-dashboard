@@ -184,7 +184,8 @@ function ShipsToDialog({ organizationId, data, onClose }: { organizationId: stri
 export function useMyOrganizations(enabled: boolean) {
   return useQuery({
     queryKey: [...keys.organizations, "mine"],
-    queryFn: async (): Promise<{ id: string; name: string }[]> => unwrap(await supabase.from("organizations").select("id, name").order("name")),
+    queryFn: async (): Promise<{ id: string; name: string; currency: string }[]> =>
+      unwrap(await supabase.from("organizations").select("id, name, currency").order("name")),
     enabled,
   });
 }

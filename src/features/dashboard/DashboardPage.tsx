@@ -44,21 +44,26 @@ function QuoteOfTheDay() {
   );
 }
 
-// Buttons for what the user starts most often, under Welcome back and the quote. Admins add an order or upload one
-// (the same as Add on New); clubs submit an order, which is no longer in the menu.
+// Buttons for what the user starts most often, under Welcome back and the quote. Admins create an order (the same as
+// Add on New); clubs submit an order, which is no longer in the menu. Admins, Marketing and Dealer users create a
+// task (Designers add theirs on My tasks).
 function ActionBar() {
   const { role } = useSignedIn();
   return (
     <section className="card action-bar">
-      {role === "admin" ? (
-        <>
-          <Link to="/customs/new" className="button primary">
-            Create an order
-          </Link>
-        </>
-      ) : (
+      {role === "admin" && (
+        <Link to="/customs/new" className="button primary">
+          Create an order
+        </Link>
+      )}
+      {role === "club" && (
         <Link to="/order" className="button primary">
           Submit an order
+        </Link>
+      )}
+      {(role === "admin" || role === "marketing" || role === "dealer") && (
+        <Link to="/tasks/new" className="button primary">
+          Create a task
         </Link>
       )}
     </section>
@@ -95,8 +100,10 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
   ],
   factory: [welcome, quote, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, notes, scrapbook],
   club: [welcome, quote, actions, scrapbook],
-  marketing: [welcome, quote, mentions, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, notes, scrapbook],
-  designer: [welcome, quote, mentions, tasks, notes, scrapbook],
+  marketing: [welcome, quote, actions, mentions, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, notes, scrapbook],
+  designer: [welcome, quote, mentions, tasks, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, notes, scrapbook],
+  athlete: [welcome, quote, tasks, scrapbook],
+  dealer: [welcome, quote, actions, tasks, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, scrapbook],
 };
 
 export function DashboardPage() {

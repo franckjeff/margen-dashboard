@@ -6,16 +6,16 @@ import { formatMoney } from "./pricing";
 // The fields the price_events trigger records for each kind of change, in the order they're listed.
 const FIELDS: Record<string, Record<string, string>> = {
   style: { name: "Name", min_quantity: "Minimum" },
-  tier: { min_quantity: "From", unit_price: "Price per piece" },
-  extra: { label: "Name", unit_price: "Price per piece" },
-  item: { style: "Style" },
+  tier: { min_quantity: "From", unit_price: "Price per piece", unit_price_hkd: "Price per piece (HKD)" },
+  extra: { label: "Name", unit_price: "Price per piece", unit_price_hkd: "Price per piece (HKD)" },
+  item: { style: "Price group" },
 };
 
 const TITLES: Record<string, Record<string, string>> = {
-  style: { created: "Style added", updated: "Style changed", deleted: "Style deleted" },
+  style: { created: "Price group added", updated: "Price group changed", deleted: "Price group deleted" },
   tier: { created: "Price added", updated: "Price changed", deleted: "Price removed" },
   extra: { created: "Extra added", updated: "Extra changed", deleted: "Extra deleted" },
-  item: { created: "Item's style set", updated: "Item's style changed", deleted: "Item's style removed" },
+  item: { created: "Item's price group set", updated: "Item's price group changed", deleted: "Item's price group removed" },
 };
 
 export const historyTitle = (e: Pick<PriceEvent, "kind" | "action" | "subject">) => `${TITLES[e.kind]?.[e.action] ?? e.action}: ${e.subject}`;
@@ -23,6 +23,7 @@ export const historyTitle = (e: Pick<PriceEvent, "kind" | "action" | "subject">)
 export function priceValue(field: string, value: unknown): string {
   if (value == null || value === "") return "None";
   if (field === "unit_price") return formatMoney(Number(value));
+  if (field === "unit_price_hkd") return formatMoney(Number(value), "HKD");
   if (field === "min_quantity") return `${value} pieces`;
   return String(value);
 }

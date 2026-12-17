@@ -14,7 +14,7 @@ The SQL lives in `supabase/tests/clean_test/`:
 
 ## What stays and what goes
 
-- **Kept:** items and prices (`items`, `price_groups`, `price_tiers`, `price_extras`, `price_events`), status colours
+- **Kept:** items and prices (`styles`, `catalog_items`, `items`, `price_groups`, `style_tiers`, `price_tiers`, `price_extras`, `price_events`), status colours
   (`status_colors`), email settings (`email_settings`), and admin accounts with their sign-ins.
 - **Removed:** every other table in the public schema, emptied, and every non-admin account (factory, club, marketing,
   athlete, designer, dealer) with its sign-in. A table added to the app later is emptied too, unless it's added to the

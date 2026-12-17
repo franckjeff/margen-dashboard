@@ -209,7 +209,8 @@ export function ListPage({
   groups,
 }: {
   title: string;
-  count: number;
+  // Shown beside the title; leave out for a list with no count (Items, whose rows are genders, not items).
+  count?: number;
   // Leave out for a list the user can't add to.
   newTo?: string;
   newLabel?: string;
@@ -373,7 +374,7 @@ export function ListPage({
     <>
       <div className="page-head">
         <h1>
-          {title} <Count n={count} />
+          {title} {count !== undefined && <Count n={count} />}
         </h1>
         {filters}
         <SearchBox value={query} onChange={setQuery} placeholder={placeholder} />

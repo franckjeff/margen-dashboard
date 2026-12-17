@@ -4,8 +4,8 @@ import { historyTitle, priceValue } from "./PriceHistory";
 describe("price history", () => {
   it("says what changed, and on what", () => {
     expect(historyTitle({ kind: "tier", action: "updated", subject: "Short Sleeve, from 21 pieces" })).toBe("Price changed: Short Sleeve, from 21 pieces");
-    expect(historyTitle({ kind: "style", action: "created", subject: "Vest" })).toBe("Style added: Vest");
-    expect(historyTitle({ kind: "item", action: "updated", subject: "Junior Long Sleeve" })).toBe("Item's style changed: Junior Long Sleeve");
+    expect(historyTitle({ kind: "style", action: "created", subject: "Vests · Group 1" })).toBe("Price group added: Vests · Group 1");
+    expect(historyTitle({ kind: "item", action: "updated", subject: "Long Sleeve" })).toBe("Item's price group changed: Long Sleeve");
   });
 
   it("shows prices as money, ranges as pieces, and nothing as None", () => {

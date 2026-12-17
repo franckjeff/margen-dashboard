@@ -200,8 +200,17 @@ export function AvailabilityPage() {
   const days = Array.from({ length: 7 }, (_, d) => addDays(monday, d));
   // Who isn't free in a time that works, by their place in [me, ...chosen].
   const nameOf = (i: number) => (i === 0 ? "you" : personName(chosen[i - 1]));
-  const admins = notChosen.filter((u) => u.role === "admin");
-  const marketing = notChosen.filter((u) => u.role === "marketing");
+  // The "All …" shortcuts in Add people, one per kind of account that has any.
+  const groups = (
+    [
+      ["admin", "All admins"],
+      ["marketing", "All Marketing"],
+      ["designer", "All Designers"],
+      ["dealer", "All Dealers"],
+    ] as const
+  )
+    .map(([role, label]) => ({ role, label, ids: notChosen.filter((u) => u.role === role).map((u) => u.id) }))
+    .filter((g) => g.ids.length > 0);
 
   return (
     <>
@@ -257,14 +266,18 @@ export function AvailabilityPage() {
                       value=""
                       onChange={(e) => {
                         const v = e.target.value;
-                        add(v === "all" ? notChosen.map((u) => u.id) : v === "admins" ? admins.map((u) => u.id) : v === "marketing" ? marketing.map((u) => u.id) : [v]);
+                        const group = groups.find((g) => `all-${g.role}` === v);
+                        add(v === "all" ? notChosen.map((u) => u.id) : group ? group.ids : [v]);
                       }}
                     >
                       <option value="">{chosen.length ? "Add people…" : "Choose people…"}</option>
                       <optgroup label="Groups">
                         <option value="all">Everyone</option>
-                        {admins.length > 0 && <option value="admins">All admins</option>}
-                        {marketing.length > 0 && <option value="marketing">All Marketing</option>}
+                        {groups.map((g) => (
+                          <option key={g.role} value={`all-${g.role}`}>
+                            {g.label}
+                          </option>
+                        ))}
                       </optgroup>
                       <optgroup label="People">
                         {notChosen.map((u) => (

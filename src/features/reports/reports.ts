@@ -105,10 +105,20 @@ const orderReport: Report<ReportOrder> = {
     ["Production status", (o) => productionLabel(o.production_status), 20],
     ...shippingColumns<ReportOrder>((o) => o),
     ["Pieces", (o) => o.pieces, 10],
-    // In US dollars, as saved on the order; empty when it hasn't been priced, or the shipping isn't known yet.
-    ["Price before shipping", (o) => o.price?.subtotal ?? "", 14],
+    // In the order's currency (USD or HKD), as saved on the order; empty when it hasn't been priced, or the shipping
+    // isn't known yet. Amounts in different currencies are never added together.
+    ["Currency", (o) => (o.price ? (o.price.currency ?? "USD") : ""), 10],
+    ["Price before discount and shipping", (o) => o.price?.subtotal ?? "", 16],
+    ["Discount", (o) => (o.price?.subtotal != null ? (o.price.discount ?? 0) : ""), 12],
     ["Shipping", (o) => o.price?.shipping_cost ?? "", 12],
-    ["Total", (o) => (o.price?.subtotal != null && o.price.shipping_cost != null ? Math.round((o.price.subtotal + o.price.shipping_cost) * 100) / 100 : ""), 12],
+    [
+      "Total",
+      (o) =>
+        o.price?.subtotal != null && o.price.shipping_cost != null
+          ? Math.round((o.price.subtotal - (o.price.discount ?? 0) + o.price.shipping_cost) * 100) / 100
+          : "",
+      12,
+    ],
     ["Added", (o) => new Date(o.created_at), 14],
   ],
 };

@@ -481,8 +481,8 @@ function OrderPageSection({ factory }: { factory: boolean }) {
             MARGEN.
           </li>
           <li>
-            <strong>Order amount</strong>: what your order costs, style by style, with the extras, before shipping, and the shipping
-            cost and total once MARGEN adds it.
+            <strong>Order amount</strong>: what your order costs, style by style, with the extras, before shipping, any discount
+            MARGEN gives you, and the shipping cost and total once MARGEN adds it.
           </li>
         </ul>
         <ShippingFieldsTable factory={false} />
@@ -716,14 +716,15 @@ function NewOrderSection() {
           date: MARGEN plans the order around them.
         </li>
         <li>
-          Add each item with its size and quantity. To print a name on a jersey, type it as the <em>Custom name</em>: each name
+          Choose each item and its gender (Men, Women, Junior or Unisex), then its size and quantity, and add it. To print a name on a jersey, type it as the <em>Custom name</em>: each name
           gets its own line, so add one line per name. Ordering a lot? Click <Ui>Download the order template</Ui>, fill in the
           quantities for each item and size, and one row per name on its <em>Names</em> sheet, with its quantity (a row without one isn't ordered), then upload it.
         </li>
         <li>
           Under <em>Options and price</em>, tick <em>Hi-Vis</em> or <em>Heavyweight</em> if you want them: they apply to the whole
           order. The price updates as you go. The price per piece depends on the number of pieces in the whole order, a
-          personalized name adds to each piece that has one. Shipping is added later, once it's known.
+          personalized name adds to each piece that has one. Shipping is added later, once it's known. Prices are in your
+          organization&apos;s currency (US or Hong Kong dollars), shown on <em>My organization</em>.
         </li>
         <li>Add anything MARGEN should know: deadlines, colors, numbers to print…</li>
         <li>

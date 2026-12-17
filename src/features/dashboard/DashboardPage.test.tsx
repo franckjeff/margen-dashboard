@@ -52,7 +52,7 @@ const renderPage = () =>
 const order = () =>
   Array.from(document.querySelectorAll(".dash-block"), (b) => {
     const text = b.textContent ?? "";
-    return ["Counts", "Tasks", "Projects", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Mentions") ? "Mentions" : text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : text.includes("Submit an order") ? "Actions" : "?");
+    return ["Counts", "Tasks", "Projects", "Meetings", "Flow", "Scrapbook", "Errors"].find((s) => text.includes(`${s} section`)) ?? (text.includes("Mentions") ? "Mentions" : text.includes("Notes") ? "Notes" : text.includes("Quote of the day") ? "Quote" : text.includes("Welcome back") ? "Welcome" : text.includes("Create an order") ? "Actions" : text.includes("Submit an order") || text.includes("Create a task") ? "Actions" : "?");
   });
 
 beforeEach(() => {
@@ -68,6 +68,7 @@ describe("Dashboard layout", () => {
     expect(order()).toEqual(["Welcome", "Quote", "Actions", "Counts", "Mentions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
     // The action bar's button does what Add does on New.
     expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/customs/new");
+    expect(screen.getByRole("link", { name: "Create a task" })).toHaveAttribute("href", "/tasks/new");
     expect(screen.queryByRole("link", { name: "Upload an order" })).not.toBeInTheDocument();
     // Welcome back and the quote sit side by side.
     expect(screen.getByText("Quote of the day").closest(".dash-block")).toHaveClass("half");
@@ -143,6 +144,7 @@ describe("Dashboard layout", () => {
     expect(order()).toEqual(["Welcome", "Quote", "Actions", "Scrapbook"]);
     expect(screen.getByRole("link", { name: "Submit an order" })).toHaveAttribute("href", "/order");
     expect(screen.queryByRole("link", { name: "Create an order" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Create a task" })).not.toBeInTheDocument();
   });
 
   it("gives Marketing and Designer users Notes, and clubs none", () => {
@@ -152,8 +154,19 @@ describe("Dashboard layout", () => {
     unmount();
     signedIn.role = "designer";
     const designer = renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Mentions", "Tasks", "Notes", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Mentions", "Tasks", "Meetings", "Notes", "Scrapbook"]);
+    expect(screen.queryByRole("link", { name: "Create a task" })).not.toBeInTheDocument();
     designer.unmount();
+    // Athletes have the tasks given to them; Dealers have their meetings.
+    signedIn.role = "athlete";
+    const athlete = renderPage();
+    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Scrapbook"]);
+    athlete.unmount();
+    signedIn.role = "dealer";
+    const dealer = renderPage();
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Tasks", "Meetings", "Scrapbook"]);
+    expect(screen.queryByRole("link", { name: "Submit an order" })).not.toBeInTheDocument();
+    dealer.unmount();
     signedIn.role = "club";
     renderPage();
     expect(order()).not.toContain("Notes");

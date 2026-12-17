@@ -46,7 +46,11 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   order_file_events: [keys.orderEvents],
   items: [keys.items, keys.orderItems, keys.orderRequests, keys.priceHistory],
   price_groups: [keys.prices, keys.items],
+  // Styles name the price groups; items give them their labels and are what the order lines' codes belong to.
+  styles: [keys.prices, keys.items, keys.priceHistory],
+  catalog_items: [keys.items, keys.prices, keys.orderItems, keys.orderRequests, keys.priceHistory],
   price_tiers: [keys.prices],
+  style_tiers: [keys.prices],
   price_extras: [keys.prices],
   price_events: [keys.priceHistory],
   order_prices: [keys.orderPrices, keys.orderEvents],
@@ -91,7 +95,7 @@ export function expectRows(rows: unknown[], message: string) {
 }
 
 // Tables edited through a record's own form, and the menu page each one lives under.
-export type RecordTable = "organizations" | "contacts" | "athletes" | "events" | "calls" | "leads" | "orders" | "items" | "factories" | "order_requests" | "tasks" | "bug_reports" | "projects";
+export type RecordTable = "organizations" | "contacts" | "athletes" | "events" | "calls" | "leads" | "orders" | "items" | "catalog_items" | "factories" | "order_requests" | "tasks" | "bug_reports" | "projects";
 const ROUTES: Record<RecordTable, string> = {
   organizations: "organizations",
   contacts: "contacts",
@@ -101,6 +105,7 @@ const ROUTES: Record<RecordTable, string> = {
   leads: "leads",
   orders: "customs",
   items: "items",
+  catalog_items: "items",
   factories: "factories",
   order_requests: "order-requests",
   tasks: "tasks",
@@ -146,7 +151,8 @@ export async function saveAthlete({ person, profile }: AthleteSave, id?: string,
 
 // Saves a record from its form, then opens its page with "Added …" or "Saved …". write saves it some other way
 // than one insert or update of the table's row (athletes, saved with their contact).
-export function useSaveRecord(name: RecordTable, write?: (row: object, id?: string) => Promise<string>) {
+// goTo: where to go once saved, given the saved record's id; its page by default.
+export function useSaveRecord(name: RecordTable, write?: (row: object, id?: string) => Promise<string>, goTo?: (savedId: string) => string) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { notify } = useNotice();
@@ -160,7 +166,7 @@ export function useSaveRecord(name: RecordTable, write?: (row: object, id?: stri
     onSuccess: async (savedId, { id, label }) => {
       await invalidate(queryClient, name);
       notify("success", id ? `Saved ${label}.` : `Added ${label}.`, { keep: true });
-      navigate(`${routeFor(name)}/${savedId}`);
+      navigate(goTo ? goTo(savedId) : `${routeFor(name)}/${savedId}`);
     },
     onError: (error, { label }) =>
       notify(

@@ -2,7 +2,7 @@
 -- Run it with the Supabase execute_sql tool on MARGEN TEST only. It refuses to run where the PROD-only OnLeadCreated
 -- webhook exists.
 --
--- Kept: items and prices (items, price_groups, price_tiers, price_extras, price_events), status colours, email
+-- Kept: items and prices (styles, catalog_items, items, price_groups, style_tiers, price_tiers, price_extras, price_events), status colours, email
 -- settings, and admin accounts. Every other table in the public schema is emptied, so a table added later is cleaned
 -- too unless it's added to the keep list here and in clean.sql.
 do $$
@@ -15,7 +15,7 @@ end $$;
 with counts as (
   select tablename as tbl,
     (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I', tablename), false, true, '')))[1]::text::bigint as rows,
-    tablename = any (array['items', 'price_groups', 'price_tiers', 'price_extras', 'price_events', 'status_colors', 'email_settings', 'profiles']) as kept
+    tablename = any (array['styles', 'catalog_items', 'items', 'price_groups', 'style_tiers', 'price_tiers', 'price_extras', 'price_events', 'status_colors', 'email_settings', 'profiles']) as kept
   from pg_tables
   where schemaname = 'public'
 )

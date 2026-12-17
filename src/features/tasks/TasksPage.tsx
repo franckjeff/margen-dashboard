@@ -10,7 +10,7 @@ import { expectRows, saveRow, useDbAction, useDeleteRecord, useDeleteRecords, us
 import { storeHeldPictures } from "../../lib/pictures";
 import { countNotes, useNotesAbout, useOpenOrders, useProjectPeople, useProjects, useTasks, type OrderChoice, type Project, type Task } from "../../data/queries";
 import { RecordHistory } from "../../components/RecordHistory";
-import { TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES } from "../../lib/constants";
+import { TASK_CREATORS, TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES } from "../../lib/constants";
 import { ROLE_LABELS, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
 import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
@@ -32,8 +32,10 @@ import { DUE_GROUPS, groupTasks, personName } from "./tasks";
 function useManagesTask() {
   const { role, userId } = useSignedIn();
   const projects = useProjects();
-  return (task: Pick<Task, "project_id"> | null) => {
+  return (task: (Pick<Task, "project_id"> & { created_by?: string | null }) | null) => {
     if (role === "admin") return true;
+    // Marketing, Designer and Dealer users edit the tasks they created.
+    if (task?.created_by && task.created_by === userId && (TASK_CREATORS as readonly string[]).includes(role ?? "")) return true;
     const project = task?.project_id ? projects.data?.find((p) => p.id === task.project_id) : undefined;
     return Boolean(project && managesProject(project, role, userId));
   };
@@ -43,7 +45,7 @@ function useManagesTask() {
 function useChangesTask() {
   const { userId } = useSignedIn();
   const manages = useManagesTask();
-  return (task: Pick<Task, "project_id" | "assignee_id">) => task.assignee_id === userId || manages(task);
+  return (task: Pick<Task, "project_id" | "assignee_id"> & { created_by?: string | null }) => task.assignee_id === userId || manages(task);
 }
 
 // The projects this user can put a task in: every active one for admins, those they manage for Marketing users.
@@ -70,6 +72,9 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
   const projects = useTaskProjects();
   // A task added from a project's page has no Order field: the project already holds its orders.
   const asksOrder = isAdmin && !(projectId && !task);
+  // Factory users' tasks are in their factory's projects; Designer and Dealer users' tasks are in none.
+  const needsProject = role === "factory";
+  const asksProject = role !== "designer" && role !== "dealer";
   const back = task ? `/tasks/${task.id}` : projectId ? `/projects/${projectId}` : "/tasks";
   // The project it's in now stays in the list, even if it's done.
   const projectChoices: Pick<Project, "id" | "name">[] = [
@@ -99,13 +104,13 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
         onSubmit={(event) => {
           const v = formValues(event);
           if (!v.title) return notify("error", "The task needs a title.");
-          if (!isAdmin && !v.project_id) return notify("error", "Choose the project the task is for.");
+          if (needsProject && !v.project_id) return notify("error", "Choose the project the task is for.");
           const row = {
             title: v.title,
             description: orNull(v.description),
             assignee_id: orNull(v.assignee_id),
             due_date: orNull(v.due_date),
-            project_id: orNull(v.project_id),
+            ...(asksProject ? { project_id: orNull(v.project_id) } : {}),
             ...(asksOrder ? { order_id: orNull(v.order_id) } : {}),
             ...(task ? { status: v.status } : {}),
           };
@@ -167,16 +172,17 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
           </label>
         </div>
         <div className="field-row">
+          {asksProject && (
           <label>
-            {isAdmin ? <Optional>Project</Optional> : "Project"}
+            {needsProject ? "Project" : <Optional>Project</Optional>}
             <select
               key={projects.isPending ? "loading" : "ready"}
               name="project_id"
               defaultValue={task ? (task.project_id ?? "") : (projectId ?? "")}
               disabled={projects.isPending}
-              required={!isAdmin}
+              required={needsProject}
             >
-              <option value="">{isAdmin ? "Not in a project" : "Choose a project"}</option>
+              <option value="">{needsProject ? "Choose a project" : "Not in a project"}</option>
               {projectChoices.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -184,6 +190,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
               ))}
             </select>
           </label>
+          )}
           {asksOrder && (
             <label>
               <Optional>Order</Optional>
@@ -239,11 +246,11 @@ function AddTask() {
   );
 }
 
-// Admins add tasks anywhere; Marketing users in the projects they manage, factory users in their factory's.
+// Admins, Marketing, Designer and Dealer users add tasks anywhere they may; factory users in their factory's projects.
 function useAddsTasks() {
   const { role } = useSignedIn();
   const projects = useTaskProjects();
-  return role === "admin" || ((role === "marketing" || role === "factory") && projects.data.length > 0);
+  return (TASK_CREATORS as readonly string[]).includes(role ?? "") || (role === "factory" && projects.data.length > 0);
 }
 
 export function TasksPage({ id, editing = false }: { id?: string; editing?: boolean }) {
@@ -278,11 +285,13 @@ function TaskLists() {
   const { role } = useSignedIn();
   const [chosen, setView] = useUiState<View>("tasksView", "mine");
   const seesAll = role === "admin" || role === "marketing";
-  const view = seesAll ? chosen : "mine";
+  // Designer and Dealer users also see the tasks they gave; only admins and Marketing see All tasks.
+  const views = (Object.keys(VIEWS) as View[]).filter((v) => v === "mine" || (v === "given" ? (TASK_CREATORS as readonly string[]).includes(role ?? "") : seesAll));
+  const view = views.includes(chosen) ? chosen : "mine";
   const switcher =
-    seesAll ? (
+    views.length > 1 ? (
       <div className="view-switch" role="group" aria-label="Show">
-        {(Object.keys(VIEWS) as View[]).map((v) => (
+        {views.map((v) => (
           <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
             {VIEWS[v]}
           </button>

@@ -5,6 +5,7 @@ import { Count, SizeOptions } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useItems, useOrderLines, type Order } from "../../data/queries";
 import { ItemThumb } from "../items/ItemImage";
+import { ItemGenderSelect } from "../items/ItemGenderSelect";
 import { DbError, isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { CUSTOM_NAME_MAX, cleanCustomName, orderLinesOf, parseQuantity, type LineWithItem } from "./lines";
 import { useConfirm } from "../../components/Confirm";
@@ -65,7 +66,7 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
                 <span className="with-thumb">
                   <ItemThumb imageId={l.item.image_id} name={l.item.name} />
                   {canEdit ? (
-                    <Link to={`/items/${l.item.id}`} className="strong">
+                    <Link to={`/items/${l.item.catalog_item_id}`} className="strong">
                       {l.item.name}
                     </Link>
                   ) : (
@@ -251,6 +252,9 @@ function AddLineForm({ order }: { order: Order }) {
   const { notify } = useNotice();
   const form = useRef<HTMLFormElement>(null);
   const itemSelect = useRef<HTMLSelectElement>(null);
+  const [itemId, setItemId] = useState("");
+  // Bumped after each line is added, to start the item picker afresh.
+  const [round, setRound] = useState(0);
 
   // existing: the order's line for the same item and size, as it was when the form was sent.
   type NewLine = { item_id: string; name: string; size: string; custom_name: string | null; quantity: number; existing?: { id: string; quantity: number } };
@@ -305,20 +309,23 @@ function AddLineForm({ order }: { order: Order }) {
             // Ready for the next line.
             onSuccess: () => {
               form.current?.reset();
+              setItemId("");
+              setRound((r) => r + 1);
               setTimeout(() => itemSelect.current?.focus());
             },
           },
         );
       }}
     >
-      <select ref={itemSelect} name="item_id" required aria-label="Item" defaultValue="">
-        <option value="">Choose an item…</option>
-        {items.data.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.name}
-          </option>
-        ))}
-      </select>
+      <ItemGenderSelect
+        key={round}
+        items={items.data.map((i) => ({ id: i.id, gender: i.gender, catalogId: i.catalog_item_id, itemName: i.catalog?.name ?? i.name }))}
+        value={itemId}
+        onChange={setItemId}
+        name="item_id"
+        required
+        selectRef={itemSelect}
+      />
       <select name="size" required aria-label="Size" defaultValue="">
         <option value="">Size</option>
         <SizeOptions />

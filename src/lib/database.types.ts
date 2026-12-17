@@ -370,6 +370,51 @@ export type Database = {
           },
         ]
       }
+      catalog_items: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          position: number
+          price_group_id: string | null
+          style_id: string
+          catalog_item_order_count: number | null
+          catalog_item_pieces: number | null
+        }
+        ComputedFields: "catalog_item_order_count" | "catalog_item_pieces"
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          position?: number
+          price_group_id?: string | null
+          style_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          position?: number
+          price_group_id?: string | null
+          style_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_items_price_group_id_fkey"
+            columns: ["price_group_id"]
+            isOneToOne: false
+            referencedRelation: "price_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalog_items_style_id_fkey"
+            columns: ["style_id"]
+            isOneToOne: false
+            referencedRelation: "styles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           address_line1: string | null
@@ -887,7 +932,9 @@ export type Database = {
       }
       items: {
         Row: {
+          catalog_item_id: string
           created_at: string
+          gender: string
           id: string
           item_code: string
           name: string
@@ -897,20 +944,31 @@ export type Database = {
         }
         ComputedFields: "item_order_count" | "item_pieces"
         Insert: {
+          catalog_item_id: string
           created_at?: string
+          gender: string
           id?: string
           item_code: string
           name: string
           price_group_id?: string | null
         }
         Update: {
+          catalog_item_id?: string
           created_at?: string
+          gender?: string
           id?: string
           item_code?: string
           name?: string
           price_group_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "items_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "items_price_group_id_fkey"
             columns: ["price_group_id"]
@@ -1476,7 +1534,12 @@ export type Database = {
       }
       order_prices: {
         Row: {
+          currency: string
           design_fee: number | null
+          discount: number | null
+          discount_amount: number | null
+          discount_percent: number | null
+          discount_reason: string | null
           order_id: string
           priced_at: string | null
           quote: Json | null
@@ -1486,7 +1549,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          currency?: string
           design_fee?: number | null
+          discount?: never
+          discount_amount?: number | null
+          discount_percent?: number | null
+          discount_reason?: string | null
           order_id: string
           priced_at?: string | null
           quote?: Json | null
@@ -1495,7 +1563,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          currency?: string
           design_fee?: number | null
+          discount?: never
+          discount_amount?: number | null
+          discount_percent?: number | null
+          discount_reason?: string | null
           order_id?: string
           priced_at?: string | null
           quote?: Json | null
@@ -1567,6 +1640,7 @@ export type Database = {
         Row: {
           contact_name: string
           created_at: string
+          currency: string
           email: string
           file_name: string | null
           heavyweight: boolean
@@ -1586,6 +1660,7 @@ export type Database = {
         Insert: {
           contact_name: string
           created_at?: string
+          currency?: string
           email: string
           file_name?: string | null
           heavyweight?: boolean
@@ -1604,6 +1679,7 @@ export type Database = {
         Update: {
           contact_name?: string
           created_at?: string
+          currency?: string
           email?: string
           file_name?: string | null
           heavyweight?: boolean
@@ -1829,6 +1905,7 @@ export type Database = {
           city: string | null
           country: string | null
           created_at: string
+          currency: string
           id: string
           name: string
           onedrive_path: string | null
@@ -1851,6 +1928,7 @@ export type Database = {
           city?: string | null
           country?: string | null
           created_at?: string
+          currency?: string
           id?: string
           name: string
           onedrive_path?: string | null
@@ -1866,6 +1944,7 @@ export type Database = {
           city?: string | null
           country?: string | null
           created_at?: string
+          currency?: string
           id?: string
           name?: string
           onedrive_path?: string | null
@@ -1940,6 +2019,7 @@ export type Database = {
           label: string
           per_order: boolean
           unit_price: number
+          unit_price_hkd: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1947,12 +2027,14 @@ export type Database = {
           label: string
           per_order?: boolean
           unit_price: number
+          unit_price_hkd?: number | null
         }
         Update: {
           code?: string
           label?: string
           per_order?: boolean
           unit_price?: number
+          unit_price_hkd?: number | null
         }
         Relationships: []
       }
@@ -1962,7 +2044,9 @@ export type Database = {
           id: string
           min_quantity: number
           name: string
+          number: number
           position: number
+          style_id: string
         }
         ComputedFields: never
         Insert: {
@@ -1970,36 +2054,54 @@ export type Database = {
           id?: string
           min_quantity?: number
           name: string
+          number: number
           position?: number
+          style_id: string
         }
         Update: {
           created_at?: string
           id?: string
           min_quantity?: number
           name?: string
+          number?: number
           position?: number
+          style_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "price_groups_style_id_fkey"
+            columns: ["style_id"]
+            isOneToOne: false
+            referencedRelation: "styles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       price_tiers: {
         Row: {
           id: string
           min_quantity: number
           price_group_id: string
+          style_tier_id: string
           unit_price: number
+          unit_price_hkd: number | null
         }
         ComputedFields: never
         Insert: {
           id?: string
           min_quantity: number
           price_group_id: string
+          style_tier_id: string
           unit_price: number
+          unit_price_hkd?: number | null
         }
         Update: {
           id?: string
           min_quantity?: number
           price_group_id?: string
+          style_tier_id?: string
           unit_price?: number
+          unit_price_hkd?: number | null
         }
         Relationships: [
           {
@@ -2007,6 +2109,13 @@ export type Database = {
             columns: ["price_group_id"]
             isOneToOne: false
             referencedRelation: "price_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_tiers_style_tier_id_fkey"
+            columns: ["style_tier_id"]
+            isOneToOne: false
+            referencedRelation: "style_tiers"
             referencedColumns: ["id"]
           },
         ]
@@ -2360,6 +2469,58 @@ export type Database = {
           kind?: string
           status?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      style_tiers: {
+        Row: {
+          id: string
+          min_quantity: number
+          style_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          min_quantity: number
+          style_id: string
+        }
+        Update: {
+          id?: string
+          min_quantity?: number
+          style_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "style_tiers_style_id_fkey"
+            columns: ["style_id"]
+            isOneToOne: false
+            referencedRelation: "styles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      styles: {
+        Row: {
+          created_at: string
+          id: string
+          min_quantity: number
+          name: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          min_quantity?: number
+          name: string
+          position?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          min_quantity?: number
+          name?: string
+          position?: number
         }
         Relationships: []
       }
@@ -2876,6 +3037,24 @@ export type Database = {
         }[]
       }
       cancel_meeting: { Args: { meeting_id: string }; Returns: undefined }
+      catalog_item_order_count: {
+        Args: {
+          c: Omit<
+            Database["public"]["Tables"]["catalog_items"]["Row"],
+            Database["public"]["Tables"]["catalog_items"]["ComputedFields"]
+          >
+        }
+        Returns: number
+      }
+      catalog_item_pieces: {
+        Args: {
+          c: Omit<
+            Database["public"]["Tables"]["catalog_items"]["Row"],
+            Database["public"]["Tables"]["catalog_items"]["ComputedFields"]
+          >
+        }
+        Returns: number
+      }
       check_view_as_request: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -2982,6 +3161,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      meeting_people: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          first_name: string
+          id: string
+          last_name: string
+          role: string
+        }[]
+      }
       mention_done: { Args: { note_id: string }; Returns: undefined }
       mention_in_note: {
         Args: { note_id: string; people: string[] }
@@ -3000,11 +3189,17 @@ export type Database = {
       order_entry_items: {
         Args: Record<PropertyKey, never>
         Returns: {
+          catalog_item_id: string
+          gender: string
           id: string
           image_id: string
           item_code: string
+          item_name: string
+          item_position: number
           name: string
           price_group_id: string
+          style_name: string
+          style_position: number
         }[]
       }
       order_has_contact_email: {

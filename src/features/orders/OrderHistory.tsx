@@ -4,7 +4,7 @@ import { Count, DateTime } from "../../components/ui";
 import { useOrderHistory, type OrderEvent } from "../../data/queries";
 import { ORDER_STATUSES, PRODUCTION_STATUSES } from "../../lib/constants";
 import { formatDay } from "../../lib/format";
-import { formatMoney } from "../prices/pricing";
+import { formatMoney, asCurrency } from "../prices/pricing";
 
 // Fields the order_events trigger records, in the order they're listed.
 const AUDIT_FIELDS: Record<string, string> = {
@@ -38,6 +38,10 @@ const AUDIT_FIELDS: Record<string, string> = {
   price: "Price before shipping",
   shipping_cost: "Shipping",
   design_fee: "Design",
+  discount_percent: "Discount (%)",
+  discount_amount: "Discount (amount off)",
+  discount_reason: "Discount reason",
+  currency: "Currency",
 };
 const AUDIT_ACTIONS: Record<string, string> = {
   created: "Created",
@@ -54,12 +58,15 @@ const FILE_PARTS: Record<string, string> = { artwork: "Artwork", margen: "MARGEN
 // Statuses that no longer exist, which older changes still hold: Done was renamed Shipped, and On hold removed.
 const OLD_ORDER_STATUSES: Record<string, string> = { done: "Done", on_hold: "On hold" };
 
-export function auditValue(field: string, value: unknown): string {
+// currency: what an amount is in (an order's price, shipping and design fee); USD for changes from before currencies.
+export function auditValue(field: string, value: unknown, currency: unknown = "USD"): string {
   if (field === "order_status") return ORDER_STATUSES[value as string] ?? OLD_ORDER_STATUSES[value as string] ?? String(value);
   if (field === "production_status") return value ? (PRODUCTION_STATUSES[value as string] ?? String(value)) : "Not started";
   if (field === "archived_at" || field === "hi_vis" || field === "heavyweight") return value ? "Yes" : "No";
   if (value == null) return field === "design_fee" ? "No design" : field === "price" || field === "shipping_cost" ? "Not known" : "None";
-  if (field === "price" || field === "shipping_cost" || field === "design_fee") return formatMoney(Number(value));
+  if (field === "discount_percent") return `${Number(value)}%`;
+  if (field === "discount_amount") return formatMoney(Number(value), asCurrency(currency));
+  if (field === "price" || field === "shipping_cost" || field === "design_fee") return formatMoney(Number(value), asCurrency(currency));
   if (field.endsWith("_ship_date") || field === "needed_by" || field === "race_date") return formatDay(String(value));
   return String(value);
 }
@@ -106,16 +113,19 @@ function lineChanges(e: OrderEvent): ReactNode {
 function fieldChanges(e: OrderEvent, isAdmin: boolean): ReactNode[] {
   return Object.keys(AUDIT_FIELDS)
     .filter((field) => field in e.changes && (isAdmin || field !== "project"))
+    // An amount's currency is shown only when it changed.
+    .filter((field) => field !== "currency" || e.changes.currency.from !== e.changes.currency.to)
     .map((field) => {
       const { from, to } = e.changes[field];
+      const cur = (e.changes.currency ?? {}) as { from?: unknown; to?: unknown };
       return (
         <li key={field}>
           <span className="muted">{AUDIT_FIELDS[field]}:</span>{" "}
           {e.action === "created" ? (
-            auditValue(field, to)
+            auditValue(field, to, cur.to)
           ) : (
             <>
-              {auditValue(field, from)} <Arrow /> {auditValue(field, to)}
+              {auditValue(field, from, cur.from)} <Arrow /> {auditValue(field, to, cur.to)}
             </>
           )}
         </li>

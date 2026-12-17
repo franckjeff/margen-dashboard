@@ -24,13 +24,17 @@ export const TASK_TONES: Record<string, string> = { todo: "muted", in_progress: 
 export const PROJECT_STATUSES: Record<string, string> = { active: "Active", in_progress: "In progress", done: "Done", archived: "Archived" };
 export const PROJECT_TONES: Record<string, string> = { active: "yellow", in_progress: "orange", done: "success", archived: "muted" };
 // Who a task can be given to, and so who has My tasks (the database's check_task() holds the same list).
-export const TASK_ROLES = ["admin", "factory", "marketing", "designer"] as const satisfies readonly Role[];
+export const TASK_ROLES = ["admin", "factory", "marketing", "designer", "athlete", "dealer"] as const satisfies readonly Role[];
+// Who can create a task anywhere, e.g. with Create a task on the Dashboard (factory users add them in their projects).
+export const TASK_CREATORS: readonly Role[] = ["admin", "marketing", "designer", "dealer"];
 // Their headings in the Assigned to menu.
 export const TASK_ROLE_HEADINGS: Record<(typeof TASK_ROLES)[number], string> = {
   admin: "Admins",
   factory: "Factory users",
   marketing: "Marketing",
   designer: "Designers",
+  athlete: "Athletes",
+  dealer: "Dealers",
 };
 
 // Must match the check constraint on bug_reports.status. Fixed and closed ones are done with; the person who
@@ -157,7 +161,7 @@ export const PAGES: Page[] = [
   // To-dos admins give each other and factory, Marketing and Designer users, who see only theirs.
   { name: "tasks", label: "My tasks", roles: [...TASK_ROLES], group: "My work" },
   // When each admin is free this week and the two after, and the times that suit two of them.
-  { name: "availability", label: "Availability", roles: ["admin", "marketing"], group: "My work" },
+  { name: "availability", label: "Availability", roles: ["admin", "marketing", "designer", "dealer"], group: "My work" },
   // Orders sent from the Order Entry page (#/order), waiting to be turned into orders: the inbox, so first.
   { name: "order-requests", label: "Requests", roles: ["admin"], group: "Orders" },
   // Factory users see only the orders assigned to their factory; club users only their organization's.

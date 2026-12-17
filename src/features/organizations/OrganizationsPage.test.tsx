@@ -11,6 +11,7 @@ import { OrganizationsPage } from "./OrganizationsPage";
 const org = (id: string, name: string, counts: Partial<Organization> = {}): Organization => ({
   id,
   name,
+  currency: "USD",
   recipient_name: null,
   ship_to_contact_id: null,
   recipient_phone: null,

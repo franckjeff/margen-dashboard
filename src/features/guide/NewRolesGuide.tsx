@@ -3,8 +3,8 @@ import { Ui, type Section } from "./GuideUi";
 
 // The guide for Dealer, Athlete, Marketing and Designer accounts: the menu, the Dashboard, signing in and reporting
 // problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, Athlete
-// accounts their own athlete page, all but Designers have Events, Marketing and Designers have My tasks and Projects,
-// and Designers a section on how their design work comes and goes.
+// accounts their own athlete page, all but Designers have Events, all have My tasks and Projects (all but Athletes
+// create tasks), all but Athletes have Availability, and Designers a section on how their design work comes and goes.
 export type NewRolesGuide = "designer" | "marketing" | "athlete" | "dealer";
 export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "designer"): Section[] {
   const marketing = kind === "marketing";
@@ -18,9 +18,9 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
     ...(!designer ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
     ...(designer ? [{ id: "design-work", title: "Your design work", body: <DesignWorkSection /> }] : []),
-    ...(marketing || designer ? [{ id: "tasks", title: "My tasks", body: <TasksSection /> }] : []),
-    ...(marketing || designer ? [{ id: "projects", title: "Projects", body: <ProjectsSection marketing={marketing} /> }] : []),
-    ...(marketing ? [{ id: "availability", title: "Availability", body: <AvailabilitySection /> }] : []),
+    { id: "tasks", title: "My tasks", body: <TasksSection creates={kind !== "athlete"} marketing={marketing} kind={kind} /> },
+    { id: "projects", title: "Projects", body: <ProjectsSection marketing={marketing} /> },
+    ...(kind !== "athlete" ? [{ id: "availability", title: "Availability", body: <AvailabilitySection /> }] : []),
     { id: "questions", title: "Questions and problems", body: <QuestionsSection kind={kind} /> },
   ];
 }
@@ -224,9 +224,28 @@ function EventsSection({ kind }: { kind: NewRolesGuide }) {
   );
 }
 
-function TasksSection() {
+function TasksSection({ creates, marketing, kind }: { creates: boolean; marketing: boolean; kind: string }) {
   return (
     <>
+      {creates && (
+        <p>
+          {kind === "designer" ? (
+            <>
+              Click <Ui>Add</Ui> on <Ui>My tasks</Ui> to make one:
+            </>
+          ) : (
+            <>
+              Click <Ui>Create a task</Ui> on your Dashboard, or <Ui>Add</Ui> on <Ui>My tasks</Ui>, to make one:
+            </>
+          )} give it a title, who
+          it&apos;s for, and if you like a due date, labels and details.{" "}
+          {marketing
+            ? "You can give it to anyone who has tasks, and put it in one of the projects you manage, or in none."
+            : "It can be for you, or for an admin or Marketing user at MARGEN, who gets an email."}{" "}
+          You can change or reassign the tasks you created; <em>Given by me</em> on <Ui>My tasks</Ui> lists the ones you gave to
+          someone else.
+        </p>
+      )}
       <p>
         Someone at MARGEN can give you a task, a to-do with a title, often a due date and some details. You get an email when they
         do. <Ui>My tasks</Ui> lists yours by when they&apos;re due: <em>Overdue</em>, <em>Today</em>, then later ones, with the
@@ -259,7 +278,7 @@ function ProjectsSection({ marketing }: { marketing: boolean }) {
         <>
           <p>
             You can start a project: click <Ui>Add</Ui> on <Ui>Projects</Ui>. You own the projects you start, and you see and
-            change all of them: <Ui>Edit</Ui> its details, add tasks and give them to admins, Marketing, Designer or factory
+            change all of them: <Ui>Edit</Ui> its details, add tasks and give them to admins, Marketing, Designer, Athlete, Dealer or factory
             users, add notes, and put calls in it. Its <em>History</em> shows every change. An admin can also make you a{" "}
             <em>Delegate Admin</em> of a project, which lets you do the same on it. As its owner, you choose its Delegate
             Admins in the section of that name.
@@ -329,7 +348,7 @@ function AvailabilitySection() {
   return (
     <>
       <p>
-        <Ui>Availability</Ui> helps you find a time to meet admins and other Marketing users, one person or a group, by call or in
+        <Ui>Availability</Ui> helps you find a time to meet MARGEN&apos;s admins, Marketing, Designer and Dealer users, one person or a group, by call or in
         person. Pick how you can meet under <em>Mark your free times as</em> (<Ui>Call</Ui>, <Ui>In person</Ui> or <Ui>Either</Ui>),
         then drag across the grid to mark when you&apos;re free this week and the two after; drag over free times of that kind to
         clear them. It saves as you go, and everyone sees the grid in their own time zone.

@@ -2,7 +2,7 @@ import type { ListSort } from "../components/ListPage";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { CONTACT_DETAIL_COLUMNS, OPEN_ORDER_STATUSES, ORDER_LISTS, type OrderList, type PageName, type Role } from "../lib/constants";
-import type { PriceList } from "../features/prices/pricing";
+import { groupLabel, type PriceList } from "../features/prices/pricing";
 import type { Database, Json, Tables } from "../lib/database.types";
 import { byName, byPerson } from "../lib/format";
 import { DbError, supabase, unwrap } from "../lib/supabase";
@@ -48,13 +48,13 @@ export const keys = {
   items: ["items"] as const,
   // Under the items' key, so changing an item's style refreshes the order form too.
   orderEntryItems: ["items", "orderEntry"] as const,
+  catalog: ["items", "catalog"] as const,
   prices: ["prices"] as const,
   // Under prices, so every price change refreshes it.
   priceHistory: ["prices", "history"] as const,
   factories: ["factories"] as const,
   orderItems: ["orderItems"] as const,
   orderLines: (orderId: string) => ["orderItems", orderId] as const,
-  itemLines: (itemId: string) => ["orderItems", "item_id", itemId] as const,
   notes: ["notes"] as const,
   notesAbout: (column: NoteSubject, id: string) => ["notes", column, id] as const,
   // Under the notes' key, so a new note shows on the Dashboard too.
@@ -132,18 +132,28 @@ type PageField = DeliveryField | "delivery_from_organization" | "needed_by" | "e
 export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
   Partial<Pick<Tables<"orders">, PageField>> & {
   created_at: string;
-  organization: { id: string; name: string } | null;
+  // currency: what the organization's orders are priced in today (see the currencies migration).
+  organization: { id: string; name: string; currency?: string } | null;
   factory: { id: string; name: string } | null;
   pieces: number;
   // Whether the organization's default contact has an email, so they're told when the order ships.
   has_contact_email: boolean;
 };
-// image_id: the item's front image (see the item_images migration), or null when it has none.
+// One item in one gender, with its own code: what order lines are made of (see the styles_items_genders migration).
+// Its name ("Short Sleeve · Women") and price group come from its item (catalog). image_id: this gender's front
+// image (see the item_images_per_gender migration), or null when it has none.
 export type Item = Tables<"items"> & {
   order_count: number;
   pieces: number;
-  price_group: { id: string; name: string } | null;
+  catalog: { id: string; name: string; style_id: string } | null;
   image_id?: string | null;
+};
+// An item as admins see it on the Items page: its style, its price group, and its genders with their codes and
+// front images.
+export type CatalogItem = Tables<"catalog_items"> & {
+  genders: { id: string; gender: string; item_code: string; image_id: string | null }[];
+  order_count: number;
+  pieces: number;
 };
 export type Factory = Tables<"factories"> & { contacts: LinkedContact[]; order_count: number; open_order_count: number };
 // A factory or club user's own contacts (see the emails_to_default_contacts migration).
@@ -252,7 +262,7 @@ export function useOrganizations() {
       const [rows, counts] = await Promise.all([
         supabase
           .from("organizations")
-          .select(`id, name, recipient_name, recipient_phone, address_line1, address_line2, city, postal_code, state, country, ship_to_contact_id, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT}))`)
+          .select(`id, name, currency, recipient_name, recipient_phone, address_line1, address_line2, city, postal_code, state, country, ship_to_contact_id, created_at, organization_contacts(is_default, contacts(${LINKED_CONTACT}))`)
           .order("name")
           .then(unwrap),
         supabase.rpc("organization_counts").then(unwrap),
@@ -401,7 +411,7 @@ export function useLeads() {
 // (has_contact_email on orders), so the orders queries type their rows themselves.
 // An order's columns without has_contact_email, which the database works out one order at a time: reports leave it out.
 const ORDER_REPORT_COLUMNS =
-  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name), factory:factories(id, name), pieces, hi_vis, heavyweight";
+  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name, currency), factory:factories(id, name), pieces, hi_vis, heavyweight";
 const ORDER_COLUMNS = `${ORDER_REPORT_COLUMNS}, has_contact_email:order_has_contact_email`;
 
 // Where an order goes. Only its page reads them: the order lists and reports don't.
@@ -516,7 +526,7 @@ export type OrderMatch = {
 export type ReportOrder = Omit<Order, "has_contact_email"> & {
   lines: { size: string; quantity: number; custom_name: string | null; item: { item_code: string; name: string } }[];
   // The saved price, for admins; null when the order hasn't been priced (and always for anyone else).
-  price?: { subtotal: number | null; shipping_cost: number | null } | null;
+  price?: { subtotal: number | null; shipping_cost: number | null; currency?: string; discount?: number | null } | null;
 };
 
 // A value for .or(), quoted so that commas and brackets in it are taken as they are.
@@ -576,7 +586,7 @@ const REPORT_PAGE = 1000;
 export async function loadReportOrders(match: OrderMatch, withLines: boolean): Promise<ReportOrder[]> {
   const columns = withLines
     ? `${ORDER_REPORT_COLUMNS}, lines:order_items(size, quantity, custom_name, item:items(item_code, name))`
-    : `${ORDER_REPORT_COLUMNS}, price:order_prices(subtotal, shipping_cost)`;
+    : `${ORDER_REPORT_COLUMNS}, price:order_prices(subtotal, shipping_cost, currency, discount)`;
   const orders: ReportOrder[] = [];
   for (;;) {
     const page = unwrap(
@@ -705,10 +715,14 @@ export function useProjectPeople(enabled = true) {
   });
 }
 
-// The people who keep free times and meet on Availability: active admin and Marketing users. Only they get them.
+// The people who keep free times and meet on Availability: active admin, Marketing, Designer and Dealer users. Only
+// they get them.
+export type MeetingPerson = { id: string; first_name: string | null; last_name: string | null; email: string; role: string };
 export function useMeetingPeople() {
-  const people = useProjectPeople();
-  return { ...people, data: people.data?.filter((p) => p.role === "admin" || p.role === "marketing") };
+  return useQuery({
+    queryKey: [...keys.projectPeople, "meetings"],
+    queryFn: async (): Promise<MeetingPerson[]> => unwrap(await supabase.rpc("meeting_people")),
+  });
 }
 
 // A project's orders: all of them for admins, a factory's own for factory users, none for anyone else.
@@ -959,6 +973,11 @@ export function useRecordHistory(column: HistorySubject, id: string) {
   });
 }
 
+// An item has one front image; while one is being replaced, the newest.
+const newestImage = (images: { id: string; created_at: string }[] | null | undefined) =>
+  [...(images ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.id ?? null;
+
+// Every item in every gender (code), with its item's image: for order lines and uploads.
 export function useItems() {
   return useQuery({
     queryKey: keys.items,
@@ -967,16 +986,35 @@ export function useItems() {
         await supabase
           .from("items")
           .select(
-            "id, item_code, name, created_at, price_group_id, price_group:price_groups(id, name), order_count:item_order_count, pieces:item_pieces, images:files(id, created_at)",
+            "id, item_code, name, gender, catalog_item_id, created_at, price_group_id, order_count:item_order_count, pieces:item_pieces, catalog:catalog_items(id, name, style_id), images:files(id, created_at)",
           )
           .order("name")
           .overrideTypes<(Omit<Item, "image_id"> & { images: { id: string; created_at: string }[] | null })[], { merge: false }>(),
       );
-      // An item has one front image; while one is being replaced, the newest.
-      return rows.map(({ images, ...i }) => ({
-        ...i,
-        image_id: [...(images ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.id ?? null,
-      }));
+      return rows.map(({ images, ...i }) => ({ ...i, image_id: newestImage(images) }));
+    },
+  });
+}
+
+// The items on the Items page: each with its genders and codes, orders and image, in their styles' order.
+export function useCatalog() {
+  return useQuery({
+    queryKey: keys.catalog,
+    queryFn: async (): Promise<CatalogItem[]> => {
+      const rows = unwrap(
+        await supabase
+          .from("catalog_items")
+          .select(
+            "id, name, style_id, price_group_id, position, created_at, genders:items(id, gender, item_code, images:files(id, created_at)), order_count:catalog_item_order_count, pieces:catalog_item_pieces",
+          )
+          .order("position")
+          .order("name")
+          .overrideTypes<
+            (Omit<CatalogItem, "genders"> & { genders: { id: string; gender: string; item_code: string; images: { id: string; created_at: string }[] | null }[] })[],
+            { merge: false }
+          >(),
+      );
+      return rows.map((c) => ({ ...c, genders: c.genders.map(({ images, ...g }) => ({ ...g, image_id: newestImage(images) })) }));
     },
   });
 }
@@ -1024,19 +1062,6 @@ export function useOrderLines(orderId: string) {
   return useQuery({
     queryKey: keys.orderLines(orderId),
     queryFn: async (): Promise<OrderLine[]> => unwrap(await supabase.from("order_items").select(ORDER_LINE_COLUMNS).eq("order_id", orderId)),
-  });
-}
-
-export type ItemLine = OrderLine & { order: { id: string; margen_order_id: string; created_at: string } };
-
-// The order lines that use one item, with their order's ID; newest orders first.
-export function useItemLines(itemId: string) {
-  return useQuery({
-    queryKey: keys.itemLines(itemId),
-    queryFn: async (): Promise<ItemLine[]> => {
-      const lines = unwrap(await supabase.from("order_items").select(`${ORDER_LINE_COLUMNS}, order:orders(id, margen_order_id, created_at)`).eq("item_id", itemId));
-      return lines.sort((a, b) => b.order.created_at.localeCompare(a.order.created_at));
-    },
   });
 }
 
@@ -1284,12 +1309,22 @@ export function usePrices() {
   return useQuery({
     queryKey: keys.prices,
     queryFn: async (): Promise<PriceList> => {
-      const [groups, tiers, extras] = await Promise.all([
-        supabase.from("price_groups").select("id, name, min_quantity, position").order("position").order("name").then(unwrap),
-        supabase.from("price_tiers").select("id, price_group_id, min_quantity, unit_price").order("min_quantity").then(unwrap),
-        supabase.from("price_extras").select("code, label, unit_price, per_order").order("unit_price").then(unwrap),
+      const [styles, styleTiers, groups, tiers, extras, items] = await Promise.all([
+        supabase.from("styles").select("id, name, position, min_quantity").order("position").order("name").then(unwrap),
+        supabase.from("style_tiers").select("id, style_id, min_quantity").order("min_quantity").then(unwrap),
+        supabase.from("price_groups").select("id, name, min_quantity, position, style_id, number").order("position").then(unwrap),
+        supabase.from("price_tiers").select("id, price_group_id, min_quantity, unit_price, unit_price_hkd, style_tier_id").order("min_quantity").then(unwrap),
+        supabase.from("price_extras").select("code, label, unit_price, unit_price_hkd, per_order").order("unit_price").then(unwrap),
+        supabase.from("catalog_items").select("id, name, style_id, price_group_id, position").order("position").then(unwrap),
       ]);
-      return { groups, tiers, extras: extras as PriceList["extras"] };
+      return {
+        styles,
+        styleTiers,
+        groups: groups.map((g) => ({ ...g, label: groupLabel(g, styles, items) })),
+        tiers,
+        extras: extras as PriceList["extras"],
+        items,
+      };
     },
   });
 }

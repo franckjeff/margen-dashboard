@@ -31,6 +31,7 @@ import { MissingInformation, WarningSign } from "../../components/Checks";
 import { failing } from "../../lib/checks";
 import { organizationChecks } from "./checks";
 import { OrganizationNameField, duplicateOf } from "./duplicates";
+import { CURRENCIES, asCurrency, currencyName } from "../prices/pricing";
 import { ShipsTo } from "./ShipsTo";
 
 function OrganizationForm({ org }: { org?: Organization }) {
@@ -54,6 +55,7 @@ function OrganizationForm({ org }: { org?: Organization }) {
             postal_code: orNull(v.postal_code),
             state: orNull(v.state),
             country: orNull(v.country),
+            currency: asCurrency(v.currency),
           };
           if (!row.name) return notify("error", "The organization needs a name.");
           const missing = addressMissing(v, { recipient: "recipient_name", phone: "recipient_phone" });
@@ -85,6 +87,18 @@ function OrganizationForm({ org }: { org?: Organization }) {
           }}
           recipient={{ name: "recipient_name", phone: "recipient_phone" }}
         />
+        {/* What its requests and orders are priced in: changing it changes new orders and orders priced again. */}
+        <label>
+          Currency
+          <select name="currency" defaultValue={org?.currency ?? "USD"}>
+            {CURRENCIES.map((c) => (
+              <option key={c} value={c}>
+                {currencyName(c)}
+              </option>
+            ))}
+          </select>
+          <span className="muted small">Its requests and orders are priced in it. Orders already priced keep their currency until priced again.</span>
+        </label>
         <FormButtons label={org ? "Save changes" : "Add organization"} cancel={back} busy={save.isPending} />
       </form>
     </>
@@ -513,6 +527,10 @@ function OrganizationPage({ org, editing, users }: { org: Organization; editing:
                       <Dash />
                     )}
                   </dd>
+                </div>
+                <div>
+                  <dt>Currency</dt>
+                  <dd>{currencyName(asCurrency(org.currency))}</dd>
                 </div>
                 <div>
                   <dt>Added</dt>

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { invalidate } from "./mutations";
-import { countNotes, loadReportOrders, useDashboardNotes, useItemLines, useOrderIdSuggestions, useOrganizations, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersOf } from "./queries";
+import { countNotes, loadReportOrders, useDashboardNotes, useOrderIdSuggestions, useOrganizations, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersOf } from "./queries";
 
 // Records each request's table and filters. Each request answers with the next of `pages`, or with no rows.
 const requests = vi.hoisted(() => [] as { table: string; filters: string[] }[]);
@@ -122,20 +122,19 @@ describe("an order's page asks only for its own data", () => {
 });
 
 describe("record pages ask only for their own orders", () => {
-  it("loads an organization's or factory's orders, and the lines using an item", async () => {
-    await open(() => [useOrdersOf("organization_id", "org1"), useOrdersOf("factory_id", "f1"), useItemLines("i1")]);
+  it("loads an organization's or factory's orders", async () => {
+    await open(() => [useOrdersOf("organization_id", "org1"), useOrdersOf("factory_id", "f1")]);
     expect(requests).toEqual([
       { table: "orders", filters: ["organization_id=org1", "order created_at desc"] },
       { table: "orders", filters: ["factory_id=f1", "order created_at desc"] },
-      { table: "order_items", filters: ["item_id=i1"] },
     ]);
   });
 
   it("refreshes them when an order changes", async () => {
-    await open(() => [useOrdersOf("organization_id", "org1"), useItemLines("i1")]);
+    await open(() => [useOrdersOf("organization_id", "org1")]);
     requests.length = 0;
     await invalidate(client, "orders");
-    expect(tables()).toEqual(["order_items", "orders"]);
+    expect(tables()).toEqual(["orders"]);
   });
 });
 

@@ -15,6 +15,40 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.19.0",
+    date: "2026-12-17",
+    summary: "Styles with several items, HKD prices, discounts on orders, and Create a task.",
+    notes: {
+      admin: [
+        { title: "Styles, items and genders", text: "Items now hold every gender they come in, each with its own item ID and front image, and belong to a style and a price group (e.g. Racer Jerseys, Group 1). Add and Edit item open over the Items list, and Styles and price groups is on the Items page too." },
+        { title: "Price tiers per style", text: "Each style has its own quantity tiers on Prices, one table per style; its first tier is the style's minimum." },
+        { title: "HKD prices", text: "An organization can be priced in USD or HKD: Edit its details to choose. Prices has an HK$ price under each US$ one, and an organization's orders and requests are priced in its currency. Reports show each order's currency and never add the two together." },
+        { title: "Discounts on orders", text: "Order amount has Add discount: a % or an amount off, with a reason if you like. The total drops, the items keep their prices, and the club sees the Discount line." },
+        { title: "Create a task", text: "Create a task sits next to Create an order on your Dashboard. Athletes and Dealers can now be given tasks, and Marketing and Dealer users create tasks too." },
+        { title: "Smaller improvements", text: "Designers and Dealers can mark free times and meet on Availability. Adding an organization, factory or person asks for the person's own address. Upload items no longer needs the spreadsheet, and finds an order's OneDrive folder even when it was made by hand." },
+      ],
+      factory: [
+        { title: "Items by style", text: "Order items name each item with its gender (e.g. Short Sleeve · Women), with its own picture when MARGEN has added one." },
+      ],
+      club: [
+        { title: "Prices in your currency", text: "If MARGEN prices your organization in HKD, your orders and Submit an order show HK$ prices." },
+        { title: "Discounts", text: "When MARGEN gives a discount on an order, Order amount shows it as a Discount line, with the lower total." },
+        { title: "Items by style", text: "Submit an order groups items by style, and each item's gender has its own picture when MARGEN has added one." },
+      ],
+      marketing: [
+        { title: "Create a task", text: "Create a task is on your Dashboard: give it to anyone who has tasks, in one of your projects or in none. You can change the tasks you create, and Given by me lists the ones you gave." },
+        { title: "Meet Designers and Dealers", text: "Availability now includes Designers and Dealers, with All Designers and All Dealers when you invite a group." },
+      ],
+      designer: [
+        { title: "Create tasks", text: "Add on My tasks makes a task for you, or for an admin or Marketing user at MARGEN. You can change the ones you create, and Given by me lists those you gave." },
+        { title: "Availability", text: "You now have Availability: mark when you're free, and propose or answer meetings with MARGEN. Upcoming meetings shows on your Dashboard." },
+      ],
+      athlete: [
+        { title: "Tasks", text: "MARGEN can now share tasks with you: they show under My tasks and on your Dashboard, where you tick them off and add notes." },
+      ],
+    },
+  },
+  {
     version: "1.18.0",
     date: "2026-12-16",
     summary: "Item pictures, Reply on Dashboard notes, and a tidier Contacts list.",

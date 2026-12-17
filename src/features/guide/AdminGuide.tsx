@@ -247,7 +247,7 @@ export function AdminOrderSection() {
       <h3>Items</h3>
       <p>
         Each section of an order has its own <Ui>Edit</Ui>: on <em>Order details</em> it opens a window for the order's details, and
-        on <em>Order items</em> it opens the lines for changes until you click <Ui>Done</Ui>. There, choose an item and a size, type
+        on <em>Order items</em> it opens the lines for changes until you click <Ui>Done</Ui>. There, choose an item, its gender and a size, type
         a custom name if one is printed on the jersey, enter the quantity and click <Ui>Add</Ui>. Adding the same item, size
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
         Item changes are saved as you make them, and the order's history records them.
@@ -257,7 +257,8 @@ export function AdminOrderSection() {
         its OneDrive folder yet gets it set up right there, in the same window.
       </p>
       <p>
-        Each item can have a front image. On the item's page (<Ui>Items</Ui> in the menu), <em>Front image</em> has{" "}
+        Each gender of an item has its own front image (Short Sleeve for Men and for Women can differ). Click the item on{" "}
+        <Ui>Items</Ui> in the menu: in its window, each gender's <em>Front image</em> has{" "}
         <Ui>Add image</Ui>: choose a JPEG, PNG or WebP, or drop one on the section. It's made at most 1600 pixels wide before
         it's stored. <Ui>Replace</Ui> swaps it and <Ui>Remove</Ui> deletes it. The image shows as a small picture on the Items
         list and beside the item on every order, for everyone who sees the order, factories and clubs included, and when clubs
@@ -306,7 +307,11 @@ export function AdminPeopleSection() {
           and follow orders. <Ui>Add their address</Ui> takes that person&apos;s own address at the same time, and{" "}
           <Ui>Same as the address above</Ui> copies the organization&apos;s; it works the same when adding a factory or a person. For someone already in the Dashboard, such as a club user who looks after another organization, use{" "}
           <Ui>Choose someone already in the Dashboard</Ui>: if they already sign in, they see the new organization too. Its page has the same <em>People</em> section as a factory&apos;s. A club doesn&apos;t have to sign
-          in: its page suggests it but doesn&apos;t insist. An organization can't be deleted while it has orders that aren't cancelled or archived, or club accounts linked to
+          in: its page suggests it but doesn&apos;t insist. Its <em>Currency</em>, USD or HKD, set with <Ui>Edit</Ui> on its{" "}
+          <em>Organization details</em>, is what its requests and orders are priced in, from the USD or HKD prices on the{" "}
+          <Link to="/prices">Prices</Link> page; only admins change it. An order keeps the currency it was priced in: after a change,
+          its <em>Order amount</em> says so, and <Ui>Price again at today&apos;s prices</Ui> moves it to the new currency (its design fee
+          and shipping are then entered again). An organization can't be deleted while it has orders that aren't cancelled or archived, or club accounts linked to
           it. Its cancelled and archived orders are kept with its name, marked <em>(deleted)</em>, and can still be searched
           by it. Its contact links and notes are removed.
         </li>
@@ -407,8 +412,8 @@ export function AdminTasksSection() {
   return (
     <>
       <p>
-        <Link to="/tasks">Tasks</Link> are to-dos for one person: you, another admin, or a factory, Marketing or Designer user
-        (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add</Ui>, give the task a title, choose who
+        <Link to="/tasks">Tasks</Link> are to-dos for one person: you, another admin, or a factory, Marketing, Designer, Athlete or Dealer user
+        (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add</Ui> (or <Ui>Create a task</Ui> on the Dashboard), give the task a title, choose who
         it's for, and if you like a due date, its project, the order it's about and a description. The description can hold
         pictures (<Ui>Picture</Ui>, or paste or drop them in, when adding the task or later with <Ui>Edit</Ui>; take one out and
         save, and it's deleted for good); the person it's for sees them, and the
@@ -480,7 +485,7 @@ export function AdminAvailabilitySection() {
   return (
     <>
       <p>
-        <Link to="/availability">Availability</Link> helps admins and Marketing users find a time to meet, two of you or a group,
+        <Link to="/availability">Availability</Link> helps admins, Marketing, Designer and Dealer users find a time to meet, two of you or a group,
         by call or in person. Each of you marks when you&apos;re free this week and the two after, and the page lists the times that
         suit everyone you choose.
       </p>
@@ -529,7 +534,7 @@ export function AdminAvailabilitySection() {
         <li>Emails show the time in each person&apos;s own time zone.</li>
       </ul>
       <p>
-        Admins and Marketing users see Availability and each other&apos;s free times, and can meet with one another. Each can
+        Admins, Marketing, Designer and Dealer users see Availability and each other&apos;s free times, and can meet with one another. Each can
         change only their own free times, and a meeting is seen only by the people in it.
       </p>
     </>
@@ -712,15 +717,27 @@ export function AdminMoreSection() {
   return (
     <ul>
       <li>
-        <Link to="/items">Items</Link> is the catalogue orders are made of. An item's page shows the orders it's on and how many
-        of each size. Give each item its <em>Style</em> (e.g. Short Sleeve) so it has a price; an item with none isn't priced.
+        <Link to="/items">Items</Link> is the catalogue orders are made of, listed by style: a <em>Style</em> (e.g. Racer
+        Jerseys) holds items (Short Sleeve, Tank, Racerback…), and each item comes in one or more genders (Men, Women, Junior,
+        Unisex), each with its own item ID (e.g. WM-SS), used on orders, spreadsheets and job sheets. Give each item its{" "}
+        <em>Price group</em> so it has a price; an item with none isn't priced. Each gender has its own row. <Ui>Add</Ui> opens a
+        window for a new item; click an item to edit it in a window, with each gender's front image and <Ui>Delete item</Ui>. A gender
+        that orders use can't be removed, nor an item on orders. Under the list,{" "}
+        <em>Styles and price groups</em> lets you add, rename and move styles and add or delete their price groups. It shows
+        each style's minimum per order (counted over all its items together), which is where its first price tier starts.
       </li>
       <li>
-        <Link to="/prices">Prices</Link> holds the price per piece of each style for each quantity range, the minimum per
-        style, and the extras (Hi-Vis, Heavyweight, name print per piece; Design once per order, on orders you add it to, $200 to start with). Click a price to change it; it's saved when you leave the box. The arrows beside each style under <em>Styles</em> move its column.
-        The range is picked from the pieces in the whole order, all styles together. Clubs see the price on{" "}
+        <Link to="/prices">Prices</Link> has a table per style: its quantity tiers (e.g. from 11 pieces, from 21 pieces), each
+        with a price per piece for each of its price groups. Each style has its own tiers, added under its table; its first
+        tier is its minimum per order. Each price has a USD box and an HKD box below it (HK$), for organizations priced in
+        Hong Kong dollars; the HKD box opens once there&apos;s a USD price, and an HKD order isn&apos;t priced until its HKD
+        prices are entered. It also holds the extras, each with a USD and an HKD price
+        (Hi-Vis, Heavyweight, name print per piece; Design once per order, on orders you add it to, $200 to start with), and
+        the styles. Each style has numbered price groups (Group 1, Group 2…): every item in a group costs the same, whatever its
+        gender; styles and their groups are set up on <Link to="/items">Items</Link>. Click a price or a tier's first quantity to change it; it's
+        saved when you leave the box. The tier is picked from the pieces in the whole order, all styles together. Clubs see the price on{" "}
         <Ui>Submit an order</Ui> as they fill it in, before shipping, which is added once it's known. <em>History</em> at the
-        bottom lists every change to the prices, styles, extras and items' styles, newest first, with who made it and when.
+        bottom lists every change to the prices, price groups, extras and items' price groups, newest first, with who made it and when.
         Changing a price doesn't change orders already priced.
       </li>
       <li>
@@ -728,8 +745,11 @@ export function AdminMoreSection() {
         request's price. Price an order added another way with <Ui>Price at today's prices</Ui>, and again if its items or
         options change (the section says so). Orders have no design until you click <Ui>Add design</Ui>: it charges the Prices
         page's design price. Type another amount (e.g. 100) and click <Ui>Save</Ui> to change it for that order, or{" "}
-        <Ui>Remove design</Ui>. Pricing the order again keeps it. Enter
-        the <em>Shipping</em> once it's known and click <Ui>Save</Ui>: the total adds it. Clubs see their orders' price; factories never do. The order report has the price, shipping and total.
+        <Ui>Remove design</Ui>. Pricing the order again keeps it. <Ui>Add discount</Ui> takes a percentage (e.g. 10% off) or an amount
+        off the price before shipping, with an optional reason; the items keep their list prices, the club sees a{" "}
+        <em>Discount</em> line with the reason, and pricing the order again keeps it (an amount off is cleared if the order
+        moves to another currency). <Ui>Change</Ui> or <Ui>Remove discount</Ui> later. Enter
+        the <em>Shipping</em> once it's known and click <Ui>Save</Ui>: the total adds it. Clubs see their orders' price; factories never do. The order report has the price, discount, shipping and total.
       </li>
       <li>
         <Link to="/reports">Reports</Link> builds order reports with filters, such as organization, factory, status and dates.

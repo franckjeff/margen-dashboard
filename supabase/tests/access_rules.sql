@@ -88,9 +88,15 @@ update public.profiles set role = 'factory', factory_id = '0000ace5-0000-4000-80
 update public.profiles set role = 'factory', factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = pg_temp.user_id('factory_b');
 update public.profiles set role = 'club' where id = pg_temp.user_id('club_b');
 
-insert into public.items (id, item_code, name) values
-  ('0000ace5-0000-4000-8000-0000000e0001', 'ACCESS-TEST-X', 'Access test item X'),
-  ('0000ace5-0000-4000-8000-0000000e0002', 'ACCESS-TEST-Y', 'Access test item Y');
+-- A style with two items, each in one gender (styles_items_genders migration). Each item has the same id as its
+-- gender, as the migration gave them, so the item image checks below name either.
+insert into public.styles (id, name) values ('0000ace5-0000-4000-8000-0000000e5001', 'Access test style');
+insert into public.catalog_items (id, name, style_id) values
+  ('0000ace5-0000-4000-8000-0000000e0001', 'Access test item X', '0000ace5-0000-4000-8000-0000000e5001'),
+  ('0000ace5-0000-4000-8000-0000000e0002', 'Access test item Y', '0000ace5-0000-4000-8000-0000000e5001');
+insert into public.items (id, item_code, name, catalog_item_id, gender) values
+  ('0000ace5-0000-4000-8000-0000000e0001', 'ACCESS-TEST-X', 'Access test item X', '0000ace5-0000-4000-8000-0000000e0001', 'men'),
+  ('0000ace5-0000-4000-8000-0000000e0002', 'ACCESS-TEST-Y', 'Access test item Y', '0000ace5-0000-4000-8000-0000000e0002', 'unisex');
 insert into public.organizations (id, name) values ('0000ace5-0000-4000-8000-0000000b0001', 'Access test organization');
 -- The club user is linked to this organization; club_b isn't linked to any.
 update public.profiles set role = 'club', organization_id = '0000ace5-0000-4000-8000-0000000b0001' where id = pg_temp.user_id('club');
@@ -584,7 +590,7 @@ select pg_temp.check('items: factory doesn''t see other items', 'factory', $q$se
 select pg_temp.check('items: factory can''t change', 'factory', $q$with x as (update public.items set name = 'x' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('items: unlinked club sees nothing', 'club_b', $q$select count(*) from public.items$q$, '0');
 select pg_temp.check('items: sees nothing', 'anon', $q$select count(*) from public.items$q$, '0');
-select pg_temp.check('items: can''t add', 'club', $q$insert into public.items (item_code, name) values ('X', 'X')$q$, 'denied');
+select pg_temp.check('items: can''t add', 'club', $q$insert into public.items (item_code, name, catalog_item_id, gender) values ('X', 'X', '0000ace5-0000-4000-8000-0000000e0002', 'women')$q$, 'denied');
 select pg_temp.check('items: admin can rename', 'admin', $q$with x as (update public.items set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000e0001' returning 1) select count(*) from x$q$, '1');
 
 -- Clubs: a club user sees its organization and that organization's orders, lines and items, read only.
@@ -712,18 +718,72 @@ end;
 $f$;
 select pg_temp.check('order options: a request keeps Hi-Vis and Heavyweight, and its order too', 'admin', $q$select pg_temp.request_options()$q$, '1010');
 
+-- Puts test item X in the first priced group (moving it to that group's style); returns 1 when its gender got the
+-- group too.
+create function pg_temp.give_price_group() returns int language plpgsql as $f$
+begin
+  update public.catalog_items c set style_id = g.style_id, price_group_id = g.id
+    from (select id, style_id from public.price_groups where exists (select 1 from public.price_tiers t where t.price_group_id = price_groups.id) order by name limit 1) g
+    where c.id = '0000ace5-0000-4000-8000-0000000e0001';
+  return (select count(*) from public.items i join public.catalog_items c on c.id = i.catalog_item_id
+    where i.id = '0000ace5-0000-4000-8000-0000000e0001' and i.price_group_id = c.price_group_id and c.price_group_id is not null);
+end;
+$f$;
+
 -- Prices: admins change them; clubs read them to see the price when ordering; nobody else sees them.
 select pg_temp.check('prices: admins change a price', 'admin', $q$with x as (update public.price_tiers set unit_price = unit_price + 1 returning 1) select (count(*) > 0)::int from x$q$, '1');
-select pg_temp.check('prices: admins add a style', 'admin', $q$with x as (insert into public.price_groups (name) values ('Access test style') returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('prices: admins add a style', 'admin', $q$with x as (insert into public.styles (name) values ('Access test style 2') returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('prices: admins add a price group, named and numbered from its style', 'admin', $q$with x as (insert into public.price_groups (style_id, number, name) values ('0000ace5-0000-4000-8000-0000000e5001', 1, 'x') returning name, min_quantity) select (name = 'Access test style · Group 1' and min_quantity = 11)::int from x$q$, '1');
+select pg_temp.check('prices: admins add an item to a style', 'admin', $q$with x as (insert into public.catalog_items (name, style_id) values ('Access test item Z', '0000ace5-0000-4000-8000-0000000e5001') returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('prices: an item can''t take another style''s price group', 'admin', $q$update public.catalog_items set price_group_id = (select id from public.price_groups where style_id <> '0000ace5-0000-4000-8000-0000000e5001' limit 1) where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, 'error');
+select pg_temp.check('items: a gender is named from its item', 'admin', $q$select (name = 'Access test item X · Men')::int from public.items where id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '1');
+select pg_temp.check('items: everyone signed in reads styles and items', 'factory', $q$select ((select count(*) from public.styles where id = '0000ace5-0000-4000-8000-0000000e5001') + (select count(*) from public.catalog_items where style_id = '0000ace5-0000-4000-8000-0000000e5001'))::text$q$, '3');
+select pg_temp.check('items: visitors can''t read styles', 'anon', $q$select count(*) from public.styles$q$, 'denied');
+select pg_temp.check('items: visitors can''t read items', 'anon', $q$select count(*) from public.catalog_items$q$, 'denied');
+select pg_temp.check('items: clubs can''t add a style', 'club', $q$insert into public.styles (name) values ('x')$q$, 'denied');
+select pg_temp.check('items: factories can''t add an item', 'factory', $q$insert into public.catalog_items (name, style_id) values ('x', '0000ace5-0000-4000-8000-0000000e5001')$q$, 'denied');
+select pg_temp.check('items: marketing can''t rename an item', 'marketing', $q$with x as (update public.catalog_items set name = 'x' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('prices: admins change an extra', 'admin', $q$with x as (update public.price_extras set unit_price = 9 where code = 'hi_vis' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('prices: clubs read the styles, prices and extras', 'club', $q$select ((select count(*) from public.price_groups) > 0 and (select count(*) from public.price_tiers) > 0 and (select count(*) from public.price_extras) = 4)::int$q$, '1');
 select pg_temp.check('prices: clubs can''t change a price', 'club', $q$with x as (update public.price_tiers set unit_price = 1 returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('prices: clubs can''t add a style', 'club', $q$insert into public.price_groups (name) values ('Access test style')$q$, 'denied');
+select pg_temp.check('prices: clubs can''t add a price group', 'club', $q$insert into public.price_groups (style_id, number, name) values ('0000ace5-0000-4000-8000-0000000e5001', 9, 'x')$q$, 'denied');
 select pg_temp.check('prices: clubs can''t change an extra', 'club', $q$with x as (update public.price_extras set unit_price = 0 returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('prices: factories see none', 'factory', $q$select (select count(*) from public.price_groups) + (select count(*) from public.price_tiers) + (select count(*) from public.price_extras)$q$, '0');
 select pg_temp.check('prices: factories can''t change a price', 'factory', $q$with x as (update public.price_tiers set unit_price = 1 returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('prices: visitors can''t see them', 'anon', $q$select count(*) from public.price_tiers$q$, 'denied');
-select pg_temp.check('prices: an item''s style is kept with it', 'admin', $q$with x as (update public.items set price_group_id = (select id from public.price_groups order by name limit 1) where id = '0000ace5-0000-4000-8000-0000000e0001' returning price_group_id) select count(price_group_id) from x$q$, '1');
+select pg_temp.check('prices: an item''s price group is kept with it and its genders', 'admin', $q$select pg_temp.give_price_group()$q$, '1');
+
+-- Tiers belong to a style: its minimum is where its first tier starts, a moved tier moves its prices, and a price can
+-- only sit in its own style's tiers. Returns 1s for each of those.
+create function pg_temp.style_tiers() returns text language plpgsql as $f$
+declare
+  st uuid := '0000ace5-0000-4000-8000-0000000e5001';
+  grp uuid;
+  tier uuid;
+  other int;
+begin
+  insert into public.price_groups (style_id, name) values (st, 'x') returning id into grp;
+  insert into public.style_tiers (style_id, min_quantity) values (st, 7) returning id into tier;
+  insert into public.price_tiers (price_group_id, style_tier_id, min_quantity, unit_price) values (grp, tier, 1, 5);
+  update public.style_tiers set min_quantity = 8 where id = tier;
+  begin
+    insert into public.price_tiers (price_group_id, style_tier_id, min_quantity, unit_price)
+    values ((select id from public.price_groups where style_id <> st limit 1), tier, 8, 5);
+    other := 0;
+  exception when others then other := 1;
+  end;
+  return format('%s%s%s',
+    (select (min_quantity = 8)::int from public.styles where id = st),
+    (select (min_quantity = 8)::int from public.price_tiers where style_tier_id = tier),
+    other);
+end;
+$f$;
+select pg_temp.check('prices: a style''s tiers set its minimum and carry its prices', 'admin', $q$select pg_temp.style_tiers()$q$, '111');
+select pg_temp.check('prices: clubs read the styles'' tiers', 'club', $q$select (count(*) > 0)::int from public.style_tiers$q$, '1');
+select pg_temp.check('prices: clubs can''t add a tier', 'club', $q$insert into public.style_tiers (style_id, min_quantity) values ('0000ace5-0000-4000-8000-0000000e5001', 3)$q$, 'denied');
+select pg_temp.check('prices: factories don''t see the tiers', 'factory', $q$select count(*) from public.style_tiers$q$, '0');
+select pg_temp.check('prices: marketing can''t move a tier', 'marketing', $q$with x as (update public.style_tiers set min_quantity = 2 returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('prices: visitors can''t see the tiers', 'anon', $q$select count(*) from public.style_tiers$q$, 'denied');
 
 -- Price history: every change is recorded with who made it; admins read it; nobody writes it through the API.
 create function pg_temp.price_history() returns text language plpgsql as $f$
@@ -750,7 +810,7 @@ declare
   request uuid;
   made uuid;
 begin
-  update public.items set price_group_id = (select id from public.price_groups order by name limit 1) where id = '0000ace5-0000-4000-8000-0000000e0001';
+  perform pg_temp.give_price_group();
   perform public.submit_order_request('Club', 'Name', 'prices@access-test.invalid', '', '', '',
     '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 12}]', '', false, false);
   select id into request from public.order_requests where email = 'prices@access-test.invalid';
@@ -768,6 +828,62 @@ select pg_temp.check('order prices: requests are priced, orders keep it, admins 
 select pg_temp.check('order prices: clubs can''t price an order', 'club', $q$select public.price_order('0000ace5-0000-4000-8000-0000000d0001')$q$, 'denied');
 select pg_temp.check('order prices: factories can''t price an order', 'factory', $q$select public.price_order('0000ace5-0000-4000-8000-0000000d0001')$q$, 'denied');
 select pg_temp.check('order prices: visitors can''t price an order', 'anon', $q$select public.price_order('0000ace5-0000-4000-8000-0000000d0001')$q$, 'denied');
+
+-- Currencies: an HKD organization's request is priced from the HKD list; pricing its order again moves the order to
+-- HKD, clears its USD shipping, and the history says so. Returns 1s for each of those.
+create function pg_temp.currency_flow() returns text language plpgsql as $f$
+declare
+  request uuid;
+begin
+  perform pg_temp.give_price_group();
+  update public.price_tiers set unit_price_hkd = unit_price * 8
+    where price_group_id = (select price_group_id from public.items where id = '0000ace5-0000-4000-8000-0000000e0001');
+  -- Priced in USD first, with shipping, then the organization moves to HKD.
+  perform public.price_order('0000ace5-0000-4000-8000-0000000d0001');
+  update public.order_prices set shipping_cost = 10 where order_id = '0000ace5-0000-4000-8000-0000000d0001';
+  update public.organizations set currency = 'HKD' where id = '0000ace5-0000-4000-8000-0000000b0001';
+  perform public.submit_order_request('Access test organization', 'Name', 'hkd@access-test.invalid', '', '', '',
+    '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 12}]', '', false, false);
+  select id into request from public.order_requests where email = 'hkd@access-test.invalid';
+  perform public.price_order('0000ace5-0000-4000-8000-0000000d0001');
+  return format('%s%s%s%s',
+    (select (currency = 'HKD' and quote->>'currency' = 'HKD' and (quote->>'total')::numeric > 0)::int from public.order_requests where id = request),
+    (select (currency = 'HKD' and quote->>'currency' = 'HKD')::int from public.order_prices where order_id = '0000ace5-0000-4000-8000-0000000d0001'),
+    (select (shipping_cost is null)::int from public.order_prices where order_id = '0000ace5-0000-4000-8000-0000000d0001'),
+    (select count(*) from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0001' and changes #>> '{currency,to}' = 'HKD' and changes #>> '{currency,from}' = 'USD'));
+end;
+$f$;
+select pg_temp.check('currencies: an HKD organization''s requests and orders are priced in HKD', 'admin', $q$select pg_temp.currency_flow()$q$, '1111');
+select pg_temp.check('currencies: a club can''t change its organization''s currency', 'club', $q$update public.organizations set currency = 'HKD' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'denied');
+select pg_temp.check('currencies: clubs can''t change an HKD price', 'club', $q$with x as (update public.price_tiers set unit_price_hkd = 1 returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('currencies: an organization''s currency is USD or HKD', 'admin', $q$update public.organizations set currency = 'EUR' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'error');
+update public.organizations set currency = 'USD' where id = '0000ace5-0000-4000-8000-0000000b0001';
+delete from public.order_prices where order_id = '0000ace5-0000-4000-8000-0000000d0001';
+
+-- Discounts: admins take a percentage or an amount off; it's worked out from the price, never more than it, kept when
+-- the order is priced again, and in the history. Returns 1s for each of those.
+create function pg_temp.discount_flow() returns text language plpgsql as $f$
+declare
+  result text;
+begin
+  perform pg_temp.give_price_group();
+  perform public.price_order('0000ace5-0000-4000-8000-0000000d0001');
+  update public.order_prices set discount_percent = 10, discount_reason = 'Loyal club' where order_id = '0000ace5-0000-4000-8000-0000000d0001';
+  perform public.price_order('0000ace5-0000-4000-8000-0000000d0001');
+  result := format('%s%s',
+    (select (discount = round(subtotal / 10, 2) and discount > 0 and discount_reason = 'Loyal club')::int from public.order_prices where order_id = '0000ace5-0000-4000-8000-0000000d0001'),
+    (select count(*) from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0001' and changes #>> '{discount_percent,to}' = '10.00'));
+  update public.order_prices set discount_percent = null, discount_amount = 999999 where order_id = '0000ace5-0000-4000-8000-0000000d0001';
+  return result || (select (discount = subtotal)::int from public.order_prices where order_id = '0000ace5-0000-4000-8000-0000000d0001');
+end;
+$f$;
+select pg_temp.check('discounts: admins take some off, never more than the price, kept when priced again, with history', 'admin', $q$select pg_temp.discount_flow()$q$, '111');
+insert into public.order_prices (order_id, subtotal, discount_percent) values ('0000ace5-0000-4000-8000-0000000d0001', 100, 10);
+select pg_temp.check('discounts: a % and an amount together are refused', 'admin', $q$update public.order_prices set discount_percent = 5, discount_amount = 5$q$, 'error');
+select pg_temp.check('discounts: a club can''t give itself one', 'club', $q$with x as (update public.order_prices set discount_percent = 50 returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('discounts: a club reads its order''s discount', 'club', $q$select count(*) from public.order_prices where discount is not null$q$, '1');
+select pg_temp.check('discounts: the factory doesn''t see it', 'factory', $q$select count(*) from public.order_prices where discount is not null$q$, '0');
+delete from public.order_prices where order_id = '0000ace5-0000-4000-8000-0000000d0001';
 
 -- A saved price on the club's order, which its factory also makes.
 insert into public.order_prices (order_id, subtotal, shipping_cost) values ('0000ace5-0000-4000-8000-0000000d0001', 100, 10);
@@ -787,7 +903,7 @@ declare
   steps text := '';
   o uuid := '0000ace5-0000-4000-8000-0000000d0001';
 begin
-  update public.items set price_group_id = (select id from public.price_groups order by name limit 1) where id = '0000ace5-0000-4000-8000-0000000e0001';
+  perform pg_temp.give_price_group();
   perform public.price_order(o);
   steps := steps || pg_temp.design_amount(o) || '-';
   perform public.set_order_design_fee(o, 200);
@@ -1060,6 +1176,16 @@ select pg_temp.check('tasks: club can''t add', 'club', $q$insert into public.tas
 select pg_temp.check('tasks: admin can''t give one to a club', 'admin', $q$insert into public.tasks (title, assignee_id) values ('x', '0000ace5-0000-4000-8000-000000000004')$q$, 'error');
 select pg_temp.check('tasks: admin gives one to the other factory', 'admin', $q$insert into public.tasks (title, assignee_id) values ('x', '0000ace5-0000-4000-8000-000000000003')$q$, 'ok');
 select pg_temp.check('tasks: emails the person it''s for', 'admin', $q$select count(*) from public.email_outbox where task_id = '0000ace5-0000-4000-8000-0000000a0001' and kind = 'task_assigned' and recipient_id = '0000ace5-0000-4000-8000-000000000002'$q$, '1');
+-- Athletes: a task can be given to them; they see it, change its status and add notes, but not change the rest.
+insert into public.tasks (id, title, assignee_id) values ('0000ace5-0000-4000-8000-0000000a00a9', 'Access test task for the athlete', pg_temp.user_id('athlete'));
+select pg_temp.check('tasks: an athlete sees the task given to them, and only it', 'athlete', $q$select count(*) from public.tasks where id = '0000ace5-0000-4000-8000-0000000a00a9'$q$, '1');
+select pg_temp.check('tasks: an athlete sees no one else''s', 'athlete', $q$select count(*) from public.tasks where id <> '0000ace5-0000-4000-8000-0000000a00a9'$q$, '0');
+select pg_temp.check('tasks: an athlete changes its status', 'athlete', $q$with x as (update public.tasks set status = 'done' where id = '0000ace5-0000-4000-8000-0000000a00a9' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('tasks: an athlete can''t change its title', 'athlete', $q$update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a00a9'$q$, 'denied');
+select pg_temp.check('tasks: an athlete adds a note to it', 'athlete', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a00a9', 'x')$q$, 'ok');
+select pg_temp.check('tasks: an athlete can''t add a task', 'athlete', $q$insert into public.tasks (title) values ('x')$q$, 'denied');
+select pg_temp.check('tasks: a club user can''t be given one', 'admin', $q$insert into public.tasks (title, assignee_id) values ('x', '0000ace5-0000-4000-8000-000000000004')$q$, 'error');
+delete from public.tasks where id = '0000ace5-0000-4000-8000-0000000a00a9';
 select pg_temp.check('notes: factory sees its task''s notes', 'factory', $q$select count(*) from public.notes where task_id = '0000ace5-0000-4000-8000-0000000a0001'$q$, '1');
 select pg_temp.check('notes: factory adds a note to its task', 'factory', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a0001', 'x')$q$, 'ok');
 select pg_temp.check('notes: factory can''t add to someone else''s task', 'factory', $q$insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a0002', 'x')$q$, 'denied');
@@ -1076,12 +1202,21 @@ select pg_temp.check('availability: factory sees none', 'factory', $q$select cou
 select pg_temp.check('availability: club sees none', 'club', $q$select count(*) from public.availability_blocks$q$, '0');
 select pg_temp.check('availability: visitors see none', 'anon', $q$select count(*) from public.availability_blocks$q$, '0');
 select pg_temp.check('availability: Marketing sees everyone''s free times', 'marketing', $q$select count(*) from public.availability_blocks where starts_at >= '2030-01-07' and starts_at < '2030-01-08'$q$, '2');
-select pg_temp.check('availability: Designer sees none', 'designer', $q$select count(*) from public.availability_blocks$q$, '0');
+select pg_temp.check('availability: Designer sees everyone''s free times', 'designer', $q$select count(*) from public.availability_blocks where starts_at >= '2030-01-07' and starts_at < '2030-01-08'$q$, '2');
+select pg_temp.check('availability: Dealer sees everyone''s free times', 'dealer', $q$select count(*) from public.availability_blocks where starts_at >= '2030-01-07' and starts_at < '2030-01-08'$q$, '2');
+select pg_temp.check('availability: Athlete sees none', 'athlete', $q$select count(*) from public.availability_blocks$q$, '0');
 select pg_temp.check('availability: Marketing saves their own week', 'marketing', $q$do $d$ begin
   perform public.set_my_availability('2030-01-14', '2030-01-21', '[{"starts_at": "2030-01-15T09:00:00Z", "ends_at": "2030-01-15T10:00:00Z"}]'::jsonb);
   if (select count(*) from public.availability_blocks where user_id = auth.uid() and starts_at >= '2030-01-14') <> 1 then raise exception 'not saved'; end if;
 end $d$$q$, 'ok');
-select pg_temp.check('availability: Designer can''t save', 'designer', $q$select public.set_my_availability('2030-01-14', '2030-01-21', '[]'::jsonb)$q$, 'denied');
+select pg_temp.check('availability: Designer saves their week', 'designer', $q$select public.set_my_availability('2030-01-14', '2030-01-21', '[]'::jsonb)$q$, 'ok');
+select pg_temp.check('availability: Dealer saves their week', 'dealer', $q$select public.set_my_availability('2030-01-14', '2030-01-21', '[]'::jsonb)$q$, 'ok');
+select pg_temp.check('availability: Athlete can''t save', 'athlete', $q$select public.set_my_availability('2030-01-14', '2030-01-21', '[]'::jsonb)$q$, 'denied');
+select pg_temp.check('meetings: a Dealer lists who they can meet: admins, Marketing, Designers and Dealers', 'dealer', $q$select count(*) from public.meeting_people() where id::text like '0000ace5-%' and role not in ('admin', 'marketing', 'designer', 'dealer')$q$, '0');
+select pg_temp.check('meetings: a Designer can propose one to a Dealer', 'designer', $q$select (public.propose_meeting('Access test', null, 'call', null, null, now() + interval '2 days', now() + interval '2 days 1 hour', array['0000ace5-0000-4000-8000-000000000008'::uuid]) is not null)::int$q$, '1');
+select pg_temp.check('meetings: not with a factory user', 'dealer', $q$select public.propose_meeting('Access test', null, 'call', null, null, now() + interval '2 days', now() + interval '2 days 1 hour', array['0000ace5-0000-4000-8000-000000000002'::uuid])$q$, 'error');
+select pg_temp.check('meetings: a club can''t list who to meet', 'club', $q$select count(*) from public.meeting_people()$q$, '0');
+select pg_temp.check('meetings: an athlete can''t propose one', 'athlete', $q$select public.propose_meeting('Access test', null, 'call', null, null, now() + interval '2 days', now() + interval '2 days 1 hour', array['0000ace5-0000-4000-8000-000000000001'::uuid])$q$, 'denied');
 select pg_temp.check('availability: Marketing can''t add for someone else', 'marketing', $q$insert into public.availability_blocks (user_id, starts_at, ends_at) values ('0000ace5-0000-4000-8000-000000000001', '2030-01-16 09:00Z', '2030-01-16 10:00Z')$q$, 'denied');
 -- Saving replaces the week's free times: these fail unless the count afterwards is right.
 select pg_temp.check('availability: admin saves their week', 'admin', $q$do $d$ begin
@@ -1135,13 +1270,14 @@ select pg_temp.check('meetings: an admin proposes one to several, and everyone g
   if (select count(*) from public.email_outbox where meeting_id = m and kind = 'meeting_proposed') <> 3 then raise exception 'not all emailed'; end if;
 end $d$$q$, 'ok');
 select pg_temp.check('meetings: Marketing proposes one to an admin', 'marketing', $q$select count(*) from (select public.propose_meeting('x', '', 'call', '', 'https://example.com', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])) x$q$, '1');
-select pg_temp.check('meetings: not to a Designer', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('designer')])$q$, 'error');
+select pg_temp.check('meetings: an admin can meet a Designer', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('designer')])$q$, 'ok');
+select pg_temp.check('meetings: not to an athlete', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('athlete')])$q$, 'error');
 select pg_temp.check('meetings: not with yourself', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])$q$, 'error');
 select pg_temp.check('meetings: with someone', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', '{}')$q$, 'error');
 select pg_temp.check('meetings: a call or in person', 'admin', $q$select public.propose_meeting('x', '', 'video', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin_b')])$q$, 'error');
 select pg_temp.check('meetings: not in the past', 'admin', $q$select public.propose_meeting('x', '', 'call', '', '', '2020-01-10 09:00Z', '2020-01-10 09:30Z', array[pg_temp.user_id('admin_b')])$q$, 'error');
 select pg_temp.check('meetings: factory can''t propose', 'factory', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])$q$, 'denied');
-select pg_temp.check('meetings: Designer can''t propose', 'designer', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])$q$, 'denied');
+select pg_temp.check('meetings: a Designer can propose', 'designer', $q$select public.propose_meeting('x', '', 'call', '', '', '2030-01-10 09:00Z', '2030-01-10 09:30Z', array[pg_temp.user_id('admin')])$q$, 'ok');
 select pg_temp.check('meetings: an invited admin accepts, and the proposer is emailed', 'admin_b', $q$do $d$ begin
   perform public.answer_meeting('0000ace5-0000-4000-8000-0000000a1001', 'accepted');
   if (select answer from public.meeting_people where meeting_id = '0000ace5-0000-4000-8000-0000000a1001' and user_id = auth.uid()) <> 'accepted' then raise exception 'not saved'; end if;
@@ -1305,6 +1441,8 @@ begin
                              'organizations', 'project_delegates', 'projects', 'tasks'] loop
       continue when who = 'marketing' and t in ('athlete_events', 'athletes', 'notes', 'contacts', 'availability_blocks', 'meeting_proposals',
                                                 'projects', 'tasks', 'project_delegates');
+      -- Designers and Dealers use Availability (checked above).
+      continue when who in ('designer', 'dealer') and t in ('availability_blocks', 'meeting_proposals');
       perform pg_temp.check(t || ': new roles see nothing', who, format('select count(*) from public.%I', t), '0');
     end loop;
     perform pg_temp.check('profiles: new roles see only their own', who, 'select count(*) from public.profiles', '1');
@@ -1668,8 +1806,8 @@ insert into public.notes (task_id, body) values
   ('0000ace5-0000-4000-8000-0000000a0004', 'Access test designer task note');
 select pg_temp.check('tasks: admin gives one to marketing', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('marketing')), 'ok');
 select pg_temp.check('tasks: admin gives one to a designer', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('designer')), 'ok');
-select pg_temp.check('tasks: admin still can''t give one to a dealer', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('dealer')), 'error');
-select pg_temp.check('tasks: admin still can''t give one to an athlete', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('athlete')), 'error');
+select pg_temp.check('tasks: admin can give one to a dealer', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('dealer')), 'ok');
+select pg_temp.check('tasks: admin can give one to an athlete', 'admin', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('athlete')), 'ok');
 select pg_temp.check('tasks: marketing sees every task', 'marketing', $q$select count(*) from public.tasks where id::text like '0000ace5-%'$q$, '4');
 select pg_temp.check('tasks: designer sees only their own', 'designer', $q$select count(*) from public.tasks where id::text like '0000ace5-%'$q$, '1');
 select pg_temp.check('tasks: dealer still sees none', 'dealer', $q$select count(*) from public.tasks$q$, '0');
@@ -1677,7 +1815,23 @@ select pg_temp.check('tasks: marketing changes the status', 'marketing', $q$with
 select pg_temp.check('tasks: designer changes the status', 'designer', $q$with x as (update public.tasks set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000a0004' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('tasks: marketing can''t change the title', 'marketing', $q$update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a0003'$q$, 'denied');
 select pg_temp.check('tasks: designer can''t give it to someone else', 'designer', format($q$update public.tasks set assignee_id = %L where id = '0000ace5-0000-4000-8000-0000000a0004'$q$, pg_temp.user_id('marketing')), 'denied');
-select pg_temp.check('tasks: marketing can''t add', 'marketing', $q$insert into public.tasks (title) values ('x')$q$, 'denied');
+select pg_temp.check('tasks: marketing adds one outside a project', 'marketing', $q$insert into public.tasks (title) values ('x')$q$, 'ok');
+select pg_temp.check('tasks: marketing can''t put one on an order', 'marketing', $q$insert into public.tasks (title, order_id) values ('x', '0000ace5-0000-4000-8000-0000000d0001')$q$, 'denied');
+-- Create a task: Designer and Dealer users create tasks for themselves, admins and Marketing users, outside projects,
+-- and edit the ones they created.
+select pg_temp.check('tasks: a Designer creates one for themselves and edits it', 'designer', $q$do $d$ declare t uuid; begin
+  insert into public.tasks (title, assignee_id) values ('x', auth.uid()) returning id into t;
+  update public.tasks set title = 'y', due_date = '2030-01-01' where id = t;
+  if (select title from public.tasks where id = t) <> 'y' then raise exception 'not edited'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('tasks: a Dealer gives one to an admin', 'dealer', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('admin')), 'ok');
+select pg_temp.check('tasks: a Dealer gives one to Marketing', 'dealer', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('marketing')), 'ok');
+select pg_temp.check('tasks: a Dealer can''t give one to a factory user', 'dealer', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('factory')), 'denied');
+select pg_temp.check('tasks: a Designer can''t give one to an athlete', 'designer', format($q$insert into public.tasks (title, assignee_id) values ('x', %L)$q$, pg_temp.user_id('athlete')), 'denied');
+select pg_temp.check('tasks: a Designer can''t put one in a project', 'designer', $q$insert into public.tasks (title, project_id) values ('x', '0000ace5-0000-4000-8000-0000000a3001')$q$, 'denied');
+select pg_temp.check('tasks: an athlete can''t create one', 'athlete', $q$insert into public.tasks (title) values ('x')$q$, 'denied');
+select pg_temp.check('tasks: a club can''t create one', 'club', $q$insert into public.tasks (title) values ('x')$q$, 'denied');
+select pg_temp.check('tasks: a Dealer sees the one they gave the admin, not the admin''s others', 'dealer', format($q$with x as (insert into public.tasks (title, assignee_id) values ('mine', %L) returning id) select count(*) from public.tasks t where t.created_by is distinct from auth.uid() and t.assignee_id is distinct from auth.uid()$q$, pg_temp.user_id('admin')), '0');
 select pg_temp.check('tasks: designer can''t delete', 'designer', $q$with x as (delete from public.tasks returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('tasks: designer can''t change marketing''s', 'designer', $q$with x as (update public.tasks set status = 'done' where id = '0000ace5-0000-4000-8000-0000000a0003' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('tasks: emails the marketing user it''s for', 'admin', format($q$select count(*) from public.email_outbox where task_id = '0000ace5-0000-4000-8000-0000000a0003' and kind = 'task_assigned' and recipient_id = %L$q$, pg_temp.user_id('marketing')), '1');
@@ -2040,8 +2194,9 @@ select pg_temp.check('orders: seeing every project still shows marketing no orde
 
 select pg_temp.check('project_people: marketing gets the people', 'marketing', format($q$select count(*) from public.project_people() where id in (%L, %L, %L, %L)$q$,
   pg_temp.user_id('admin'), pg_temp.user_id('marketing'), pg_temp.user_id('designer'), pg_temp.user_id('factory_b')), '4');
-select pg_temp.check('project_people: not clubs or athletes', 'admin', format($q$select count(*) from public.project_people() where id in (%L, %L)$q$, pg_temp.user_id('club'), pg_temp.user_id('athlete')), '0');
-select pg_temp.check('project_people: designer gets nobody', 'designer', $q$select count(*) from public.project_people()$q$, '0');
+select pg_temp.check('project_people: not clubs', 'admin', format($q$select count(*) from public.project_people() where id = %L$q$, pg_temp.user_id('club')), '0');
+select pg_temp.check('project_people: athletes, to give them tasks', 'admin', format($q$select count(*) from public.project_people() where id = %L$q$, pg_temp.user_id('athlete')), '1');
+select pg_temp.check('project_people: a designer gets themselves, admins and Marketing only', 'designer', format($q$select count(*) from public.project_people() where role not in ('admin', 'marketing') and id <> %L$q$, pg_temp.user_id('designer')), '0');
 select pg_temp.check('project_people: visitors can''t', 'anon', $q$select count(*) from public.project_people()$q$, 'denied');
 
 -- Labels: one shared list everyone signed in reads; admins and Marketing make them, only admins change or delete
