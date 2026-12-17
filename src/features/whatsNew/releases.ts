@@ -15,6 +15,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.21.0",
+    date: "2026-12-17",
+    summary: "Add-ons for each style, and an order template with a sheet per style.",
+    notes: {
+      admin: [
+        { title: "Add-ons for each style", text: "Each style on Prices has its own add-ons under its prices: Racer Jerseys has Hi-Vis, Heavyweight and the name print, and you can add Hats' or any other style's with Add add-on. Each has a US$ and an HK$ price, and is charged a piece, per order, or on every piece with a custom name." },
+        { title: "Add-ons on orders", text: "An order's details show its add-ons by style, Edit has them to tick under each style, and the order history records changes. A ticked add-on is only charged on its own style's pieces." },
+        { title: "Order template by style", text: "The order template has a sheet per style, with the style's add-ons to mark yes, then Names. Upload items reads them all and adds the add-ons marked yes to the order; older templates still work." },
+      ],
+      factory: [
+        { title: "Add-ons by style", text: "An order's details show its add-ons with their style, for example Racer Jerseys: Heavyweight fabric." },
+      ],
+      club: [
+        { title: "Add-ons for each style", text: "On Submit an order, each style in your order shows the add-ons you can choose for it, such as Hi-Vis or Heavyweight for Racer Jerseys. A ticked add-on is added to that style's pieces only." },
+        { title: "Order template by style", text: "Download the order template now has a sheet per style. Fill in the quantities, type yes beside the add-ons you want, add names on the Names sheet, then upload it." },
+      ],
+    },
+  },
+  {
     version: "1.20.0",
     date: "2026-12-17",
     summary: "Files on bug reports, and item pictures back on phones.",
