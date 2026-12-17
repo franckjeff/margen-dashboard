@@ -13,7 +13,7 @@ import { RecordHistory } from "../../components/RecordHistory";
 import { TASK_CREATORS, TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES, visiblePages } from "../../lib/constants";
 import { ROLE_LABELS, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
-import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
+import { DoneTick, DueDate, TaskProject, useToggleDone } from "./TaskTick";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
@@ -323,6 +323,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
         {t.title}
       </Link>
       <span className="task-meta">
+        <TaskProject task={t} />
         <LabelTags links={t.labels} />
         {t.status !== "todo" && <TaskBadge status={t.status} />}
         {t.order && <span className="muted">{t.order.margen_order_id}</span>}
@@ -373,7 +374,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
 type Arrange = "due" | "projects";
 
 // One of the user's own tasks in My tasks, with its project unless the list is by project already.
-function TaskRow({ task: t, byProject = false }: { task: Task; byProject?: boolean }) {
+function TaskRow({ task: t }: { task: Task }) {
   const { userId } = useSignedIn();
   const toggle = useToggleDone();
   return (
@@ -383,9 +384,9 @@ function TaskRow({ task: t, byProject = false }: { task: Task; byProject?: boole
         {t.title}
       </Link>
       <span className="task-meta">
+        <TaskProject task={t} />
         <LabelTags links={t.labels} />
         {t.status === "in_progress" && <TaskBadge status={t.status} />}
-        {t.project && !byProject && <span className="muted">{t.project.name}</span>}
         {t.order && <span className="muted">{t.order.margen_order_id}</span>}
         {t.created_by !== userId && t.created_by_name && <span className="muted">from {t.created_by_name}</span>}
         {t.due_date && <DueDate task={t} />}
@@ -486,7 +487,7 @@ function ByProject({ tasks, showDone, toggleDone }: { tasks: Task[]; showDone: b
     a[1].localeCompare(b[1]),
   );
   const loose = open.filter((t) => !t.project_id);
-  const row = (t: Task) => <TaskRow key={t.id} task={t} byProject />;
+  const row = (t: Task) => <TaskRow key={t.id} task={t} />;
 
   return (
     <>

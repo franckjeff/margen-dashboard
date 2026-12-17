@@ -59,4 +59,11 @@ describe("bug report emails", () => {
       expect(m.text).toContain("The Save button does nothing");
     }
   });
+  it("words a feature suggestion as a suggestion", () => {
+    expect(write(email("bug_reported", { bug_kind: "feature" }), "https://app.example").subject).toBe("Feature suggested: Save does <nothing>");
+    expect(write(email("bug_note_from_admin", { bug_kind: "feature" }), "https://app.example").subject).toBe("About your suggestion: Save does <nothing>");
+    const done = write(email("bug_closed", { bug_kind: "feature" }), "https://app.example");
+    expect(done.subject).toBe("Done: Save does <nothing>");
+    expect(done.text).toContain("Added in version: 1.2.0");
+  });
 });

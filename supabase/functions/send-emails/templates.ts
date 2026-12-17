@@ -513,36 +513,40 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
           ...(email.sample || !d.was_accepted ? {} : { attachments: [inviteFile(d, sender, true, today)] }),
         };
       // To the admins, except one who reported it themselves.
-      case "bug_reported":
+      case "bug_reported": {
+        const idea = d.bug_kind === "feature";
         return {
-          subject: `Bug reported: ${d.bug_title}`,
+          subject: `${idea ? "Feature suggested" : "Bug reported"}: ${d.bug_title}`,
           ...page(
-            `Bug reported: ${d.bug_title}`,
-            [hello, `${d.reporter_name || "Someone"} reported a problem with the MARGEN Dashboard.`],
+            `${idea ? "Feature suggested" : "Bug reported"}: ${d.bug_title}`,
+            [hello, `${d.reporter_name || "Someone"} ${idea ? "suggested a feature for" : "reported a problem with"} the MARGEN Dashboard.`],
             [
-              ["Bug", d.bug_title],
-              ["Reported by", [d.reporter_name, ROLES[String(d.reporter_role)]].filter(Boolean).join(" · ")],
+              [idea ? "Suggestion" : "Bug", d.bug_title],
+              [idea ? "Suggested by" : "Reported by", [d.reporter_name, ROLES[String(d.reporter_role)]].filter(Boolean).join(" · ")],
               ["Where", d.page],
-              ["What happened", d.description],
+              [idea ? "What they'd like" : "What happened", d.description],
             ],
-            { label: "Open the bug report", url: open(`bugs/${d.bug_report_id}`) },
+            { label: idea ? "Open the suggestion" : "Open the bug report", url: open(`bugs/${d.bug_report_id}`) },
           ),
         };
+      }
       // To the person who reported it: MARGEN has a question or an update.
-      case "bug_note_from_admin":
+      case "bug_note_from_admin": {
+        const what = d.bug_kind === "feature" ? "suggestion" : "bug report";
         return {
-          subject: `About your bug report: ${d.bug_title}`,
+          subject: `About your ${what}: ${d.bug_title}`,
           ...page(
-            `About your bug report`,
-            [hello, `${d.written_by || "MARGEN"} added a note to your bug report. You can answer with a note on the report in the Dashboard.`],
+            `About your ${what}`,
+            [hello, `${d.written_by || "MARGEN"} added a note to your ${what}. You can answer with a note on it in the Dashboard.`],
             [
-              ["Bug", d.bug_title],
+              [d.bug_kind === "feature" ? "Suggestion" : "Bug", d.bug_title],
               ["Note", d.body],
               ["Written by", d.written_by],
             ],
-            { label: "Open your bug report", url: open(`bugs/${d.bug_report_id}`) },
+            { label: `Open your ${what}`, url: open(`bugs/${d.bug_report_id}`) },
           ),
         };
+      }
       // To the admins: the person who reported it answered, or reopened it.
       // To the admins: the factory added files to Factory Files (usually the job sheet), to check and approve.
       case "job_sheet_added":
@@ -564,23 +568,44 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the order", url: open(`customs/${d.order_id}`) },
           ),
         };
-      case "bug_note_from_reporter":
+      case "bug_note_from_reporter": {
+        const idea = d.bug_kind === "feature";
         return {
-          subject: `${d.written_by || "Someone"} added a note to the bug "${d.bug_title}"`,
+          subject: `${d.written_by || "Someone"} added a note to the ${idea ? "suggestion" : "bug"} "${d.bug_title}"`,
           ...page(
-            `Note on the bug report "${d.bug_title}"`,
-            [hello, `${d.written_by || "The person who reported it"} added a note to their bug report.`],
+            `Note on the ${idea ? "suggestion" : "bug report"} "${d.bug_title}"`,
+            [hello, `${d.written_by || "The person who sent it"} added a note to their ${idea ? "suggestion" : "bug report"}.`],
             [
-              ["Bug", d.bug_title],
+              [idea ? "Suggestion" : "Bug", d.bug_title],
               ["Note", d.body],
               ["Written by", d.written_by],
             ],
-            { label: "Open the bug report", url: open(`bugs/${d.bug_report_id}`) },
+            { label: idea ? "Open the suggestion" : "Open the bug report", url: open(`bugs/${d.bug_report_id}`) },
           ),
         };
+      }
       // To the person who reported it, with the admin's closing note.
       case "bug_closed": {
         const fixed = d.bug_status === "fixed";
+        if (d.bug_kind === "feature")
+          return {
+            subject: fixed ? `Done: ${d.bug_title}` : `Your suggestion is closed: ${d.bug_title}`,
+            ...page(
+              fixed ? `Your suggestion is done` : `Your suggestion is closed`,
+              [
+                hello,
+                fixed
+                  ? "Thank you for your suggestion. It is now in the Dashboard, as described below."
+                  : "Thank you for your suggestion. MARGEN closed it, and says why below. You can reopen it in the Dashboard.",
+              ],
+              [
+                ["Suggestion", d.bug_title],
+                [fixed ? "What was done" : "Why it's closed", d.resolution],
+                ["Added in version", d.fixed_in],
+              ],
+              { label: "Open your suggestion", url: open(`bugs/${d.bug_report_id}`) },
+            ),
+          };
         return {
           subject: fixed ? `Fixed: ${d.bug_title}` : `Your bug report is closed: ${d.bug_title}`,
           ...page(

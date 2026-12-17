@@ -53,7 +53,7 @@ export function AdminAccountSection() {
         </li>
         <li>
           <em>Help</em>, at the foot of the menu above your email: <Ui>User guide</Ui>, <Ui>What&apos;s new</Ui> and{" "}
-          <Ui>Bug reports</Ui>.
+          <Ui>Bugs &amp; suggestions</Ui>.
         </li>
       </ul>
       <h3>Lists</h3>
@@ -766,7 +766,9 @@ export function AdminMoreSection() {
         <Link to="/status-colors">Status colors</Link> sets the color of each status badge, for everyone.
       </li>
       <li>
-        <Link to="/bugs">Bug reports</Link> lists the problems anyone reports with the app; each person sees only their own.
+        <Link to="/bugs">Bugs &amp; suggestions</Link> lists the problems anyone reports with the app, and the features they
+        suggest; each person sees only their own. The <em>Type</em> menu shows bugs or suggestions only; a suggestion is marked{" "}
+        <Ui>Mark done</Ui> rather than fixed, and has no app errors.
         On a report you see where they were, the app&apos;s version, their browser and screen, and the app errors logged for
         them around then. Ask a question with a note: they get an email, and the report waits for their answer (tick{" "}
         <Ui>Admins only</Ui> for a note between admins, which they never see and which emails nobody). Their answer emails

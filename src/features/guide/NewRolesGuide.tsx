@@ -79,7 +79,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
             <Ui>What&apos;s new</Ui>, which lists what changes for you in each version,{" "}
           </>
         )}
-        and <Ui>Bug reports</Ui>, to tell MARGEN when something in the app doesn&apos;t work. At the bottom you&apos;ll find
+        and <Ui>Bugs &amp; suggestions</Ui>, to tell MARGEN when something in the app doesn&apos;t work, or suggest something new. At the bottom you&apos;ll find
         your email, your access level, a button that switches between light and dark mode, and the links{" "}
         <Ui>Change password</Ui> and <Ui>Sign out</Ui>.
       </p>
@@ -323,7 +323,7 @@ function QuestionsSection({ kind }: { kind: NewRolesGuide }) {
     [
       "Something in the app doesn't work.",
       <>
-        Open <Ui>Bug reports</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and
+        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and
         say what happened, and add screenshots if they help (up to 5; you can paste them, or add more on the report later). The
         page you were on, the app&apos;s version and your browser are added for you. MARGEN gets an
         email. If they have a question, you get an email and the report shows <em>Waiting for you</em>: answer with a note on
@@ -331,10 +331,17 @@ function QuestionsSection({ kind }: { kind: NewRolesGuide }) {
       </>,
     ],
     [
+      "I'd like the app to do something new.",
+      <>
+        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em> and click <Ui>Suggest a feature</Ui>. Say what you&apos;d like
+        and how it would help. MARGEN gets an email, and you follow it like a bug report.
+      </>,
+    ],
+    [
       "A page shows “Something went wrong on this page”.",
       <>
         Click <Ui>Reload</Ui>, or open another page from the menu. The problem is reported to MARGEN automatically. If it keeps
-        happening, report it on <Ui>Bug reports</Ui>.
+        happening, report it on <Ui>Bugs &amp; suggestions</Ui>.
       </>,
     ],
     ["The screen is too bright or too dark.", "Click the sun or moon button next to your access level at the bottom of the menu (at the top on a phone)."],

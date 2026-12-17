@@ -13,7 +13,7 @@ import { formatDay } from "../../lib/format";
 import { useUiState } from "../../lib/uiState";
 import { ProjectBadge } from "../projects/ProjectsPage";
 import { dueSoon, byDueDate, isOpenProject } from "../projects/projects";
-import { DueDate } from "../tasks/TaskTick";
+import { DueDate, TaskProject } from "../tasks/TaskTick";
 import { TaskBadge } from "../tasks/TasksPage";
 import { personName } from "../tasks/tasks";
 import { LabelTag, LabelTags } from "./labels";
@@ -137,10 +137,8 @@ export function LabelPage() {
                     <LabelTags links={t.labels} />
                   </span>
                   <span className="task-meta">
+                    <TaskProject task={t} />
                     {t.status !== "todo" && <TaskBadge status={t.status} />}
-                    {t.project && (
-                      <span className="muted">{t.project.name}</span>
-                    )}
                     <span className="muted">
                       {t.assignee_id === userId
                         ? "You"

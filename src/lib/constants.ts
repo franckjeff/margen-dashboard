@@ -47,6 +47,9 @@ export const BUG_STATUSES: Record<string, string> = {
 };
 export const BUG_TONES: Record<string, string> = { new: "orange", waiting: "accent", fixed: "success", closed: "muted" };
 export const CLOSED_BUG_STATUSES = ["fixed", "closed"];
+// Must match the check constraint on bug_reports.kind. A suggestion's Fixed reads Done.
+export const BUG_KINDS: Record<string, string> = { bug: "Bug", feature: "Suggestion" };
+export const SUGGESTION_STATUSES: Record<string, string> = { ...BUG_STATUSES, fixed: "Done" };
 
 // Must match the check constraint on meeting_proposals.status.
 // Must match the check constraints on meeting_people.answer, meeting_proposals.kind and availability_blocks.kind.
@@ -210,7 +213,7 @@ export const PAGES: Page[] = [
   // What changed in each version, for each kind of user (src/features/whatsNew/releases.ts).
   { name: "whats-new", label: "What's new", roles: ["admin", "factory", "club", "marketing", "athlete", "designer"], group: "Help" },
   // Problems with the app that anyone reports. Admins see every report; everyone else only their own.
-  { name: "bugs", label: "Bug reports", roles: EVERYONE, group: "Help" },
+  { name: "bugs", label: "Bugs & suggestions", roles: EVERYONE, group: "Help" },
 ];
 
 // The group shown apart, under the menu beside the signed-in user, rather than in the menu itself.

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { MenuIcon } from "../../components/icons";
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useNotice } from "../../components/Notice";
@@ -52,17 +53,20 @@ function ActionBar() {
   return (
     <section className="card action-bar">
       {role === "admin" && (
-        <Link to="/customs/new" className="button primary">
+        <Link to="/customs/new" className="button primary action-button">
+          <MenuIcon name="Orders" />
           Create an order
         </Link>
       )}
       {role === "club" && (
-        <Link to="/order" className="button primary">
+        <Link to="/order" className="button primary action-button">
+          <MenuIcon name="Orders" />
           Submit an order
         </Link>
       )}
       {(role === "admin" || role === "marketing" || role === "dealer") && (
-        <Link to="/tasks/new" className="button primary">
+        <Link to="/tasks/new" className="button primary action-button">
+          <MenuIcon name="tasks" />
           Create a task
         </Link>
       )}

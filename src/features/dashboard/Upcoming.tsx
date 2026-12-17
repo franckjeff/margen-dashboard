@@ -6,7 +6,7 @@ import { formatDay } from "../../lib/format";
 import { dueSoon, isOpenProject, managesProject } from "../projects/projects";
 import { dayLabel, myAnswer, namesList, timeLabel } from "../availability/Meetings";
 import { MEETING_KINDS } from "../../lib/constants";
-import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
+import { DoneTick, DueDate, TaskProject, useToggleDone } from "../tasks/TaskTick";
 import { personName } from "../tasks/tasks";
 import { LabelTags } from "../labels/labels";
 
@@ -45,6 +45,7 @@ export function UpcomingTasks() {
                   <LabelTags links={t.labels} />
                 </span>
                 <span className="task-meta">
+                  <TaskProject task={t} />
                   {t.order && <span className="muted">{t.order.margen_order_id}</span>}
                   <span className="row-due">{t.due_date && <DueDate task={t} />}</span>
                 </span>

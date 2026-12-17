@@ -242,8 +242,8 @@ function AccountSection({ factory }: { factory: boolean }) {
         <Ui>Cancelled &amp; archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>Projects</Ui>, your factory&apos;s own projects and those your tasks are part of, and <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
         and <Ui>{factory ? "My factory" : "My organization"}</Ui>, its details and the people at it. Click <em>Orders</em> to open
         or close its group. At the foot of the menu, under <em>Help</em>, are this <Ui>User guide</Ui>,{" "}
-        <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bug reports</Ui>, to tell MARGEN when something in
-        the app doesn&apos;t work. Below them you'll find your email, your access level (
+        <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bugs &amp; suggestions</Ui>, to tell MARGEN when
+        something in the app doesn&apos;t work, or suggest something new. Below them you'll find your email, your access level (
         <em>{factory ? "Factory" : "Club"}</em>), a button that switches between light and dark mode, and the links{" "}
         <Ui>Change password</Ui> and <Ui>Sign out</Ui>.
       </p>
@@ -848,18 +848,26 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
       "A page shows “Something went wrong on this page”.",
       <>
         Click <Ui>Reload</Ui>, or open another page from the menu. The problem is reported to MARGEN automatically. If it keeps
-        happening, report it on <Ui>Bug reports</Ui>, saying what you were doing.
+        happening, report it on <Ui>Bugs &amp; suggestions</Ui>, saying what you were doing.
       </>,
     ],
     [
       "Something in the app doesn't work.",
       <>
-        Open <Ui>Bug reports</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and say what happened, and add
+        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and say what happened, and add
         screenshots if they help (up to 5; you can paste them, or add more on the report later). The page you were on, the
         app&apos;s version and your browser are added for you. MARGEN gets an email. If they have a question,
         you get an email and the report shows <em>Waiting for you</em>: answer with a note on the report. When it&apos;s fixed,
         you get an email saying what was done. If it still isn&apos;t right, click <Ui>Reopen</Ui> and say what&apos;s still
         wrong. Only you and MARGEN see your reports.
+      </>,
+    ],
+    [
+      "I'd like the app to do something new.",
+      <>
+        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em> and click <Ui>Suggest a feature</Ui>. Say what you&apos;d like
+        and how it would help, with screenshots if they help. MARGEN gets an email, and you follow it like a bug report: a
+        question from MARGEN, or the news that it&apos;s done, comes by email.
       </>,
     ],
     ["Can I use it on my phone?", "Yes. Open the same address in your phone's browser. The menu opens from the Menu button at the top, and each list shows its rows as cards."],

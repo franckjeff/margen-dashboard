@@ -58,3 +58,8 @@ export function DoneTick({ task, toggle, canChange = true }: { task: Task; toggl
     </button>
   );
 }
+
+// The project a task belongs to, the same on every task list: first among the row's details, or No project.
+export function TaskProject({ task }: { task: { project?: { name: string } | null } }) {
+  return <span className="muted task-project">{task.project?.name ?? "No project"}</span>;
+}

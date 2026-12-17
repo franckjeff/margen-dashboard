@@ -211,6 +211,7 @@ export type Database = {
           expected: string | null
           fixed_in: string | null
           id: string
+          kind: string
           page: string | null
           reported_by: string | null
           reporter_name: string | null
@@ -231,6 +232,7 @@ export type Database = {
           expected?: string | null
           fixed_in?: string | null
           id?: string
+          kind?: string
           page?: string | null
           reported_by?: string | null
           reporter_name?: string | null
@@ -250,6 +252,7 @@ export type Database = {
           expected?: string | null
           fixed_in?: string | null
           id?: string
+          kind?: string
           page?: string | null
           reported_by?: string | null
           reporter_name?: string | null

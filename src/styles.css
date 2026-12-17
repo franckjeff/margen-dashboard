@@ -524,7 +524,11 @@ td .cell-input { width: auto; min-width: 0; padding: 4px 8px; font-size: 0.85rem
 .welcome p { margin: 0; }
 .welcome h1 { margin: 0; }
 /* The Dashboard's action bar: the buttons for what people start most often. */
+.button-pair { display: inline-flex; gap: 8px; flex-wrap: nowrap; }
 .action-bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px; }
+/* Each action: its icon above its name, both centered whatever the button's height. */
+.action-bar .action-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.action-bar .action-button .menu-icon { width: 30px; height: 30px; margin: 0; }
 
 /* Dashboard greeting and quote of the day: two sections, side by side unless moved. */
 .eyebrow { margin: 0; font: 500 0.7rem var(--heading); text-transform: uppercase; letter-spacing: 0.25em; color: var(--muted); }

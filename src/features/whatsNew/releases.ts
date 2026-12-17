@@ -15,6 +15,44 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.23.0",
+    date: "2026-12-18",
+    summary: "Suggest a feature, countries and US states from lists, and the project on every task.",
+    notes: {
+      admin: [
+        { title: "Suggest a feature", text: "Bug reports is now Bugs & suggestions: beside Report a bug, anyone can click Suggest a feature. Suggestions are followed like bug reports, with notes and emails, and you mark them done rather than fixed. The Type menu shows bugs or suggestions only." },
+        { title: "Countries and states from lists", text: "Every Country box offers United States, France, China, French Polynesia and Hong Kong, and with United States chosen, State lists the US states. Names are always written in full, so HI is saved as Hawaii, including leads from the website." },
+        { title: "The project on every task", text: "My tasks, Given by me, Upcoming tasks and label pages show each task's project in the same place, or No project." },
+        { title: "Smaller improvements", text: "The Dashboard's Create an order and Create a task buttons have an icon, and their names are centered. The counter for open reports now reads Open bugs & suggestions." },
+      ],
+      factory: [
+        { title: "Suggest a feature", text: "Bug reports is now Bugs & suggestions: beside Report a bug, click Suggest a feature to tell MARGEN what you'd like the app to do. You follow it like a bug report, with notes and emails." },
+        { title: "Countries and states from lists", text: "The Country box on My factory offers a list, and with United States chosen, State lists the US states." },
+        { title: "The project on every task", text: "Your task lists show each task's project in the same place, or No project." },
+      ],
+      club: [
+        { title: "Suggest a feature", text: "Bug reports is now Bugs & suggestions: beside Report a bug, click Suggest a feature to tell MARGEN what you'd like the app to do. You follow it like a bug report, with notes and emails." },
+        { title: "Countries and states from lists", text: "Country boxes, on My organization and an order's delivery address, offer a list, and with United States chosen, State lists the US states." },
+        { title: "A clearer Dashboard button", text: "Submit an order on your Dashboard has an icon, and its name is centered." },
+      ],
+      marketing: [
+        { title: "Suggest a feature", text: "Bug reports is now Bugs & suggestions: beside Report a bug, click Suggest a feature to tell MARGEN what you'd like the app to do. You follow it like a bug report, with notes and emails." },
+        { title: "Countries and states from lists", text: "Every Country box offers a list, and with United States chosen, State lists the US states, always written in full." },
+        { title: "The project on every task", text: "My tasks, Given by me, Upcoming tasks and label pages show each task's project in the same place, or No project." },
+        { title: "A clearer Dashboard button", text: "Create a task on your Dashboard has an icon, and its name is centered." },
+      ],
+      athlete: [
+        { title: "Suggest a feature", text: "Bug reports is now Bugs & suggestions: beside Report a bug, click Suggest a feature to tell MARGEN what you'd like the app to do." },
+        { title: "Countries and states from lists", text: "The Country box on your athlete page offers a list, and with United States chosen, State lists the US states." },
+        { title: "The project on every task", text: "Your task lists show each task's project in the same place, or No project." },
+      ],
+      designer: [
+        { title: "Suggest a feature", text: "Bug reports is now Bugs & suggestions: beside Report a bug, click Suggest a feature to tell MARGEN what you'd like the app to do." },
+        { title: "The project on every task", text: "Your task lists show each task's project in the same place, or No project." },
+      ],
+    },
+  },
+  {
     version: "1.22.0",
     date: "2026-12-18",
     summary: "A Dashboard you arrange like widgets, with more counters, and a tidier menu.",

@@ -15,7 +15,7 @@ const COUNTERS: Counter[] = [
   { label: "Organizations", page: "organizations" },
   { label: "Athletes", page: "athletes" },
   { label: "Users", page: "users" },
-  { label: "Open bug reports", page: "bugs", roles: ["admin"] },
+  { label: "Open bugs & suggestions", page: "bugs", roles: ["admin"] },
 ];
 // The counters a role sees; a role with none doesn't get the Counts section.
 export const countersFor = (role: string) => {

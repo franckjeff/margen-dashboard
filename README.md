@@ -358,6 +358,7 @@ Create a task (`20261217160000_create_tasks.sql`) is undone by reverting the com
 Files on bug reports (`20261217170000_bug_report_files.sql`) is undone by reverting the commit and redeploying the files function, then running its rollback; documents already on reports are removed.
 Add-ons per style (`20261217180000_style_addons.sql`) is undone by reverting the commit, then running its rollback; Hi-Vis, Heavyweight and the name print become order-wide extras again, other styles' add-ons are removed, and orders keep Hi-Vis or Heavyweight only if Racer Jerseys' one was ticked.
 Countries and states in full (`20261218090000_place_names.sql`) is undone by running its rollback, before or after reverting the commit; names already written in full stay so.
+Feature suggestions (`20261218110000_feature_suggestions.sql`) is undone by reverting the commit, then running its rollback; suggestions already sent stay, as bug reports.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.
