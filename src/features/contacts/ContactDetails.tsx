@@ -1,3 +1,4 @@
+import { PlaceInputs } from "../../components/PlaceInputs";
 import { Dash, Optional } from "../../components/ui";
 import { addressLines } from "../../lib/format";
 import type { ContactDetails } from "./details";
@@ -83,16 +84,14 @@ export function AddressInputs({ prefix = "", values, required = false }: { prefi
           <input {...field("postal_code")} />
         </label>
       </div>
-      <div className="field-row">
-        <label>
-          State / region
-          <input {...field("state")} />
-        </label>
-        <label>
-          <Needed>Country</Needed>
-          <input {...field("country")} />
-        </label>
-      </div>
+      <PlaceInputs
+        countryName={`${prefix}country`}
+        stateName={`${prefix}state`}
+        country={values[`${prefix}country`]}
+        state={values[`${prefix}state`]}
+        countryLabel={<Needed>Country</Needed>}
+        required={required}
+      />
     </>
   );
 }

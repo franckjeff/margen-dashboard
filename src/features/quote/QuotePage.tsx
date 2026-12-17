@@ -1,3 +1,4 @@
+import { PlaceInputs } from "../../components/PlaceInputs";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Dialog } from "../../components/Dialog";
@@ -129,10 +130,7 @@ function QuoteForm({ onSent, onSignIn }: { onSent: (email: string) => void; onSi
             <input name="phone" type="tel" maxLength={50} autoComplete="tel" />
           </label>
         </div>
-        <label>
-          <Optional>Country</Optional>
-          <input name="country" maxLength={100} autoComplete="country-name" />
-        </label>
+        <PlaceInputs countryName="country" stateName="state" countryLabel={<Optional>Country</Optional>} showState={false} />
         {/* A trap for bots: hidden from people and screen readers, so only a bot fills it in. */}
         <label className="trap" aria-hidden="true">
           Website

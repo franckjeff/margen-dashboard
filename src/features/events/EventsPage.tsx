@@ -1,3 +1,4 @@
+import { PlaceInputs } from "../../components/PlaceInputs";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
@@ -87,16 +88,14 @@ function EventForm({ event }: { event?: RaceEvent }) {
           <Needed>Date</Needed>
           <input type="date" name="event_date" required defaultValue={event?.event_date} />
         </label>
-        <div className="field-row">
-          <label>
-            <Optional>State</Optional>
-            <input name="state" autoComplete="off" maxLength={100} defaultValue={event?.state ?? ""} placeholder="e.g. Hawaii" />
-          </label>
-          <label>
-            <Optional>Country</Optional>
-            <input name="country" autoComplete="off" maxLength={100} defaultValue={event?.country ?? ""} placeholder="e.g. United States" />
-          </label>
-        </div>
+        <PlaceInputs
+          countryName="country"
+          stateName="state"
+          country={event?.country}
+          state={event?.state}
+          countryLabel={<Optional>Country</Optional>}
+          stateLabel={<Optional>State / region</Optional>}
+        />
         <FormButtons label={event ? "Save changes" : "Add event"} cancel={back} busy={save.isPending} />
       </form>
     </>

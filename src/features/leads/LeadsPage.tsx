@@ -1,3 +1,4 @@
+import { PlaceInputs } from "../../components/PlaceInputs";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
@@ -59,10 +60,14 @@ function LeadForm({ lead }: { lead?: Lead }) {
         {field("organization_name", "Organization", { placeholder: "Club, team or event" })}
         {field("email", "Email")}
         {field("phone", "Phone", { type: "tel" })}
-        <div className="field-row">
-          {field("state", "State")}
-          {field("country", "Country")}
-        </div>
+        <PlaceInputs
+          countryName="country"
+          stateName="state"
+          country={lead?.country}
+          state={lead?.state}
+          countryLabel={<span>Country <span className="muted">(optional)</span></span>}
+          stateLabel={<span>State / region <span className="muted">(optional)</span></span>}
+        />
         {field("source", "Source", { placeholder: "e.g. Referral, website, event" })}
         <label>
           Status
