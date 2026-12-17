@@ -1598,6 +1598,9 @@ mark.mention { padding: 0 3px; border-radius: 4px; background: rgb(43 163 219 / 
 .item-thumb.loading, .item-image-large.loading { background: var(--surface-2, rgba(127,127,127,0.12)); }
 .with-thumb { display: inline-flex; align-items: center; gap: 0.6rem; }
 th.thumb-col, td.thumb-col { width: 72px; }
+/* On phones a row is a card with its labels in a left column: the picture cell takes the card's width, or the
+   label column leaves the picture no room. */
+@media (max-width: 600px) { td.thumb-col { width: auto; } }
 .item-image-large { display: block; max-width: min(100%, 360px); max-height: 360px; object-fit: contain; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2, rgba(127,127,127,0.06)); }
 span.item-image-large { width: 240px; height: 240px; }
 .item-image.drop-over { outline: 2px dashed var(--accent, #1e73be); outline-offset: -6px; }

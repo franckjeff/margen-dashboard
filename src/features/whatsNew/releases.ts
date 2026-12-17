@@ -15,6 +15,29 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.20.0",
+    date: "2026-12-17",
+    summary: "Files on bug reports, and item pictures back on phones.",
+    notes: {
+      admin: [
+        { title: "Files on bug reports", text: "Bug reports take PDFs, Excel or CSV spreadsheets, Word documents and text files as well as screenshots: up to 5 per report, 10 MB each. Use Add files on a report, and click a file to download it." },
+        { title: "Items by style", text: "The Items page shows each style in its own table, with the style's name above it, as on Prices." },
+        { title: "Item pictures on phones", text: "Item pictures show again on phones, and fill the same square as an empty picture box everywhere." },
+      ],
+      factory: [
+        { title: "Files on bug reports", text: "Bug reports take PDFs, Excel or CSV spreadsheets, Word documents and text files as well as screenshots: up to 5 per report, 10 MB each. Use Add files on a report, and click a file to download it." },
+        { title: "Item pictures on phones", text: "Item pictures show again on phones, beside each line of your orders." },
+      ],
+      club: [
+        { title: "Files on bug reports", text: "Bug reports take PDFs, Excel or CSV spreadsheets, Word documents and text files as well as screenshots: up to 5 per report, 10 MB each. Use Add files on a report, and click a file to download it." },
+        { title: "Item pictures on phones", text: "Item pictures show again on phones, beside each order line and on Submit an order." },
+      ],
+      marketing: [{ title: "Files on bug reports", text: "Bug reports take PDFs, Excel or CSV spreadsheets, Word documents and text files as well as screenshots: up to 5 per report, 10 MB each. Use Add files on a report, and click a file to download it." }],
+      designer: [{ title: "Files on bug reports", text: "Bug reports take PDFs, Excel or CSV spreadsheets, Word documents and text files as well as screenshots: up to 5 per report, 10 MB each. Use Add files on a report, and click a file to download it." }],
+      athlete: [{ title: "Files on bug reports", text: "Bug reports take PDFs, Excel or CSV spreadsheets, Word documents and text files as well as screenshots: up to 5 per report, 10 MB each. Use Add files on a report, and click a file to download it." }],
+    },
+  },
+  {
     version: "1.19.0",
     date: "2026-12-17",
     summary: "Styles with several items, HKD prices, discounts on orders, and Create a task.",
