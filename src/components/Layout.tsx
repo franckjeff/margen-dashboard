@@ -3,8 +3,8 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import logo from "../assets/margen-customs-logo.png";
 import mark from "../assets/margen-mark.svg";
 import { useSignedIn } from "../auth/AuthProvider";
-import { hasMenuCount, useMenuCount } from "../data/queries";
-import { GROUP_HEADLINE_PAGE, MENU_FOOTER_GROUP, ROLE_LABELS, visiblePages, type Page } from "../lib/constants";
+import { hasMenuCount as countable, useMenuCount } from "../data/queries";
+import { GROUP_HEADLINE_PAGE, MENU_FOOTER_GROUP, PAGES, ROLE_LABELS, visiblePages, type Page } from "../lib/constants";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
@@ -36,6 +36,9 @@ function NewMarker() {
 }
 
 // How many records a menu item's page lists, beside it. Nothing shows until it has loaded.
+// Only the order pages show a count in the menu.
+const hasMenuCount = (name: Page["name"]) => countable(name) && PAGES.some((p) => p.name === name && p.group === "Orders");
+
 function MenuCount({ page }: { page: Page }) {
   const { role, userId } = useSignedIn();
   const count = useMenuCount(page.name, role, userId);

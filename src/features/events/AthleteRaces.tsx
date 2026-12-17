@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
+import { SearchSelect } from "../../components/SearchSelect";
 import { Count, loadingState } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
 import { useAthleteRaces, useEvents } from "../../data/queries";
@@ -14,6 +15,8 @@ export function AthleteRaces({ athleteId }: { athleteId: string }) {
   const races = useAthleteRaces(athleteId);
   const events = useEvents();
   const [picked, setPicked] = useState("");
+  // Changed after each add, so the search box starts empty again.
+  const [round, setRound] = useState(0);
   const own = races.data ?? [];
   const going = new Set(own.map((r) => r.event_id));
   const choices = (events.data ?? []).filter((e) => !going.has(e.id));
@@ -69,17 +72,25 @@ export function AthleteRaces({ athleteId }: { athleteId: string }) {
         className="inline-add"
         onSubmit={(e) => {
           e.preventDefault();
-          if (picked) add.mutate(picked, { onSuccess: () => setPicked("") });
+          if (picked)
+            add.mutate(picked, {
+              onSuccess: () => {
+                setPicked("");
+                setRound((n) => n + 1);
+              },
+            });
         }}
       >
-        <select aria-label="Event to add" value={picked} onChange={(e) => setPicked(e.target.value)} disabled={events.isPending}>
-          <option value="">{choices.length ? "Choose an event…" : "No other events yet"}</option>
-          {choices.map((e) => (
-            <option key={e.id} value={e.id}>
-              {formatDay(e.event_date)}: {e.name}
-            </option>
-          ))}
-        </select>
+        {/* Type to find an event by its name, date or place; the list scrolls. */}
+        <SearchSelect
+          key={round}
+          name="event_id"
+          label={<span className="sr-only">Event to add</span>}
+          emptyLabel={choices.length ? "Choose an event…" : "No other events yet"}
+          options={choices.map((e) => ({ value: e.id, label: e.name, hint: [formatDay(e.event_date), place(e)].filter(Boolean).join(" · ") }))}
+          disabled={events.isPending || !choices.length}
+          onChange={setPicked}
+        />
         <button type="submit" disabled={!picked || add.isPending}>
           Add event
         </button>

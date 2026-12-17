@@ -800,6 +800,11 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
     key: keys.tasks,
     count: (_, userId) => supabase.from("tasks").select("id", { count: "exact", head: true }).eq("assignee_id", userId).neq("status", "done"),
   },
+  // Projects still open (Active or In progress) that the user sees on Projects.
+  projects: {
+    key: keys.projects,
+    count: () => supabase.from("projects").select("id", { count: "exact", head: true }).in("status", ["active", "in_progress"]),
+  },
   customs: orderListCount("customs"),
   "production-orders": orderListCount("production-orders"),
   "shipped-orders": orderListCount("shipped-orders"),
@@ -820,6 +825,7 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
     count: () => supabase.from("organization_contacts").select("contact_id", { count: "exact", head: true }),
   },
   athletes: { key: keys.athletes, count: () => supabase.from("athletes").select("id", { count: "exact", head: true }) },
+  organizations: { key: keys.organizations, count: () => supabase.from("organizations").select("id", { count: "exact", head: true }) },
   factories: { key: keys.factories, count: () => supabase.from("factories").select("id", { count: "exact", head: true }) },
   users: { key: keys.users, count: () => supabase.from("profiles").select("id", { count: "exact", head: true }) },
 };
@@ -1282,9 +1288,10 @@ export function useScrapbook() {
 
 // Every account, with when it last signed in. Sign-in times live in Supabase's auth records;
 // the user_last_sign_ins database function returns them to admins only.
-export function useUsers() {
+export function useUsers({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: keys.users,
+    enabled,
     queryFn: async (): Promise<User[]> => {
       const [users, signIns, presence] = await Promise.all([
         supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, factory_id, organization_id, athlete_id, contact_id, created_at, disabled_at").order("email"),

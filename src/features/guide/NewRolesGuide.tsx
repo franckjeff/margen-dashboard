@@ -3,7 +3,7 @@ import { Ui, type Section } from "./GuideUi";
 
 // The guide for Dealer, Athlete, Marketing and Designer accounts: the menu, the Dashboard, signing in and reporting
 // problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, Athlete
-// accounts their own athlete page, all but Designers have Events, all have My tasks and Projects (all but Athletes
+// accounts their own athlete page, all but Designers have Events, all have My tasks, all but Athletes have Projects (all but Athletes
 // create tasks), all but Athletes have Availability, and Designers a section on how their design work comes and goes.
 export type NewRolesGuide = "designer" | "marketing" | "athlete" | "dealer";
 export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "designer"): Section[] {
@@ -12,14 +12,14 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
   return [
     { id: "account", title: "Your account", body: <AccountSection kind={kind} /> },
     { id: "sign-in", title: "Signing in and your password", body: signIn },
-    { id: "dashboard", title: "The Dashboard", body: <DashboardSection team={marketing || designer} /> },
+    { id: "dashboard", title: "The Dashboard", body: <DashboardSection team={marketing || designer} scrapbook={marketing || kind === "dealer"} /> },
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
     ...(marketing ? [{ id: "calls", title: "Calls", body: <CallsSection /> }] : []),
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
     ...(!designer ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
     ...(designer ? [{ id: "design-work", title: "Your design work", body: <DesignWorkSection /> }] : []),
     { id: "tasks", title: "My tasks", body: <TasksSection creates={kind !== "athlete"} marketing={marketing} kind={kind} /> },
-    { id: "projects", title: "Projects", body: <ProjectsSection marketing={marketing} /> },
+    ...(kind !== "athlete" ? [{ id: "projects", title: "Projects", body: <ProjectsSection marketing={marketing} /> }] : []),
     ...(kind !== "athlete" ? [{ id: "availability", title: "Availability", body: <AvailabilitySection /> }] : []),
     { id: "questions", title: "Questions and problems", body: <QuestionsSection kind={kind} /> },
   ];
@@ -93,13 +93,19 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
 }
 
 // `team`: Marketing and Designers, who also have Mentions and Notes on their Dashboard.
-function DashboardSection({ team }: { team: boolean }) {
+function DashboardSection({ team, scrapbook }: { team: boolean; scrapbook: boolean }) {
   return (
     <>
       <p>
-        The Dashboard opens when you sign in. It greets you with a quote of the day, and has your <strong>Scrapbook</strong>: a
-        private page for notes and reminders, with bold, italics, lists and links. It saves itself a moment after you stop typing, and nobody else can read it,
-        not even MARGEN admins.
+        The Dashboard opens when you sign in. It greets you with a quote of the day
+        {scrapbook ? (
+          <>
+            , and has your <strong>Scrapbook</strong>: a private page for notes and reminders, with bold, italics, lists and
+            links. It saves itself a moment after you stop typing, and nobody else can read it, not even MARGEN admins.
+          </>
+        ) : (
+          ", and shows how many of your tasks are still to do and your next ones."
+        )}
       </p>
       {team && (
         <>
@@ -119,8 +125,9 @@ function DashboardSection({ team }: { team: boolean }) {
         </>
       )}
       <p>
-        To arrange it your way, click <Ui>Customize</Ui> at the top: drag each section by its bar, hide the ones you don&apos;t
-        need, or set any to <Ui>Half width</Ui>. Click <Ui>Done</Ui> to keep it. <Ui>Reset to usual</Ui> brings back the
+        To arrange it your way, click <Ui>Customize</Ui> at the top: drag each section by its bar, <Ui>Remove</Ui> the ones you
+        don&apos;t need (add them back under <em>Add a section</em>), set any to <Ui>Half width</Ui>, and move or remove each
+        counter in Counts on its own. Click <Ui>Done</Ui> to keep it. <Ui>Reset to usual</Ui> brings back the
         usual layout.
       </p>
     </>
@@ -249,8 +256,8 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
       <p>
         Someone at MARGEN can give you a task, a to-do with a title, often a due date and some details. You get an email when they
         do. <Ui>My tasks</Ui> lists yours by when they&apos;re due: <em>Overdue</em>, <em>Today</em>, then later ones, with the
-        ones you finished folded away under <em>Completed</em>. Your next ones are also on your Dashboard, under{" "}
-        <em>Upcoming tasks</em>. A task&apos;s details can include pictures: open the task to see them.
+        ones you finished folded away under <em>Completed</em>. Your Dashboard shows how many are still to do under{" "}
+        <em>Counts</em> (click it to open My tasks), with how many projects are open if you have Projects, and your next ones under <em>Upcoming tasks</em>. A task&apos;s details can include pictures: open the task to see them.
       </p>
       <p>
         Click the round tick beside a task to mark it done, or open it to set its status to <em>To do</em>,{" "}

@@ -156,8 +156,9 @@ export const PAGES: Page[] = [
   // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
   { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
   // Shared work with an owner, a due date, tasks, notes, orders and calls. Admins see every project; Marketing those
-  // they own or help manage, and those with a task of theirs; Designer and factory users only those with a task of theirs.
-  { name: "projects", label: "Projects", roles: [...TASK_ROLES], group: "My work" },
+  // they own or help manage, and those with a task of theirs; Designer, Dealer and factory users only those with a task of
+  // theirs. Athletes don't have it: their tasks show the project's name only.
+  { name: "projects", label: "Projects", roles: TASK_ROLES.filter((r) => r !== "athlete"), group: "My work" },
   // To-dos admins give each other and factory, Marketing and Designer users, who see only theirs.
   { name: "tasks", label: "My tasks", roles: [...TASK_ROLES], group: "My work" },
   // When each admin is free this week and the two after, and the times that suit two of them.

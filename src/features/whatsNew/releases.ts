@@ -15,6 +15,41 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.22.0",
+    date: "2026-12-18",
+    summary: "A Dashboard you arrange like widgets, with more counters, and a tidier menu.",
+    notes: {
+      admin: [
+        { title: "Dashboard widgets", text: "In Customize, Remove takes a section off your Dashboard, and Add a section brings it back. Inside Counts, drag each counter, move it with the arrows, or remove it with ×, and add it back under Add a counter." },
+        { title: "More counters", text: "Counts on your Dashboard now shows open projects, organizations, athletes and users, beside your tasks still to do and open bug reports. Click one to open its page." },
+        { title: "Can sign in on Athletes", text: "The Athletes list shows whether each athlete can sign in, in place of the Clubs column. Clubs are still found by the search." },
+        { title: "Searching for an event", text: "On an athlete's page, type in the event box to find an event by its name, date or place; the list scrolls." },
+        { title: "Smaller improvements", text: "The menu shows counts on the order pages only. All tasks lists the task before its project. The Scrapbook stays on the Dashboard for admins, Marketing and Dealers only, and Athletes no longer have Projects." },
+      ],
+      factory: [
+        { title: "Dashboard widgets", text: "In Customize, Remove takes a section off your Dashboard, and Add a section brings it back. Counts now shows your open projects beside your tasks, and each counter can be moved or removed on its own." },
+        { title: "A tidier menu", text: "The menu shows counts on the order pages only, and the Scrapbook has left your Dashboard." },
+      ],
+      club: [
+        { title: "A tidier Dashboard", text: "The Scrapbook has left your Dashboard." },
+      ],
+      marketing: [
+        { title: "Dashboard widgets", text: "In Customize, Remove takes a section off your Dashboard, and Add a section brings it back. Inside Counts, drag each counter, move it with the arrows, or remove it with ×." },
+        { title: "More counters", text: "Counts now shows open projects and athletes beside your tasks still to do. Click one to open its page." },
+        { title: "Searching for an event", text: "On an athlete's page, type in the event box to find an event by its name, date or place; the list scrolls." },
+        { title: "Smaller improvements", text: "The menu shows counts on the order pages only, and All tasks lists the task before its project." },
+      ],
+      athlete: [
+        { title: "Searching for an event", text: "On your athlete page, type in the event box to find an event by its name, date or place; the list scrolls." },
+        { title: "A simpler menu", text: "Projects has left your menu: your tasks show the project they belong to. The Scrapbook has left your Dashboard, and you can remove or move its sections with Customize." },
+      ],
+      designer: [
+        { title: "Dashboard widgets", text: "In Customize, Remove takes a section off your Dashboard, and Add a section brings it back. Counts now shows your open projects beside your tasks, and each counter can be moved or removed on its own." },
+        { title: "A tidier menu", text: "The menu no longer shows counts beside My work, and the Scrapbook has left your Dashboard." },
+      ],
+    },
+  },
+  {
     version: "1.21.0",
     date: "2026-12-17",
     summary: "Add-ons for each style, and an order template with a sheet per style.",

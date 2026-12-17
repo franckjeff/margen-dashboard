@@ -1,4 +1,4 @@
-import { arrange, change, isUsual, moveBy, moveTo } from "./layout";
+import { arrange, arrangeTiles, change, isUsual, moveBy, moveTile, moveTo, setTiles } from "./layout";
 
 const sections = [
   { id: "welcome", label: "Welcome back", half: true },
@@ -54,5 +54,32 @@ describe("Dashboard layout", () => {
     expect(isUsual(blocks, sections)).toBe(false);
     const undone = change(change(change(blocks, "notes", "half", false), "tasks", "hidden", false), "quote", "half", true);
     expect(isUsual(undone, sections)).toBe(true);
+  });
+
+  it("keeps each counter's own place, and whether it was removed; new counters go where they usually are", () => {
+    const all = ["tasks", "projects", "athletes", "users"];
+    expect(arrangeTiles(undefined, all)).toEqual(all.map((id) => ({ id, removed: false })));
+    // Saved before Athletes existed: Users first, Projects removed, an old counter that's gone.
+    const tiles = arrangeTiles(["users", "!projects", "tasks", "gone"], all);
+    expect(tiles).toEqual([
+      { id: "users", removed: false },
+      { id: "projects", removed: true },
+      { id: "tasks", removed: false },
+      // Usually after Tasks and Projects, so after the later of them.
+      { id: "athletes", removed: false },
+    ]);
+    expect(moveTile(tiles, "tasks", "users").map((t) => t.id)).toEqual(["tasks", "users", "projects", "athletes"]);
+  });
+
+  it("saves a section's counters only when they differ from the usual", () => {
+    const all = ["tasks", "projects"];
+    const blocks = arrange(null, sections);
+    const moved = setTiles(blocks, "tasks", [{ id: "projects", removed: false }, { id: "tasks", removed: true }], all);
+    expect(moved.find((b) => b.id === "tasks")?.tiles).toEqual(["projects", "!tasks"]);
+    expect(isUsual(moved, sections)).toBe(false);
+    const back = setTiles(moved, "tasks", arrangeTiles(undefined, all), all);
+    expect(back.find((b) => b.id === "tasks")?.tiles).toBeUndefined();
+    expect(isUsual(back, sections)).toBe(true);
+    expect(arrange([{ id: "tasks", tiles: ["projects"] }], sections).find((b) => b.id === "tasks")?.tiles).toEqual(["projects"]);
   });
 });

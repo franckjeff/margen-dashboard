@@ -12,7 +12,7 @@ import { NoteBody } from "../notes/mentions";
 import { AppErrors } from "./AppErrors";
 import { FactoryOrderFlow, OrderFlow } from "./OrderFlow";
 import { ArrangedDashboard, type DashboardSection } from "./Arranged";
-import { Counts } from "./Counts";
+import { Counts, counterTiles } from "./Counts";
 import { Scrapbook } from "./Scrapbook";
 import { UpcomingMeetings, UpcomingProjects, UpcomingTasks } from "./Upcoming";
 import { dailyLine, greeting, quoteOfTheDay } from "./welcome";
@@ -80,15 +80,19 @@ const projects: DashboardSection = { id: "projects", label: "My projects", rende
 // Admins and Marketing see their projects and upcoming tasks side by side.
 const projectsHalf: DashboardSection = { ...projects, half: true };
 const tasksHalf: DashboardSection = { ...tasks, half: true };
+// Only admins, Marketing and Dealers keep a Scrapbook on their Dashboard.
 const scrapbook: DashboardSection = { id: "scrapbook", label: "Scrapbook", render: () => <Scrapbook /> };
 const mentions: DashboardSection = { id: "mentions", label: "Mentions", render: () => <Mentions /> };
 const notes: DashboardSection = { id: "notes", label: "Notes", render: () => <DashboardNotes /> };
+// Counts: My tasks for everyone with tasks, and open bug reports for admins (see Counts.tsx).
+// Each counter in it is a tile of its own: Customize moves, removes and adds them back one by one.
+const counts: DashboardSection = { id: "counts", label: "Counts", render: (b) => <Counts tiles={b?.tiles} />, tiles: counterTiles };
 const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
   admin: [
     welcome,
     quote,
     actions,
-    { id: "counts", label: "Counts", render: () => <Counts /> },
+    counts,
     mentions,
     projectsHalf,
     tasksHalf,
@@ -98,12 +102,12 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     notes,
     { id: "errors", label: "App errors", render: () => <AppErrors /> },
   ],
-  factory: [welcome, quote, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, notes, scrapbook],
-  club: [welcome, quote, actions, scrapbook],
-  marketing: [welcome, quote, actions, mentions, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, notes, scrapbook],
-  designer: [welcome, quote, mentions, tasks, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, notes, scrapbook],
-  athlete: [welcome, quote, tasks, scrapbook],
-  dealer: [welcome, quote, actions, tasks, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, scrapbook],
+  factory: [welcome, quote, counts, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, notes],
+  club: [welcome, quote, actions],
+  marketing: [welcome, quote, actions, counts, mentions, projectsHalf, tasksHalf, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, notes, scrapbook],
+  designer: [welcome, quote, counts, mentions, tasks, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, notes],
+  athlete: [welcome, quote, counts, tasks],
+  dealer: [welcome, quote, actions, counts, tasks, { id: "meetings", label: "Upcoming meetings", render: () => <UpcomingMeetings /> }, scrapbook],
 };
 
 export function DashboardPage() {
@@ -112,7 +116,6 @@ export function DashboardPage() {
     welcome,
     quote,
     { id: "account", label: "Your account", render: () => <p className="muted">You're signed in with a {ROLE_LABELS[role]} account. More will appear here soon.</p> },
-    scrapbook,
   ];
   return <ArrangedDashboard sections={sections} />;
 }

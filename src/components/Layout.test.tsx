@@ -98,14 +98,14 @@ describe("folding the menu", () => {
 });
 
 describe("the menu counts", () => {
-  it("show beside the menu items that have one", () => {
+  it("show beside the order pages only", () => {
     renderLayout();
     expect(screen.getByRole("link", { name: /^New/ })).toHaveTextContent("New(7)");
     expect(screen.getByRole("link", { name: /In production/ })).toHaveTextContent("In production(4)");
     expect(screen.getByRole("link", { name: /Shipped/ })).toHaveTextContent("Shipped(5)");
     expect(screen.getByRole("link", { name: /Cancelled & archived/ })).toHaveTextContent("Cancelled & archived(3)");
-    // A factory user's contacts are on My factory.
-    expect(screen.getByRole("link", { name: /My factory/ })).toHaveTextContent("My factory(2)");
+    // Other pages, such as My factory, show no count.
+    expect(screen.getByRole("link", { name: /My factory/ })).toHaveTextContent(/^My factory$/);
   });
 });
 
@@ -125,11 +125,11 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     expect(document.querySelector(".new-marker")).toBeNull();
   });
 
-  it("gives athlete users Projects and My tasks under My work, their athlete page and Events, and What's new", () => {
+  it("gives athlete users My tasks under My work (no Projects), their athlete page and Events, and What's new", () => {
     role = "athlete";
     markVersionSeen();
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "My athlete page", "Projects", "My tasks", "Events"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "My athlete page", "My tasks", "Events"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bug reports"]);
   });
 

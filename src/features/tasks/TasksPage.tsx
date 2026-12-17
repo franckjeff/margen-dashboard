@@ -10,7 +10,7 @@ import { expectRows, saveRow, useDbAction, useDeleteRecord, useDeleteRecords, us
 import { storeHeldPictures } from "../../lib/pictures";
 import { countNotes, useNotesAbout, useOpenOrders, useProjectPeople, useProjects, useTasks, type OrderChoice, type Project, type Task } from "../../data/queries";
 import { RecordHistory } from "../../components/RecordHistory";
-import { TASK_CREATORS, TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES } from "../../lib/constants";
+import { TASK_CREATORS, TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES, visiblePages } from "../../lib/constants";
 import { ROLE_LABELS, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
 import { DoneTick, DueDate, useToggleDone } from "./TaskTick";
@@ -479,6 +479,7 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
 
 // My tasks by project, A to Z, then the tasks in none; the ones done under Completed, folded away.
 function ByProject({ tasks, showDone, toggleDone }: { tasks: Task[]; showDone: boolean; toggleDone: () => void }) {
+  const opensProjects = useOpensProjects();
   const open = tasks.filter((t) => t.status !== "done");
   const done = tasks.filter((t) => t.status === "done");
   const projects = [...new Map(open.filter((t) => t.project_id && t.project).map((t) => [t.project_id!, t.project!.name])).entries()].sort((a, b) =>
@@ -494,7 +495,7 @@ function ByProject({ tasks, showDone, toggleDone }: { tasks: Task[]; showDone: b
         return (
           <div key={id} className="task-group task-group-mine">
             <h2>
-              <Link to={`/projects/${id}`}>{name}</Link> <Count n={inProject.length} />
+              {opensProjects ? <Link to={`/projects/${id}`}>{name}</Link> : name} <Count n={inProject.length} />
             </h2>
             <ul className="task-list">{inProject.map(row)}</ul>
           </div>
@@ -570,10 +571,10 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
       head={
         <>
           <th className="tick-cell" aria-label="Done" />
+          <SortHeader column="title">Task</SortHeader>
           <SortHeader column="project" className="hide-sm">
             Project
           </SortHeader>
-          <SortHeader column="title">Task</SortHeader>
           <SortHeader column="assignee">Assigned to</SortHeader>
           <SortHeader column="status">Status</SortHeader>
           <SortHeader column="due">Due</SortHeader>
@@ -597,13 +598,13 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
             <td className="tick-cell">
               <DoneTick task={t} toggle={toggle} canChange={changes(t)} />
             </td>
-            <td className="hide-sm">{t.project ? t.project.name : <Dash />}</td>
             <td>
               <Link to={`/tasks/${t.id}`} className={t.status === "done" ? "task-title-link task-done-title" : "task-title-link"}>
                 {t.title}
               </Link>{" "}
               <LabelTags links={t.labels} />
             </td>
+            <td className="hide-sm">{t.project ? t.project.name : <Dash />}</td>
             <td>{t.assignee ? personName(t.assignee) : <Dash />}</td>
             <td>
               <TaskBadge status={t.status} />
@@ -620,7 +621,14 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
 
 // One task: what it is, who it's for, and its notes. Admins and the Marketing users managing its project edit and
 // delete it; the person it's for changes its status.
+// Whether the signed-in user has the Projects page (Athletes don't: they see a project's name, not a link).
+function useOpensProjects() {
+  const { role } = useSignedIn();
+  return visiblePages(role).some((p) => p.name === "projects");
+}
+
 function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
+  const opensProjects = useOpensProjects();
   const navigate = useNavigate();
   const ask = useConfirm();
   const { userId } = useSignedIn();
@@ -652,7 +660,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   return (
     <>
       {/* Back to the project it's in, where it was most likely added from; otherwise My tasks. */}
-      {task.project_id && task.project ? (
+      {task.project_id && task.project && opensProjects ? (
         <BackLink to={`/projects/${task.project_id}`}>{task.project.name}</BackLink>
       ) : (
         <BackLink to="/tasks">My tasks</BackLink>
@@ -701,7 +709,10 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           <dl className="details across">
             {detail("Assigned to", assignee)}
             {detail("Due", <DueDate task={task} />)}
-            {detail("Project", task.project && task.project_id ? <Link to={`/projects/${task.project_id}`}>{task.project.name}</Link> : <Dash />)}
+            {detail(
+              "Project",
+              task.project && task.project_id ? opensProjects ? <Link to={`/projects/${task.project_id}`}>{task.project.name}</Link> : task.project.name : <Dash />,
+            )}
             {detail(
               "Order",
               task.order && task.order_id ? <Link to={`/customs/${task.order_id}`}>{task.order.margen_order_id}</Link> : <Dash />,

@@ -199,7 +199,6 @@ function AccountSection({ factory }: { factory: boolean }) {
               Manage {factory ? "your factory's" : "your organization's"} <strong>contacts</strong>, and choose who gets MARGEN's emails.
             </li>
             {!factory && <li>Send MARGEN a new order with the Submit an order button on your Dashboard.</li>}
-            <li>Keep private notes in your Scrapbook.</li>
             <li>Change your own password.</li>
           </ul>
         </div>
@@ -305,7 +304,8 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
       {factory && (
         <>
           <p>
-            Below are your <strong>Upcoming tasks</strong>: the 10 tasks MARGEN gave you that are due soonest. Tick a task's
+            Below are your <strong>Counts</strong>, with how many of your tasks are still to do and how many projects are open (click one to open its page),
+            and your <strong>Upcoming tasks</strong>: the 10 tasks MARGEN gave you that are due soonest. Tick a task's
             circle to mark it done, or click its title to open it.
           </p>
           <p>
@@ -320,13 +320,10 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
         </>
       )}
       <p>
-        Last comes your <strong>Scrapbook</strong>: a private page for notes and reminders, with bold, italics, lists and links
-        from its toolbar. It saves itself a moment after you stop typing. Nobody else can read it, not even MARGEN admins.
-      </p>
-      <p>
         To arrange your Dashboard your way, click <Ui>Customize</Ui> at the top. Drag each section by its bar, or use the arrows;
-        hide the ones you don&apos;t need; set any to <Ui>Half width</Ui> so two sit side by side. Click <Ui>Done</Ui> to keep
-        it. Your layout follows you to any device, and <Ui>Reset to usual</Ui> brings back the usual one.
+        <Ui>Remove</Ui> the ones you don&apos;t need, and add them back under <em>Add a section</em>; set any to{" "}
+        <Ui>Half width</Ui> so two sit side by side; and move or remove each counter in Counts on its own. Click{" "}
+        <Ui>Done</Ui> to keep it. Your layout follows you to any device, and <Ui>Reset to usual</Ui> brings back the usual one.
       </p>
     </>
   );

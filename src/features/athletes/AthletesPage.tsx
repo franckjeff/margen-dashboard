@@ -5,7 +5,7 @@ import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage"
 import { useNotice } from "../../components/Notice";
 import { BackLink, Dash, FormButtons, Missing, OrDash, QueryGate, loadingState } from "../../components/ui";
 import { saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord, type AthleteSave } from "../../data/mutations";
-import { countNotes, useAthletes, useNotesAbout, type Athlete } from "../../data/queries";
+import { countNotes, useAthletes, useNotesAbout, useUsers, type Athlete } from "../../data/queries";
 import { fullName, addressMissing, addressMessage, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues } from "../../lib/forms";
 import { NotesSection } from "../notes/NotesSection";
@@ -61,8 +61,15 @@ function AddAthlete() {
 export function AthletesPage({ id, editing = false }: { id?: string; editing?: boolean }) {
   const ask = useConfirm();
   // Marketing users add and edit athletes, but only admins delete them.
-  const canDelete = useSignedIn().role === "admin";
+  const isAdmin = useSignedIn().role === "admin";
+  const canDelete = isAdmin;
   const athletes = useAthletes();
+  // Sign-ins are shown to admins only, as on an athlete's page.
+  const users = useUsers({ enabled: isAdmin });
+  const signInOf = (a: Athlete) => {
+    const account = users.data?.find((u) => u.role === "athlete" && u.athlete_id === a.id);
+    return account ? (account.disabled_at ? "Sign-in disabled" : "Can sign in") : "No";
+  };
   const removeMany = useDeleteRecords("athletes", "athletes");
 
   // A selected athlete gets its own page; adding one (#/athletes/new) opens a window over the list.
@@ -112,8 +119,8 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
             </SortHeader>
             <SortHeader column="state">State</SortHeader>
             <SortHeader column="country">Country</SortHeader>
-            <SortHeader column="clubs">Clubs</SortHeader>
             <SortHeader column="status">Status</SortHeader>
+            {isAdmin && <SortHeader column="sign_in">Can sign in</SortHeader>}
           </>
         }
         rows={all.map((a) => {
@@ -130,8 +137,8 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
             age,
             state: a.state,
             country: a.country,
-            clubs: a.clubs.join(", ") || null,
             status: STATUS_LABELS[a.status],
+            sign_in: isAdmin ? signInOf(a) : null,
           },
           cells: (
             <>
@@ -150,11 +157,21 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
                 <OrDash>{a.country}</OrDash>
               </td>
               <td>
-                <OrDash>{a.clubs.join(", ")}</OrDash>
-              </td>
-              <td>
                 <span className={a.status === "active" ? "badge active-badge" : "badge tone-muted"}>{STATUS_LABELS[a.status] ?? a.status}</span>
               </td>
+              {isAdmin && (
+                <td>
+                  {users.data ? (
+                    signInOf(a) === "No" ? (
+                      <span className="muted">No</span>
+                    ) : (
+                      <span className={`status ${signInOf(a) === "Can sign in" ? "tone-success" : "tone-muted"}`}>{signInOf(a) === "Can sign in" ? "Yes" : "Disabled"}</span>
+                    )
+                  ) : (
+                    <Dash />
+                  )}
+                </td>
+              )}
             </>
           ),
           };

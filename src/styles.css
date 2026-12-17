@@ -816,6 +816,14 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .dash-block-label { flex: 1; min-width: 8em; }
 .dash-block-bar button.small { padding: 4px 10px; font-size: 0.85rem; }
 .dash-block-bar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* Customize: removed sections (and counters) wait here to be added back. */
+.dashboard-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.dashboard-add button.small { padding: 4px 10px; font-size: 0.85rem; }
+/* Customize: each counter moves on its own inside Counts. */
+.tile-editor ul.stats { list-style: none; margin: 0; padding: 0; }
+.tile-edit { cursor: grab; border-style: dashed; }
+.tile-edit.dragging { opacity: 0.5; }
+.tile-edit-buttons { display: flex; gap: 4px; }
 /* While customizing, a section made of blocks (Counts) lists them as chips to drag, move with arrows or remove. */
 .upcoming .empty { padding: 0; }
 .upcoming-more { margin: 10px 0 0; }
@@ -1209,7 +1217,7 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .race-list li > button { margin-left: auto; }
 .race-date { min-width: 110px; font-variant-numeric: tabular-nums; }
 .inline-add { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.inline-add select { flex: 1 1 220px; max-width: 360px; }
+.inline-add select, .inline-add .search-select-field { flex: 1 1 220px; max-width: 360px; }
 .nowrap { white-space: nowrap; }
 .going { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 

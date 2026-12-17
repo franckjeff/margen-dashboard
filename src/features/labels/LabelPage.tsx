@@ -8,6 +8,7 @@ import {
   loadingState,
 } from "../../components/ui";
 import { useLabels, useProjects, useTasks } from "../../data/queries";
+import { visiblePages } from "../../lib/constants";
 import { formatDay } from "../../lib/format";
 import { useUiState } from "../../lib/uiState";
 import { ProjectBadge } from "../projects/ProjectsPage";
@@ -21,7 +22,9 @@ import { LabelTag, LabelTags } from "./labels";
 // (the database decides which: a Designer or factory user sees only their own). Done ones are folded away.
 export function LabelPage() {
   const { id } = useParams();
-  const { userId } = useSignedIn();
+  const { userId, role } = useSignedIn();
+  // Athletes don't have the Projects page, so their label pages list tasks only.
+  const opensProjects = visiblePages(role).some((p) => p.name === "projects");
   const labels = useLabels();
   const projects = useProjects();
   const tasks = useTasks();
@@ -73,6 +76,7 @@ export function LabelPage() {
       </div>
 
       <div className="detail-grid stacked titles-outside">
+        {opensProjects && (
         <section className="card section">
           <h2>
             Projects <Count n={shownProjects.length} />
@@ -113,6 +117,7 @@ export function LabelPage() {
             </p>
           )}
         </section>
+        )}
 
         <section className="card section">
           <h2>

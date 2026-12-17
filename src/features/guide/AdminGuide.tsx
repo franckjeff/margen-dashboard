@@ -20,11 +20,12 @@ export function AdminAccountSection() {
       <ul>
         <li>
           <Ui>Dashboard</Ui>: your next 10 tasks, the meetings you've agreed on with other admins, how many orders are at each status (and, for those in
-          production, at each production step), <em>Counts</em> (how many bug reports are still open; click it to open Bug
-          reports), and the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
+          production, at each production step), <em>Counts</em> (how many of your tasks are still to do, how many projects are open, how many organizations, athletes and
+          users there are, and how many bug reports are still open; click one to open its page), and the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
           stays on the page it was added to. Click <Ui>Customize</Ui> to arrange the Dashboard your way: drag sections by their
-          bar (or use the arrows), hide the ones you don't use, and set any to <Ui>Half width</Ui> so two sit side by side,
-          then click <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
+          bar (or use the arrows), <Ui>Remove</Ui> the ones you don't use (they wait under <em>Add a section</em> to come back),
+          set any to <Ui>Half width</Ui> so two sit side by side, and move or remove each counter in Counts on its own, then
+          click <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
         </li>
         <li>
           <em>My work</em>: <Ui>Projects</Ui>, <Ui>My tasks</Ui>, your to-dos and the ones you give other people (the number

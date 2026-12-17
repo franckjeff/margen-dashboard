@@ -29,7 +29,14 @@ vi.mock("./Upcoming", () => ({
 vi.mock("./OrderFlow", () => ({ OrderFlow: () => <section>Flow section</section>, FactoryOrderFlow: () => <section>Flow section</section> }));
 vi.mock("./Scrapbook", () => ({ Scrapbook: () => <section>Scrapbook section</section> }));
 vi.mock("./AppErrors", () => ({ AppErrors: () => <section>Errors section</section> }));
-vi.mock("./Counts", () => ({ Counts: () => <section>Counts section</section> }));
+vi.mock("./Counts", () => ({
+  Counts: ({ tiles }: { tiles?: string[] }) => <section>Counts section{tiles ? `: ${tiles.join(" ")}` : ""}</section>,
+  counterTiles: () => [
+    { id: "tasks", label: "My tasks" },
+    { id: "projects", label: "Open projects" },
+    { id: "users", label: "Users" },
+  ],
+}));
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useDashboardLayout: () => ({ data: saved.layout, isPending: false, isError: false }),
@@ -93,16 +100,17 @@ describe("Dashboard layout", () => {
     expect(order()).toEqual(["Welcome", "Quote", "Actions", "Counts", "Mentions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
   });
 
-  it("customizes it: moves, hides and halves sections, then saves", async () => {
+  it("customizes it: moves, removes and halves sections, then saves", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Customize" }));
     await user.click(screen.getByRole("button", { name: "Move Scrapbook up" }));
-    await user.click(screen.getByRole("button", { name: "Hide App errors" }));
+    await user.click(screen.getByRole("button", { name: "Remove App errors" }));
     await user.click(screen.getByRole("button", { name: "Half width: Upcoming meetings" }));
     await user.click(screen.getByRole("button", { name: "Half width: Quote of the day" }));
-    // Hidden sections stay listed while customizing, so they can be shown again.
-    expect(screen.getByRole("button", { name: "Show App errors" })).toBeInTheDocument();
+    // Removed sections leave the Dashboard and wait under Add a section, to be added back.
+    expect(screen.queryByRole("button", { name: "Remove App errors" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Add a section" })).getByRole("button", { name: "Add App errors" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(rpc).toHaveBeenCalledWith("set_my_dashboard_layout", {
       layout: [
@@ -141,7 +149,7 @@ describe("Dashboard layout", () => {
   it("gives club users a Submit an order button under Welcome back and the quote", () => {
     signedIn.role = "club";
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Actions"]);
     expect(screen.getByRole("link", { name: "Submit an order" })).toHaveAttribute("href", "/order");
     expect(screen.queryByRole("link", { name: "Create an order" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Create a task" })).not.toBeInTheDocument();
@@ -151,20 +159,22 @@ describe("Dashboard layout", () => {
     signedIn.role = "marketing";
     const { unmount } = renderPage();
     expect(order()).toContain("Notes");
+    // The Scrapbook is for admins, Marketing and Dealers only.
+    expect(order()).toContain("Scrapbook");
     unmount();
     signedIn.role = "designer";
     const designer = renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Mentions", "Tasks", "Meetings", "Notes", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Counts", "Mentions", "Tasks", "Meetings", "Notes"]);
     expect(screen.queryByRole("link", { name: "Create a task" })).not.toBeInTheDocument();
     designer.unmount();
     // Athletes have the tasks given to them; Dealers have their meetings.
     signedIn.role = "athlete";
     const athlete = renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Counts", "Tasks"]);
     athlete.unmount();
     signedIn.role = "dealer";
     const dealer = renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Tasks", "Meetings", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Actions", "Counts", "Tasks", "Meetings", "Scrapbook"]);
     expect(screen.queryByRole("link", { name: "Submit an order" })).not.toBeInTheDocument();
     dealer.unmount();
     signedIn.role = "club";
@@ -172,14 +182,29 @@ describe("Dashboard layout", () => {
     expect(order()).not.toContain("Notes");
   });
 
+  it("moves, removes and adds back each counter on its own inside Counts", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Customize" }));
+    const counters = () => within(screen.getByRole("list", { name: "Counters" })).getAllByRole("listitem").map((li) => li.textContent?.replace(/[⠿←→×]/g, "").trim());
+    expect(counters()).toEqual(["My tasks", "Open projects", "Users"]);
+    await user.click(screen.getByRole("button", { name: "Move Users left" }));
+    await user.click(screen.getByRole("button", { name: "Remove My tasks" }));
+    expect(counters()).toEqual(["Users", "Open projects"]);
+    expect(within(screen.getByRole("group", { name: "Add a counter" })).getByRole("button", { name: "Add My tasks" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    const layout = (rpc.mock.calls.at(-1)![1] as { layout: { id: string; tiles?: string[] }[] }).layout;
+    expect(layout.find((b) => b.id === "counts")?.tiles).toEqual(["!tasks", "users", "projects"]);
+  });
+
   it("gives factory users their own sections, without meetings", async () => {
     signedIn.role = "factory";
     const user = userEvent.setup();
     renderPage();
-    expect(order()).toEqual(["Welcome", "Quote", "Tasks", "Flow", "Notes", "Scrapbook"]);
+    expect(order()).toEqual(["Welcome", "Quote", "Counts", "Tasks", "Flow", "Notes"]);
     await user.click(screen.getByRole("button", { name: "Customize" }));
-    const bars = within(document.querySelector(".dashboard-layout") as HTMLElement).getAllByRole("button", { name: /^Hide / });
-    expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Hide Welcome back", "Hide Quote of the day", "Hide Upcoming tasks", "Hide Orders by status", "Hide Notes", "Hide Scrapbook"]);
+    const bars = [...document.querySelectorAll(".dash-block-bar")].flatMap((bar) => within(bar as HTMLElement).getAllByRole("button", { name: /^Remove / }));
+    expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual(["Remove Welcome back", "Remove Quote of the day", "Remove Counts", "Remove Upcoming tasks", "Remove Orders by status", "Remove Notes"]);
   });
 
   it("shows what each note is about, with a Reply that opens it ready to answer", () => {
