@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useNotice } from "../../components/Notice";
 import { Count, SizeOptions } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
-import { useItems, useOrderLines, type Order } from "../../data/queries";
+import { useItems, useOrderLines, usePrices, type Order } from "../../data/queries";
 import { ItemThumb } from "../items/ItemImage";
 import { ItemGenderSelect } from "../items/ItemGenderSelect";
 import { DbError, isDuplicate, supabase, unwrap } from "../../lib/supabase";
@@ -249,6 +249,12 @@ function EditableLine({ line }: { line: LineWithItem }) {
 function AddLineForm({ order }: { order: Order }) {
   const items = useItems();
   const orderLines = useOrderLines(order.id);
+  // The styles' names, to group the item picker by style.
+  const prices = usePrices();
+  const styleOf = (id?: string) => {
+    const style = prices.data?.styles.find((s) => s.id === id);
+    return style ? { style: style.name, stylePosition: style.position } : {};
+  };
   const { notify } = useNotice();
   const form = useRef<HTMLFormElement>(null);
   const itemSelect = useRef<HTMLSelectElement>(null);
@@ -319,7 +325,9 @@ function AddLineForm({ order }: { order: Order }) {
     >
       <ItemGenderSelect
         key={round}
-        items={items.data.map((i) => ({ id: i.id, gender: i.gender, catalogId: i.catalog_item_id, itemName: i.catalog?.name ?? i.name }))}
+        items={items.data.map((i) => ({ id: i.id, gender: i.gender, catalogId: i.catalog_item_id, itemName: i.catalog?.name ?? i.name,
+          ...styleOf(i.catalog?.style_id),
+        }))}
         value={itemId}
         onChange={setItemId}
         name="item_id"

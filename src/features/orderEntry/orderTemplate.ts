@@ -14,6 +14,9 @@ export type EntryItem = {
   catalog_item_id?: string;
   item_name?: string;
   gender?: string;
+  // Its style's name and place in the styles' order, to group the item picker by style.
+  style_name?: string;
+  style_position?: number;
 };
 // custom_name: the name printed on these pieces, or null for none.
 export type EntryLine = { item_id: string; size: string; custom_name: string | null; quantity: number };

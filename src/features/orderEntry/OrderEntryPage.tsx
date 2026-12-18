@@ -236,7 +236,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
           {/* The chosen item's front image, so clubs see what they're ordering. */}
           <ItemThumb imageId={items.find((i) => i.id === itemId)?.image_id} name="the chosen item" />
           <ItemGenderSelect
-            items={items.map((i) => ({ id: i.id, gender: i.gender ?? "unisex", catalogId: i.catalog_item_id ?? i.id, itemName: i.item_name ?? i.name }))}
+            items={items.map((i) => ({ id: i.id, gender: i.gender ?? "unisex", catalogId: i.catalog_item_id ?? i.id, itemName: i.item_name ?? i.name, style: i.style_name, stylePosition: i.style_position }))}
             value={itemId}
             onChange={setItemId}
           />
