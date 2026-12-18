@@ -15,6 +15,30 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.24.0",
+    date: "2026-12-18",
+    summary: "Admins only projects, and every task has a short number for a clean link.",
+    notes: {
+      admin: [
+        { title: "Admins only projects", text: "Tick Admins only when you add or edit a project, and no one else sees it, its tasks, notes or history. Its tasks can only be given to admins, and only admins can be tagged in its notes. Its owner must be an admin and it has no Delegate Admins. Every project you have now stays shared as it was." },
+        { title: "Task numbers", text: "Every task has a number, shown as #42 before its title, and its link is short: …/#/tasks/42. Copy link on a task's page copies it, ready to paste in a message. Search a task list by its number, too. Older links still open the task." },
+      ],
+      factory: [
+        { title: "Task numbers", text: "Every task has a number, shown as #42 before its title, and its link is short. Copy link on a task's page copies it, ready to paste in a message. Older links still open the task." },
+      ],
+      club: [],
+      marketing: [
+        { title: "Task numbers", text: "Every task has a number, shown as #42 before its title, and its link is short: …/#/tasks/42. Copy link on a task's page copies it, ready to paste in a message. Search a task list by its number, too. Older links still open the task." },
+      ],
+      athlete: [
+        { title: "Task numbers", text: "Every task has a number, shown as #42 before its title, and its link is short. Copy link on a task's page copies it, ready to paste in a message." },
+      ],
+      designer: [
+        { title: "Task numbers", text: "Every task has a number, shown as #42 before its title, and its link is short. Copy link on a task's page copies it, ready to paste in a message." },
+      ],
+    },
+  },
+  {
     version: "1.23.0",
     date: "2026-12-18",
     summary: "Suggest a feature, countries and US states from lists, and the project on every task.",
