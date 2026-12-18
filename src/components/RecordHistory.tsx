@@ -16,6 +16,7 @@ const RECORDS: Record<HistorySubject, { fields: Record<string, string>; statuses
       status: "Status",
       due_date: "Due",
       owner: "Owner",
+      admins_only: "Admins only",
       description: "Description",
       task: "Task",
       call: "Call",
@@ -54,6 +55,7 @@ export function recordHistoryValue(column: HistorySubject, field: string, value:
   if (value == null || value === "") return "None";
   if (field === "status") return RECORDS[column].statuses[value as string] ?? String(value);
   if (field === "due_date") return formatDay(String(value));
+  if (typeof value === "boolean") return value ? "Yes" : "No";
   return String(value);
 }
 

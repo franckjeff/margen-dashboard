@@ -7,6 +7,7 @@ import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { KIND_LABELS } from "./kinds";
 import { emailWarnings } from "./warnings";
+import { taskPath } from "../tasks/tasks";
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Waiting",
@@ -34,7 +35,7 @@ function About({ email }: { email: Email }) {
   if (email.sample) return <span className="muted">Sample</span>;
   if (email.note?.order) return <Link to={`/customs/${email.note.order.id}`} className="mono">{email.note.order.margen_order_id}</Link>;
   if (email.note?.athlete) return <Link to={`/athletes/${email.note.athlete.id}`}>{`${email.note.athlete.first_name} ${email.note.athlete.last_name}`}</Link>;
-  if (email.task) return <Link to={`/tasks/${email.task.id}`}>{email.task.title}</Link>;
+  if (email.task) return <Link to={taskPath(email.task)}>{email.task.title}</Link>;
   if (email.project) return <Link to={`/projects/${email.project.id}`}>{email.project.name}</Link>;
   if (email.bug) return <Link to={`/bugs/${email.bug.id}`}>{email.bug.title}</Link>;
   if (email.meeting) return <Link to="/availability">{email.meeting.title}</Link>;

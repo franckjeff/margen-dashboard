@@ -15,7 +15,7 @@ import { ProjectBadge } from "../projects/ProjectsPage";
 import { dueSoon, byDueDate, isOpenProject } from "../projects/projects";
 import { DueDate, TaskProject } from "../tasks/TaskTick";
 import { TaskBadge } from "../tasks/TasksPage";
-import { personName } from "../tasks/tasks";
+import { personName, taskPath } from "../tasks/tasks";
 import { LabelTag, LabelTags } from "./labels";
 
 // One label's page, opened by clicking a label anywhere: the projects and tasks with it, among those the user sees
@@ -131,7 +131,7 @@ export function LabelPage() {
                   className={t.status === "done" ? "task-row done" : "task-row"}
                 >
                   <span className="task-title-wrap">
-                    <Link to={`/tasks/${t.id}`} className="task-title">
+                    <Link to={taskPath(t)} className="task-title">
                       {t.title}
                     </Link>
                     <LabelTags links={t.labels} />

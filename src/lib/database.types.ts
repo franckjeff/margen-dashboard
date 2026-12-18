@@ -2278,6 +2278,7 @@ export type Database = {
       }
       projects: {
         Row: {
+          admins_only: boolean
           created_at: string
           created_by: string | null
           created_by_name: string | null
@@ -2293,6 +2294,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          admins_only?: boolean
           created_at?: string
           created_by?: string | null
           created_by_name?: string | null
@@ -2307,6 +2309,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          admins_only?: boolean
           created_at?: string
           created_by?: string | null
           created_by_name?: string | null
@@ -2605,6 +2608,7 @@ export type Database = {
           description: string | null
           due_date: string | null
           id: string
+          number: number
           order_id: string | null
           project_id: string | null
           status: string
@@ -2622,6 +2626,7 @@ export type Database = {
           description?: string | null
           due_date?: string | null
           id?: string
+          number?: number
           order_id?: string | null
           project_id?: string | null
           status?: string
@@ -2638,6 +2643,7 @@ export type Database = {
           description?: string | null
           due_date?: string | null
           id?: string
+          number?: number
           order_id?: string | null
           project_id?: string | null
           status?: string

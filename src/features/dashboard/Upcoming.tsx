@@ -7,7 +7,7 @@ import { dueSoon, isOpenProject, managesProject } from "../projects/projects";
 import { dayLabel, myAnswer, namesList, timeLabel } from "../availability/Meetings";
 import { MEETING_KINDS } from "../../lib/constants";
 import { DoneTick, DueDate, TaskProject, useToggleDone } from "../tasks/TaskTick";
-import { personName } from "../tasks/tasks";
+import { personName, taskPath } from "../tasks/tasks";
 import { LabelTags } from "../labels/labels";
 
 // Three of the Dashboard's sections: the signed-in user's next tasks, their projects (admins and Marketing users) and,
@@ -39,7 +39,7 @@ export function UpcomingTasks() {
               <li key={t.id} className="task-row">
                 <DoneTick task={t} toggle={toggle} />
                 <span className="task-title-wrap">
-                  <Link to={`/tasks/${t.id}`} className="task-title">
+                  <Link to={taskPath(t)} className="task-title">
                     {t.title}
                   </Link>
                   <LabelTags links={t.labels} />

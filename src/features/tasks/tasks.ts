@@ -1,3 +1,6 @@
+// A task's page: #/tasks/42, by its number, a short link to share. Its old #/tasks/<id> links still open it.
+export const taskPath = (task: { number: number }) => `/tasks/${task.number}`;
+
 // How My tasks groups tasks, like Asana: by when they're due. Done tasks go under Completed.
 
 export type DueGroup = "overdue" | "today" | "week" | "later" | "none" | "done";

@@ -2536,6 +2536,64 @@ begin
 end $f$;
 select pg_temp.check('item images: a removed one is deleted from its folder', 'admin', $q$select pg_temp.removed_item_image_key()$q$, '1');
 
+-- Admins-only projects: project 9 is admins only, owned by the admin, with a task for admin_b, a note on it and a note
+-- on that task. No one but admins sees any of it, and its tasks go to admins alone. Projects 1 and 2 stay shared.
+insert into public.projects (id, name, owner_id, admins_only) values
+  ('0000ace5-0000-4000-8000-0000000a3009', 'Access test admins-only project', pg_temp.user_id('admin'), true);
+insert into public.tasks (id, title, assignee_id, project_id) values
+  ('0000ace5-0000-4000-8000-0000000a3109', 'Access test admins-only task', pg_temp.user_id('admin_b'), '0000ace5-0000-4000-8000-0000000a3009');
+insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3009', 'Access test admins-only project note');
+insert into public.notes (task_id, body) values ('0000ace5-0000-4000-8000-0000000a3109', 'Access test admins-only task note');
+select pg_temp.check('admins-only projects: admins see it', 'admin', $q$select count(*) from public.projects where id = '0000ace5-0000-4000-8000-0000000a3009'$q$, '1');
+select pg_temp.check('admins-only projects: admins see its task', 'admin', $q$select count(*) from public.tasks where project_id = '0000ace5-0000-4000-8000-0000000a3009'$q$, '1');
+select pg_temp.check('admins-only projects: admins see its notes', 'admin', $q$select count(*) from public.notes where project_id = '0000ace5-0000-4000-8000-0000000a3009' or task_id = '0000ace5-0000-4000-8000-0000000a3109'$q$, '2');
+do $d$
+declare who text;
+begin
+  foreach who in array array['marketing', 'marketing_b', 'designer', 'dealer', 'athlete', 'factory', 'club'] loop
+    perform pg_temp.check('admins-only projects: hidden', who, $q$select count(*) from public.projects where id = '0000ace5-0000-4000-8000-0000000a3009'$q$, '0');
+    perform pg_temp.check('admins-only projects: its tasks hidden', who, $q$select count(*) from public.tasks where id = '0000ace5-0000-4000-8000-0000000a3109'$q$, '0');
+    perform pg_temp.check('admins-only projects: its notes hidden', who, $q$select count(*) from public.notes where project_id = '0000ace5-0000-4000-8000-0000000a3009' or task_id = '0000ace5-0000-4000-8000-0000000a3109'$q$, '0');
+    perform pg_temp.check('admins-only projects: its history hidden', who, $q$select count(*) from public.record_events where project_id = '0000ace5-0000-4000-8000-0000000a3009' or task_id = '0000ace5-0000-4000-8000-0000000a3109'$q$, '0');
+  end loop;
+end $d$;
+select pg_temp.check('admins-only projects: Marketing still sees the shared ones', 'marketing', $q$select count(*) from public.projects where id in ('0000ace5-0000-4000-8000-0000000a3001', '0000ace5-0000-4000-8000-0000000a3002')$q$, '2');
+select pg_temp.check('admins-only projects: Marketing can''t note on it', 'marketing', $q$insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3009', 'x')$q$, 'denied');
+select pg_temp.check('admins-only projects: Marketing can''t change it', 'marketing', $q$with u as (update public.projects set name = 'x' where id = '0000ace5-0000-4000-8000-0000000a3009' returning 1) select count(*) from u$q$, '0');
+select pg_temp.check('admins-only projects: Marketing can''t add one', 'marketing', format($q$insert into public.projects (name, owner_id, admins_only) values ('x', %L, true)$q$, pg_temp.user_id('marketing')), 'denied');
+select pg_temp.check('admins-only projects: Marketing can''t make theirs admins only', 'marketing', $q$update public.projects set admins_only = true where id = '0000ace5-0000-4000-8000-0000000a3001'$q$, 'denied');
+select pg_temp.check('admins-only projects: Marketing can''t put a task in it', 'marketing', $q$insert into public.tasks (title, project_id) values ('x', '0000ace5-0000-4000-8000-0000000a3009')$q$, 'denied');
+select pg_temp.check('admins-only projects: its task can''t go to Marketing', 'admin', format($q$update public.tasks set assignee_id = %L where id = '0000ace5-0000-4000-8000-0000000a3109'$q$, pg_temp.user_id('marketing')), 'error');
+select pg_temp.check('admins-only projects: a new task in it can''t go to a designer', 'admin', format($q$insert into public.tasks (title, assignee_id, project_id) values ('x', %L, '0000ace5-0000-4000-8000-0000000a3009')$q$, pg_temp.user_id('designer')), 'error');
+select pg_temp.check('admins-only projects: a Marketing task can''t move into it', 'admin', $q$update public.tasks set project_id = '0000ace5-0000-4000-8000-0000000a3009' where id = '0000ace5-0000-4000-8000-0000000a3103'$q$, 'error');
+select pg_temp.check('admins-only projects: a new task in it goes to an admin', 'admin', format($q$insert into public.tasks (title, assignee_id, project_id) values ('x', %L, '0000ace5-0000-4000-8000-0000000a3009')$q$, pg_temp.user_id('admin')), 'ok');
+select pg_temp.check('admins-only projects: no Delegate Admins', 'admin', format($q$insert into public.project_delegates (project_id, user_id) values ('0000ace5-0000-4000-8000-0000000a3009', %L)$q$, pg_temp.user_id('marketing')), 'error');
+select pg_temp.check('admins-only projects: a Marketing owner can''t keep it', 'admin', format($q$update public.projects set owner_id = %L where id = '0000ace5-0000-4000-8000-0000000a3009'$q$, pg_temp.user_id('marketing')), 'error');
+select pg_temp.check('admins-only projects: not while a Marketing user owns it', 'admin', $q$update public.projects set admins_only = true where id = '0000ace5-0000-4000-8000-0000000a3001'$q$, 'error');
+select pg_temp.check('admins-only projects: not while it has Delegate Admins or others'' tasks', 'admin', $q$update public.projects set admins_only = true where id = '0000ace5-0000-4000-8000-0000000a3002'$q$, 'error');
+select pg_temp.check('admins-only projects: not for a factory''s project', 'admin', $q$update public.projects set admins_only = true where id = '0000ace5-0000-4000-8000-0000000a3003'$q$, 'error');
+select pg_temp.check('admins-only projects: an admin makes one admins only once it''s ready', 'admin', $q$do $x$ begin
+  delete from public.project_delegates where project_id = '0000ace5-0000-4000-8000-0000000a3002';
+  update public.tasks set assignee_id = auth.uid() where project_id = '0000ace5-0000-4000-8000-0000000a3002';
+  update public.projects set admins_only = true where id = '0000ace5-0000-4000-8000-0000000a3002';
+end $x$$q$, 'ok');
+select pg_temp.check('admins-only projects: an admin shares it again', 'admin', $q$with u as (update public.projects set admins_only = false where id = '0000ace5-0000-4000-8000-0000000a3009' returning 1) select count(*) from u$q$, '1');
+select pg_temp.check('admins-only projects: the @ list on its notes offers admins only', 'admin',
+  $q$select count(*) from public.mentionable_people('project_id', '0000ace5-0000-4000-8000-0000000a3009') where role <> 'admin'$q$, '0');
+select pg_temp.check('admins-only projects: the @ list on its tasks'' notes offers admins only', 'admin',
+  $q$select count(*) from public.mentionable_people('task_id', '0000ace5-0000-4000-8000-0000000a3109') where role <> 'admin'$q$, '0');
+
+-- Task numbers: every new task gets the next number, whoever adds it, and a task keeps its number.
+select pg_temp.check('task numbers: a Marketing user''s new task gets one', 'marketing', $q$with x as (insert into public.tasks (title) values ('x') returning number) select count(*) from x where number is not null$q$, '1');
+select pg_temp.check('task numbers: a Dealer''s new task gets one', 'dealer', $q$with x as (insert into public.tasks (title, assignee_id) values ('x', auth.uid()) returning number) select count(*) from x where number is not null$q$, '1');
+select pg_temp.check('task numbers: no two tasks share one', 'admin', $q$select count(*) from (select number from public.tasks group by number having count(*) > 1) d$q$, '0');
+select pg_temp.check('task numbers: a task keeps its number', 'admin', $q$with u as (update public.tasks set number = number + 100000 where id = '0000ace5-0000-4000-8000-0000000a3101' returning number) select count(*) from u join public.tasks t on t.id = '0000ace5-0000-4000-8000-0000000a3101' where u.number < 100000$q$, '1');
+create function pg_temp.task_email_number() returns bigint language sql security definer as $f$
+  select count(*) from public.tasks t where t.id = '0000ace5-0000-4000-8000-0000000a3101'
+    and (private.task_email_details(t.id, t.assignee_id) ->> 'task_number')::bigint = t.number;
+$f$;
+select pg_temp.check('task numbers: the task email links by number', 'admin', 'select pg_temp.task_email_number()', '1');
+
 -- Report, and undo everything above.
 do $$
 declare

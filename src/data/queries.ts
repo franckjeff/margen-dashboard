@@ -195,7 +195,7 @@ export type Note = Pick<
   factory: { name: string } | null;
   order: { margen_order_id: string } | null;
   lead: { first_name: string; last_name: string } | null;
-  task: { title: string } | null;
+  task: { title: string; number: number } | null;
   bug: { title: string } | null;
   project: { name: string } | null;
   // The people tagged with @ in it, by the name it shows.
@@ -1076,7 +1076,7 @@ export function useOrderLines(orderId: string) {
 // Newest notes first, with who wrote them. The foreign key is named because notes also
 // reach profiles through note_dismissals, which makes a bare "profiles" ambiguous.
 const NOTE_COLUMNS =
-  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title), bug:bug_reports(title), project:projects(name), mentions:note_mentions(user_id, mentioned_name)";
+  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title, number), bug:bug_reports(title), project:projects(name), mentions:note_mentions(user_id, mentioned_name)";
 
 // A note's athlete comes with their contact, which holds the name.
 type NoteRow = Omit<Note, "athlete"> & { athlete: { contact: { first_name: string; last_name: string } | null } | null };
@@ -1193,7 +1193,7 @@ export type Email = Tables<"email_outbox"> & {
     athlete: { id: string; first_name: string; last_name: string } | null;
     order: { id: string; margen_order_id: string } | null;
   } | null;
-  task: { id: string; title: string } | null;
+  task: { id: string; title: string; number: number } | null;
   project: { id: string; name: string } | null;
   bug: { id: string; title: string } | null;
   // Admins see only the meetings they're in, so other meetings show by kind alone.
@@ -1209,7 +1209,7 @@ export function useEmails() {
         await supabase
           .from("email_outbox")
           .select(
-            "*, order:orders(id, margen_order_id), request:order_requests(id, organization_name), lead:leads(id, first_name, last_name, organization_name), note:notes(id, athlete:athletes(id, contact:contacts(first_name, last_name)), order:orders(id, margen_order_id)), task:tasks(id, title), project:projects(id, name), bug:bug_reports(id, title), meeting:meeting_proposals(id, title)",
+            "*, order:orders(id, margen_order_id), request:order_requests(id, organization_name), lead:leads(id, first_name, last_name, organization_name), note:notes(id, athlete:athletes(id, contact:contacts(first_name, last_name)), order:orders(id, margen_order_id)), task:tasks(id, title, number), project:projects(id, name), bug:bug_reports(id, title), meeting:meeting_proposals(id, title)",
           )
           .order("created_at", { ascending: false })
           .limit(500),

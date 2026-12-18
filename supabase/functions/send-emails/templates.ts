@@ -342,7 +342,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
               ["Details", d.body],
               ["From", d.written_by],
             ],
-            { label: "Open the task", url: open(`tasks/${d.task_id}`) },
+            { label: "Open the task", url: open(`tasks/${d.task_number ?? d.task_id}`) },
           ),
         };
       // To the admin or Marketing user made a project's owner, or one of its Delegate Admins.
@@ -424,7 +424,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
               ["For", d.assignee_name],
               ["Order", d.margen_order_id],
             ],
-            { label: "Open the task", url: open(`tasks/${d.task_id}`) },
+            { label: "Open the task", url: open(`tasks/${d.task_number ?? d.task_id}`) },
           ),
         };
       // To the admin who created a task: someone else added a note to it.
@@ -445,7 +445,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
               ["Note", d.body],
               ["Written by", d.written_by],
             ],
-            { label: "Open the task", url: open(`tasks/${d.task_id}`) },
+            { label: "Open the task", url: open(`tasks/${d.task_number ?? d.task_id}`) },
           ),
         };
       // To everyone in a new meeting, the person who proposed it too, with the calendar invite. Guests accept or
@@ -656,6 +656,7 @@ export function sampleDetails(today = new Date()): Details {
     body: "This is a sample email. No note was added.",
     written_by: "Alex Sample",
     task_id: null,
+    task_number: null,
     task_title: "Send the size chart for SAMPLE-001",
     assignee_name: "Sam Sample",
     due_date: isoDay(new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000)),

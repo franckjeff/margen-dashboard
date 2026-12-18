@@ -52,10 +52,10 @@ const base = {
 };
 const me = { first_name: "Me", last_name: "Myself", email: "me@example.com" };
 const tasks = [
-  { ...base, id: "t1", title: "Send size chart", status: "todo", due_date: day(-2), assignee_id: "me", assignee: me },
+  { ...base, id: "t1", number: 1, title: "Send size chart", status: "todo", due_date: day(-2), assignee_id: "me", assignee: me },
   {
     ...base,
-    id: "t2",
+    id: "t2", number: 2,
     title: "Call the factory",
     status: "in_progress",
     due_date: day(0),
@@ -64,10 +64,10 @@ const tasks = [
     project_id: "p1",
     project: { name: "Kit launch" },
   },
-  { ...base, id: "t3", title: "Old thing", status: "done", due_date: day(-9), assignee_id: "me", assignee: me },
+  { ...base, id: "t3", number: 3, title: "Old thing", status: "done", due_date: day(-9), assignee_id: "me", assignee: me },
   {
     ...base,
-    id: "t4",
+    id: "t4", number: 4,
     title: "Someone else's",
     status: "todo",
     due_date: null,
@@ -76,7 +76,7 @@ const tasks = [
   },
   {
     ...base,
-    id: "t5",
+    id: "t5", number: 5,
     title: "Check the samples",
     status: "todo",
     due_date: null,
@@ -237,21 +237,21 @@ describe("Adding a task", () => {
 
 describe("A task's page", () => {
   it("links to its project", () => {
-    renderPage("/tasks/t2", "t2");
+    renderPage("/tasks/2", "2");
     expect(screen.getByRole("link", { name: "Kit launch" })).toHaveAttribute("href", "/projects/p1");
   });
 
   it("lets the Marketing user managing its project edit it", () => {
     signedIn.role = "marketing";
     signedIn.userId = "mk";
-    renderPage("/tasks/t2", "t2");
+    renderPage("/tasks/2", "2");
     expect(screen.getAllByRole("link", { name: "Edit" }).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
   it("lets a factory user change the status but not edit or delete", () => {
     signedIn.role = "factory";
-    renderPage("/tasks/t1", "t1");
+    renderPage("/tasks/1", "1");
     expect(screen.getByRole("heading", { name: /Send size chart/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark done" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Task status" })).toBeInTheDocument();

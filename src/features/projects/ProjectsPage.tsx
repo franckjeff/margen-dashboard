@@ -31,9 +31,11 @@ import { NotesSection } from "../notes/NotesSection";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
 import { TaskBadge } from "../tasks/TasksPage";
 import { choosesDelegates, dueSoon, isOpenProject, managesProject, projectPersonName, startsProjects, byDueDate } from "./projects";
+import { taskPath } from "../tasks/tasks";
 
 // Projects: shared work with an owner (an admin or Marketing user), a due date and a description, holding tasks, notes,
-// orders and calls. Admins see and change every project. Marketing users manage the projects they own, made or are a
+// orders and calls. Admins see and change every project. An Admins only project, and everything in it, is for admins
+// alone: its owner is an admin and its tasks are only given to admins. Marketing users manage the projects they own, made or are a
 // Delegate Admin of. Anyone with a task in a project sees its details and their own tasks only. A project's orders
 // show only to admins, and to the factory whose order it is. The database enforces all of it.
 
@@ -44,6 +46,10 @@ export const ProjectBadge = ({ status }: { status: string }) => (
   <span className={`status tone-${PROJECT_TONES[status]}`}>{PROJECT_STATUSES[status] ?? status}</span>
 );
 
+// Marks a project only admins see (only admins ever see it).
+export const AdminsOnlyBadge = ({ project }: { project: Pick<Project, "admins_only"> }) =>
+  project.admins_only ? <span className="status tone-muted">Admins only</span> : null;
+
 function ProjectForm({ project }: { project?: Project }) {
   const { role, userId } = useSignedIn();
   const save = useSaveRecord("projects");
@@ -51,7 +57,10 @@ function ProjectForm({ project }: { project?: Project }) {
   const isAdmin = role === "admin";
   // Admins choose the owner: an admin or Marketing user. A Marketing user's new project is theirs.
   const people = useProjectPeople(isAdmin);
-  const owners = (people.data ?? []).filter((p) => p.role === "admin" || p.role === "marketing");
+  // Admins only: nobody but admins sees the project, so only an admin owns it. Not for a factory's project.
+  const offersAdminsOnly = isAdmin && !project?.factory_id;
+  const [adminsOnly, setAdminsOnly] = useState(project?.admins_only ?? false);
+  const owners = (people.data ?? []).filter((p) => p.role === "admin" || (!adminsOnly && p.role === "marketing"));
   const back = project ? `/projects/${project.id}` : "/projects";
 
   return (
@@ -66,6 +75,7 @@ function ProjectForm({ project }: { project?: Project }) {
           due_date: orNull(v.due_date),
           ...(project ? { status: v.status } : {}),
           ...(isAdmin ? { owner_id: v.owner_id || userId } : project ? {} : { owner_id: userId }),
+          ...(offersAdminsOnly ? { admins_only: adminsOnly } : {}),
         };
         save.mutate({ row, id: project?.id, label: `"${row.name}"`, after: (savedId) => saveLabels("project", savedId, labelIdsFrom(v.label_ids)) });
       }}
@@ -79,8 +89,13 @@ function ProjectForm({ project }: { project?: Project }) {
           <label>
             Owner
             {/* Drawn again once the people have loaded, so it starts on the right one. */}
-            <select key={people.isPending ? "loading" : "ready"} name="owner_id" defaultValue={project?.owner_id ?? userId} disabled={people.isPending}>
-              {project?.owner_id && !owners.some((o) => o.id === project.owner_id) && (
+            <select
+              key={`${people.isPending ? "loading" : "ready"}-${adminsOnly}`}
+              name="owner_id"
+              defaultValue={adminsOnly && !owners.some((o) => o.id === project?.owner_id) ? userId : (project?.owner_id ?? userId)}
+              disabled={people.isPending}
+            >
+              {!adminsOnly && project?.owner_id && !owners.some((o) => o.id === project.owner_id) && (
                 <option value={project.owner_id}>{project.owner_name ?? "Current owner"}</option>
               )}
               {owners.map((o) => (
@@ -105,6 +120,17 @@ function ProjectForm({ project }: { project?: Project }) {
           </label>
         )}
       </div>
+      {offersAdminsOnly && (
+        <label className="check-row">
+          <input type="checkbox" checked={adminsOnly} onChange={(e) => setAdminsOnly(e.target.checked)} />
+          <span>
+            <strong>Admins only</strong>
+            <span className="muted small block">
+              No one else sees the project or its tasks, notes and history, and its tasks can only be given to admins.
+            </span>
+          </span>
+        </label>
+      )}
       <LabelPicker initial={project?.labels} role={role} />
       <Suspense fallback={<p className="muted small">Loading the description…</p>}>
         <RichTextEditor name="description" label={<Optional>Description</Optional>} initial={project?.description} placeholder="What the project is for, and what done looks like" />
@@ -229,7 +255,7 @@ function ProjectList() {
         cells: (
           <>
             <td>
-              <Link to={`/projects/${p.id}`}>{p.name}</Link> <LabelTags links={p.labels} />
+              <Link to={`/projects/${p.id}`}>{p.name}</Link> <AdminsOnlyBadge project={p} /> <LabelTags links={p.labels} />
             </td>
             <td>{p.owner_id === userId ? "You" : <OrDash>{p.owner_name}</OrDash>}</td>
             <td>
@@ -285,7 +311,7 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
       <div className="page-head">
         <div className="title-block">
           <h1>
-            {project.name} <ProjectBadge status={project.status} />
+            {project.name} <ProjectBadge status={project.status} /> <AdminsOnlyBadge project={project} />
           </h1>
           <LabelTags links={project.labels} />
           <p className="muted">
@@ -331,6 +357,7 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
             {project.factory_id && role !== "factory" && detail("Factory", <OrDash>{project.factory?.name}</OrDash>)}
             {detail("Due", project.due_date ? <span className={dueSoon(project) ? "due overdue" : "due"}>{formatDay(project.due_date)}</span> : <Dash />)}
             {detail("Status", <ProjectBadge status={project.status} />)}
+            {isAdmin && detail("Who sees it", project.admins_only ? "Admins only" : "Everyone in it")}
             {detail("Created by", project.created_by === userId ? "You" : <OrDash>{project.created_by_name}</OrDash>)}
             {detail("Created", formatDate(project.created_at))}
           </dl>
@@ -349,8 +376,8 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
         <section className="card section">
           <ProjectTasks project={project} tasks={tasks} manages={manages} seesAll={seesAll} />
         </section>
-        {/* Factory users have no Delegate Admins or calls. */}
-        {seesAll && role !== "factory" && (
+        {/* Factory users have no Delegate Admins or calls; an Admins only project has no Delegate Admins. */}
+        {seesAll && role !== "factory" && !project.admins_only && (
           <section className="card section half">
             <Delegates project={project} />
           </section>
@@ -396,7 +423,7 @@ function ProjectTasks({ project, tasks, manages, seesAll }: { project: Project; 
   const row = (t: Task) => (
     <li key={t.id} className={t.status === "done" ? "task-row done" : "task-row"}>
       <DoneTick task={t} toggle={toggle} canChange={manages || t.assignee_id === userId} />
-      <Link to={`/tasks/${t.id}`} className="task-title">
+      <Link to={taskPath(t)} className="task-title">
         {t.title}
       </Link>
       <span className="task-meta">

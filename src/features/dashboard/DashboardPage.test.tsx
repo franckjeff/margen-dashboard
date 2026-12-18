@@ -210,10 +210,10 @@ describe("Dashboard layout", () => {
   it("shows what each note is about, with a Reply that opens it ready to answer", () => {
     signedIn.role = "marketing";
     dashboardNotes.notes = [
-      { id: "n1", task_id: "t1", body: "3 shirts, 2 hats", created_at: "2026-12-16T02:09:41Z", created_by: "franck", author_name: "Franck Tetard", task: { title: "Check for branded boxes" }, mentions: [] },
+      { id: "n1", task_id: "t1", body: "3 shirts, 2 hats", created_at: "2026-12-16T02:09:41Z", created_by: "franck", author_name: "Franck Tetard", task: { title: "Check for branded boxes", number: 7 }, mentions: [] },
     ];
     renderPage();
-    expect(screen.getByRole("link", { name: "Check for branded boxes" })).toHaveAttribute("href", "/tasks/t1");
-    expect(screen.getByRole("link", { name: "Reply" })).toHaveAttribute("href", "/tasks/t1?reply=n1");
+    expect(screen.getByRole("link", { name: "Check for branded boxes" })).toHaveAttribute("href", "/tasks/7");
+    expect(screen.getByRole("link", { name: "Reply" })).toHaveAttribute("href", "/tasks/7?reply=n1");
   });
 });

@@ -467,6 +467,13 @@ export function AdminTasksSection() {
           factory runs them: details, tasks, labels, notes and history. Their tasks go to the factory&apos;s users or to admins.
           Marketing users see them but don&apos;t change them, and other factories never see them.
         </li>
+        <li>
+          Tick <em>Admins only</em> when you add or <Ui>Edit</Ui> a project to keep it among admins: no one else (Marketing,
+          Designer, Dealer, Athlete or factory users) sees it, its tasks, notes or history, and its tasks can only be given to
+          admins. Its owner must be an admin and it has no Delegate Admins, so to make a shared project Admins only, first
+          give it to an admin, remove its Delegate Admins and give its tasks to admins. A factory&apos;s project can&apos;t be
+          Admins only.
+        </li>
       </ul>
       <p>
         Emails go to a project&apos;s owner and Delegate Admins when someone else adds a note to it, and 3 days before it&apos;s

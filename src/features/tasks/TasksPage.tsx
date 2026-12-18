@@ -1,5 +1,5 @@
-import { Suspense, lazy, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
@@ -21,7 +21,7 @@ import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels
 import { RichText } from "../../components/RichText";
 import { NotesSection } from "../notes/NotesSection";
 import { isOpenProject, managesProject, projectPersonName } from "../projects/projects";
-import { DUE_GROUPS, groupTasks, personName } from "./tasks";
+import { DUE_GROUPS, groupTasks, personName, taskPath } from "./tasks";
 
 // Tasks, Asana style: admins give tasks to each other and to factory, Marketing and Designer users, and Marketing users
 // give tasks in the projects they manage. My tasks lists the signed-in user's own, grouped by when they're due or by
@@ -70,12 +70,16 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
   const users = useProjectPeople();
   const orders = useOpenOrders();
   const projects = useTaskProjects();
+  const allProjects = useProjects();
+  // The project chosen in the form: in an Admins only one, the task can only be given to an admin.
+  const [chosenProject, setChosenProject] = useState(task ? (task.project_id ?? "") : (projectId ?? ""));
+  const adminsOnly = Boolean(allProjects.data?.find((p) => p.id === chosenProject)?.admins_only);
   // A task added from a project's page has no Order field: the project already holds its orders.
   const asksOrder = isAdmin && !(projectId && !task);
   // Factory users' tasks are in their factory's projects; Designer and Dealer users' tasks are in none.
   const needsProject = role === "factory";
   const asksProject = role !== "designer" && role !== "dealer";
-  const back = task ? `/tasks/${task.id}` : projectId ? `/projects/${projectId}` : "/tasks";
+  const back = task ? taskPath(task) : projectId ? `/projects/${projectId}` : "/tasks";
   // The project it's in now stays in the list, even if it's done.
   const projectChoices: Pick<Project, "id" | "name">[] = [
     ...(task?.project_id && task.project && !projects.data.some((p) => p.id === task.project_id) ? [{ id: task.project_id, name: task.project.name }] : []),
@@ -83,11 +87,11 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
   ];
 
   // Admins, factory, Marketing and Designer users with an active account (the database lists them).
-  const people = (users.data ?? []).filter((u) => (TASK_ROLES as readonly string[]).includes(u.role));
+  const people = (users.data ?? []).filter((u) => (adminsOnly ? u.role === "admin" : (TASK_ROLES as readonly string[]).includes(u.role)));
   const label = (u: (typeof people)[number]) =>
     `${projectPersonName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "factory" ? (u.factory_name ?? "Factory") : ROLE_LABELS[u.role as Role]}`;
   // Whoever has it now stays in the list, even if their account was disabled since.
-  const gone = task?.assignee_id && !users.isPending && !people.some((u) => u.id === task.assignee_id);
+  const gone = task?.assignee_id && !users.isPending && !(users.data ?? []).some((u) => u.id === task.assignee_id);
   const admins = people.filter((u) => u.role === "admin");
   // The other kinds of account, each under its own heading when it has someone.
   const others = TASK_ROLES.filter((r) => r !== "admin").map((r) => ({ role: r, people: people.filter((u) => u.role === r) }));
@@ -138,7 +142,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
             Assigned to
             {/* Drawn again once the people have loaded, so it starts on the right one. */}
             <select
-              key={users.isPending ? "loading" : "ready"}
+              key={`${users.isPending ? "loading" : "ready"}-${adminsOnly}`}
               name="assignee_id"
               defaultValue={task ? (task.assignee_id ?? "") : userId}
               disabled={users.isPending}
@@ -181,6 +185,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
               defaultValue={task ? (task.project_id ?? "") : (projectId ?? "")}
               disabled={projects.isPending}
               required={needsProject}
+              onChange={(e) => setChosenProject(e.target.value)}
             >
               <option value="">{needsProject ? "Choose a project" : "Not in a project"}</option>
               {projectChoices.map((p) => (
@@ -226,6 +231,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
             pictures={task ? { task_id: task.id } : undefined}
           />
         </Suspense>
+        {adminsOnly && <p className="muted small">The project is Admins only: its tasks can only be given to admins.</p>}
         <p className="muted small">The person you give it to gets an email, unless it's you.</p>
         <FormButtons label={task ? "Save changes" : "Add task"} cancel={back} busy={save.isPending} />
       </form>
@@ -263,8 +269,12 @@ export function TasksPage({ id, editing = false }: { id?: string; editing?: bool
     return (
       <QueryGate queries={[tasks, projects]}>
         {() => {
-          const task = tasks.data!.find((t) => t.id === id);
-          return task ? <TaskPage task={task} editing={editing && manages(task)} /> : <Missing back="/tasks" backLabel="My tasks" what="task" />;
+          // #/tasks/42 by its number; an old #/tasks/<id> link moves to that.
+          const byNumber = /^\d+$/.test(id);
+          const task = tasks.data!.find((t) => (byNumber ? String(t.number) === id : t.id === id));
+          if (!task) return <Missing back="/tasks" backLabel="My tasks" what="task" />;
+          if (!byNumber) return <Navigate to={`${taskPath(task)}${editing ? "/edit" : ""}`} replace />;
+          return <TaskPage task={task} editing={editing && manages(task)} />;
         }}
       </QueryGate>
     );
@@ -319,7 +329,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
   const row = (t: Task) => (
     <li key={t.id} className={t.status === "done" ? "task-row done" : "task-row"}>
       <DoneTick task={t} toggle={toggle} />
-      <Link to={`/tasks/${t.id}`} className="task-title">
+      <Link to={taskPath(t)} className="task-title">
         {t.title}
       </Link>
       <span className="task-meta">
@@ -380,7 +390,7 @@ function TaskRow({ task: t }: { task: Task }) {
   return (
     <li className={t.status === "done" ? "task-row done" : "task-row"}>
       <DoneTick task={t} toggle={toggle} />
-      <Link to={`/tasks/${t.id}`} className="task-title">
+      <Link to={taskPath(t)} className="task-title">
         {t.title}
       </Link>
       <span className="task-meta">
@@ -583,7 +593,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
       }
       rows={all.map((t) => ({
         key: t.id,
-        to: `/tasks/${t.id}`,
+        to: taskPath(t),
         label: t.title,
         filteredOut: !shown(t),
         sort: {
@@ -593,14 +603,14 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
           due: t.due_date,
           project: t.project?.name ?? null,
         },
-        search: `${t.title} ${personName(t.assignee)} ${t.project?.name ?? ""} ${TASK_STATUSES[t.status]}`.toLowerCase(),
+        search: `#${t.number} ${t.number} ${t.title} ${personName(t.assignee)} ${t.project?.name ?? ""} ${TASK_STATUSES[t.status]}`.toLowerCase(),
         cells: (
           <>
             <td className="tick-cell">
               <DoneTick task={t} toggle={toggle} canChange={changes(t)} />
             </td>
             <td>
-              <Link to={`/tasks/${t.id}`} className={t.status === "done" ? "task-title-link task-done-title" : "task-title-link"}>
+              <Link to={taskPath(t)} className={t.status === "done" ? "task-title-link task-done-title" : "task-title-link"}>
                 {t.title}
               </Link>{" "}
               <LabelTags links={t.labels} />
@@ -617,6 +627,25 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
         ),
       }))}
     />
+  );
+}
+
+// Copies the task's short link (…/#/tasks/42), to paste in a message. Only people who can see the task open it.
+function CopyTaskLink({ task }: { task: Task }) {
+  const { notify } = useNotice();
+  const link = `${window.location.origin}${window.location.pathname}#${taskPath(task)}`;
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        navigator.clipboard.writeText(link).then(
+          () => notify("success", `Copied the link to task #${task.number}.`),
+          () => notify("error", `Couldn't copy the link. It's ${link}`),
+        )
+      }
+    >
+      Copy link
+    </button>
   );
 }
 
@@ -669,13 +698,14 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
       <div className="page-head">
         <div className="title-block">
           <h1>
-            {task.title} <TaskBadge status={task.status} />
+            <span className="muted">#{task.number}</span> {task.title} <TaskBadge status={task.status} />
           </h1>
           <LabelTags links={task.labels} />
           <p className="muted">
             {[`For ${assignee === "You" ? "you" : assignee}`, task.due_date && `due ${formatDay(task.due_date)}`].filter(Boolean).join(", ")}
           </p>
         </div>
+        <CopyTaskLink task={task} />
         <button type="button" className="primary step-button" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
           {task.status === "done" ? "Reopen" : "Mark done"}
         </button>
@@ -702,7 +732,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           <div className="section-head">
             <h2>Task details</h2>
             {isAdmin && (
-              <Link to={`/tasks/${task.id}/edit`} className="button small">
+              <Link to={`${taskPath(task)}/edit`} className="button small">
                 Edit
               </Link>
             )}
@@ -728,7 +758,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           <div className="section-head">
             <h2>Description</h2>
             {isAdmin && (
-              <Link to={`/tasks/${task.id}/edit`} className="button small">
+              <Link to={`${taskPath(task)}/edit`} className="button small">
                 Edit
               </Link>
             )}
@@ -743,7 +773,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
         </section>
       </div>
       {editing && (
-        <Dialog title="Edit task" onClose={() => navigate(`/tasks/${task.id}`)}>
+        <Dialog title="Edit task" onClose={() => navigate(taskPath(task))}>
           <TaskForm task={task} />
         </Dialog>
       )}
