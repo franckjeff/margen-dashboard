@@ -735,6 +735,9 @@ export function AdminMoreSection() {
         that orders use can't be removed, nor an item on orders. Under the list,{" "}
         <em>Styles and price groups</em> lets you add, rename and move styles and add or delete their price groups. It shows
         each style's minimum per order (counted over all its items together), which is where its first price tier starts.
+        Tick each style&apos;s <em>Sizes</em> (kids, adult, waist or One Size): adding an item to an order, or filling in the
+        order template, offers only its style&apos;s sizes, and a One Size style fills its size in. A style with none ticked
+        can use every size. Taking a size away doesn&apos;t change orders that already have it.
       </li>
       <li>
         <Link to="/prices">Prices</Link> has a table per style: its quantity tiers (e.g. from 11 pieces, from 21 pieces), each

@@ -12,7 +12,8 @@
 // see their price). Shipping is added later.
 
 // A style: its name, its place in the lists, and its minimum per order (where its first tier starts).
-export type Style = { id: string; name: string; position: number; min_quantity: number };
+// sizes: the sizes the style comes in, in the master order (none chosen: every size).
+export type Style = { id: string; name: string; position: number; min_quantity: number; sizes: string[] };
 // A style's numbered price group. name ("Racer Jerseys · Group 1"), position and min_quantity come from its style;
 // label is what a price calls it, its style and items ("Racer Jerseys: Tank, Racerback").
 export type PriceGroup = { id: string; name: string; min_quantity: number; position: number; style_id: string; number: number; label: string };

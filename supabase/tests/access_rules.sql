@@ -701,13 +701,15 @@ select pg_temp.check('submit_order_request: factories are refused', 'factory',
 select pg_temp.check('submit_order_request: refuses unknown items', 'club',
   $q$select public.submit_order_request('Club', 'Name', 'access-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-000000000000", "size": "M", "quantity": 2}]', '')$q$, 'error');
 
--- Puts test item X in the first priced group (moving it to that group's style); returns 1 when its gender got the
+-- Puts test item X in the first priced group (moving it to that group's style, which then allows any size); returns 1 when its gender got the
 -- group too.
 create function pg_temp.give_price_group() returns int language plpgsql as $f$
 begin
   update public.catalog_items c set style_id = g.style_id, price_group_id = g.id
     from (select id, style_id from public.price_groups where exists (select 1 from public.price_tiers t where t.price_group_id = price_groups.id) order by name limit 1) g
     where c.id = '0000ace5-0000-4000-8000-0000000e0001';
+  -- Whatever sizes that style comes in, the checks order it in any size.
+  update public.styles s set sizes = '{}' from public.catalog_items c where c.id = '0000ace5-0000-4000-8000-0000000e0001' and s.id = c.style_id;
   return (select count(*) from public.items i join public.catalog_items c on c.id = i.catalog_item_id
     where i.id = '0000ace5-0000-4000-8000-0000000e0001' and i.price_group_id = c.price_group_id and c.price_group_id is not null);
 end;
@@ -2593,6 +2595,29 @@ create function pg_temp.task_email_number() returns bigint language sql security
     and (private.task_email_details(t.id, t.assignee_id) ->> 'task_number')::bigint = t.number;
 $f$;
 select pg_temp.check('task numbers: the task email links by number', 'admin', 'select pg_temp.task_email_number()', '1');
+
+-- Sizes per style: a line must use one of its item's style's sizes (a style with none chosen allows them all). A
+-- one-size style for the checks below, with one item.
+insert into public.styles (id, name, sizes) values ('0000ace5-0000-4000-8000-0000000e5091', 'Access test hats', '{One Size}');
+insert into public.catalog_items (id, name, style_id) values ('0000ace5-0000-4000-8000-0000000e0091', 'Access test hat', '0000ace5-0000-4000-8000-0000000e5091');
+insert into public.items (id, item_code, name, catalog_item_id, gender) values
+  ('0000ace5-0000-4000-8000-0000000e0091', 'ACCESS-TEST-HAT', 'Access test hat', '0000ace5-0000-4000-8000-0000000e0091', 'unisex');
+select pg_temp.check('sizes: a line in its style''s size is added', 'admin', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0091', 'One Size', 1)$q$, 'ok');
+select pg_temp.check('sizes: a line in a size its style doesn''t come in is refused', 'admin', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0091', 'XS', 1)$q$, 'error');
+select pg_temp.check('sizes: a line can''t move to an item whose style lacks its size', 'admin', $q$update public.order_items set item_id = '0000ace5-0000-4000-8000-0000000e0091' where id = '0000ace5-0000-4000-8000-0000000c0001'$q$, 'error');
+select pg_temp.check('sizes: a line''s quantity still changes', 'admin', $q$with u as (update public.order_items set quantity = quantity + 1 where id = '0000ace5-0000-4000-8000-0000000c0001' returning 1) select count(*) from u$q$, '1');
+select pg_temp.check('sizes: a style with no sizes chosen allows any', 'admin', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0001', '4XL', 1)$q$, 'ok');
+select pg_temp.check('sizes: a size not on the master list is refused', 'admin', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0001', '5XL', 1)$q$, 'error');
+select pg_temp.check('sizes: a club''s order in its style''s size is sent', 'club',
+  $q$select public.submit_order_request('Club', 'Name', 'sizes-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0091", "size": "One Size", "quantity": 2}]', '')$q$, 'ok');
+select pg_temp.check('sizes: a club''s order in another size is refused', 'club',
+  $q$select public.submit_order_request('Club', 'Name', 'sizes-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0091", "size": "M", "quantity": 2}]', '')$q$, 'error');
+select pg_temp.check('sizes: an order request line can''t change to a size its style lacks', 'admin', $q$update public.order_request_lines set item_id = '0000ace5-0000-4000-8000-0000000e0091' where request_id = '0000ace5-0000-4000-8000-0000000b0006'$q$, 'error');
+select pg_temp.check('sizes: the order form gives a club each item''s style sizes', 'club', $q$select count(*) from public.order_entry_items() where id = '0000ace5-0000-4000-8000-0000000e0091' and style_sizes = '{One Size}'$q$, '1');
+select pg_temp.check('sizes: admins change a style''s sizes', 'admin', $q$with u as (update public.styles set sizes = '{30,32,34,36}' where id = '0000ace5-0000-4000-8000-0000000e5091' returning 1) select count(*) from u$q$, '1');
+select pg_temp.check('sizes: a style can''t have a size not on the master list', 'admin', $q$update public.styles set sizes = '{5XL}' where id = '0000ace5-0000-4000-8000-0000000e5091'$q$, 'error');
+select pg_temp.check('sizes: clubs can''t change a style''s sizes', 'club', $q$with u as (update public.styles set sizes = '{}' where id = '0000ace5-0000-4000-8000-0000000e5091' returning 1) select count(*) from u$q$, '0');
+select pg_temp.check('sizes: Marketing can''t change a style''s sizes', 'marketing', $q$with u as (update public.styles set sizes = '{}' where id = '0000ace5-0000-4000-8000-0000000e5091' returning 1) select count(*) from u$q$, '0');
 
 -- Report, and undo everything above.
 do $$

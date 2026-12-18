@@ -5,8 +5,8 @@ const tier = (price_group_id: string, min_quantity: number, unit_price: number):
 const prices: PriceList = {
   styleTiers: [],
   styles: [
-    { id: "racer", name: "Racer Jerseys", position: 1, min_quantity: 11 },
-    { id: "warm", name: "Warm layers", position: 2, min_quantity: 11 },
+    { id: "racer", name: "Racer Jerseys", position: 1, min_quantity: 11, sizes: [] },
+    { id: "warm", name: "Warm layers", position: 2, min_quantity: 11, sizes: [] },
   ],
   groups: [
     { id: "tank", name: "Racer Jerseys · Group 1", label: "Racer Jerseys: Tank, Racerback", min_quantity: 11, position: 1001, style_id: "racer", number: 1 },

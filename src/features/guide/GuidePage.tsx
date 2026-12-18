@@ -713,7 +713,7 @@ function NewOrderSection() {
           date: MARGEN plans the order around them.
         </li>
         <li>
-          Choose each item and its gender (Men, Women, Junior or Unisex), then its size and quantity, and add it. To print a name on a jersey, type it as the <em>Custom name</em>: each name
+          Choose each item and its gender (Men, Women, Junior or Unisex), then its size (only the sizes it comes in: hats are One Size) and quantity, and add it. To print a name on a jersey, type it as the <em>Custom name</em>: each name
           gets its own line, so add one line per name. Ordering a lot? Click <Ui>Download the order template</Ui>: it has a sheet per style (Racer Jerseys, Hats…). Fill in the
           quantities for each item and size, type <em>yes</em> beside each of the style&apos;s add-ons you want, and add one row per name on its{" "}
           <em>Names</em> sheet, with its quantity (a row without one isn't ordered), then upload it.

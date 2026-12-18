@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useMyOrganizations } from "../organizations/ShipsTo";
 import { useState, type FormEvent } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
-import { EmailInput, Optional, SizeOptions, Needed } from "../../components/ui";
+import { EmailInput, Optional, SizeSelect, Needed } from "../../components/ui";
 import { keys, usePrices } from "../../data/queries";
-import { SIZES } from "../../lib/constants";
+import { SIZES, sizesOf } from "../../lib/constants";
 import { formValues } from "../../lib/forms";
 import { downloadSheets, readSheets } from "../../lib/spreadsheet";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
@@ -240,10 +240,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
             value={itemId}
             onChange={setItemId}
           />
-          <select name="size" aria-label="Size" value={size} onChange={(e) => setSize(e.target.value)}>
-            <option value="">Size</option>
-            <SizeOptions />
-          </select>
+          <SizeSelect sizes={sizesOf(items.find((i) => i.id === itemId)?.style_sizes)} value={size} onChange={setSize} />
           <input
             type="number"
             className="qty"

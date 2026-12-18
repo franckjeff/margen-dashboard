@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useConfirm } from "../../components/Confirm";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { plural } from "../../lib/format";
+import { ADULT_SIZES, JUNIOR_SIZES, ONE_SIZE, SIZES, WAIST_SIZES } from "../../lib/constants";
 import { supabase, unwrap } from "../../lib/supabase";
 import { SavedInput } from "../prices/SavedInput";
 import type { PriceGroup, PriceList, Style } from "../prices/pricing";
@@ -15,12 +16,12 @@ export function StylesTable({ prices }: { prices: PriceList }) {
   const { styles, groups, items } = prices;
   const save = useDbAction({
     tables: ["styles"],
-    run: async ({ style, row }: { style: Style; row: { name: string } }) =>
+    run: async ({ style, row }: { style: Style; row: { name?: string; sizes?: string[]; label?: string } }) =>
       expectRows(
-        unwrap(await supabase.from("styles").update(row).eq("id", style.id).select("id")),
+        unwrap(await supabase.from("styles").update({ name: row.name, sizes: row.sizes }).eq("id", style.id).select("id")),
         "The style wasn't saved. You may not have permission.",
       ),
-    success: ({ row }) => `Saved ${row.name}.`,
+    success: ({ style, row }) => row.label ?? `Saved ${row.name ?? style.name}.`,
     failure: ({ style }) => `Couldn't save ${style.name}`,
   });
   const add = useDbAction({
@@ -85,6 +86,7 @@ export function StylesTable({ prices }: { prices: PriceList }) {
             <tr>
               <th>Style</th>
               <th className="num">Minimum per order</th>
+              <th>Sizes</th>
               <th>Price groups and items</th>
               <th />
             </tr>
@@ -134,6 +136,13 @@ export function StylesTable({ prices }: { prices: PriceList }) {
                     <Link to="/prices" title="The style's first price tier: change it on the Prices page">
                       {st.min_quantity}
                     </Link>
+                  </td>
+                  <td>
+                    <StyleSizes
+                      style={st}
+                      disabled={save.isPending}
+                      onChange={(sizes, label) => save.mutate({ style: st, row: { sizes, label } })}
+                    />
                   </td>
                   <td>
                     <ul className="style-groups">
@@ -216,5 +225,42 @@ export function StylesTable({ prices }: { prices: PriceList }) {
         </button>
       </form>
     </>
+  );
+}
+
+// The sizes a style comes in, ticked from the full list in its groups. Order forms offer only these; a style with
+// one size (One Size) has it filled in. None ticked: every size.
+const SIZE_GROUPS: [string, string[]][] = [
+  ["Kids", JUNIOR_SIZES],
+  ["Adult", ADULT_SIZES],
+  ["Waist", WAIST_SIZES],
+  ["", [ONE_SIZE]],
+];
+function StyleSizes({ style, disabled, onChange }: { style: Style; disabled: boolean; onChange: (sizes: string[], label: string) => void }) {
+  const toggle = (size: string, on: boolean) => {
+    const next = SIZES.filter((s) => (s === size ? on : style.sizes.includes(s)));
+    onChange(next, `${style.name} ${on ? "now comes" : "no longer comes"} in size ${size}.`);
+  };
+  return (
+    <div className="style-sizes">
+      {SIZE_GROUPS.map(([group, sizes]) => (
+        <div key={group || "one"} className="style-size-group">
+          {group && <span className="muted small">{group}</span>}
+          {sizes.map((size) => (
+            <label key={size} className="size-tick">
+              <input
+                type="checkbox"
+                aria-label={`${style.name} in size ${size}`}
+                checked={style.sizes.includes(size)}
+                disabled={disabled}
+                onChange={(e) => toggle(size, e.target.checked)}
+              />
+              {size}
+            </label>
+          ))}
+        </div>
+      ))}
+      {!style.sizes.length && <p className="muted small">None ticked: orders can use every size.</p>}
+    </div>
   );
 }

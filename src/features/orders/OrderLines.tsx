@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { useNotice } from "../../components/Notice";
-import { Count, SizeOptions } from "../../components/ui";
+import { Count, SizeSelect } from "../../components/ui";
+import { sizesOf } from "../../lib/constants";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useItems, useOrderLines, usePrices, type Order } from "../../data/queries";
 import { ItemThumb } from "../items/ItemImage";
@@ -259,6 +260,9 @@ function AddLineForm({ order }: { order: Order }) {
   const form = useRef<HTMLFormElement>(null);
   const itemSelect = useRef<HTMLSelectElement>(null);
   const [itemId, setItemId] = useState("");
+  const [size, setSize] = useState("");
+  // The chosen item's style's sizes.
+  const sizes = sizesOf(prices.data?.styles.find((s) => s.id === items.data?.find((i) => i.id === itemId)?.catalog?.style_id)?.sizes);
   // Bumped after each line is added, to start the item picker afresh.
   const [round, setRound] = useState(0);
 
@@ -316,6 +320,7 @@ function AddLineForm({ order }: { order: Order }) {
             onSuccess: () => {
               form.current?.reset();
               setItemId("");
+              setSize("");
               setRound((r) => r + 1);
               setTimeout(() => itemSelect.current?.focus());
             },
@@ -334,10 +339,7 @@ function AddLineForm({ order }: { order: Order }) {
         required
         selectRef={itemSelect}
       />
-      <select name="size" required aria-label="Size" defaultValue="">
-        <option value="">Size</option>
-        <SizeOptions />
-      </select>
+      <SizeSelect sizes={sizes} value={size} onChange={setSize} required />
       <input type="number" name="quantity" min={1} step={1} required placeholder="Qty" aria-label="Quantity" className="qty" />
       <input name="custom_name" maxLength={CUSTOM_NAME_MAX} placeholder="Custom name (optional)" aria-label="Custom name" className="custom-name" autoComplete="off" />
       <button type="submit" className="primary" disabled={add.isPending}>

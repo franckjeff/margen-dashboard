@@ -69,7 +69,7 @@ describe("namedLinesFromSheet", () => {
       [
         ["Item", "Size", "Custom name", "Quantity"],
         ["Hat", "M", "A", "1"],
-        ["Men's Tank", "XXXXL", "B", "1"],
+        ["Men's Tank", "5XL", "B", "1"],
         ["Men's Tank", "M", "", "1"],
         ["Men's Tank", "M", "X".repeat(41), "1"],
         ["Men's Tank", "M", "C", "1.5"],
@@ -79,7 +79,7 @@ describe("namedLinesFromSheet", () => {
     expect(lines).toEqual([]);
     expect(errors).toEqual([
       'Row 2: "Hat" isn\'t one of our items.',
-      'Row 3: "XXXXL" isn\'t one of our sizes.',
+      'Row 3: "5XL" isn\'t one of our sizes.',
       "Row 4: no custom name.",
       `Row 5: "${"X".repeat(41)}" is longer than 40 characters.`,
       'Row 6: "1.5" isn\'t a whole number from 1 to 99999.',
@@ -192,5 +192,56 @@ describe("a sheet per style", () => {
       { name: "Hats", rows: [["Item", "M"], ["Cap", "1"]] },
     ];
     expect(linesFromWorkbook(sheets, styled, styles, addons).errors).toEqual(['Racer Jerseys sheet, row 2, size M: "two" isn\'t a whole number from 1 to 99999.']);
+  });
+});
+
+describe("sizes per style", () => {
+  const styled: EntryItem[] = [
+    { id: "cap", item_code: "CAP", name: "Cap", style_name: "Hats", style_sizes: ["One Size"] },
+    { id: "polo", item_code: "POLO", name: "Polo", style_name: "Polo Shirts", style_sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"] },
+  ];
+
+  it("gives each style's sheet only its own size columns", () => {
+    const sheets = templateSheets(
+      styled,
+      (i) => (i.id === "cap" ? "hats" : "polos"),
+      [
+        { id: "hats", name: "Hats", sizes: ["One Size"] },
+        { id: "polos", name: "Polo Shirts", sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"] },
+      ],
+      [],
+    );
+    expect(sheets[0].columns.map(([c]) => c)).toEqual(["Item", "One Size"]);
+    expect(sheets[0].rows).toEqual([["Cap", null]]);
+    expect(sheets[1].columns.map(([c]) => c)).toEqual(["Item", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"]);
+  });
+
+  it("refuses a size the item's style doesn't come in, and reads XXXXL and OS", () => {
+    const { lines, errors } = linesFromSheet(
+      [
+        ["Item", "XS", "XXXXL", "OS"],
+        ["Cap", "2", "", "5"],
+        ["Polo", "", "3", ""],
+      ],
+      styled,
+    );
+    expect(lines).toEqual([
+      { item_id: "cap", size: "One Size", custom_name: null, quantity: 5 },
+      { item_id: "polo", size: "4XL", custom_name: null, quantity: 3 },
+    ]);
+    expect(errors).toEqual(["Row 2: Cap doesn't come in size XS: Hats come in One Size."]);
+  });
+
+  it("fills in a one-size item's size on the Names sheet", () => {
+    const { lines, errors } = namedLinesFromSheet(
+      [
+        ["Item", "Size", "Custom name", "Quantity"],
+        ["Cap", "", "KAI", "2"],
+        ["Polo", "", "LEI", "1"],
+      ],
+      styled,
+    );
+    expect(lines).toEqual([{ item_id: "cap", size: "One Size", custom_name: "KAI", quantity: 2 }]);
+    expect(errors).toEqual(["Row 3: no size."]);
   });
 });

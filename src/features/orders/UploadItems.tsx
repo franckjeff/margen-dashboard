@@ -39,6 +39,11 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
   const known = items.data ?? [];
   const styles = prices.data?.styles ?? [];
   const addons = prices.data?.addons ?? [];
+  // The items with their style's sizes, so the file's sizes are checked against them.
+  const withSizes = known.map((i) => {
+    const style = styles.find((s) => s.id === i.catalog?.style_id);
+    return { ...i, style_name: style?.name, style_sizes: style?.sizes };
+  });
   const addonNames = addons.map((a) => ({ ...a, style: styles.find((s) => s.id === a.style_id)?.name ?? "" }));
   const nameOf = (id: string) => known.find((i) => i.id === id)?.name ?? "Unknown item";
   const sorted = [...lines].sort(
@@ -55,7 +60,7 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
     setError(null);
     if (!chosen) return;
     try {
-      const result = linesFromWorkbook(await readSheets(chosen), known, styles, addons);
+      const result = linesFromWorkbook(await readSheets(chosen), withSizes, styles, addons);
       setFile(chosen);
       setLines(mergeLines([], result.lines));
       setAddonIds(result.addon_ids ?? null);

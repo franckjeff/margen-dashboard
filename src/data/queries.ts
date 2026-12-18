@@ -1319,7 +1319,7 @@ export function usePrices() {
     queryKey: keys.prices,
     queryFn: async (): Promise<PriceList> => {
       const [styles, styleTiers, groups, tiers, extras, addons, items] = await Promise.all([
-        supabase.from("styles").select("id, name, position, min_quantity").order("position").order("name").then(unwrap),
+        supabase.from("styles").select("id, name, position, min_quantity, sizes").order("position").order("name").then(unwrap),
         supabase.from("style_tiers").select("id, style_id, min_quantity").order("min_quantity").then(unwrap),
         supabase.from("price_groups").select("id, name, min_quantity, position, style_id, number").order("position").then(unwrap),
         supabase.from("price_tiers").select("id, price_group_id, min_quantity, unit_price, unit_price_hkd, style_tier_id").order("min_quantity").then(unwrap),

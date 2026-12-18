@@ -2548,6 +2548,7 @@ export type Database = {
           min_quantity: number
           name: string
           position: number
+          sizes: string[]
         }
         ComputedFields: never
         Insert: {
@@ -2556,6 +2557,7 @@ export type Database = {
           min_quantity?: number
           name: string
           position?: number
+          sizes?: string[]
         }
         Update: {
           created_at?: string
@@ -2563,6 +2565,7 @@ export type Database = {
           min_quantity?: number
           name?: string
           position?: number
+          sizes?: string[]
         }
         Relationships: []
       }
@@ -3253,6 +3256,7 @@ export type Database = {
           price_group_id: string
           style_name: string
           style_position: number
+          style_sizes: string[]
         }[]
       }
       order_has_contact_email: {

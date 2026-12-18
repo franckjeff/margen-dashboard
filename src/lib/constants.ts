@@ -100,10 +100,18 @@ export const orderListOf = (o: { order_status: string; archived_at: string | nul
     : ((Object.keys(ORDER_LISTS) as OrderList[]).find((l) => ORDER_LISTS[l].includes(o.order_status)) ?? "customs");
 export const productionLabel = (status: string | null) => (status ? PRODUCTION_STATUSES[status] : "Not started");
 
-// Must match the check constraint on order_items.size. Adult sizes, then junior, in display order.
-export const ADULT_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
+// Every size, in the order they're shown and sorted: kids, adult, waist, one size. Must match private.sizes() in the
+// database (see the style_sizes migration). Each style picks its own sizes from these.
 export const JUNIOR_SIZES = ["2", "4", "6", "8", "10", "12", "14", "16"];
-export const SIZES = [...ADULT_SIZES, ...JUNIOR_SIZES];
+export const ADULT_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
+export const WAIST_SIZES = ["30", "32", "34", "36"];
+export const ONE_SIZE = "One Size";
+export const SIZES = [...JUNIOR_SIZES, ...ADULT_SIZES, ...WAIST_SIZES, ONE_SIZE];
+// A style's sizes, in the master order; a style with none chosen (or no style) can use every size.
+export const sizesOf = (styleSizes?: readonly string[] | null) => {
+  const own = SIZES.filter((s) => styleSizes?.includes(s));
+  return own.length ? own : SIZES;
+};
 
 // A contact's address.
 export const ADDRESS_FIELDS = ["address_line1", "address_line2", "city", "state", "postal_code", "country"] as const;

@@ -1,7 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { InputHTMLAttributes, ReactNode } from "react";
+import { useEffect, type InputHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ADULT_SIZES, JUNIOR_SIZES, LEAD_STATUSES, ORDER_STATUSES, ORDER_TONES, PRODUCTION_STATUSES } from "../lib/constants";
+import { LEAD_STATUSES, ORDER_STATUSES, ORDER_TONES, PRODUCTION_STATUSES } from "../lib/constants";
 import { statusColorKey, useStatusColors } from "../data/queries";
 import { textOn } from "../lib/colors";
 import { EMAIL_PATTERN, EMAIL_PROBLEM, MAX_EMAIL } from "../lib/email";
@@ -161,21 +161,42 @@ export function StatusSelect({
   );
 }
 
-// A size menu's choices: adult sizes, then junior.
-export const SizeOptions = () => (
-  <>
-    <optgroup label="Adult">
-      {ADULT_SIZES.map((s) => (
+// A line's Size list: only the sizes given (its item's style's), in their order. A style with one size (One Size) has
+// no list: that size is filled in and shown as text. A size the list no longer has is cleared.
+export function SizeSelect({
+  sizes,
+  value,
+  onChange,
+  name = "size",
+  required,
+}: {
+  sizes: string[];
+  value: string;
+  onChange: (size: string) => void;
+  name?: string;
+  required?: boolean;
+}) {
+  const only = sizes.length === 1 ? sizes[0] : null;
+  const wanted = only ?? (value && !sizes.includes(value) ? "" : value);
+  useEffect(() => {
+    if (wanted !== value) onChange(wanted);
+  }, [wanted, value, onChange]);
+  if (only)
+    return (
+      <span className="size-fixed" aria-label="Size">
+        <input type="hidden" name={name} value={only} />
+        {only}
+      </span>
+    );
+  return (
+    <select name={name} aria-label="Size" required={required} value={wanted} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Size</option>
+      {sizes.map((s) => (
         <option key={s}>{s}</option>
       ))}
-    </optgroup>
-    <optgroup label="Junior">
-      {JUNIOR_SIZES.map((s) => (
-        <option key={s}>{s}</option>
-      ))}
-    </optgroup>
-  </>
-);
+    </select>
+  );
+}
 
 export const LeadBadge = ({ status }: { status: string }) => (
   <span className={`status status-${status}`}>{LEAD_STATUSES[status]}</span>
