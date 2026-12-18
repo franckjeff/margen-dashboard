@@ -15,6 +15,28 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.25.0",
+    date: "2026-12-18",
+    summary: "Each style has its own sizes, and order forms offer only those.",
+    notes: {
+      admin: [
+        { title: "Sizes per style", text: "On the Items page, tick the sizes each style comes in. Adding an item to an order, on Submit an order or an order's items, then offers only its style's sizes, and a One Size style such as Hats fills its size in." },
+        { title: "More sizes", text: "4XL, waist sizes 30 to 36 for Boardshorts, and One Size for Hats and Beanies. The hats already ordered as XS are now One Size." },
+        { title: "Order template by size", text: "Each style's sheet in the order template has only that style's sizes, and an uploaded file with a size the style doesn't come in says which line to fix." },
+      ],
+      factory: [
+        { title: "One Size hats", text: "Hats and Beanies now read One Size, and an order's sizes are listed kids first, then adult." },
+      ],
+      club: [
+        { title: "Sizes per style", text: "When you add an item, the Size list shows only the sizes it comes in: Racer Jerseys 2 to 14 and XS to 4XL, Boardshorts 30 to 36, and Hats and Beanies are One Size." },
+        { title: "Order template by size", text: "Each style's sheet in the order template has only that style's sizes." },
+      ],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.24.1",
     date: "2026-12-18",
     summary: "Choose a style first when adding items to an order.",
