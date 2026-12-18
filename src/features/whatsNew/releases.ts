@@ -15,6 +15,23 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.24.1",
+    date: "2026-12-18",
+    summary: "Choose a style first when adding items to an order.",
+    notes: {
+      admin: [
+        { title: "Items by style", text: "On Submit an order and when you edit an order's items, choose a style first, then pick from only that style's items. The styles are those on the Items page, in their order." },
+      ],
+      factory: [],
+      club: [
+        { title: "Items by style", text: "On Submit an order, choose a style first, such as Racer Jerseys or Hats, then pick from only that style's items." },
+      ],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.24.0",
     date: "2026-12-18",
     summary: "Admins only projects, and every task has a short number for a clean link.",
