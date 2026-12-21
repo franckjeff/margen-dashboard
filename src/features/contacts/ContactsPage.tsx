@@ -114,7 +114,10 @@ function ContactList({ adding }: { adding: boolean }) {
   // A contact changed between two pages could come twice.
   const all = chosen ? [...new Map((contacts.data?.pages ?? []).flatMap((p) => p.contacts).map((c) => [c.id, c])).values()] : [];
   const matching = contacts.data?.pages[0]?.total ?? 0;
-  const countries = [...new Set((places.data ?? []).map((p) => p.country ?? NO_PLACE))];
+  // A to Z, with contacts without a country last.
+  const countries = [...new Set((places.data ?? []).map((p) => p.country ?? NO_PLACE))].sort(
+    (a, b) => Number(a === NO_PLACE) - Number(b === NO_PLACE) || a.localeCompare(b),
+  );
   const states = [...new Set((places.data ?? []).filter((p) => !filter.country || (p.country ?? NO_PLACE) === filter.country).map((p) => p.state ?? NO_PLACE))].sort(
     (a, b) => Number(a === NO_PLACE) - Number(b === NO_PLACE) || a.localeCompare(b),
   );

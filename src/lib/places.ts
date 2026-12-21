@@ -3,10 +3,11 @@
 // (private.normalize_country and private.normalize_us_state), so keep the two lists in step.
 
 // Hong Kong stays in the list: the Hong Kong clubs, their deliveries and events use it.
-export const COUNTRIES = ["United States", "France", "China", "French Polynesia", "Hong Kong", "Fiji"] as const;
+// In A to Z order, as every Country list shows them.
+export const COUNTRIES = ["China", "Fiji", "France", "French Polynesia", "Hong Kong", "United States"] as const;
 export const UNITED_STATES = "United States";
 // Events also take place in these (races abroad), so their Country list adds them.
-export const EVENT_COUNTRIES = [...COUNTRIES, "Australia", "New Zealand"] as const;
+export const EVENT_COUNTRIES = [...COUNTRIES, "Australia", "New Zealand"].sort((a, b) => a.localeCompare(b));
 
 // The 50 states and the District of Columbia, by their two-letter codes.
 export const US_STATES: Record<string, string> = {

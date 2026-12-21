@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { COUNTRIES, UNITED_STATES, US_STATE_NAMES, normalizeCountry, normalizeUsState } from "../lib/places";
 
-// The Country and State boxes, the same on every form. Country is a list (United States, France, China, French
-// Polynesia, Hong Kong, Fiji; events add Australia and New Zealand); with United States chosen, State lists the US states in full, otherwise it's typed as a
+// The Country and State boxes, the same on every form. Country is a list, A to Z (China, Fiji, France, French
+// Polynesia, Hong Kong, United States; events add Australia and New Zealand); with United States chosen, State lists the US states in full, otherwise it's typed as a
 // region. A value saved before the lists existed still shows, written in full where it can be ("USA, HI" shows as
 // United States, Hawaii). The fields are named countryName and stateName, so forms read them as before.
 export function PlaceInputs({
@@ -39,12 +39,14 @@ export function PlaceInputs({
       {countryLabel}
       <select name={countryName} required={required} value={chosen} onChange={(e) => setChosen(e.target.value)}>
         <option value="">Choose a country…</option>
-        {countries.map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-        {otherCountry && <option value={otherCountry}>{otherCountry}</option>}
+        {/* A to Z, with a saved country that isn't in the list in its place. */}
+        {[...countries, ...(otherCountry ? [otherCountry] : [])]
+          .sort((a, b) => a.localeCompare(b))
+          .map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
       </select>
     </label>
   );

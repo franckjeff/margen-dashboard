@@ -2,7 +2,7 @@ import { COUNTRIES, US_STATE_NAMES, normalizeCountry, normalizeUsState } from ".
 
 describe("countries and states in full", () => {
   it("offers the countries and every US state", () => {
-    expect(COUNTRIES).toEqual(["United States", "France", "China", "French Polynesia", "Hong Kong", "Fiji"]);
+    expect(COUNTRIES).toEqual(["China", "Fiji", "France", "French Polynesia", "Hong Kong", "United States"]);
     expect(US_STATE_NAMES).toHaveLength(51);
     expect(US_STATE_NAMES).toContain("Hawaii");
   });

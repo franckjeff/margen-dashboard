@@ -38,4 +38,10 @@ describe("the Country and State boxes", () => {
     render(<PlaceInputs countryName="country" stateName="state" countries={EVENT_COUNTRIES} />);
     expect(options()).toEqual(expect.arrayContaining(["Fiji", "Australia", "New Zealand"]));
   });
+
+  it("lists the countries A to Z, with a saved one that isn't in the list in its place", () => {
+    render(<PlaceInputs countryName="country" stateName="state" country="Japan" countries={EVENT_COUNTRIES} />);
+    const options = [...screen.getByRole("combobox", { name: "Country" }).querySelectorAll("option")].map((o) => o.textContent).slice(1);
+    expect(options).toEqual(["Australia", "China", "Fiji", "France", "French Polynesia", "Hong Kong", "Japan", "New Zealand", "United States"]);
+  });
 });
