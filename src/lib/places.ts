@@ -3,7 +3,7 @@
 // (private.normalize_country and private.normalize_us_state), so keep the two lists in step.
 
 // Hong Kong stays in the list: the Hong Kong clubs, their deliveries and events use it.
-export const COUNTRIES = ["United States", "France", "China", "French Polynesia", "Hong Kong"] as const;
+export const COUNTRIES = ["United States", "France", "China", "French Polynesia", "Hong Kong", "Fiji"] as const;
 export const UNITED_STATES = "United States";
 
 // The 50 states and the District of Columbia, by their two-letter codes.
@@ -77,6 +77,7 @@ const COUNTRY_ALIASES: Record<string, string> = {
   "polynésie française": "French Polynesia",
   "polynesie francaise": "French Polynesia",
   hk: "Hong Kong",
+  fj: "Fiji",
 };
 
 // A country in its full name: "USA" becomes "United States", "france" becomes "France". Anything else is kept as typed.
