@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { EVENT_COUNTRIES } from "../lib/places";
 import { PlaceInputs } from "./PlaceInputs";
 
 describe("the Country and State boxes", () => {
@@ -26,5 +27,15 @@ describe("the Country and State boxes", () => {
     render(<PlaceInputs countryName="country" stateName="state" country="Japan" state="Tokyo" />);
     expect(screen.getByRole("combobox", { name: "Country" })).toHaveValue("Japan");
     expect(screen.getByRole("textbox", { name: "State / region" })).toHaveValue("Tokyo");
+  });
+
+  it("offers Australia and New Zealand on events only, and Fiji everywhere", () => {
+    const options = () => [...screen.getByRole("combobox", { name: "Country" }).querySelectorAll("option")].map((o) => o.textContent);
+    const { unmount } = render(<PlaceInputs countryName="country" stateName="state" />);
+    expect(options()).toContain("Fiji");
+    expect(options()).not.toContain("Australia");
+    unmount();
+    render(<PlaceInputs countryName="country" stateName="state" countries={EVENT_COUNTRIES} />);
+    expect(options()).toEqual(expect.arrayContaining(["Fiji", "Australia", "New Zealand"]));
   });
 });

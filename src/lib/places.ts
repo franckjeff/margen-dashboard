@@ -5,6 +5,8 @@
 // Hong Kong stays in the list: the Hong Kong clubs, their deliveries and events use it.
 export const COUNTRIES = ["United States", "France", "China", "French Polynesia", "Hong Kong", "Fiji"] as const;
 export const UNITED_STATES = "United States";
+// Events also take place in these (races abroad), so their Country list adds them.
+export const EVENT_COUNTRIES = [...COUNTRIES, "Australia", "New Zealand"] as const;
 
 // The 50 states and the District of Columbia, by their two-letter codes.
 export const US_STATES: Record<string, string> = {

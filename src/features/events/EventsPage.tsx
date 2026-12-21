@@ -1,4 +1,5 @@
 import { PlaceInputs } from "../../components/PlaceInputs";
+import { EVENT_COUNTRIES } from "../../lib/places";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
@@ -95,6 +96,7 @@ function EventForm({ event }: { event?: RaceEvent }) {
           state={event?.state}
           countryLabel={<Optional>Country</Optional>}
           stateLabel={<Optional>State / region</Optional>}
+          countries={EVENT_COUNTRIES}
         />
         <FormButtons label={event ? "Save changes" : "Add event"} cancel={back} busy={save.isPending} />
       </form>

@@ -31,6 +31,13 @@ describe("An athlete's flag", () => {
     expect(homeOf({ state: null, country: "USA" })).toBe("usa");
   });
 
+  it("is Fiji's for an athlete from Fiji", () => {
+    expect(homeOf({ state: null, country: "Fiji" })).toBe("fiji");
+    expect(homeOf({ state: "Suva", country: "FIJI" })).toBe("fiji");
+    render(<HomeFlag athlete={{ state: null, country: "Fiji" }} />);
+    expect(screen.getByRole("img", { name: "Fiji flag" })).toBeInTheDocument();
+  });
+
   it("is left out for anyone else, keeping the space so names line up", () => {
     expect(homeOf({ state: null, country: "Australia" })).toBeNull();
     const { container } = render(<HomeFlag athlete={{ state: null, country: "France" }} />);

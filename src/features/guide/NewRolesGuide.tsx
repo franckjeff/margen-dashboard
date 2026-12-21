@@ -159,7 +159,7 @@ function AthletesSection() {
   return (
     <>
       <p>
-        <Ui>Athletes</Ui> lists every athlete MARGEN works with, in sections: Hawaiians, then Tahitians, then other
+        <Ui>Athletes</Ui> lists every athlete MARGEN works with, in sections: Hawaiians, then Tahitians, then Fijians, then other
         Americans, each with their flag and age. Type in the search box to find one, and click a column heading to sort
         within each section. Click a name to open the athlete&apos;s page.
       </p>

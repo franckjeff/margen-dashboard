@@ -16,10 +16,11 @@ import { useConfirm } from "../../components/Confirm";
 import { AthleteSignIn } from "./AthleteSignIn";
 import { AthleteInputs, AthleteSections, HomeFlag, STATUS_LABELS, ageOn, athleteRow, homeOf } from "./athleteFields";
 
-// The list's sections, by where athletes are from: Hawaii, then Tahiti, then the rest of the United States.
+// The list's sections, by where athletes are from: Hawaii, then Tahiti, then Fiji, then the rest of the United States.
 const HOME_GROUPS: ListGroup[] = [
   { key: "hawaii", label: "Hawaiians" },
   { key: "tahiti", label: "Tahitians" },
+  { key: "fiji", label: "Fijians" },
   { key: "usa", label: "Americans" },
   { key: "other", label: "Others" },
 ];

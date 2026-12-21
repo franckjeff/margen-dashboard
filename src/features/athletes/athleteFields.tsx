@@ -244,12 +244,13 @@ export function ageOn(dateOfBirth: string | null, today = new Date()): number | 
 }
 
 // Where an athlete is from, for the flag beside their name: Hawaii by state, Tahiti by state or by French Polynesia,
-// and the United States for other Americans.
-export type Home = "hawaii" | "tahiti" | "usa";
+// the United States for other Americans, and Fiji.
+export type Home = "hawaii" | "tahiti" | "usa" | "fiji";
 export function homeOf(a: Pick<Athlete, "state" | "country">): Home | null {
   if (/hawai/i.test(a.state ?? "")) return "hawaii";
   if (/tahiti/i.test(a.state ?? "") || /^(french polynesia|tahiti)$/i.test(a.country?.trim() ?? "")) return "tahiti";
   if (/^(united states( of america)?|usa|us|u\.s\.a?\.?)$/i.test(a.country?.trim() ?? "")) return "usa";
+  if (/^(fiji|fj)$/i.test(a.country?.trim() ?? "")) return "fiji";
   return null;
 }
 
@@ -261,10 +262,11 @@ export function HomeFlag({ athlete }: { athlete: Pick<Athlete, "state" | "countr
       {home === "hawaii" && <HawaiiFlag />}
       {home === "tahiti" && <TahitiFlag />}
       {home === "usa" && <UsaFlag />}
+      {home === "fiji" && <FijiFlag />}
     </span>
   );
 }
-const HOME_NAMES: Record<Home, string> = { hawaii: "Hawaii", tahiti: "Tahiti", usa: "United States" };
+const HOME_NAMES: Record<Home, string> = { hawaii: "Hawaii", tahiti: "Tahiti", usa: "United States", fiji: "Fiji" };
 
 // Thirteen red and white stripes, with the stars on blue (as dots, at this size).
 function UsaFlag() {
@@ -298,6 +300,33 @@ function HawaiiFlag() {
         <path d="M30,0 v30 M0,15 h60" stroke="#fff" strokeWidth="10" />
         <path d="M30,0 v30 M0,15 h60" stroke="#c8102e" strokeWidth="6" />
       </g>
+      <rect width="60" height="30" fill="none" stroke="rgba(0,0,0,0.25)" strokeWidth="1" />
+    </svg>
+  );
+}
+
+// Light blue, with the Union Jack at the top left and the shield on the right: a red band with a gold lion over a
+// red cross on white (its quarters' sugar cane, palm, dove and bananas are too small to show at this size).
+function FijiFlag() {
+  const clip = useId();
+  return (
+    <svg viewBox="0 0 60 30" width="24" height="12" role="img" aria-label="Fiji flag">
+      <rect width="60" height="30" fill="#68bfe5" />
+      {/* The Union Jack's quarter (in its own, unscaled units), so its diagonals stop at its edges. */}
+      <clipPath id={clip}>
+        <rect width="60" height="30" />
+      </clipPath>
+      <g transform="scale(0.5)" clipPath={`url(#${clip})`}>
+        <rect width="60" height="30" fill="#012169" />
+        <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" strokeWidth="6" />
+        <path d="M0,0 L60,30 M60,0 L0,30" stroke="#c8102e" strokeWidth="2" />
+        <path d="M30,0 v30 M0,15 h60" stroke="#fff" strokeWidth="10" />
+        <path d="M30,0 v30 M0,15 h60" stroke="#c8102e" strokeWidth="6" />
+      </g>
+      <path d="M38,6 h12 v10 q0,7 -6,9 q-6,-2 -6,-9 z" fill="#fff" stroke="#fff" strokeWidth="0.8" />
+      <rect x="38" y="6" width="12" height="3.4" fill="#ce1126" />
+      <circle cx="44" cy="7.7" r="1.1" fill="#ffd100" />
+      <path d="M44,9.4 v15.2 M38,15.5 h12" stroke="#ce1126" strokeWidth="1.6" />
       <rect width="60" height="30" fill="none" stroke="rgba(0,0,0,0.25)" strokeWidth="1" />
     </svg>
   );

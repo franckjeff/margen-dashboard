@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { COUNTRIES, UNITED_STATES, US_STATE_NAMES, normalizeCountry, normalizeUsState } from "../lib/places";
 
 // The Country and State boxes, the same on every form. Country is a list (United States, France, China, French
-// Polynesia, Hong Kong); with United States chosen, State lists the US states in full, otherwise it's typed as a
+// Polynesia, Hong Kong, Fiji; events add Australia and New Zealand); with United States chosen, State lists the US states in full, otherwise it's typed as a
 // region. A value saved before the lists existed still shows, written in full where it can be ("USA, HI" shows as
 // United States, Hawaii). The fields are named countryName and stateName, so forms read them as before.
 export function PlaceInputs({
@@ -14,6 +14,7 @@ export function PlaceInputs({
   stateLabel = "State / region",
   required = false,
   showState = true,
+  countries = COUNTRIES,
 }: {
   countryName: string;
   stateName: string;
@@ -24,11 +25,13 @@ export function PlaceInputs({
   required?: boolean;
   // The quote form asks for a country only.
   showState?: boolean;
+  // The countries to choose from: the app's list, unless a form offers more.
+  countries?: readonly string[];
 }) {
   const [chosen, setChosen] = useState(normalizeCountry(country));
   const inUs = chosen === UNITED_STATES;
   const startState = inUs ? normalizeUsState(state) : (state ?? "").trim();
-  const otherCountry = chosen && !(COUNTRIES as readonly string[]).includes(chosen) ? chosen : null;
+  const otherCountry = chosen && !countries.includes(chosen) ? chosen : null;
   const otherState = inUs && startState && !US_STATE_NAMES.includes(startState) ? startState : null;
 
   const countryBox = (
@@ -36,7 +39,7 @@ export function PlaceInputs({
       {countryLabel}
       <select name={countryName} required={required} value={chosen} onChange={(e) => setChosen(e.target.value)}>
         <option value="">Choose a country…</option>
-        {COUNTRIES.map((c) => (
+        {countries.map((c) => (
           <option key={c} value={c}>
             {c}
           </option>
