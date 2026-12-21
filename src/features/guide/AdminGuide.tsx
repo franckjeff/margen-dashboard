@@ -634,6 +634,8 @@ export function AdminUsersSection() {
       <p>
         For an account that an automation signs in with, choose <Ui>Admin Automation</Ui> or <Ui>Marketing Automation</Ui>.
         Each has exactly the access of Admin or Marketing; only its name differs, so you can tell those accounts apart.
+        A task given to one gets the <Ui>Automation</Ui> label, which comes off again when a person is given the task; the
+        Tasks lists filter <Ui>Automation</Ui> and <Ui>Manual</Ui> tasks.
       </p>
       <h3>Disabling or deleting an account</h3>
       <p>

@@ -51,6 +51,30 @@ export function LabelTags({ links }: { links: { label_id: string }[] | undefined
   );
 }
 
+// The Automation label: on every task an Admin Automation or Marketing Automation account has (the database adds it
+// when one is given the task, and takes it off when a person is given it instead). Found by name, like any label.
+export const isAutomationLabel = (label: Pick<Label, "name">) => label.name.trim().toLowerCase() === "automation";
+
+// The Tasks lists' filter: tasks with the Automation label, or those without ("manual"), or all ("").
+export type AutomationChoice = "" | "automation" | "manual";
+export function useAutomationLabelId() {
+  return (useLabels().data ?? []).find(isAutomationLabel)?.id;
+}
+export const matchesAutomation = (links: { label_id: string }[] | undefined, choice: AutomationChoice, automationId: string | undefined) => {
+  if (choice === "") return true;
+  const tagged = Boolean(automationId && links?.some((l) => l.label_id === automationId));
+  return choice === "automation" ? tagged : !tagged;
+};
+export function AutomationFilter({ value, onChange }: { value: AutomationChoice; onChange: (choice: AutomationChoice) => void }) {
+  return (
+    <select className="filter" aria-label="Filter by automation" value={value} onChange={(e) => onChange(e.target.value as AutomationChoice)}>
+      <option value="">Automation and manual</option>
+      <option value="automation">Automation</option>
+      <option value="manual">Manual</option>
+    </select>
+  );
+}
+
 // Whether a project or task has the label chosen in a list's filter ("" for any).
 export const hasLabel = (links: { label_id: string }[] | undefined, labelId: string) => labelId === "" || Boolean(links?.some((l) => l.label_id === labelId));
 
@@ -88,7 +112,9 @@ export const labelIdsFrom = (value: string | undefined) => (value ?? "").split("
 
 // Choosing a project's or task's labels in its form: the chosen ones as tags (× takes one off), a list of the others,
 // and New label to make one with its colour. The chosen ids go in the form as label_ids.
-export function LabelPicker({ initial, role }: { initial: { label_id: string }[] | undefined; role: Role | null }) {
+// automation: the task is given to an automation account, so the Automation label is added; it's taken off again when
+// the task is given to a person instead (the database does the same when the task is saved).
+export function LabelPicker({ initial, role, automation }: { initial: { label_id: string }[] | undefined; role: Role | null; automation?: boolean }) {
   const labels = useLabels();
   const queryClient = useQueryClient();
   const { notify } = useNotice();
@@ -98,6 +124,15 @@ export function LabelPicker({ initial, role }: { initial: { label_id: string }[]
   const [color, setColor] = useState<LabelColor>("blue");
   const [busy, setBusy] = useState(false);
   const all = labels.data ?? [];
+  const automationId = all.find(isAutomationLabel)?.id;
+  // Follows the assignee: set while drawing, when it changes (or once the labels have loaded).
+  const [synced, setSynced] = useState<{ automation: boolean | undefined; id: string | undefined }>({ automation, id: undefined });
+  if (automationId && (synced.automation !== automation || synced.id !== automationId)) {
+    const changed = synced.automation !== automation;
+    setSynced({ automation, id: automationId });
+    if (automation) setChosen((c) => (c.includes(automationId) ? c : [...c, automationId]));
+    else if (changed && synced.automation) setChosen((c) => c.filter((id) => id !== automationId));
+  }
   const picked = all.filter((l) => chosen.includes(l.id));
   const others = all.filter((l) => !chosen.includes(l.id));
 

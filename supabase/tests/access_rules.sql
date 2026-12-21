@@ -2645,6 +2645,32 @@ select pg_temp.check('automation accounts: a Club account can''t be an automatio
 select pg_temp.check('automation accounts: an automation account can''t be given a role without an Automation level', 'admin', $q$update public.profiles set role = 'designer' where id = pg_temp.user_id('marketing_b')$q$, 'error');
 select pg_temp.check('automation accounts: a Marketing Automation account can''t change its own mark', 'marketing_b', $q$with x as (update public.profiles set automation = false where id = pg_temp.user_id('marketing_b') returning 1) select count(*) from x$q$, '0');
 
+-- Tasks given to an automation account carry the Automation label (admin_b is Admin Automation): added when it's
+-- given one, kept when the labels are set from the form, and taken off when a person is given the task instead.
+create function pg_temp.automation_tagged(task uuid) returns int language sql security definer as $f$
+  select count(*)::int from public.task_labels tl join public.labels l on l.id = tl.label_id where tl.task_id = task and lower(l.name) = 'automation'
+$f$;
+select pg_temp.check('automation tasks: a task given to an automation account gets the Automation label', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('Bot task', pg_temp.user_id('admin_b')) returning id into made;
+  if pg_temp.automation_tagged(made) <> 1 then raise exception 'no label'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('automation tasks: a task given to a person doesn''t', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('Person task', pg_temp.user_id('admin')) returning id into made;
+  if pg_temp.automation_tagged(made) <> 0 then raise exception 'labelled'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('automation tasks: the label stays when the form sets other labels', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('Bot task', pg_temp.user_id('admin_b')) returning id into made;
+  perform public.set_labels(null, made, '{}');
+  if pg_temp.automation_tagged(made) <> 1 then raise exception 'label taken off'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('automation tasks: the label comes off when a person is given the task', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('Bot task', pg_temp.user_id('admin_b')) returning id into made;
+  update public.tasks set assignee_id = pg_temp.user_id('admin') where id = made;
+  if pg_temp.automation_tagged(made) <> 0 then raise exception 'label still on'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('automation tasks: the people list says who is an automation account', 'admin',
+  $q$select count(*) from public.project_people() where automation$q$, '2');
+
 -- Report, and undo everything above.
 do $$
 declare

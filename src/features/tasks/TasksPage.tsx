@@ -11,13 +11,13 @@ import { storeHeldPictures } from "../../lib/pictures";
 import { countNotes, useNotesAbout, useOpenOrders, useProjectPeople, useProjects, useTasks, type OrderChoice, type Project, type Task } from "../../data/queries";
 import { RecordHistory } from "../../components/RecordHistory";
 import { TASK_CREATORS, TASK_ROLE_HEADINGS, TASK_ROLES, TASK_STATUSES, TASK_TONES, visiblePages } from "../../lib/constants";
-import { ROLE_LABELS, type Role } from "../../lib/roles";
+import { ACCESS_LEVEL_LABELS, accessLevelOf, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
 import { DoneTick, DueDate, TaskProject, useToggleDone } from "./TaskTick";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
-import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels } from "../labels/labels";
+import { AutomationFilter, LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, matchesAutomation, saveLabels, useAutomationLabelId, type AutomationChoice } from "../labels/labels";
 import { RichText } from "../../components/RichText";
 import { NotesSection } from "../notes/NotesSection";
 import { isOpenProject, managesProject, projectPersonName } from "../projects/projects";
@@ -73,6 +73,8 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
   const allProjects = useProjects();
   // The project chosen in the form: in an Admins only one, the task can only be given to an admin.
   const [chosenProject, setChosenProject] = useState(task ? (task.project_id ?? "") : (projectId ?? ""));
+  // Who it's given to: an automation account adds the Automation label.
+  const [assignee, setAssignee] = useState(task ? (task.assignee_id ?? "") : userId);
   const adminsOnly = Boolean(allProjects.data?.find((p) => p.id === chosenProject)?.admins_only);
   // A task added from a project's page has no Order field: the project already holds its orders.
   const asksOrder = isAdmin && !(projectId && !task);
@@ -89,7 +91,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
   // Admins, factory, Marketing and Designer users with an active account (the database lists them).
   const people = (users.data ?? []).filter((u) => (adminsOnly ? u.role === "admin" : (TASK_ROLES as readonly string[]).includes(u.role)));
   const label = (u: (typeof people)[number]) =>
-    `${projectPersonName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "factory" ? (u.factory_name ?? "Factory") : ROLE_LABELS[u.role as Role]}`;
+    `${projectPersonName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "factory" ? (u.factory_name ?? "Factory") : ACCESS_LEVEL_LABELS[accessLevelOf({ role: u.role as Role, automation: u.automation })]}`;
   // Whoever has it now stays in the list, even if their account was disabled since.
   const gone = task?.assignee_id && !users.isPending && !(users.data ?? []).some((u) => u.id === task.assignee_id);
   const admins = people.filter((u) => u.role === "admin");
@@ -146,6 +148,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
               name="assignee_id"
               defaultValue={task ? (task.assignee_id ?? "") : userId}
               disabled={users.isPending}
+              onChange={(e) => setAssignee(e.target.value)}
             >
               <option value="">Nobody yet</option>
               {gone && <option value={task.assignee_id!}>{task.assignee_name ?? "Current person"} (account disabled)</option>}
@@ -221,7 +224,7 @@ function TaskForm({ task, projectId }: { task?: Task; projectId?: string }) {
             </label>
           )}
         </div>
-        <LabelPicker initial={task?.labels} role={role} />
+        <LabelPicker initial={task?.labels} role={role} automation={users.isPending ? undefined : Boolean((users.data ?? []).find((u) => u.id === assignee)?.automation)} />
         <Suspense fallback={<p className="muted small">Loading the description…</p>}>
           <RichTextEditor
             name="description"
@@ -319,7 +322,11 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
   const toggle = useToggleDone();
   const [showDone, setShowDone] = useUiState("tasksGivenShowDone", false);
   const [label, setLabel] = useUiState("tasksLabelFilter", "");
-  const given = (tasks.data ?? []).filter((t) => t.created_by === userId && t.assignee_id !== userId && hasLabel(t.labels, label));
+  const [automation, setAutomation] = useUiState<AutomationChoice>("tasksAutomationFilter", "");
+  const automationId = useAutomationLabelId();
+  const given = (tasks.data ?? []).filter(
+    (t) => t.created_by === userId && t.assignee_id !== userId && hasLabel(t.labels, label) && matchesAutomation(t.labels, automation, automationId),
+  );
   const open = given.filter((t) => t.status !== "done");
   const done = given.filter((t) => t.status === "done");
   // One section per person, A to Z, then the tasks given to nobody yet.
@@ -351,6 +358,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
         </h1>
         {switcher}
         <LabelFilter value={label} onChange={setLabel} />
+        <AutomationFilter value={automation} onChange={setAutomation} />
         <Link to="/tasks/new" className="button primary">
           Add
         </Link>
@@ -426,7 +434,9 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
   const arrange: Arrange = chosen === "due" ? "due" : "projects";
   const [showDone, setShowDone] = useUiState("tasksShowDone", false);
   const [label, setLabel] = useUiState("tasksLabelFilter", "");
-  const mine = (tasks.data ?? []).filter((t) => t.assignee_id === userId && hasLabel(t.labels, label));
+  const [automation, setAutomation] = useUiState<AutomationChoice>("tasksAutomationFilter", "");
+  const automationId = useAutomationLabelId();
+  const mine = (tasks.data ?? []).filter((t) => t.assignee_id === userId && hasLabel(t.labels, label) && matchesAutomation(t.labels, automation, automationId));
   const open = mine.filter((t) => t.status !== "done").length;
   const waiting = loadingState([tasks]);
 
@@ -445,6 +455,7 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
           ))}
         </div>
         <LabelFilter value={label} onChange={setLabel} />
+        <AutomationFilter value={automation} onChange={setAutomation} />
         {addsTasks && (
           <Link to="/tasks/new" className="button primary">
             Add
@@ -541,8 +552,11 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
   const removeMany = useDeleteRecords("tasks", "tasks");
   const [status, setStatus] = useUiState("tasksStatusFilter", "open");
   const [label, setLabel] = useUiState("tasksLabelFilter", "");
+  const [automation, setAutomation] = useUiState<AutomationChoice>("tasksAutomationFilter", "");
+  const automationId = useAutomationLabelId();
   const all = tasks.data ?? [];
-  const shown = (t: Task) => (status === "" || (status === "open" ? t.status !== "done" : t.status === status)) && hasLabel(t.labels, label);
+  const shown = (t: Task) =>
+    (status === "" || (status === "open" ? t.status !== "done" : t.status === status)) && hasLabel(t.labels, label) && matchesAutomation(t.labels, automation, automationId);
 
   return (
     <ListPage
@@ -563,6 +577,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
             <option value="">All statuses</option>
           </select>
           <LabelFilter value={label} onChange={setLabel} />
+          <AutomationFilter value={automation} onChange={setAutomation} />
         </>
       }
       deletion={role !== "admin" ? undefined : {

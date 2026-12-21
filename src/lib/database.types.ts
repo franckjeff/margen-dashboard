@@ -3312,6 +3312,7 @@ export type Database = {
       project_people: {
         Args: Record<PropertyKey, never>
         Returns: {
+          automation: boolean
           email: string
           factory_id: string
           factory_name: string
