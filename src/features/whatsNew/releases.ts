@@ -15,6 +15,29 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.27.0",
+    date: "2026-12-21",
+    summary: "Tasks given to automation accounts get the Automation label, and the Tasks lists filter Automation or Manual tasks.",
+    notes: {
+      admin: [
+        { title: "Automation tasks", text: "A task given to an Admin Automation or Marketing Automation account gets the Automation label, which comes off again when a person is given it. Filter the Tasks lists to Automation or Manual tasks." },
+      ],
+      factory: [
+        { title: "Automation or manual", text: "Filter your tasks to Automation tasks, given to an automation account, or Manual ones." },
+      ],
+      club: [],
+      marketing: [
+        { title: "Automation tasks", text: "A task given to an Admin Automation or Marketing Automation account gets the Automation label, which comes off again when a person is given it. Filter the Tasks lists to Automation or Manual tasks." },
+      ],
+      athlete: [
+        { title: "Automation or manual", text: "Filter your tasks to Automation tasks, given to an automation account, or Manual ones." },
+      ],
+      designer: [
+        { title: "Automation or manual", text: "Filter your tasks to Automation tasks, given to an automation account, or Manual ones." },
+      ],
+    },
+  },
+  {
     version: "1.26.0",
     date: "2026-12-21",
     summary: "Admin Automation and Marketing Automation accounts, and Country lists in A to Z order.",
