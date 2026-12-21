@@ -15,6 +15,24 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.25.1",
+    date: "2026-12-21",
+    summary: "Custom names only where they're printed.",
+    notes: {
+      admin: [
+        { title: "Custom names where printed", text: "The Custom name box now shows only for styles with a name print add-on, such as Racer Jerseys: not for hats, on Submit an order or an order's items. Add a name print add-on to another style on the Prices page and its box comes back." },
+        { title: "Smaller improvements", text: "Choosing another item clears the size, so a hat's One Size isn't carried over. A name for a hat on the order template's Names sheet says which row to fix." },
+      ],
+      factory: [],
+      club: [
+        { title: "Custom names where printed", text: "The Custom name box now shows only for items that can have a name printed, such as Racer Jerseys, not for hats. Hat add-ons are still chosen once for the whole order." },
+      ],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.25.0",
     date: "2026-12-18",
     summary: "Each style has its own sizes, and order forms offer only those.",
