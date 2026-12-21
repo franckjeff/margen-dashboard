@@ -48,6 +48,10 @@ export const currencyName = (c: Currency) => (c === "HKD" ? "HKD (Hong Kong doll
 // A price in a currency's list; null when the HKD price isn't entered yet.
 export const priceIn = (p: { unit_price: number; unit_price_hkd?: number | null }, currency: Currency): number | null =>
   currency === "HKD" ? (p.unit_price_hkd ?? null) : p.unit_price;
+// Whether a style's pieces can have a custom name: it has a name print add-on (charged on each named piece). Until
+// the prices load, or for an item without a style, they can.
+export const takesNames = (addons: { style_id: string; charge: string }[] | undefined, styleId?: string | null) =>
+  !addons || !styleId || addons.some((a) => a.style_id === styleId && a.charge === "named");
 export type PriceList = { styles: Style[]; styleTiers: StyleTier[]; groups: PriceGroup[]; tiers: PriceTier[]; extras: PriceExtra[]; addons: StyleAddon[]; items: PricedItem[] };
 
 export type QuoteLine = { item_id: string; quantity: number; custom_name: string | null };

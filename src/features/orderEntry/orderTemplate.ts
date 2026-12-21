@@ -19,6 +19,8 @@ export type EntryItem = {
   style_position?: number;
   // Its style's sizes (none: every size).
   style_sizes?: string[] | null;
+  // false: its style has no name print, so it can't have a custom name.
+  takes_names?: boolean;
 };
 // custom_name: the name printed on these pieces, or null for none.
 export type EntryLine = { item_id: string; size: string; custom_name: string | null; quantity: number };
@@ -175,6 +177,8 @@ export function namedLinesFromSheet(table: string[][], items: EntryItem[]): { li
     else if (!size) errors.push(sizeText ? `Row ${row}: "${sizeText}" isn't one of our sizes.` : `Row ${row}: no size.`);
     else if (!madeIn(item, size)) errors.push(`Row ${row}: ${notMadeIn(item, size)}`);
     else if (!name) errors.push(`Row ${row}: no custom name.`);
+    else if (item.takes_names === false)
+      errors.push(`Row ${row}: ${item.name} can't have a custom name${item.style_name ? `: ${item.style_name} have no name print` : ""}.`);
     else if (name.length > CUSTOM_NAME_MAX) errors.push(`Row ${row}: "${name}" is longer than ${CUSTOM_NAME_MAX} characters.`);
     else if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY)
       errors.push(`Row ${row}: "${quantityText}" isn't a whole number from 1 to ${MAX_QUANTITY}.`);

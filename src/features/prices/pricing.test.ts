@@ -1,4 +1,4 @@
-import { addonsText, formatMoney, groupLabel, quote, tierFor, tierRange, type PriceList, type PriceTier } from "./pricing";
+import { addonsText, formatMoney, groupLabel, quote, takesNames, tierFor, tierRange, type PriceList, type PriceTier } from "./pricing";
 
 // The December 2026 price table, for two styles.
 const tier = (price_group_id: string, min_quantity: number, unit_price: number): PriceTier => ({ id: `${price_group_id}${min_quantity}`, price_group_id, min_quantity, unit_price });
@@ -182,5 +182,21 @@ describe("quote", () => {
     expect(quote([{ item_id: "hoodie", quantity: 12, custom_name: null }], styleOf, hkd, none, "HKD").total).toBeNull();
     // The same order in USD is unchanged.
     expect(quote(lines, styleOf, hkd, none).total).toBe(12 * 30);
+  });
+});
+
+describe("takesNames", () => {
+  const addons = [
+    { style_id: "racer", charge: "named" },
+    { style_id: "hats", charge: "piece" },
+  ];
+  it("is true only for styles with a name print add-on", () => {
+    expect(takesNames(addons, "racer")).toBe(true);
+    expect(takesNames(addons, "hats")).toBe(false);
+    expect(takesNames(addons, "beanies")).toBe(false);
+  });
+  it("allows names until the prices load, and for items without a style", () => {
+    expect(takesNames(undefined, "hats")).toBe(true);
+    expect(takesNames(addons, null)).toBe(true);
   });
 });

@@ -7,6 +7,7 @@ import { expectRows, useDbAction } from "../../data/mutations";
 import { useItems, useOrderLines, usePrices, type Order } from "../../data/queries";
 import { ItemThumb } from "../items/ItemImage";
 import { ItemGenderSelect } from "../items/ItemGenderSelect";
+import { takesNames } from "../prices/pricing";
 import { DbError, isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { CUSTOM_NAME_MAX, cleanCustomName, orderLinesOf, parseQuantity, type LineWithItem } from "./lines";
 import { useConfirm } from "../../components/Confirm";
@@ -139,6 +140,9 @@ function EditableLine({ line }: { line: LineWithItem }) {
   const { notify } = useNotice();
   const input = useRef<HTMLInputElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  // A custom name only on styles that print names (or to change or remove one a line already has).
+  const prices = usePrices();
+  const named = takesNames(prices.data?.addons, line.item.catalog?.style_id) || Boolean(line.custom_name);
   const label = `${line.item.name}, size ${line.size}${line.custom_name ? `, ${line.custom_name}` : ""}`;
   // A failed change puts the saved quantity back in the box.
   const restore = () => {
@@ -201,33 +205,37 @@ function EditableLine({ line }: { line: LineWithItem }) {
         />
       </td>
       <td>
-        <input
-          ref={nameInput}
-          // Remounts with the saved name whenever it changes.
-          key={line.custom_name ?? ""}
-          className="custom-name"
-          maxLength={CUSTOM_NAME_MAX}
-          defaultValue={line.custom_name ?? ""}
-          placeholder="None"
-          disabled={setName.isPending}
-          aria-label={`Custom name of ${label}`}
-          // Saved when the box is left or Enter is pressed.
-          onBlur={(event) => {
-            const name = cleanCustomName(event.target.value);
-            if (name === line.custom_name) return;
-            setName.mutate(
-              { name },
-              {
-                onError: () => {
-                  if (nameInput.current) nameInput.current.value = line.custom_name ?? "";
+        {named ? (
+          <input
+            ref={nameInput}
+            // Remounts with the saved name whenever it changes.
+            key={line.custom_name ?? ""}
+            className="custom-name"
+            maxLength={CUSTOM_NAME_MAX}
+            defaultValue={line.custom_name ?? ""}
+            placeholder="None"
+            disabled={setName.isPending}
+            aria-label={`Custom name of ${label}`}
+            // Saved when the box is left or Enter is pressed.
+            onBlur={(event) => {
+              const name = cleanCustomName(event.target.value);
+              if (name === line.custom_name) return;
+              setName.mutate(
+                { name },
+                {
+                  onError: () => {
+                    if (nameInput.current) nameInput.current.value = line.custom_name ?? "";
+                  },
                 },
-              },
-            );
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          }}
-        />
+              );
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+        ) : (
+          <span className="muted" title="This style has no name print">—</span>
+        )}
       </td>
       <td className="num">
         <button
@@ -262,7 +270,10 @@ function AddLineForm({ order }: { order: Order }) {
   const [itemId, setItemId] = useState("");
   const [size, setSize] = useState("");
   // The chosen item's style's sizes.
-  const sizes = sizesOf(prices.data?.styles.find((s) => s.id === items.data?.find((i) => i.id === itemId)?.catalog?.style_id)?.sizes);
+  const chosenStyle = items.data?.find((i) => i.id === itemId)?.catalog?.style_id;
+  const sizes = sizesOf(prices.data?.styles.find((s) => s.id === chosenStyle)?.sizes);
+  // A custom name only for styles that print names.
+  const named = takesNames(prices.data?.addons, chosenStyle);
   // Bumped after each line is added, to start the item picker afresh.
   const [round, setRound] = useState(0);
 
@@ -334,14 +345,20 @@ function AddLineForm({ order }: { order: Order }) {
           ...styleOf(i.catalog?.style_id),
         }))}
         value={itemId}
-        onChange={setItemId}
+        // A new item starts with no size (a One Size item fills its own in).
+        onChange={(id) => {
+          setItemId(id);
+          setSize("");
+        }}
         name="item_id"
         required
         selectRef={itemSelect}
       />
       <SizeSelect sizes={sizes} value={size} onChange={setSize} required />
       <input type="number" name="quantity" min={1} step={1} required placeholder="Qty" aria-label="Quantity" className="qty" />
-      <input name="custom_name" maxLength={CUSTOM_NAME_MAX} placeholder="Custom name (optional)" aria-label="Custom name" className="custom-name" autoComplete="off" />
+      {named && (
+        <input name="custom_name" maxLength={CUSTOM_NAME_MAX} placeholder="Custom name (optional)" aria-label="Custom name" className="custom-name" autoComplete="off" />
+      )}
       <button type="submit" className="primary" disabled={add.isPending}>
         Add
       </button>

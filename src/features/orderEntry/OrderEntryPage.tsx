@@ -11,7 +11,7 @@ import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { byCustomName, CUSTOM_NAME_MAX, cleanCustomName } from "../orders/lines";
 import { QuoteSummary } from "../prices/QuoteSummary";
 import { AddonPicker } from "../prices/AddonPicker";
-import { asCurrency } from "../prices/pricing";
+import { asCurrency, takesNames } from "../prices/pricing";
 import { ItemThumb } from "../items/ItemImage";
 import { ItemGenderSelect } from "../items/ItemGenderSelect";
 import { linesFromWorkbook, mergeLines, MAX_QUANTITY, templateSheets, type EntryItem, type EntryLine } from "./orderTemplate";
@@ -88,6 +88,12 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
   // Only add-ons of styles still in the order are sent.
   const ticked = addonIds.filter((id) => orderStyles.includes(addons.find((a) => a.id === id)?.style_id ?? ""));
 
+  // Whether an item's style prints names (a name print add-on): only then can its lines have a custom name.
+  const styleIdOf = (item?: EntryItem) => prices.data?.styles.find((s) => s.name === item?.style_name)?.id;
+  const namedItem = (item?: EntryItem) => takesNames(prices.data?.addons, styleIdOf(item));
+  const chosenTakesNames = namedItem(items.find((i) => i.id === itemId));
+  // The items as the order template reads them: with their style's sizes, and whether they take names.
+  const fileItems = items.map((i) => ({ ...i, takes_names: namedItem(i) }));
   const nameOf = (id: string) => items.find((i) => i.id === id)?.name ?? "Unknown item";
   const sorted = [...lines].sort(
     (a, b) => nameOf(a.item_id).localeCompare(nameOf(b.item_id)) || SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || byCustomName(a, b),
@@ -98,7 +104,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
     const n = Number(quantity);
     if (!itemId || !size) return setError("Choose an item, its gender and a size.");
     if (!Number.isInteger(n) || n < 1 || n > MAX_QUANTITY) return setError(`Enter a quantity from 1 to ${MAX_QUANTITY}.`);
-    setLines((current) => mergeLines(current, [{ item_id: itemId, size, custom_name: cleanCustomName(customName), quantity: n }]));
+    setLines((current) => mergeLines(current, [{ item_id: itemId, size, custom_name: chosenTakesNames ? cleanCustomName(customName) : null, quantity: n }]));
     setError(null);
     setQuantity("");
     setSize("");
@@ -117,7 +123,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
 
   async function readTemplate(file: File) {
     try {
-      const read = linesFromWorkbook(await readSheets(file), items, prices.data?.styles ?? [], prices.data?.addons ?? []);
+      const read = linesFromWorkbook(await readSheets(file), fileItems, prices.data?.styles ?? [], prices.data?.addons ?? []);
       setFileProblems(read.errors);
       // The add-ons marked yes are ticked, with any already ticked.
       if (read.addon_ids?.length) setAddonIds((current) => [...new Set([...current, ...(read.addon_ids ?? [])])]);
@@ -238,7 +244,11 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
           <ItemGenderSelect
             items={items.map((i) => ({ id: i.id, gender: i.gender ?? "unisex", catalogId: i.catalog_item_id ?? i.id, itemName: i.item_name ?? i.name, style: i.style_name, stylePosition: i.style_position }))}
             value={itemId}
-            onChange={setItemId}
+            // A new item starts with no size (a One Size item fills its own in).
+            onChange={(id) => {
+              setItemId(id);
+              setSize("");
+            }}
           />
           <SizeSelect sizes={sizesOf(items.find((i) => i.id === itemId)?.style_sizes)} value={size} onChange={setSize} />
           <input
@@ -259,21 +269,23 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
               }
             }}
           />
-          <input
-            className="custom-name"
-            maxLength={CUSTOM_NAME_MAX}
-            placeholder="Custom name (optional)"
-            aria-label="Custom name"
-            autoComplete="off"
-            value={customName}
-            onChange={(e) => setCustomName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addLine();
-              }
-            }}
-          />
+          {chosenTakesNames && (
+            <input
+              className="custom-name"
+              maxLength={CUSTOM_NAME_MAX}
+              placeholder="Custom name (optional)"
+              aria-label="Custom name"
+              autoComplete="off"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addLine();
+                }
+              }}
+            />
+          )}
           <button type="button" onClick={addLine}>
             Add
           </button>

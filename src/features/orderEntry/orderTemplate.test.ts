@@ -245,3 +245,22 @@ describe("sizes per style", () => {
     expect(errors).toEqual(["Row 3: no size."]);
   });
 });
+
+describe("custom names per style", () => {
+  it("refuses a name on the Names sheet for an item whose style has no name print", () => {
+    const named: EntryItem[] = [
+      { id: "cap", item_code: "CAP", name: "Cap", style_name: "Hats", style_sizes: ["One Size"], takes_names: false },
+      { id: "tank", item_code: "TANK", name: "Tank", style_name: "Racer Jerseys", takes_names: true },
+    ];
+    const { lines, errors } = namedLinesFromSheet(
+      [
+        ["Item", "Size", "Custom name", "Quantity"],
+        ["Cap", "", "KAI", "1"],
+        ["Tank", "M", "LEI", "1"],
+      ],
+      named,
+    );
+    expect(lines).toEqual([{ item_id: "tank", size: "M", custom_name: "LEI", quantity: 1 }]);
+    expect(errors).toEqual(["Row 2: Cap can't have a custom name: Hats have no name print."]);
+  });
+});

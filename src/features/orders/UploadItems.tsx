@@ -9,7 +9,7 @@ import { downloadSheets, readSheets } from "../../lib/spreadsheet";
 import { supabase, unwrap } from "../../lib/supabase";
 import { SIZES } from "../../lib/constants";
 import { linesFromWorkbook, mergeLines, templateSheets, type EntryItem, type EntryLine } from "../orderEntry/orderTemplate";
-import { addonsText } from "../prices/pricing";
+import { addonsText, takesNames } from "../prices/pricing";
 import { FolderForm, call, filesKey, sendFile, type Listing } from "./OrderFiles";
 import { planItemChanges, type UploadMode } from "./itemChanges";
 
@@ -39,10 +39,10 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
   const known = items.data ?? [];
   const styles = prices.data?.styles ?? [];
   const addons = prices.data?.addons ?? [];
-  // The items with their style's sizes, so the file's sizes are checked against them.
+  // The items with their style's sizes and whether they take names, so the file is checked against them.
   const withSizes = known.map((i) => {
     const style = styles.find((s) => s.id === i.catalog?.style_id);
-    return { ...i, style_name: style?.name, style_sizes: style?.sizes };
+    return { ...i, style_name: style?.name, style_sizes: style?.sizes, takes_names: takesNames(prices.data?.addons, style?.id) };
   });
   const addonNames = addons.map((a) => ({ ...a, style: styles.find((s) => s.id === a.style_id)?.name ?? "" }));
   const nameOf = (id: string) => known.find((i) => i.id === id)?.name ?? "Unknown item";

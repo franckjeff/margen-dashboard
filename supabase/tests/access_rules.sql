@@ -91,6 +91,8 @@ update public.profiles set role = 'club' where id = pg_temp.user_id('club_b');
 -- A style with two items, each in one gender (styles_items_genders migration). Each item has the same id as its
 -- gender, as the migration gave them, so the item image checks below name either.
 insert into public.styles (id, name) values ('0000ace5-0000-4000-8000-0000000e5001', 'Access test style');
+-- It prints names, so its lines can have custom names (custom_name_styles migration).
+insert into public.style_addons (style_id, label, unit_price, charge) values ('0000ace5-0000-4000-8000-0000000e5001', 'Access test name print', 5, 'named');
 insert into public.catalog_items (id, name, style_id) values
   ('0000ace5-0000-4000-8000-0000000e0001', 'Access test item X', '0000ace5-0000-4000-8000-0000000e5001'),
   ('0000ace5-0000-4000-8000-0000000e0002', 'Access test item Y', '0000ace5-0000-4000-8000-0000000e5001');
@@ -2618,6 +2620,19 @@ select pg_temp.check('sizes: admins change a style''s sizes', 'admin', $q$with u
 select pg_temp.check('sizes: a style can''t have a size not on the master list', 'admin', $q$update public.styles set sizes = '{5XL}' where id = '0000ace5-0000-4000-8000-0000000e5091'$q$, 'error');
 select pg_temp.check('sizes: clubs can''t change a style''s sizes', 'club', $q$with u as (update public.styles set sizes = '{}' where id = '0000ace5-0000-4000-8000-0000000e5091' returning 1) select count(*) from u$q$, '0');
 select pg_temp.check('sizes: Marketing can''t change a style''s sizes', 'marketing', $q$with u as (update public.styles set sizes = '{}' where id = '0000ace5-0000-4000-8000-0000000e5091' returning 1) select count(*) from u$q$, '0');
+
+-- Custom names only on styles with a name print add-on: the test hat's style has none.
+select pg_temp.check('custom names: a line of a style with name print can have one', 'admin', $q$insert into public.order_items (order_id, item_id, size, custom_name, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0001', '2XL', 'KAI', 1)$q$, 'ok');
+select pg_temp.check('custom names: a line of a style without name print can''t', 'admin', $q$insert into public.order_items (order_id, item_id, size, custom_name, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0091', 'One Size', 'KAI', 1)$q$, 'error');
+select pg_temp.check('custom names: a line without a name is fine on any style', 'admin', $q$insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0091', 'One Size', 1)$q$, 'ok');
+select pg_temp.check('custom names: a name can''t be given to a line of a style without name print', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.order_items (order_id, item_id, size, quantity) values ('0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0091', 'One Size', 1) returning id into made;
+  update public.order_items set custom_name = 'KAI' where id = made;
+end $d$$q$, 'error');
+select pg_temp.check('custom names: a club can''t send a name for a style without name print', 'club',
+  $q$select public.submit_order_request('Club', 'Name', 'names-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0091", "size": "One Size", "quantity": 2, "custom_name": "KAI"}]', '')$q$, 'error');
+select pg_temp.check('custom names: a club can send a name for a style with name print', 'club',
+  $q$select public.submit_order_request('Club', 'Name', 'names-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2, "custom_name": "KAI"}]', '')$q$, 'ok');
 
 -- Report, and undo everything above.
 do $$
