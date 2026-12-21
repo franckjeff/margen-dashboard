@@ -15,6 +15,27 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.25.2",
+    date: "2026-12-21",
+    summary: "Fiji is in the Country lists.",
+    notes: {
+      admin: [
+        { title: "Fiji", text: "Fiji is now in every Country list: organizations, contacts, athletes, factories, leads, events and delivery addresses. FIJI or FJ, typed or imported, is written Fiji." },
+      ],
+      factory: [],
+      club: [
+        { title: "Fiji", text: "Fiji is now in the Country lists." },
+      ],
+      marketing: [
+        { title: "Fiji", text: "Fiji is now in the Country lists." },
+      ],
+      athlete: [
+        { title: "Fiji", text: "Fiji is now in the Country lists." },
+      ],
+      designer: [],
+    },
+  },
+  {
     version: "1.25.1",
     date: "2026-12-21",
     summary: "Custom names only where they're printed.",
