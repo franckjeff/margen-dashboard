@@ -15,6 +15,28 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.25.3",
+    date: "2026-12-21",
+    summary: "Fijian athletes have their flag, and events can be in Australia, Fiji or New Zealand.",
+    notes: {
+      admin: [
+        { title: "Fijian athletes", text: "Athletes from Fiji have the Fiji flag beside their name, and their own Fijians section on the Athletes list, after Tahitians." },
+        { title: "Races abroad", text: "An event's Country can now be Australia, Fiji or New Zealand." },
+      ],
+      factory: [],
+      club: [],
+      marketing: [
+        { title: "Fijian athletes", text: "Athletes from Fiji have the Fiji flag beside their name, and their own Fijians section on the Athletes list, after Tahitians." },
+        { title: "Races abroad", text: "An event's Country can now be Australia, Fiji or New Zealand." },
+      ],
+      athlete: [
+        { title: "Races abroad", text: "An event's Country can now be Australia, Fiji or New Zealand." },
+        { title: "Fijian athletes", text: "Athletes from Fiji have the Fiji flag beside their name on a race's list of athletes going." },
+      ],
+      designer: [],
+    },
+  },
+  {
     version: "1.25.2",
     date: "2026-12-21",
     summary: "Fiji is in the Country lists.",
