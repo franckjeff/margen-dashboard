@@ -15,6 +15,30 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.26.0",
+    date: "2026-12-21",
+    summary: "Admin Automation and Marketing Automation accounts, and Country lists in A to Z order.",
+    notes: {
+      admin: [
+        { title: "Automation accounts", text: "On Users, an account can now be Admin Automation or Marketing Automation: exactly the access of Admin or Marketing, named so you can tell the accounts automations sign in with apart." },
+        { title: "Countries A to Z", text: "Every Country list is now in alphabetical order, and the Contacts country filter lists No country last." },
+      ],
+      factory: [
+        { title: "Countries A to Z", text: "Every Country list is now in alphabetical order." },
+      ],
+      club: [
+        { title: "Countries A to Z", text: "Every Country list is now in alphabetical order." },
+      ],
+      marketing: [
+        { title: "Countries A to Z", text: "Every Country list is now in alphabetical order." },
+      ],
+      athlete: [
+        { title: "Countries A to Z", text: "Every Country list is now in alphabetical order." },
+      ],
+      designer: [],
+    },
+  },
+  {
     version: "1.25.3",
     date: "2026-12-21",
     summary: "Fijian athletes have their flag, and events can be in Australia, Fiji or New Zealand.",
