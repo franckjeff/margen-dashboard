@@ -14,6 +14,7 @@ const person = (id: string, role: User["role"], extra: Partial<User> = {}): User
   last_name: "Test",
   muted_email_kinds: [],
   role,
+  automation: false,
   factory_id: null,
   organization_id: null,
   athlete_id: null,
@@ -228,5 +229,18 @@ describe("Users page", () => {
     await waitFor(() =>
       expect(calls).toEqual([{ name: "create-user", body: expect.objectContaining({ role: "athlete", athlete_id: "ath1", factory_id: null, organization_id: null }) }]),
     );
+  });
+
+  it("adds an Admin Automation account as an admin, marked as an automation", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    const dialog = screen.getByRole("dialog", { name: "Add user" });
+    await user.type(within(dialog).getByLabelText("Email"), "bot@example.com");
+    await user.type(within(dialog).getByLabelText("First name"), "Order");
+    await user.type(within(dialog).getByLabelText("Last name"), "Bot");
+    await user.selectOptions(within(dialog).getByLabelText("Access level"), "Admin Automation");
+    await user.click(within(dialog).getByRole("button", { name: "Add user" }));
+    await waitFor(() => expect(calls).toEqual([{ name: "create-user", body: expect.objectContaining({ role: "admin", automation: true }) }]));
   });
 });

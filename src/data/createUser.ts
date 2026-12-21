@@ -9,6 +9,8 @@ export type NewUser = {
   first_name: string;
   last_name: string;
   role: Role;
+  // Admin Automation or Marketing Automation: an Admin or Marketing account for an automation.
+  automation?: boolean;
   factory_id: string | null;
   organization_id: string | null;
   athlete_id: string | null;

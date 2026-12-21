@@ -18,6 +18,7 @@ vi.mock("../features/users/userMessages", () => ({ MessageBar: () => null }));
 vi.mock("../data/queries", () => ({
   hasMenuCount: (page: string) => ["customs", "production-orders", "shipped-orders", "archived-orders", "my-organization", "my-factory"].includes(page),
   useMenuCount: (page: string) => ({ data: { customs: 7, "production-orders": 4, "shipped-orders": 5, "archived-orders": 3, "my-organization": 2, "my-factory": 2 }[page] }),
+  useProfile: () => ({ data: { automation: false } }),
 }));
 
 // jsdom has no media queries; pretend the window is wide, or narrow.

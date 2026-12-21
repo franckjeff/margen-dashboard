@@ -67,6 +67,8 @@ type Request = {
   first_name?: string;
   last_name?: string;
   role?: string;
+  // Admin Automation or Marketing Automation: an Admin or Marketing account that an automation signs in with.
+  automation?: boolean;
   factory_id?: string | null;
   organization_id?: string | null;
   athlete_id?: string | null;
@@ -104,6 +106,8 @@ Deno.serve(async (req) => {
   if (!firstName || !lastName) return reply(400, { error: "Enter a first and last name." });
   if (firstName.length > 100 || lastName.length > 100) return reply(400, { error: "The name is too long." });
   if (!ROLES.includes(role)) return reply(400, { error: "Choose an access level." });
+  const automation = body.automation === true;
+  if (automation && role !== "admin" && role !== "marketing") return reply(400, { error: "Only Admin and Marketing have an Automation level." });
   // A Factory account is always added with its factory, a Club account with its organization, an Athlete account
   // with its athlete.
   if (role === "factory" && !body.factory_id) return reply(400, { error: "Choose the factory this account belongs to." });
@@ -127,6 +131,7 @@ Deno.serve(async (req) => {
     .from("profiles")
     .update({
       role,
+      automation,
       first_name: firstName,
       last_name: lastName,
       factory_id: role === "factory" ? body.factory_id : null,

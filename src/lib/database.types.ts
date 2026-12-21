@@ -2120,6 +2120,7 @@ export type Database = {
       profiles: {
         Row: {
           athlete_id: string | null
+          automation: boolean
           contact_id: string | null
           created_at: string
           dashboard_layout: Json | null
@@ -2138,6 +2139,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           athlete_id?: string | null
+          automation?: boolean
           contact_id?: string | null
           created_at?: string
           dashboard_layout?: Json | null
@@ -2155,6 +2157,7 @@ export type Database = {
         }
         Update: {
           athlete_id?: string | null
+          automation?: boolean
           contact_id?: string | null
           created_at?: string
           dashboard_layout?: Json | null

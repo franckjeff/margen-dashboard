@@ -631,6 +631,10 @@ export function AdminUsersSection() {
         </table>
       </div>
       <p>You can change a user's access level and link on the Users page at any time.</p>
+      <p>
+        For an account that an automation signs in with, choose <Ui>Admin Automation</Ui> or <Ui>Marketing Automation</Ui>.
+        Each has exactly the access of Admin or Marketing; only its name differs, so you can tell those accounts apart.
+      </p>
       <h3>Disabling or deleting an account</h3>
       <p>
         The <Ui>Status</Ui> column shows whether each account is Active or Disabled. Tick the box in front of one or more users who

@@ -1273,7 +1273,8 @@ select pg_temp.check('availability: club can''t save free times', 'club', $q$sel
 -- directly: propose_meeting, answer_meeting and cancel_meeting do, checking who's asking.
 insert into auth.users (id, email, aud, role)
 values (pg_temp.user_id('admin_b'), 'admin_b@access-test.invalid', 'authenticated', 'authenticated');
-update public.profiles set role = 'admin' where id = pg_temp.user_id('admin_b');
+-- admin_b is an Admin Automation account, so every check it runs also shows that one has exactly an Admin's access.
+update public.profiles set role = 'admin', automation = true where id = pg_temp.user_id('admin_b');
 insert into public.meeting_proposals (id, proposed_by, title, kind, starts_at, ends_at) values
   ('0000ace5-0000-4000-8000-0000000a1001', pg_temp.user_id('admin'), 'Access test meeting', 'call', '2030-01-08 09:00Z', '2030-01-08 09:30Z'),
   ('0000ace5-0000-4000-8000-0000000a1002', pg_temp.user_id('marketing'), 'Access test meeting 2', 'in_person', '2030-01-09 09:00Z', '2030-01-09 09:30Z');
@@ -2101,7 +2102,8 @@ select pg_temp.check('record_events: a save that changes nothing kept isn''t', '
 -- with a task in a project sees its details and their own tasks only.
 insert into auth.users (id, email, aud, role)
 values (pg_temp.user_id('marketing_b'), 'marketing_b@access-test.invalid', 'authenticated', 'authenticated');
-update public.profiles set role = 'marketing' where id = pg_temp.user_id('marketing_b');
+-- marketing_b is a Marketing Automation account: its checks also show that one has exactly a Marketing user's access.
+update public.profiles set role = 'marketing', automation = true where id = pg_temp.user_id('marketing_b');
 insert into public.projects (id, name, owner_id, created_by) values
   ('0000ace5-0000-4000-8000-0000000a3001', 'Access test project one', pg_temp.user_id('marketing'), pg_temp.user_id('admin')),
   ('0000ace5-0000-4000-8000-0000000a3002', 'Access test project two', pg_temp.user_id('admin'), pg_temp.user_id('admin'));
@@ -2633,6 +2635,15 @@ select pg_temp.check('custom names: a club can''t send a name for a style withou
   $q$select public.submit_order_request('Club', 'Name', 'names-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0091", "size": "One Size", "quantity": 2, "custom_name": "KAI"}]', '')$q$, 'error');
 select pg_temp.check('custom names: a club can send a name for a style with name print', 'club',
   $q$select public.submit_order_request('Club', 'Name', 'names-test@example.invalid', '', '', '', '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2, "custom_name": "KAI"}]', '')$q$, 'ok');
+
+-- Admin Automation and Marketing Automation: their role, marked. Only Admin and Marketing accounts can be marked, and
+-- only admins mark them.
+select pg_temp.check('automation accounts: an Admin Automation account reads every account, as an admin does', 'admin_b', $q$select (count(*) > 1)::int from public.profiles$q$, '1');
+select pg_temp.check('automation accounts: a Marketing Automation account reads only its own, as Marketing does', 'marketing_b', $q$select count(*) from public.profiles$q$, '1');
+select pg_temp.check('automation accounts: an admin can make a Marketing account Marketing Automation', 'admin', $q$update public.profiles set automation = true where id = pg_temp.user_id('marketing')$q$, 'ok');
+select pg_temp.check('automation accounts: a Club account can''t be an automation', 'admin', $q$update public.profiles set automation = true where id = pg_temp.user_id('club')$q$, 'error');
+select pg_temp.check('automation accounts: an automation account can''t be given a role without an Automation level', 'admin', $q$update public.profiles set role = 'designer' where id = pg_temp.user_id('marketing_b')$q$, 'error');
+select pg_temp.check('automation accounts: a Marketing Automation account can''t change its own mark', 'marketing_b', $q$with x as (update public.profiles set automation = false where id = pg_temp.user_id('marketing_b') returning 1) select count(*) from x$q$, '0');
 
 -- Report, and undo everything above.
 do $$

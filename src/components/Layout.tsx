@@ -3,8 +3,9 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import logo from "../assets/margen-customs-logo.png";
 import mark from "../assets/margen-mark.svg";
 import { useSignedIn } from "../auth/AuthProvider";
-import { hasMenuCount as countable, useMenuCount } from "../data/queries";
-import { GROUP_HEADLINE_PAGE, MENU_FOOTER_GROUP, PAGES, ROLE_LABELS, visiblePages, type Page } from "../lib/constants";
+import { hasMenuCount as countable, useMenuCount, useProfile } from "../data/queries";
+import { GROUP_HEADLINE_PAGE, MENU_FOOTER_GROUP, PAGES, visiblePages, type Page } from "../lib/constants";
+import { ACCESS_LEVEL_LABELS, accessLevelOf } from "../lib/roles";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { useUiState } from "../lib/uiState";
@@ -69,7 +70,9 @@ function useMenuCollapsed() {
 }
 
 export function Layout() {
-  const { email, role } = useSignedIn();
+  const { email, role, userId } = useSignedIn();
+  // Admin Automation and Marketing Automation accounts are named as such under Account.
+  const automation = useProfile(userId).data?.automation ?? false;
   const { pathname } = useLocation();
   const { navigated } = useNotice();
   const { theme, toggle } = useTheme();
@@ -240,7 +243,7 @@ export function Layout() {
         >
           <div className="footer-heading">
             <span className="footer-label">Account</span>
-            <span className="role">{ROLE_LABELS[role]}</span>
+            <span className="role">{ACCESS_LEVEL_LABELS[accessLevelOf({ role, automation })]}</span>
             <button type="button" className="icon-btn theme-toggle" onClick={toggle} aria-label={themeLabel} title={themeLabel}>
               {theme === "dark" ? <SunIcon /> : <MoonIcon />}
             </button>

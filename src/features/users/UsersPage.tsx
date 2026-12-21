@@ -9,7 +9,7 @@ import { Count, Dash, EmailInput, OrDash, Optional, loadingState, Needed } from 
 import { createUser, manageUser, type AccountAction, type Created } from "../../data/createUser";
 import { expectRows, invalidate, useDbAction } from "../../data/mutations";
 import { keys, useAthletes, useContacts, useFactories, useOrganizations, useUsers, type User } from "../../data/queries";
-import { ROLE_LABELS, roleLink, type Role } from "../../lib/roles";
+import { ACCESS_LEVEL_LABELS, ALL_ACCESS_LEVELS, ROLE_LABELS, accessLevelOf, fromAccessLevel, roleLink, type AccessLevel, type Role } from "../../lib/roles";
 import { formatDate, formatDateTime, fullName } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
@@ -87,7 +87,8 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
   const organizations = useOrganizations();
   const athletes = useAthletes();
   const { notify } = useNotice();
-  const [role, setRole] = useState<Role>("club");
+  const [level, setLevel] = useState<AccessLevel>("club");
+  const { role, automation } = fromAccessLevel(level);
   const add = useDbAction({
     tables: ["profiles"],
     run: createUser,
@@ -107,6 +108,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
               first_name: v.first_name,
               last_name: v.last_name,
               role,
+              automation,
               factory_id: roleLink(role) === "factory" ? v.factory_id || null : null,
               organization_id: roleLink(role) === "organization" ? v.organization_id || null : null,
               athlete_id: roleLink(role) === "athlete" ? v.athlete_id || null : null,
@@ -144,10 +146,10 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
         <div className="field-row">
           <label>
             Access level
-            <select name="role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              {Object.entries(ROLE_LABELS).map(([value, label]) => (
+            <select name="role" value={level} onChange={(e) => setLevel(e.target.value as AccessLevel)}>
+              {ALL_ACCESS_LEVELS.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {ACCESS_LEVEL_LABELS[value]}
                 </option>
               ))}
             </select>
@@ -242,16 +244,17 @@ export function UsersPage() {
   const [failedSaves, setFailedSaves] = useState(0);
   const [adding, setAdding] = useState(false);
   // "" shows every access level.
-  const [roleFilter, setRoleFilter] = useUiState<Role | "">("usersRole", "");
+  const [roleFilter, setRoleFilter] = useUiState<AccessLevel | "">("usersRole", "");
   const [sort, setSort] = useUiState<UserSort>("usersSortBy", BY_EMAIL);
   // Your own account is always first; the rest follow the chosen order.
   const all = sortUsers(users.data ?? [], sort, userId);
 
   const setRole = useDbAction({
     tables: ["profiles"],
-    run: async ({ user, role }: { user: User; role: Role }) =>
-      expectRows(unwrap(await supabase.from("profiles").update({ role }).eq("id", user.id).select("id")), notChanged(user)),
-    success: ({ user, role }) => `${user.email} is now ${ROLE_LABELS[role]}.`,
+    // The role and its automation mark change together: Admin Automation is the admin role, marked.
+    run: async ({ user, level }: { user: User; level: AccessLevel }) =>
+      expectRows(unwrap(await supabase.from("profiles").update(fromAccessLevel(level)).eq("id", user.id).select("id")), notChanged(user)),
+    success: ({ user, level }) => `${user.email} is now ${ACCESS_LEVEL_LABELS[level]}.`,
     failure: ({ user }) => `Couldn't change ${user.email}`,
   });
 
@@ -365,9 +368,9 @@ export function UsersPage() {
         : roleLink(u.role) === "athlete"
           ? athleteName(u.athlete_id)
           : "";
-  const searchText = (u: User) => `${u.email} ${u.first_name ?? ""} ${u.last_name ?? ""} ${ROLE_LABELS[u.role]} ${linkedName(u)}`.toLowerCase();
-  const visible = all.filter((u) => (!roleFilter || u.role === roleFilter) && matches(searchText(u)));
-  const countOf = (role: Role) => all.filter((u) => u.role === role).length;
+  const searchText = (u: User) => `${u.email} ${u.first_name ?? ""} ${u.last_name ?? ""} ${ACCESS_LEVEL_LABELS[accessLevelOf(u)]} ${linkedName(u)}`.toLowerCase();
+  const visible = all.filter((u) => (!roleFilter || accessLevelOf(u) === roleFilter) && matches(searchText(u)));
+  const countOf = (level: AccessLevel) => all.filter((u) => accessLevelOf(u) === level).length;
   // The header checkbox ticks every account but admins' that the filter and search show.
   const selectable = visible.filter((u) => canManage(u, userId));
   const allTicked = selectable.length > 0 && selectable.every((u) => selectedIds.has(u.id));
@@ -380,11 +383,11 @@ export function UsersPage() {
         <h1>
           Users <Count n={all.length} />
         </h1>
-        <select className="filter" aria-label="Filter by access level" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as Role | "")}>
+        <select className="filter" aria-label="Filter by access level" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as AccessLevel | "")}>
           <option value="">All access levels</option>
-          {Object.entries(ROLE_LABELS).map(([value, label]) => (
+          {ALL_ACCESS_LEVELS.map((value) => (
             <option key={value} value={value}>
-              {label} ({countOf(value as Role)})
+              {ACCESS_LEVEL_LABELS[value]} ({countOf(value)})
             </option>
           ))}
         </select>
@@ -499,15 +502,15 @@ export function UsersPage() {
                     <td className="role-cell">
                       <select
                         aria-label={`Access level for ${u.email}`}
-                        value={u.role}
+                        value={accessLevelOf(u)}
                         // You can't change your own level, and the database keeps at least one admin.
                         // A disabled account can't be made an admin: enable it first.
                         disabled={u.id === userId || Boolean(u.disabled_at) || (setRole.isPending && setRole.variables?.user.id === u.id)}
-                        onChange={(e) => setRole.mutate({ user: u, role: e.target.value as Role })}
+                        onChange={(e) => setRole.mutate({ user: u, level: e.target.value as AccessLevel })}
                       >
-                        {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                        {ALL_ACCESS_LEVELS.map((value) => (
                           <option key={value} value={value}>
-                            {label}
+                            {ACCESS_LEVEL_LABELS[value]}
                           </option>
                         ))}
                       </select>
@@ -687,8 +690,9 @@ function ViewAsLog() {
 }
 
 // What a user is, and what each access level can see, above the list. Must follow PAGES (src/lib/constants.ts).
-const ACCESS_LEVELS: [Role, string, string][] = [
+const ACCESS_LEVELS: [AccessLevel, string, string][] = [
   ["admin", "—", "Everything: orders, clients, production, marketing, reports and settings, including this page."],
+  ["admin_automation", "—", "Exactly what an Admin sees and changes, for an account an automation signs in with."],
   ["factory", "A factory", "The orders assigned to that factory, with their files, delivery details and shipping, its details and contacts, and the tasks and projects MARGEN gives it. Never prices."],
   [
     "club",
@@ -696,6 +700,7 @@ const ACCESS_LEVELS: [Role, string, string][] = [
     "Those organizations' orders and their prices, Submit an order, and their contacts. A club user belongs to the organization set here and to every organization their contact belongs to.",
   ],
   ["marketing", "—", "Athletes, Events and Calls, and every project and task, changing only the projects they run and the tasks they're given. Never orders."],
+  ["marketing_automation", "—", "Exactly what a Marketing user sees and changes, for an account an automation signs in with."],
   ["designer", "—", "The tasks they're given, and the projects those tasks are in."],
   ["athlete", "An athlete", "Their own athlete page, and Events."],
   ["dealer", "—", "The Dashboard and Events for now, until MARGEN decides what dealers see."],
@@ -722,7 +727,7 @@ function AccessLevels() {
           {ACCESS_LEVELS.map(([role, link, sees]) => (
             <tr key={role}>
               <td data-label="Access level">
-                <strong>{ROLE_LABELS[role]}</strong>
+                <strong>{ACCESS_LEVEL_LABELS[role]}</strong>
               </td>
               <td data-label="Linked to">{link}</td>
               <td data-label="Sees">{sees}</td>

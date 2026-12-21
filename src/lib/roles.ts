@@ -43,3 +43,24 @@ export const ALL_ROLES = Object.keys(ROLES) as Role[];
 export const ROLE_LABELS = Object.fromEntries(ALL_ROLES.map((r) => [r, ROLES[r].label])) as Record<Role, string>;
 
 export const roleLink = (role: Role): Link | null => ROLES[role].link;
+
+// Admin Automation and Marketing Automation: the access levels for accounts that automations sign in with. Each has
+// exactly its role's access, because it IS that role (profiles.role), with profiles.automation set: every access rule
+// that names admin or marketing covers it too, so the two can never drift apart. Only the name shown differs.
+export const AUTOMATION_ROLES = ["admin", "marketing"] as const satisfies readonly Role[];
+type AutomationRole = (typeof AUTOMATION_ROLES)[number];
+export type AccessLevel = Role | `${AutomationRole}_automation`;
+export const takesAutomation = (role: Role): role is AutomationRole => (AUTOMATION_ROLES as readonly Role[]).includes(role);
+export const ACCESS_LEVEL_LABELS = {
+  ...ROLE_LABELS,
+  admin_automation: "Admin Automation",
+  marketing_automation: "Marketing Automation",
+} as const satisfies Record<AccessLevel, string>;
+// Every level, each automation one just after the role it copies.
+export const ALL_ACCESS_LEVELS: AccessLevel[] = ALL_ROLES.flatMap((r): AccessLevel[] => (takesAutomation(r) ? [r, `${r}_automation`] : [r]));
+// An account's level, from its role and automation mark.
+export const accessLevelOf = ({ role, automation }: { role: Role; automation?: boolean | null }): AccessLevel =>
+  automation && takesAutomation(role) ? `${role}_automation` : role;
+// The role and automation mark to save for a level.
+export const fromAccessLevel = (level: AccessLevel): { role: Role; automation: boolean } =>
+  level.endsWith("_automation") ? { role: level.replace(/_automation$/, "") as Role, automation: true } : { role: level as Role, automation: false };

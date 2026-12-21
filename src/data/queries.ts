@@ -92,7 +92,7 @@ export const keys = {
 
 // disabled: an admin disabled the account; it keeps its profile but has no access.
 // mustChangePassword: they still have the temporary password from their welcome email.
-export type Profile = { role: Role | null; firstName: string | null; disabled: boolean; mustChangePassword: boolean };
+export type Profile = { role: Role | null; automation: boolean; firstName: string | null; disabled: boolean; mustChangePassword: boolean };
 export type LinkedContact = Pick<Tables<"contacts">, "id" | "first_name" | "last_name" | "email" | "phone" | "whatsapp" | "address_line1" | "city" | "country"> & {
   is_default: boolean;
 };
@@ -212,7 +212,7 @@ export type NoteSubject =
   | "task_id"
   | "bug_report_id"
   | "project_id";
-export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
+export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "automation" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
   // When they last had the app open, or else last signed in (admins only; null for people who never signed in).
@@ -224,9 +224,9 @@ export function useProfile(userId: string) {
   return useQuery({
     queryKey: keys.profile(userId),
     queryFn: async (): Promise<Profile> => {
-      const { data, error } = await supabase.from("profiles").select("role, first_name, disabled_at, must_change_password").eq("id", userId).maybeSingle();
+      const { data, error } = await supabase.from("profiles").select("role, automation, first_name, disabled_at, must_change_password").eq("id", userId).maybeSingle();
       if (error) throw new DbError(error);
-      return { role: (data?.role as Role | undefined) ?? null, firstName: data?.first_name ?? null, disabled: Boolean(data?.disabled_at), mustChangePassword: data?.must_change_password ?? false };
+      return { role: (data?.role as Role | undefined) ?? null, automation: data?.automation ?? false, firstName: data?.first_name ?? null, disabled: Boolean(data?.disabled_at), mustChangePassword: data?.must_change_password ?? false };
     },
   });
 }
@@ -1294,7 +1294,7 @@ export function useUsers({ enabled = true }: { enabled?: boolean } = {}) {
     enabled,
     queryFn: async (): Promise<User[]> => {
       const [users, signIns, presence] = await Promise.all([
-        supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, factory_id, organization_id, athlete_id, contact_id, created_at, disabled_at").order("email"),
+        supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, automation, factory_id, organization_id, athlete_id, contact_id, created_at, disabled_at").order("email"),
         supabase.rpc("user_last_sign_ins"),
         supabase.from("user_presence").select("user_id, last_seen_at"),
       ]);

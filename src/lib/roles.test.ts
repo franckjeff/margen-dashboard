@@ -1,5 +1,5 @@
 import { PAGES } from "./constants";
-import { ALL_ROLES, ROLE_LABELS, ROLES } from "./roles";
+import { ALL_ACCESS_LEVELS, ALL_ROLES, ROLE_LABELS, ROLES, accessLevelOf, fromAccessLevel } from "./roles";
 
 // Everything outside src/lib/roles.ts that lists the roles must agree with it.
 const raw = (files: Record<string, unknown>) => files as Record<string, string>;
@@ -49,5 +49,21 @@ describe("the roles", () => {
     for (const name of ["dashboard", "guide", "bugs"]) {
       expect([...PAGES.find((p) => p.name === name)!.roles].sort()).toEqual([...ALL_ROLES].sort());
     }
+  });
+});
+
+describe("the access levels", () => {
+  it("are the roles, with Admin Automation and Marketing Automation just after the roles they copy", () => {
+    expect(ALL_ACCESS_LEVELS.slice(0, 2)).toEqual(["admin", "admin_automation"]);
+    expect(ALL_ACCESS_LEVELS.indexOf("marketing_automation")).toBe(ALL_ACCESS_LEVELS.indexOf("marketing") + 1);
+    expect(ALL_ACCESS_LEVELS).toHaveLength(ALL_ROLES.length + 2);
+  });
+
+  it("save an automation level as its role, marked, and read it back", () => {
+    expect(fromAccessLevel("admin_automation")).toEqual({ role: "admin", automation: true });
+    expect(fromAccessLevel("marketing")).toEqual({ role: "marketing", automation: false });
+    for (const level of ALL_ACCESS_LEVELS) expect(accessLevelOf(fromAccessLevel(level))).toBe(level);
+    // Only Admin and Marketing have an automation level.
+    expect(accessLevelOf({ role: "club", automation: true })).toBe("club");
   });
 });
