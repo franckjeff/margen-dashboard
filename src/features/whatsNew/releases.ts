@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.33.1",
+    date: "2026-12-22",
+    summary: "Brazil and Portugal in the Country lists.",
+    notes: {
+      admin: [{title: "Brazil and Portugal", text: "Country lists now include Brazil and Portugal, on every form with an address or a place."}],
+      factory: [],
+      club: [{title: "Brazil and Portugal", text: "You can now choose Brazil and Portugal as a country, for a delivery address or a race."}],
+      marketing: [{title: "Brazil and Portugal", text: "Country lists now include Brazil and Portugal, on every form with an address or a place."}],
+      athlete: [{title: "Brazil and Portugal", text: "Country lists now include Brazil and Portugal, on every form with an address or a place."}],
+      designer: [],
+    },
+  },
+  {
     version: "1.33.0",
     date: "2026-12-22",
     summary: "Events with a start date, an end date and their number of days, and bug reports that open over the page you're on.",
