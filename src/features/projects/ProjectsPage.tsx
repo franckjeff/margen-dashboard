@@ -207,6 +207,7 @@ function ProjectList() {
       newTo={startsProjects(role) ? "/projects/new" : undefined}
       newLabel="Add"
       placeholder="Search projects"
+      noSearch
       empty={
         role === "factory"
           ? "No projects yet. Add one to gather your factory's tasks and notes."

@@ -238,8 +238,8 @@ function AccountSection({ factory }: { factory: boolean }) {
       </p>
       <h3>The menu</h3>
       <p>
-        Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>New</Ui>, <Ui>In production</Ui>, <Ui>Shipped</Ui> and{" "}
-        <Ui>Cancelled &amp; archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>Projects</Ui>, your factory&apos;s own projects and those your tasks are part of, and <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
+        Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>Received &amp; ready</Ui>, <Ui>In production</Ui>, <Ui>Shipped</Ui> and{" "}
+        <Ui>Archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>Projects</Ui>, your factory&apos;s own projects and those your tasks are part of, and <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
         and <Ui>{factory ? "My factory" : "My organization"}</Ui>, its details and the people at it. Click <em>Orders</em> to open
         or close its group. At the foot of the menu, under <em>Help</em>, are this <Ui>User guide</Ui>,{" "}
         <Ui>What&apos;s new</Ui>, what changed in each version, and <Ui>Bugs &amp; suggestions</Ui>, to tell MARGEN when
@@ -442,7 +442,7 @@ function OrdersSection({ factory }: { factory: boolean }) {
 
       <h3>Archived and cancelled orders</h3>
       <p>
-        A cancelled order is listed on <Link to="/archived-orders">Cancelled &amp; archived</Link>, under <em>Orders</em>.
+        A cancelled order is listed on <Link to="/archived-orders">Archived</Link>, under <em>Orders</em>.
         Once an order has shipped, MARGEN may also archive it; the order then leaves <Ui>Shipped</Ui> and moves there too. Only
         shipped orders are archived, and an archived order's statuses don't change until MARGEN unarchives it. It keeps its status, items and shipping
         details, and you can still open it, search for it and select it the same way. Archived orders don't count as open on
@@ -458,7 +458,7 @@ function OrderPageSection({ factory }: { factory: boolean }) {
       <>
         <p>
           Click an order's ID to open its page. Everything on it is read only. The link at the top goes back to the page it's
-          listed on, such as <Ui>← New</Ui>. An archived order also shows <em>Archived</em> and the date under its ID.
+          listed on, such as <Ui>← Received &amp; ready</Ui>. An archived order also shows <em>Archived</em> and the date under its ID.
         </p>
         <ul>
           <li>
@@ -731,7 +731,7 @@ function NewOrderSection() {
         </li>
       </ol>
       <p>
-        MARGEN confirms the order by email. Once they've turned your request into an order, it appears on <Ui>New</Ui> as{" "}
+        MARGEN confirms the order by email. Once they've turned your request into an order, it appears on <Ui>Received &amp; ready</Ui> as{" "}
         <em>Received</em> or <em>Ready for prod</em>.
       </p>
     </>
@@ -789,7 +789,7 @@ function HabitsSection() {
         set to that day if you haven't entered it.
       </li>
       <li>
-        <strong>Once a week</strong>, go through <Ui>New</Ui> and <Ui>In production</Ui> and make sure every open order is
+        <strong>Once a week</strong>, go through <Ui>Received &amp; ready</Ui> and <Ui>In production</Ui> and make sure every open order is
         up to date.
       </li>
       <li>
@@ -821,7 +821,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       `An order disappeared from my list.`,
       <>
-        Look in <Ui>Cancelled &amp; archived</Ui>: MARGEN may have archived or cancelled it. MARGEN may also have changed its order status, which moves it
+        Look in <Ui>Archived</Ui>: MARGEN may have archived or cancelled it. MARGEN may also have changed its order status, which moves it
         to another page. Also check that the search box is empty.{factory ? " Otherwise MARGEN may have assigned it to another factory; contact them if that's unexpected." : ""}
       </>,
     ],

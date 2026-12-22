@@ -5,7 +5,7 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { LIST_SEARCH_NEXT } from "../../components/ListPage";
 import { useTasks } from "../../data/queries";
 import { LEAD_STATUSES, ORDER_STATUSES, PROJECT_STATUSES, TASK_STATUSES, visiblePages, type PageName } from "../../lib/constants";
-import { formatDay } from "../../lib/format";
+import { formatDate, formatDay } from "../../lib/format";
 import type { Role } from "../../lib/roles";
 import { supabase, unwrap } from "../../lib/supabase";
 import { setUiValue } from "../../lib/uiState";
@@ -59,10 +59,23 @@ export function pathOf(hit: Pick<Hit, "kind" | "id" | "detail">, role: Role): st
   return `/${page}/${hit.id}`;
 }
 
-// The short line under a result: status, who has it, when it's due, and so on.
+// Whether a result is finished (a done task, a shipped order…), and the word for it; finished results are greyed out
+// and listed after the open ones.
+export function doneOf(hit: Pick<Hit, "kind" | "detail">): string | null {
+  const status = str(hit.detail.status);
+  if (hit.kind === "task" && status === "done") return "Done";
+  if (hit.kind === "project" && (status === "done" || status === "archived")) return PROJECT_STATUSES[status];
+  if (hit.kind === "order") {
+    if (status === "shipped" || status === "cancelled") return ORDER_STATUSES[status];
+    if (hit.detail.archived) return "Archived";
+  }
+  return null;
+}
+
+// The short line under a result: status, who has it, when it's due (or else when it was created), and so on.
 export function subOf(hit: Pick<Hit, "kind" | "detail">): string {
   const d = hit.detail;
-  const due = str(d.due) ? `due ${formatDay(str(d.due))}` : "";
+  const due = str(d.due) ? `due ${formatDay(str(d.due))}` : str(d.created) ? `created ${formatDate(str(d.created))}` : "";
   const place = [str(d.state), str(d.country)].filter(Boolean).join(", ");
   const parts: string[] = (() => {
     switch (hit.kind) {
@@ -71,7 +84,7 @@ export function subOf(hit: Pick<Hit, "kind" | "detail">): string {
       case "project":
         return [PROJECT_STATUSES[str(d.status)] ?? "", str(d.owner), due, d.admins_only ? "Private" : ""];
       case "order":
-        return [str(d.organization), ORDER_STATUSES[str(d.status)] ?? "", d.archived ? "Archived" : ""];
+        return [str(d.organization), ORDER_STATUSES[str(d.status)] ?? "", d.archived ? "Archived" : "", due];
       case "organization":
         return ["Club", place];
       case "contact":
@@ -118,7 +131,13 @@ function useSettledValue(value: string, ms = 200) {
 }
 
 const searchable = (q: string) => q.trim().length >= 2 || /^#?\d+$/.test(q.trim());
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+// A Mac (or iPhone, iPad) shows ⌘K; everything else Ctrl K. navigator.platform is going away, so the newer
+// userAgentData is asked first, then the user agent.
+const isMac = (() => {
+  if (typeof navigator === "undefined") return false;
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || navigator.userAgent;
+  return /mac|iphone|ipad|ios/i.test(platform);
+})();
 
 // The box in the bar at the top of every page, and the window it opens. Ctrl/Cmd+K opens it from anywhere.
 export function TopSearch() {
@@ -154,7 +173,7 @@ function SearchGlass() {
   );
 }
 
-type Row = { key: string; path: string; title: ReactNode; sub: string; snippet?: string | null; recent: Recent; flag?: ReactNode };
+type Row = { key: string; path: string; title: ReactNode; sub: string; snippet?: string | null; recent: Recent; flag?: ReactNode; done?: string | null };
 
 export function SearchWindow({ onClose }: { onClose: () => void }) {
   const { userId, role } = useSignedIn();
@@ -224,22 +243,23 @@ export function SearchWindow({ onClose }: { onClose: () => void }) {
               sub,
               snippet: h.snippet ? `${h.detail.found_in === "note" ? "In a note: " : ""}${h.snippet}` : null,
               recent: { kind: h.kind, id: h.id, title, path, sub },
+              done: doneOf(h),
               flag: h.kind === "athlete" ? <HomeFlag athlete={{ state: str(h.detail.state) || null, country: str(h.detail.country) || null }} /> : undefined,
             },
           ];
-        });
+        })
+        // Open results first, finished ones after (the sort keeps the best match first within each).
+        .sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)));
       const listPage = g.kinds[0] === "organization" ? "organizations" : g.page;
       const canList = visiblePages(role).some((p) => p.name === listPage);
       return {
         label: g.label,
         rows,
         seeAll:
-          canList && rows.length >= 5
+          // Tasks and Projects have no search box, so there's nothing to carry the search over to.
+          canList && rows.length >= 5 && listPage !== "tasks" && listPage !== "projects"
             ? () => {
-                if (listPage === "tasks") {
-                  setUiValue("tasksView", "all");
-                  setUiValue("tasksSearch", query.trim());
-                } else setUiValue(LIST_SEARCH_NEXT, query.trim());
+                setUiValue(LIST_SEARCH_NEXT, query.trim());
                 onClose();
                 navigate(`/${listPage}`);
               }
@@ -345,7 +365,7 @@ export function SearchWindow({ onClose }: { onClose: () => void }) {
                   data-index={i}
                   role="option"
                   aria-selected={i === activeNow}
-                  className={i === activeNow ? "search-result active" : "search-result"}
+                  className={`search-result${i === activeNow ? " active" : ""}${row.done ? " done" : ""}`}
                   onMouseMove={() => i !== activeNow && setActive(i)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => go(row)}
@@ -353,6 +373,7 @@ export function SearchWindow({ onClose }: { onClose: () => void }) {
                   <span className="search-result-title">
                     {row.flag}
                     {row.title}
+                    {row.done && <span className="search-done-tag">{row.done}</span>}
                   </span>
                   {row.sub && <span className="search-result-sub">{row.sub}</span>}
                   {row.snippet && <span className="search-result-snippet">{row.snippet}</span>}

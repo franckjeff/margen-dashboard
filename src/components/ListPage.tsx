@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, isValidElement, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { plural } from "../lib/format";
 import { takeUiValue, useUiState } from "../lib/uiState";
@@ -6,7 +6,7 @@ import { takeUiValue, useUiState } from "../lib/uiState";
 // What the next list opened starts its search on (set by the top search's "See all").
 export const LIST_SEARCH_NEXT = "listSearchNext";
 import { useSettled } from "../lib/useSettled";
-import { Count } from "./ui";
+import { Count, LoadingRows } from "./ui";
 
 export type ListRow = {
   key: string;
@@ -208,6 +208,8 @@ export function ListPage({
   empty = "Nothing here yet.",
   selection,
   search,
+  noSearch = false,
+  intro,
   deletion,
   sortKey,
   remote,
@@ -232,6 +234,10 @@ export function ListPage({
   selection?: ListSelection;
   // The page's own useSearch(), when it needs to know which rows the search shows.
   search?: ReturnType<typeof useSearch>;
+  // No search box: the list has filters instead.
+  noSearch?: boolean;
+  // A short line under the heading saying what the list holds.
+  intro?: ReactNode;
   deletion?: ListDeletion;
   // Where the chosen sort is remembered while moving between pages; the title unless given.
   sortKey?: string;
@@ -242,6 +248,8 @@ export function ListPage({
   separate?: boolean;
 }) {
   const navigate = useNavigate();
+  // While the rows are still loading, the heading shows no number rather than a false 0.
+  const stillLoading = isValidElement(loading) && loading.type === LoadingRows;
   const ownSearch = useSearch();
   const { query, setQuery, matches } = remote?.search ?? search ?? ownSearch;
   const visible = (row: ListRow) => !row.filteredOut && (Boolean(remote) || matches(row.search ?? ""));
@@ -428,11 +436,11 @@ export function ListPage({
               <span className="count">{shownCount < rows.length ? `${shownCount} of ${rows.length}` : rows.length}</span>
             )
           ) : (
-            count !== undefined && <Count n={count} />
+            !stillLoading && count !== undefined && <Count n={count} />
           )}
         </h1>
         {filters}
-        <SearchBox value={query} onChange={setQuery} placeholder={placeholder} />
+        {!noSearch && <SearchBox value={query} onChange={setQuery} placeholder={placeholder} />}
         {actions}
         {deletion && (
           <div className="user-actions" role="group" aria-label={`Selected ${deletion.nouns}`}>
@@ -453,6 +461,7 @@ export function ListPage({
           </Link>
         )}
       </div>
+      {intro && <p className="muted small list-intro">{intro}</p>}
       <div className="layout">
         <section className={`card list${groups && separate ? " sectioned" : ""}`}>
           {loading ?? (

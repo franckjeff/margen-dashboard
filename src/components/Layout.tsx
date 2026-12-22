@@ -8,7 +8,6 @@ import { GROUP_HEADLINE_PAGE, MENU_FOOTER_GROUP, PAGES, visiblePages, type Page 
 import { ACCESS_LEVEL_LABELS, accessLevelOf } from "../lib/roles";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
-import { useUiState } from "../lib/uiState";
 import { APP_VERSION, RELEASES, notesFor } from "../features/whatsNew/releases";
 import { useRememberPage } from "../features/bugs/lastPage";
 import { usePresence } from "../lib/presence";
@@ -16,6 +15,7 @@ import { MessageBar } from "../features/users/userMessages";
 import { audienceOf } from "../features/guide/guideText";
 import { useUnseenVersion } from "../features/whatsNew/seenVersion";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { LoadingRows } from "./ui";
 import { MenuPageContext } from "./menuPage";
 import { BurgerIcon, ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
 import { TopSearch } from "../features/search/TopSearch";
@@ -78,8 +78,14 @@ export function Layout() {
   const { pathname } = useLocation();
   const { navigated } = useNotice();
   const { theme, toggle } = useTheme();
-  // Menu group name -> open (true) or closed (false), once the user toggles it.
-  const [menuGroups, setMenuGroups] = useUiState<Record<string, boolean>>("menuGroups", {});
+  // The one menu group open: undefined follows the current page (its group opens), null is none. Opening a group
+  // closes the others, and moving to another page goes back to following it.
+  const [openGroup, setOpenGroup] = useState<string | null | undefined>(undefined);
+  const [groupFor, setGroupFor] = useState(pathname);
+  if (groupFor !== pathname) {
+    setGroupFor(pathname);
+    setOpenGroup(undefined);
+  }
   const [menuCollapsed, setMenuCollapsed] = useMenuCollapsed();
   // On phones the menu is closed behind a Menu button, and closes again once a page is picked.
   const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
@@ -173,9 +179,9 @@ export function Layout() {
         >
           {entries.map((entry) => {
             if (!("pages" in entry)) return tab(entry, true);
-            // Groups start closed; the one holding the current page opens unless the user closed it.
+            // Only one group is open: the current page's, or the one the user opened.
             const holdsPage = entry.pages.some((p) => p.name === page);
-            const open = menuGroups[entry.group] ?? holdsPage;
+            const open = openGroup === undefined ? holdsPage : openGroup === entry.group;
             const id = `menu-${entry.group.toLowerCase().replace(/\s+/g, "-")}`;
             const headline = entry.pages.find((p) => p.name === GROUP_HEADLINE_PAGE[entry.group] && hasMenuCount(p.name));
             return (
@@ -190,8 +196,8 @@ export function Layout() {
                     // In a folded menu the group's pages can't show, so the menu opens with the group open.
                     if (menuCollapsed) {
                       setMenuCollapsed(false);
-                      setMenuGroups((groups) => ({ ...groups, [entry.group]: true }));
-                    } else setMenuGroups((groups) => ({ ...groups, [entry.group]: !open }));
+                      setOpenGroup(entry.group);
+                    } else setOpenGroup(open ? null : entry.group);
                   }}
                 >
                   <span className="tab-group-name">
@@ -268,7 +274,9 @@ export function Layout() {
         {/* Shown while a page's code downloads the first time it's opened. */}
         {/* Moving to another page clears the crash message. */}
         <ErrorBoundary resetOn={pathname}>
-          <Suspense fallback={<p className="empty">Loading…</p>}>
+          {/* A boundary per page, so moving to a page whose code is still downloading shows Loading instead of
+              leaving the previous page on screen under the new address. */}
+          <Suspense key={pathname.split("/")[1]} fallback={<LoadingRows />}>
             <MenuPageContext.Provider value={setMenuPage}>
               <Outlet />
             </MenuPageContext.Provider>

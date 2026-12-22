@@ -149,14 +149,26 @@ describe("All tasks", () => {
     expect(screen.getByRole("columnheader", { name: /Created/ })).toBeInTheDocument();
   });
 
-  it("keeps the filters and the search when switching to My tasks", async () => {
+  it("filters by owner instead of a search box", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.queryByRole("searchbox", { name: "Search tasks" })).not.toBeInTheDocument();
+    const owners = screen.getByRole("combobox", { name: "Filter by owner" });
+    expect(within(owners).getAllByRole("option").map((o) => o.textContent)).toEqual(["All owners", "Ana Lopes", "Me Myself"]);
+    await user.selectOptions(owners, "Ana Lopes");
+    expect(screen.getByRole("link", { name: "Someone else's" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Send size chart" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the filters when switching to My tasks", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by project" }), "Kit launch");
-    await user.type(screen.getByRole("searchbox", { name: "Search tasks" }), "factory");
     await show(user, "My tasks");
     expect(screen.getByRole("combobox", { name: "Filter by project" })).toHaveDisplayValue("Kit launch");
-    expect(screen.getByRole("searchbox", { name: "Search tasks" })).toHaveValue("factory");
+    // My tasks is all the user's own: no owner filter, and no search box.
+    expect(screen.queryByRole("combobox", { name: "Filter by owner" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Call the factory" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Send size chart" })).not.toBeInTheDocument();
   });

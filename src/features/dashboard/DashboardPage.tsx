@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { MenuIcon } from "../../components/icons";
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
@@ -10,7 +11,7 @@ import { fullName } from "../../lib/format";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { NoteMeta } from "../notes/NotesSection";
 import { NoteBody } from "../notes/mentions";
-import { AppErrors } from "./AppErrors";
+import { AppErrorsBadge } from "./AppErrors";
 import { FactoryOrderFlow, OrderFlow } from "./OrderFlow";
 import { ArrangedDashboard, type DashboardSection } from "./Arranged";
 import { Counts, counterTiles } from "./Counts";
@@ -105,7 +106,7 @@ const SECTIONS: Partial<Record<string, DashboardSection[]>> = {
     { id: "flow", label: "Orders by status", render: () => <OrderFlow /> },
     scrapbook,
     notes,
-    { id: "errors", label: "App errors", render: () => <AppErrors /> },
+    { id: "errors", label: "App errors", render: () => <AppErrorsBadge /> },
   ],
   factory: [welcome, quote, counts, tasks, { id: "flow", label: "Orders by status", render: () => <FactoryOrderFlow /> }, notes],
   club: [welcome, quote, actions],
@@ -134,6 +135,9 @@ function ReplyLink({ to, noteId }: { to: string; noteId: string }) {
   );
 }
 
+// How many notes show before View all.
+const NOTES_FIRST = 5;
+
 // Notes this user hasn't hidden yet, newest first, each with the contact, organization, athlete, factory, order, lead or task
 // it's about. The newest 50 are shown; hiding one brings in the next. Admins see every note; factory, Marketing and
 // Designer users see the notes they can read (their orders; athletes, projects and tasks; their tasks), not their own.
@@ -143,26 +147,42 @@ function DashboardNotes() {
   const queryClient = useQueryClient();
   const { notify } = useNotice();
 
+  // Notes hidden here: kept out even if a reload that started before the hiding was saved brings one back (that used
+  // to show a hidden note again, and hiding it twice failed).
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  // The newest 5 show; View all unfolds the rest of what's loaded.
+  const [showAll, setShowAll] = useState(false);
+
   // Hides a note from this user's Dashboard at once; the note stays on the page it was added to.
   const dismiss = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("note_dismissals").insert({ note_id: id });
-      // Already hidden (e.g. from another tab) is fine.
+      // Already hidden (e.g. from another tab) is fine: nothing to add.
+      const { error } = await supabase.from("note_dismissals").upsert({ note_id: id }, { onConflict: "user_id,note_id", ignoreDuplicates: true });
       if (error && error.code !== "23505") throw new DbError(error);
     },
-    // Gone from the list at once; then the list is loaded again, which brings in the next note.
-    onMutate: (id) =>
-      queryClient.setQueryData<{ notes: Note[]; total: number }>(keys.dashboardNotes, (shown) =>
-        shown && { notes: shown.notes.filter((n) => n.id !== id), total: shown.total - 1 },
-      ),
-    onError: (error) => notify("error", `Couldn't hide the note: ${messageOf(error)}`),
+    // Gone from the list at once; a reload already under way is stopped, then the list is loaded again, which
+    // brings in the next note.
+    onMutate: async (id) => {
+      setHidden((ids) => new Set(ids).add(id));
+      await queryClient.cancelQueries({ queryKey: keys.dashboardNotes });
+    },
+    onError: (error, id) => {
+      setHidden((ids) => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
+      notify("error", `Couldn't hide the note: ${messageOf(error)}`);
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.dashboardNotes }),
   });
 
   const waiting = loadingState([notes]);
   if (waiting) return <section className="card section dashboard-notes">{waiting}</section>;
 
-  const { notes: visible, total } = notes.data!;
+  const loaded = notes.data!.notes.filter((n) => !hidden.has(n.id));
+  const total = notes.data!.total - (notes.data!.notes.length - loaded.length);
+  const visible = showAll ? loaded : loaded.slice(0, NOTES_FIRST);
 
   return (
     <section className="card section dashboard-notes">
@@ -214,9 +234,14 @@ function DashboardNotes() {
           </p>
         )
       )}
-      {total > visible.length && (
+      {!showAll && loaded.length > visible.length && (
+        <button type="button" className="ghost small" onClick={() => setShowAll(true)}>
+          View all ({total})
+        </button>
+      )}
+      {showAll && total > loaded.length && (
         <p className="muted small">
-          The newest {visible.length} of {total}. Hide some to see older ones.
+          The newest {loaded.length} of {total}. Hide some to see older ones.
         </p>
       )}
     </section>

@@ -133,6 +133,20 @@ describe("Events", () => {
     athletes = [];
   });
 
+  it("names the athletes going, then +N for the rest", () => {
+    signedIn = { userId: "me", role: "admin" };
+    athletes = [
+      { id: "a1", first_name: "Kai", last_name: "Lenny" },
+      { id: "a2", first_name: "Ana", last_name: "Lopes" },
+      { id: "a3", first_name: "Tea", last_name: "Moana" },
+    ];
+    events = [event("hi", "Molokai Hoe", "2999-10-10", { attending: 3, athleteIds: ["a1", "a2", "a3"] })];
+    show();
+    const row = screen.getByRole("link", { name: "Molokai Hoe" }).closest("tr")!;
+    expect(within(row).getByTitle("Kai Lenny, Ana Lopes, Tea Moana")).toHaveTextContent("Kai L., Ana L. +1");
+    athletes = [];
+  });
+
   describe("filters in the link", () => {
     const race = (id: string, name: string, date: string, country: string, going: string[] = []) =>
       event(id, name, date, { country, attending: going.length, athleteIds: going });

@@ -40,9 +40,9 @@ export function AdminAccountSection() {
           beside it is how many of yours aren't done yet), and <Ui>Availability</Ui>.
         </li>
         <li>
-          <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>New</Ui>,{" "}
-          <Ui>In production</Ui>, <Ui>Shipped</Ui> and <Ui>Cancelled &amp; archived</Ui>. The Dashboard's{" "}
-          <Ui>Create an order</Ui> button does the same as <Ui>Add</Ui> on New: both open the <Ui>New order</Ui> form.
+          <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>Received &amp; ready</Ui>,{" "}
+          <Ui>In production</Ui>, <Ui>Shipped</Ui> and <Ui>Archived</Ui>. The Dashboard's{" "}
+          <Ui>Create an order</Ui> button does the same as <Ui>Add</Ui> on Received &amp; ready: both open the <Ui>New order</Ui> form.
         </li>
         <li>
           <em>Clients</em>: <Ui>Leads</Ui>, <Ui>Organizations</Ui> and <Ui>Contacts</Ui>.
@@ -158,7 +158,7 @@ export function AdminNewOrdersSection() {
       <h3>By hand</h3>
       <ol className="guide-steps">
         <li>
-          On <Link to="/customs">New</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard). The{" "}
+          On <Link to="/customs">Received &amp; ready</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard). The{" "}
           <Link to="/order">New order</Link> form opens. On an organization&apos;s page, <Ui>Create an order</Ui> in its{" "}
           <em>Orders</em> section opens it with that organization already chosen.
         </li>
@@ -288,7 +288,7 @@ export function AdminOrderSection() {
         </li>
         <li>An order that won't go ahead can be set to Cancelled any time before it ships. This can't be undone.</li>
         <li>
-          A shipped order can be archived with <Ui>Archive</Ui>: it moves to <Ui>Cancelled &amp; archived</Ui> and no longer
+          A shipped order can be archived with <Ui>Archive</Ui>: it moves to <Ui>Archived</Ui> and no longer
           counts as open. <Ui>Unarchive</Ui> brings it back.
         </li>
         <li>
@@ -438,12 +438,12 @@ export function AdminTasksSection() {
       </p>
       <ul>
         <li>
-          <Ui>Tasks</Ui> opens on <em>All tasks</em>: every task, in one table you can filter by status, project and label,
+          <Ui>Tasks</Ui> opens on <em>All tasks</em>: every task, in one table you can filter by status, project, label and owner (who has the task),
           with when each is due and was created. <em>My tasks</em> lists your own tasks by when they're due: Overdue, Today, Next 7 days, Later and No due date, or by
           project with <Ui>Project</Ui>. Click the round tick to mark one done; done tasks fold away under <em>Completed</em>.
         </li>
         <li>
-          <Ui>All tasks</Ui> lists everyone's, with the usual search, sorting and tick boxes to delete. It starts with the tasks
+          <Ui>All tasks</Ui> lists everyone's, with sorting and tick boxes to delete; to see one person's, choose them under <em>All owners</em>. It starts with the tasks
           not done yet; choose another status in the filter.
         </li>
         <li>

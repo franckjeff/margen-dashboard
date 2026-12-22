@@ -235,6 +235,7 @@ function EventList({
   // Athletes going to at least one event, A to Z.
   const goingIds = new Set(all.flatMap((e) => e.athleteIds));
   const goingAthletes = athletes.filter((a) => goingIds.has(a.id));
+  const athleteById = new Map(athletes.map((a) => [a.id, a]));
   const athleteNow = athlete === NONE || athlete === WITH || goingAthletes.some((a) => a.id === athlete) ? athlete : "";
   const filtered = Boolean(countryNow || stateNow || monthNow || (filtersAthletes && athleteNow));
   const shown = (e: RaceEvent) =>
@@ -327,7 +328,7 @@ function EventList({
             <SortHeader column="state">Region</SortHeader>
             <SortHeader column="country">Country</SortHeader>
             {seesAthletes && (
-              <SortHeader column="attending" className="num">
+              <SortHeader column="attending" className={role === "athlete" ? "num" : undefined}>
                 {role === "athlete" ? "Are you going?" : "Athletes"}
               </SortHeader>
             )}
@@ -356,9 +357,9 @@ function EventList({
                 <OrDash>{e.country}</OrDash>
               </td>
               {seesAthletes && (
-                <td className="num">
+                <td className={role === "athlete" ? "num" : "going-names"}>
                   {role !== "athlete" ? (
-                    e.attending || <Dash />
+                    <GoingNames ids={e.athleteIds} count={e.attending} byId={athleteById} />
                   ) : me ? (
                     <GoingButtons event={e} athleteId={me.id} going={e.attending > 0} />
                   ) : (
@@ -371,6 +372,29 @@ function EventList({
         }))}
       />
     </>
+  );
+}
+
+// Who's going, by name: the first two as "Kalae H.", then "+3" for the rest; everyone's full name on hover. Before
+// the athletes have loaded, just how many.
+function GoingNames({ ids, count, byId }: { ids: string[]; count: number; byId: Map<string, Athlete> }) {
+  const going = ids.flatMap((id) => {
+    const a = byId.get(id);
+    return a ? [a] : [];
+  });
+  if (count === 0) return <Dash />;
+  if (going.length === 0) return <>{count}</>;
+  const short = (a: Athlete) => {
+    const [first, ...rest] = fullName(a).split(" ");
+    const last = rest.at(-1);
+    return last ? `${first} ${last[0]}.` : first;
+  };
+  const extra = count - Math.min(2, going.length);
+  return (
+    <span title={going.map(fullName).join(", ")}>
+      {going.slice(0, 2).map(short).join(", ")}
+      {extra > 0 && <span className="muted"> +{extra}</span>}
+    </span>
   );
 }
 

@@ -28,7 +28,7 @@ vi.mock("./Upcoming", () => ({
 }));
 vi.mock("./OrderFlow", () => ({ OrderFlow: () => <section>Flow section</section>, FactoryOrderFlow: () => <section>Flow section</section> }));
 vi.mock("./Scrapbook", () => ({ Scrapbook: () => <section>Scrapbook section</section> }));
-vi.mock("./AppErrors", () => ({ AppErrors: () => <section>Errors section</section> }));
+vi.mock("./AppErrors", () => ({ AppErrorsBadge: () => <section>Errors section</section> }));
 vi.mock("./Counts", () => ({
   Counts: ({ tiles }: { tiles?: string[] }) => <section>Counts section{tiles ? `: ${tiles.join(" ")}` : ""}</section>,
   counterTiles: () => [
@@ -215,5 +215,19 @@ describe("Dashboard layout", () => {
     renderPage();
     expect(screen.getByRole("link", { name: "Check for branded boxes" })).toHaveAttribute("href", "/tasks/7");
     expect(screen.getByRole("link", { name: "Reply" })).toHaveAttribute("href", "/tasks/7?reply=n1");
+  });
+
+  it("shows the newest 5 notes, and the rest with View all", async () => {
+    signedIn.role = "marketing";
+    dashboardNotes.notes = Array.from({ length: 7 }, (_, i) => ({
+      id: `n${i}`, task_id: `t${i}`, body: `Note ${i}`, created_at: "2026-12-16T02:09:41Z", created_by: "franck", author_name: "Franck Tetard", task: { title: `Task ${i}`, number: i }, mentions: [],
+    }));
+    const user = userEvent.setup();
+    renderPage();
+    const shown = () => screen.getAllByRole("link", { name: /^Task \d$/ }).length;
+    expect(shown()).toBe(5);
+    await user.click(screen.getByRole("button", { name: "View all (7)" }));
+    expect(shown()).toBe(7);
+    expect(screen.queryByRole("button", { name: /View all/ })).not.toBeInTheDocument();
   });
 });

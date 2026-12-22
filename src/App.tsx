@@ -17,6 +17,7 @@ const AthletesPage = lazy(() => import("./features/athletes/AthletesPage").then(
 const ContactsPage = lazy(() => import("./features/contacts/ContactsPage").then((m) => ({ default: m.ContactsPage })));
 const EmailSettingsPage = lazy(() => import("./features/emails/EmailSettingsPage").then((m) => ({ default: m.EmailSettingsPage })));
 const EmailsPage = lazy(() => import("./features/emails/EmailsPage").then((m) => ({ default: m.EmailsPage })));
+const AppErrorsPage = lazy(() => import("./features/dashboard/AppErrors").then((m) => ({ default: m.AppErrorsPage })));
 const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const MyContactsPage = lazy(() => import("./features/contacts/MyContactsPage").then((m) => ({ default: m.MyContactsPage })));
 const FactoriesPage = lazy(() => import("./features/factories/FactoriesPage").then((m) => ({ default: m.FactoriesPage })));
@@ -150,6 +151,7 @@ function AppRoutes() {
         <Route path="users" element={page("users", <UsersPage />)} />
         <Route path="email-settings" element={page("email-settings", <EmailSettingsPage />)} />
         <Route path="emails" element={page("emails", <EmailsPage />)} />
+        <Route path="app-errors" element={page("app-errors", <AppErrorsPage />)} />
         {records("my-organization", (id, editing) => <MyContactsPage id={id} editing={editing} />)}
         {/* Clubs' contacts moved onto My organization. */}
         <Route path="my-contacts/*" element={<Navigate to="/my-organization" replace />} />

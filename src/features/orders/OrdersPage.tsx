@@ -24,7 +24,7 @@ import {
   loadingState, Needed } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { DatePicker, todayIso } from "../../components/DatePicker";
-import { keys, useAddonNames, useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, type Order } from "../../data/queries";
+import { keys, useAddonNames, useFactories, useMenuCount, useMyOrderCounts, useOrder, useOrderLines, useOrderList, useOrganizations, type Order } from "../../data/queries";
 import { ORDER_STATUSES, PAGES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
 import { formatDate, formatDay, plural } from "../../lib/format";
@@ -272,7 +272,7 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
 
 // The order pages, under the Orders menu, and each order's own page (#/customs/<id>); the data is the
 // "orders" table. `list` picks which orders are listed: New (#/customs, the default), In production,
-// Shipped, or Cancelled & archived: cancelled orders, and the shipped ones an admin has archived (older
+// Shipped, or Archived: cancelled orders, and the shipped ones an admin has archived (older
 // orders may have been archived at another status).
 // Factory users see the same pages without club details, and change only production and shipping;
 // club users see them read only, without factory details. The database only returns each one's own orders.
@@ -298,7 +298,7 @@ function OrderRecord({ id, editing }: { id: string; editing: boolean }) {
   return (
     <QueryGate queries={[order]}>
       {() => {
-        if (!order.data) return <Missing back="/customs" backLabel="New" what="order" />;
+        if (!order.data) return <Missing back="/customs" backLabel="Received & ready" what="order" />;
         if (role === "admin") return <OrderPage order={order.data} editing={editing} />;
         return role === "factory" ? <FactoryOrderPage order={order.data} /> : <ClubOrderPage order={order.data} />;
       }}
@@ -320,6 +320,17 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
   const orders = useOrderList(list, remote.search, remote.sort, factoryId);
   // The menu's count: every order on the list, whatever the search.
   const total = useMenuCount(list, role, userId);
+  // Received & ready lists two order statuses: the line under its heading counts each, as the Dashboard does.
+  const statusCounts = useMyOrderCounts();
+  const byStatus = statusCounts.data?.order_statuses;
+  const intro =
+    list === "customs"
+      ? byStatus && !factoryId
+        ? `Orders received or ready for production: ${byStatus.received ?? 0} Received, ${byStatus.accepted ?? 0} Ready for prod.`
+        : "Orders received or ready for production."
+      : archived
+        ? "Cancelled orders, and orders that have been archived."
+        : undefined;
   const adminView = role === "admin";
   // A club user with several organizations sees which one each order is for.
   const myOrganizations = useMyOrganizations(role === "club");
@@ -336,6 +347,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
       {adding && <AddOrder />}
       <ListPage
         title={title}
+        intro={intro}
         count={factoryId ? matching : (total.data ?? matching)}
         filters={
           adminView && (
@@ -566,7 +578,7 @@ function OrderStatusActions({ order, admin }: { order: Order; admin: boolean }) 
     return setField.mutate({ field: "production_status", value: to });
   };
   const changeStatus = async (to: string) => {
-    if (to === "cancelled" && !(await ask(`Cancel order ${id}?\n\nIt moves to Cancelled & archived, and its status can't change after that.`))) return;
+    if (to === "cancelled" && !(await ask(`Cancel order ${id}?\n\nIt moves to Archived, and its status can't change after that.`))) return;
     if (to === "accepted" || to === "in_production") return go(to);
     setField.mutate({ field: "order_status", value: to });
   };
@@ -863,7 +875,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
         </div>
         <>
             <OrderStatusActions order={order} admin />
-            {/* Archiving keeps the order's status; it only moves the order to Cancelled & archived. Only Shipped orders. */}
+            {/* Archiving keeps the order's status; it only moves the order to Archived. Only Shipped orders. */}
             {(order.archived_at || canArchive(order)) && (
               <button
                 type="button"

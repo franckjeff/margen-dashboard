@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { Count, DateTime, loadingState } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useAppErrors, type AppError } from "../../data/queries";
@@ -12,9 +13,25 @@ const KIND_TONES: Record<string, string> = { crash: "tone-warn", database: "tone
 const who = (e: AppError) =>
   e.user_email ? `${e.user_email}${e.user_role ? ` (${ROLE_LABELS[e.user_role as keyof typeof ROLE_LABELS] ?? e.user_role})` : ""}` : "Not signed in";
 
-// Admins only: errors users hit in the app, logged by the safety net, most recent first. The same
-// error for the same person on the same page is one entry with a count. Entries go after 90 days.
-export function AppErrors() {
+// The Dashboard's reminder: how many app errors are waiting, linking to Settings → App errors. Nothing when none.
+export function AppErrorsBadge() {
+  const errors = useAppErrors();
+  const n = errors.data?.length ?? 0;
+  if (n === 0) return null;
+  return (
+    <Link to="/app-errors" className="app-errors-badge">
+      <span className="status tone-warn">{plural(n, "app error")}</span> waiting on Settings → App errors
+    </Link>
+  );
+}
+
+// Settings → App errors (admins only): errors users hit in the app, logged by the safety net, most recent first.
+// The same error for the same person on the same page is one entry with a count. Entries go after 90 days.
+export function AppErrorsPage() {
+  return <AppErrors />;
+}
+
+function AppErrors() {
   const ask = useConfirm();
   const errors = useAppErrors();
   const clear = useDbAction({
@@ -32,11 +49,11 @@ export function AppErrors() {
   const all = errors.data ?? [];
 
   return (
-    <section className="card section app-errors">
-      <div className="section-title">
-        <h2>
-          App errors <Count n={all.length} />
-        </h2>
+    <>
+      <div className="page-head">
+        <h1>
+          App errors {!waiting && <Count n={all.length} />}
+        </h1>
         {all.length > 0 && (
           <button
             type="button"
@@ -50,6 +67,7 @@ export function AppErrors() {
           </button>
         )}
       </div>
+      <section className="card section app-errors">
       {waiting ??
         (all.length ? (
           <ol className="notes-list">
@@ -91,6 +109,7 @@ export function AppErrors() {
         ) : (
           <p className="empty">No errors in the last 90 days. Problems users run into in the app appear here.</p>
         ))}
-    </section>
+      </section>
+    </>
   );
 }

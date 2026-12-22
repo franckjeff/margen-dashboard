@@ -86,7 +86,7 @@ export const ORDER_TONES: Record<string, string> = {
   cancelled: "danger",
 };
 // The order pages in the menu, and the order statuses each one lists. Cancelled orders and archived
-// ones (whatever their status) are on Cancelled & archived instead.
+// ones (whatever their status) are on Archived instead.
 export type OrderList = "customs" | "production-orders" | "shipped-orders";
 export const ORDER_LISTS: Record<OrderList, string[]> = {
   customs: ["received", "accepted"],
@@ -144,6 +144,7 @@ export type PageName =
   | "users"
   | "email-settings"
   | "emails"
+  | "app-errors"
   | "my-organization"
   | "my-factory"
   | "my-athlete"
@@ -179,11 +180,11 @@ export const PAGES: Page[] = [
   // Factory users see only the orders assigned to their factory; club users only their organization's.
   // Orders are listed by order status: new ones (received or accepted), those in production, and shipped
   // ones. Each order opens at #/customs/<id>.
-  { name: "customs", label: "New", roles: ["admin", "factory", "club"], group: "Orders" },
+  { name: "customs", label: "Received & ready", roles: ["admin", "factory", "club"], group: "Orders" },
   { name: "production-orders", label: "In production", roles: ["admin", "factory", "club"], group: "Orders" },
   { name: "shipped-orders", label: "Shipped", roles: ["admin", "factory", "club"], group: "Orders" },
   // Cancelled orders, and orders an admin has archived whatever their status; they leave the other pages.
-  { name: "archived-orders", label: "Cancelled & archived", roles: ["admin", "factory", "club"], group: "Orders" },
+  { name: "archived-orders", label: "Archived", roles: ["admin", "factory", "club"], group: "Orders" },
   // Signed-in clubs send orders with items and sizes here; admins can send one for a club.
   // Opened from the Dashboard's Submit an order button (clubs) and from Requests (admins), not the menu.
   { name: "order", label: "Submit an order", roles: ["admin", "club"], group: "Orders", inMenu: false },
@@ -211,6 +212,8 @@ export const PAGES: Page[] = [
   // How the app sends emails, and the log of every email it sent.
   { name: "email-settings", label: "Email settings", roles: ["admin"], group: "Settings" },
   { name: "emails", label: "Email logs", roles: ["admin"], group: "Settings" },
+  // Errors people hit in the app; the Dashboard shows a reminder when there are any.
+  { name: "app-errors", label: "App errors", roles: ["admin"], group: "Settings" },
   // The color of each status badge, for everyone.
   { name: "status-colors", label: "Status colors", roles: ["admin"], group: "Settings" },
   { name: "labels", label: "Labels", roles: ["admin"], group: "Settings" },

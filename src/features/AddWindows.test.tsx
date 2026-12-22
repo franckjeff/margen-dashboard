@@ -65,7 +65,7 @@ describe.each(pages)("Adding a %s", (noun, path, page) => {
   });
 });
 
-// Orders are created on the order form, not in a window: Add on New opens it, and the old address goes there.
+// Orders are created on the order form, not in a window: Add on Received & ready opens it, and the old address goes there.
 describe("Adding an order", () => {
   it("opens the order form from Add", () => {
     renderAt("/customs", <OrdersPage />);

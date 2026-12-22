@@ -137,7 +137,7 @@ function ContactList({ adding }: { adding: boolean }) {
       {adding && <AddContact />}
       <ListPage
         title="Contacts"
-        count={chosen ? matching : (places.data ?? []).reduce((n, p) => n + Number(p.contacts), 0)}
+        count={chosen ? matching : places.data?.reduce((n, p) => n + Number(p.contacts), 0)}
         newTo="/contacts/new"
         newLabel="Add"
         placeholder="Search contacts"

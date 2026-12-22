@@ -399,6 +399,26 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .tab.active .menu-icon, .tab:hover .menu-icon, .tab-group-label:hover .menu-icon { opacity: 1; }
 .tab-group-name { display: flex; align-items: center; }
 .tab-count { margin-left: 6px; font-weight: 600; color: var(--on-olive); }
+/* A long menu label wraps onto a second line, lined up under the first, rather than running off the edge. */
+.tab { white-space: normal; line-height: 1.35; }
+.tab-label { min-width: 0; overflow-wrap: anywhere; }
+.tab-group-name { min-width: 0; }
+/* Wide screens: the page links scroll on their own, so Help and Account always stay at the foot of the menu. */
+@media (min-width: 861px) {
+  .sidebar { overflow-y: hidden; scrollbar-gutter: auto; }
+  .sidebar .tabs { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgb(253 253 253 / 0.3) transparent; }
+  .sidebar .tabs::-webkit-scrollbar { display: initial; }
+  .sidebar .help-links { margin-top: 0; }
+}
+/* Grey placeholder lines while a page or list loads. */
+.loading-rows { display: grid; gap: 10px; padding: 18px 0; }
+.loading-row { display: block; height: 14px; border-radius: 3px; background: var(--border, rgb(128 128 128 / 0.25)); animation: loading-pulse 1.2s ease-in-out infinite; }
+.loading-row:nth-child(2) { width: 92%; }
+.loading-row:nth-child(3) { width: 78%; }
+.loading-row:nth-child(4) { width: 86%; }
+.loading-row:nth-child(5) { width: 60%; }
+@keyframes loading-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .loading-row { animation: none; } }
 /* Beside What's new until the newest version's notes have been opened. */
 .new-marker { margin-left: 8px; padding: 1px 7px; border-radius: 9px; background: var(--on-olive); color: var(--olive); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 /* Double-clicking the menu folds it to a narrow olive strip with the logo's three strokes and each entry's icon
@@ -678,12 +698,18 @@ h1.mono { font-size: 1.4rem; font-weight: 500; }
   .page-head .filter { flex: 0 1 150px; min-width: 88px; text-overflow: ellipsis; }
   .page-head .search { flex: 0 1 210px; min-width: 120px; }
 }
-/* Tasks (the list with the Show choice) and Events (with its month filter) keep their title, filters, search and
-   buttons on one line on wide screens, the filters shrinking to fit. */
+/* Tasks (the list with the Show choice) keeps its title, filters and buttons on one line on wide screens, the filters
+   shrinking to fit. */
 @media (min-width: 1200px) {
-  .page-head:is(:has(> select[aria-label="Show"]), :has(> select[aria-label="Filter by month"])) { flex-wrap: nowrap; }
-  .page-head:is(:has(> select[aria-label="Show"]), :has(> select[aria-label="Filter by month"])) > h1 { flex: none; white-space: nowrap; }
+  .page-head:has(> select[aria-label="Show"]) { flex-wrap: nowrap; }
+  .page-head:has(> select[aria-label="Show"]) > h1 { flex: none; white-space: nowrap; }
 }
+/* Events' filters keep their full width ("All months", "All athletes") and wrap onto a second line when needed. */
+@media (min-width: 861px) {
+  .page-head:has(> select[aria-label="Filter by month"]) .filter { flex: 0 0 auto; min-width: 0; }
+}
+/* The athletes going to an event, by name: two, then "+3". */
+.going-names { white-space: normal; }
 
 .count {
   display: inline-block;
@@ -1028,7 +1054,18 @@ input.custom-name { width: 100%; min-width: 120px; padding: 4px 8px; }
   .sidebar.phone-menu-open .user { display: grid; }
 }
 
+/* Cells that wrap instead of widening the table (a task's title, its project), so Status and Due date stay in view.
+   A task's title stops at two lines with "…"; the whole title shows on hover. */
+td.wrap-cell { white-space: normal; overflow-wrap: anywhere; max-width: 260px; }
+td.task-cell { min-width: 220px; max-width: 520px; }
+.task-cell .task-title-link { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* Secondary columns (a task's Created) leave first as the screen narrows; phones show them again in the card. */
+@media (max-width: 1280px) {
+  .hide-lg { display: none; }
+}
 @media (max-width: 600px) {
+  td.hide-lg { display: block; }
+  td.wrap-cell { max-width: none; }
   h1 { font-size: 20px; }
   .sidebar .logo { height: 34px; width: auto; }
   .page { padding: 16px; }
@@ -1754,3 +1791,14 @@ table.price-table th:last-child, table.price-table td.tier-remove { width: 48px;
   .top-search kbd { display: none; }
   .search-window { margin-top: 4vh; max-height: 88vh; }
 }
+.list-intro { margin: -6px 0 14px; }
+/* A finished search result (done task, shipped order…): greyed out, with a small tag saying so. */
+.search-result.done .search-result-title, .search-result.done .search-result-sub { opacity: 0.6; }
+.search-result.done .search-result-title { text-decoration: none; }
+.search-done-tag { margin-left: 8px; padding: 0 6px; border: 1px solid currentColor; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 1px; }
+.app-errors-badge { display: inline-flex; align-items: center; gap: 8px; color: inherit; }
+.app-errors-badge:hover { text-decoration: underline; }
+/* A Dashboard section with nothing to show (no app errors, say) takes no room. */
+.dash-block:has(> .dash-block-body:empty) { display: none; }
+/* A row a filter or search hides stays hidden on phones too, where table rows are shown as cards. */
+tr[hidden], .list-section[hidden] { display: none !important; }

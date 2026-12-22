@@ -444,7 +444,7 @@ export function useOrdersOf(column: "organization_id" | "factory_id", id: string
   });
 }
 
-// The orders a list shows: the order page's statuses, archived orders aside; or, on Cancelled & archived, cancelled
+// The orders a list shows: the order page's statuses, archived orders aside; or, on Archived, cancelled
 // orders and archived ones. Must match orderListOf in constants.ts. A filter for .or().
 const orderListFilter = (list: OrderList | "archived-orders") =>
   list === "archived-orders" ? "archived_at.not.is.null,order_status.eq.cancelled" : `and(archived_at.is.null,order_status.in.(${ORDER_LISTS[list].join(",")}))`;

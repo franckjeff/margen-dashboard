@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { pathOf, subOf, TopSearch, type Hit } from "./TopSearch";
+import { doneOf, pathOf, subOf, TopSearch, type Hit } from "./TopSearch";
 
 let signedIn = { userId: "me", role: "admin" };
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => signedIn }));
@@ -114,5 +114,19 @@ describe("Where a result opens", () => {
   it("says a task's status, who has it and when it's due", () => {
     expect(subOf({ kind: "task", detail: { status: "todo", assignee: "Ana Lopes", due: "2027-01-05" } })).toMatch(/^To do · Ana Lopes · due Jan 5, 2027$/);
     expect(subOf({ kind: "task", detail: { status: "todo", assignee: null } })).toBe("To do · Nobody yet");
+  });
+
+  it("says when a result with no due date was created", () => {
+    expect(subOf({ kind: "task", detail: { status: "todo", assignee: "Ana Lopes", created: "2026-12-20T10:00:00Z" } })).toBe("To do · Ana Lopes · created Dec 20, 2026");
+    expect(subOf({ kind: "order", detail: { organization: "Hui Nalu", status: "received", created: "2026-12-20T10:00:00Z" } })).toBe("Hui Nalu · Received · created Dec 20, 2026");
+  });
+
+  it("marks finished results: done tasks, shipped, cancelled or archived orders, done projects", () => {
+    expect(doneOf({ kind: "task", detail: { status: "done" } })).toBe("Done");
+    expect(doneOf({ kind: "task", detail: { status: "todo" } })).toBeNull();
+    expect(doneOf({ kind: "order", detail: { status: "shipped" } })).toBe("Shipped");
+    expect(doneOf({ kind: "order", detail: { status: "received", archived: true } })).toBe("Archived");
+    expect(doneOf({ kind: "project", detail: { status: "archived" } })).toBe("Archived");
+    expect(doneOf({ kind: "event", detail: {} })).toBeNull();
   });
 });

@@ -41,8 +41,20 @@ export const Count = ({ n }: { n: number }) => <span className="count">{n}</span
 export function loadingState(queries: Pick<UseQueryResult, "isError" | "isPending" | "error">[]): ReactNode {
   const failed = queries.find((q) => q.isError);
   if (failed) return <p className="notice error">Couldn't load data: {messageOf(failed.error)}</p>;
-  if (queries.some((q) => q.isPending)) return <p className="empty">Loading…</p>;
+  if (queries.some((q) => q.isPending)) return <LoadingRows />;
   return null;
+}
+
+// Grey placeholder lines while a page or list loads; screen readers hear "Loading…".
+export function LoadingRows() {
+  return (
+    <div className="loading-rows" role="status" aria-busy="true">
+      <span className="sr-only">Loading…</span>
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className="loading-row" aria-hidden="true" />
+      ))}
+    </div>
+  );
 }
 
 // Renders children once every query has its data.

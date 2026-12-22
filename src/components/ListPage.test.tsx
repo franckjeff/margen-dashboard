@@ -30,6 +30,17 @@ function renderList(rows: ListRow[], selectable = false) {
 }
 
 describe("ListPage", () => {
+  it("has no search box when the list asks for none, and still shows every row", () => {
+    render(
+      <MemoryRouter>
+        <ListPage title="Projects" placeholder="Search projects" noSearch head={<th>Name</th>} rows={[row("1", "Kit launch"), row("2", "Store")]} loading={null} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.getByText("Kit launch").closest("tr")).toBeVisible();
+    expect(screen.getByText("Store").closest("tr")).toBeVisible();
+  });
+
   it("filters rows as you type without losing focus", async () => {
     renderList([row("1", "Outrigger"), row("2", "Puff")]);
     const search = screen.getByRole("searchbox", { name: "Search things" });
