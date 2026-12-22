@@ -95,7 +95,15 @@ h3 { font-size: 14px; font-weight: 400; letter-spacing: 0.025em; color: var(--mu
   border-radius: var(--radius);
 }
 
-.logo { display: block; height: 44px; width: auto; max-width: 100%; }
+.logo { display: block; height: 44px; width: auto; max-width: 100%; aspect-ratio: 1200 / 294; }
+/* The logo and its folded mark take their shape from their file and their colour from --logo. */
+.logo, .logo-mark {
+  background-color: var(--logo, currentColor);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-position: center; mask-position: center;
+}
+.logo-mark { aspect-ratio: 94 / 85; }
 
 /* ---------- controls ---------- */
 
@@ -1399,10 +1407,10 @@ table.price-quote tfoot td { font-size: 1.05em; }
 .sidebar .role { background: #0476a8; color: #ffffff; }
 .phone-menu-toggle svg { color: #2ba3db; }
 /* Active badges keep the logo's fluro green (set above). */
-/* The green Customs logo in white, like the Da Hui logo. */
-img.logo { filter: brightness(0) invert(1); }
-/* The logo's three strokes, shown when the menu is folded, in white too. */
-img.logo-mark { filter: brightness(0) invert(1); }
+/* The Customs logo, and its three strokes when the menu is folded, in the ocean blue: the lighter blue on the black
+   menu, the login page and over the home photo, the deeper one on light pages. */
+:root { --logo: #0476a8; }
+.sidebar, .login-brand, .home-head, .home-foot-logos { --logo: #2ba3db; }
 /* The MARGEN Eco reef photo (marinegeneration.com), flipped so the deep blue sits behind the words.
    Only a soft dark shade along the top edge, so the menu reads over the bright reef; the rest of the photo is untouched. */
 .home-hero {

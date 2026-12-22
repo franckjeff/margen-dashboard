@@ -75,10 +75,14 @@ export function UpcomingProjects() {
     .filter(isOpenProject)
     .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.name.localeCompare(b.name));
   // Admins manage every project: theirs are the ones they own or are a Delegate Admin of.
-  const mine = active.filter((p) =>
+  const mineAll = active.filter((p) =>
     role === "admin" ? p.owner_id === userId || p.delegates.some((d) => d.user_id === userId) : managesProject(p, role, userId),
   );
-  const others = active.filter((p) => !mine.includes(p) && dueSoon(p));
+  const othersAll = active.filter((p) => !mineAll.includes(p) && dueSoon(p));
+  // Private (Admins only) projects, theirs or due soon, in a list of their own below. Only admins ever have any.
+  const mine = mineAll.filter((p) => !p.admins_only);
+  const others = othersAll.filter((p) => !p.admins_only);
+  const privateOnes = [...mineAll, ...othersAll].filter((p) => p.admins_only);
   const openTasks = (id: string) => (tasks.data ?? []).filter((t) => t.project_id === id && t.status !== "done").length;
   const row = (p: Project) => (
     <li key={p.id} className="task-row">
@@ -107,13 +111,25 @@ export function UpcomingProjects() {
       </div>
       {waiting ?? (
         <>
-          {mine.length ? <ul className="task-list">{mine.map(row)}</ul> : <p className="empty">No active projects of yours.</p>}
+          {mine.length ? (
+            <ul className="task-list">{mine.map(row)}</ul>
+          ) : (
+            !privateOnes.length && <p className="empty">No active projects of yours.</p>
+          )}
           {others.length > 0 && (
             <>
               <h3 className="upcoming-sub">
                 Projects due soon <Count n={others.length} />
               </h3>
               <ul className="task-list">{others.map(row)}</ul>
+            </>
+          )}
+          {privateOnes.length > 0 && (
+            <>
+              <h3 className="upcoming-sub">
+                Private projects <Count n={privateOnes.length} />
+              </h3>
+              <ul className="task-list">{privateOnes.map(row)}</ul>
             </>
           )}
         </>

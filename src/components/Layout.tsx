@@ -20,9 +20,10 @@ import { MenuPageContext } from "./menuPage";
 import { BurgerIcon, ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
 import { NoticeBar, useNotice } from "./Notice";
 
-// The MARGEN Customs logo, from the brand's green files. Its letters are cut out, so it reads on the dark menu and on
-// light pages alike.
-export const Logo = () => <img src={logo} alt="MARGEN Customs" className="logo" />;
+// The MARGEN Customs logo, from the brand's green files, drawn in the app's ocean blue: its shape is the file's, its
+// colour the page's (the lighter blue on the black menu, the deeper one on light pages).
+const shapeOf = (file: string) => ({ WebkitMaskImage: `url("${file}")`, maskImage: `url("${file}")` });
+export const Logo = () => <span role="img" aria-label="MARGEN Customs" className="logo" style={shapeOf(logo)} />;
 
 type MenuEntry = Page | { group: string; pages: Page[] };
 
@@ -149,7 +150,7 @@ export function Layout() {
         <Link to={`/${pages[0].name}`} className="brand" aria-label="MARGEN Dashboard home">
           <Logo />
           {/* The folded menu keeps only the logo's three green strokes. */}
-          <img src={mark} alt="MARGEN" className="logo-mark" />
+          <span role="img" aria-label="MARGEN" className="logo-mark" style={shapeOf(mark)} />
         </Link>
         <button
           type="button"

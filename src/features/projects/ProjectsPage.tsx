@@ -45,6 +45,12 @@ export const ProjectBadge = ({ status }: { status: string }) => (
   <span className={`status tone-${PROJECT_TONES[status]}`}>{PROJECT_STATUSES[status] ?? status}</span>
 );
 
+// The Projects list's sections: shared projects, then private (Admins only) ones. A section with none shown is left out.
+export const PROJECT_SECTIONS = [
+  { key: "shared", label: "Projects" },
+  { key: "private", label: "Private projects" },
+];
+
 // Marks a project only admins see (only admins ever see it).
 export const AdminsOnlyBadge = ({ project }: { project: Pick<Project, "admins_only"> }) =>
   project.admins_only ? <span className="status tone-muted">Admins only</span> : null;
@@ -238,10 +244,14 @@ function ProjectList() {
           </SortHeader>
         </>
       }
+      // Private (Admins only) projects in a section of their own, below the shared ones. Only admins ever have any.
+      groups={PROJECT_SECTIONS}
+      separate
       rows={byDue.map((p) => ({
         key: p.id,
         to: `/projects/${p.id}`,
         label: p.name,
+        group: p.admins_only ? "private" : "shared",
         filteredOut: !shown(p),
         sort: {
           name: p.name,

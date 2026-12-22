@@ -50,6 +50,41 @@ export function LabelPage() {
     openTasks.length;
   const shownProjects = showDone ? allProjects : openProjects;
   const shownTasks = showDone ? allTasks : openTasks;
+  // Private (Admins only) projects in a list of their own, below the shared ones.
+  const sharedProjects = shownProjects.filter((p) => !p.admins_only);
+  const privateProjects = shownProjects.filter((p) => p.admins_only);
+  const projectRows = (projects: typeof shownProjects) =>
+    projects.length ? (
+      <ul className="task-list">
+        {projects.map((p) => (
+                <li key={p.id} className="task-row">
+                  <span className="task-title-wrap">
+                    <Link to={`/projects/${p.id}`} className="task-title">
+                      {p.name}
+                    </Link>
+                    <LabelTags links={p.labels} />
+                  </span>
+                  <span className="task-meta">
+                    {p.status !== "active" && (
+                      <ProjectBadge status={p.status} />
+                    )}
+                    <span className="muted">
+                      {p.owner_id === userId ? "You" : (p.owner_name ?? "")}
+                    </span>
+                    <span className="row-due">
+                      {p.due_date ? (
+                        <span className={dueSoon(p) ? "due overdue" : "due"}>
+                          {formatDay(p.due_date)}
+                        </span>
+                      ) : (
+                        <Dash />
+                      )}
+                    </span>
+                  </span>
+                </li>
+              ))}
+      </ul>
+    ) : null;
 
   return (
     <div className="label-page">
@@ -82,35 +117,17 @@ export function LabelPage() {
             Projects <Count n={shownProjects.length} />
           </h2>
           {shownProjects.length ? (
-            <ul className="task-list">
-              {shownProjects.map((p) => (
-                <li key={p.id} className="task-row">
-                  <span className="task-title-wrap">
-                    <Link to={`/projects/${p.id}`} className="task-title">
-                      {p.name}
-                    </Link>
-                    <LabelTags links={p.labels} />
-                  </span>
-                  <span className="task-meta">
-                    {p.status !== "active" && (
-                      <ProjectBadge status={p.status} />
-                    )}
-                    <span className="muted">
-                      {p.owner_id === userId ? "You" : (p.owner_name ?? "")}
-                    </span>
-                    <span className="row-due">
-                      {p.due_date ? (
-                        <span className={dueSoon(p) ? "due overdue" : "due"}>
-                          {formatDay(p.due_date)}
-                        </span>
-                      ) : (
-                        <Dash />
-                      )}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <>
+              {projectRows(sharedProjects)}
+              {privateProjects.length > 0 && (
+                <>
+                  <h3 className="upcoming-sub">
+                    Private projects <Count n={privateProjects.length} />
+                  </h3>
+                  {projectRows(privateProjects)}
+                </>
+              )}
+            </>
           ) : (
             <p className="empty">
               No {showDone ? "" : "active "}projects with this label.
