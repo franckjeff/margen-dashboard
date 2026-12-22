@@ -15,6 +15,22 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.29.0",
+    date: "2026-12-22",
+    summary: "Automation accounts can work for a person and share their Scrapbook, and the logo shows MARGEN in white.",
+    notes: {
+      admin: [
+        { title: "Automations work for someone", text: "On Users, an Admin Automation or Marketing Automation account can work for a real person: choose them under Linked to. The two then share one Scrapbook, so what either writes, the other sees." },
+        { title: "MARGEN in white", text: "The logo now shows MARGEN in white, with the rest in blue, so it reads more clearly." },
+      ],
+      factory: [{ title: "MARGEN in white", text: "The logo now shows MARGEN in white, with the rest in blue, so it reads more clearly." }],
+      club: [{ title: "MARGEN in white", text: "The logo now shows MARGEN in white, with the rest in blue, so it reads more clearly." }],
+      marketing: [{ title: "MARGEN in white", text: "The logo now shows MARGEN in white, with the rest in blue, so it reads more clearly." }],
+      athlete: [{ title: "MARGEN in white", text: "The logo now shows MARGEN in white, with the rest in blue, so it reads more clearly." }],
+      designer: [{ title: "MARGEN in white", text: "The logo now shows MARGEN in white, with the rest in blue, so it reads more clearly." }],
+    },
+  },
+  {
     version: "1.28.4",
     date: "2026-12-22",
     summary: "Designer users can change the status of their tasks in a project.",
