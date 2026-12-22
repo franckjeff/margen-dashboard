@@ -15,6 +15,22 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.30.0",
+    date: "2026-12-22",
+    summary: "Tasks opens on all tasks, with project filters and creation dates, and keeps your filters when you switch views.",
+    notes: {
+      admin: [
+        { title: "Tasks, all in one place", text: "My tasks in the menu is now Tasks. It opens on All tasks, a table with when each task is due and when it was made; My tasks and Given by me are in its Show list." },
+        { title: "Filters that stay put", text: "Filter tasks by status, project or label, or search them: your choices now stay the same when you switch between All tasks, My tasks and Given by me. The Automation filter is gone: choose the Automation label instead." },
+      ],
+      factory: [{ title: "Tasks, all in one place", text: "My tasks in the menu is now Tasks. It opens on All tasks, a table with when each task is due and when it was made; My tasks and Given by me are in its Show list." }, { title: "Filters that stay put", text: "Filter tasks by status, project or label, or search them: your choices now stay the same when you switch views." }],
+      club: [],
+      marketing: [{ title: "Tasks, all in one place", text: "My tasks in the menu is now Tasks. It opens on All tasks, a table with when each task is due and when it was made; My tasks and Given by me are in its Show list." }, { title: "Filters that stay put", text: "Filter tasks by status, project or label, or search them: your choices now stay the same when you switch between All tasks, My tasks and Given by me. The Automation filter is gone: choose the Automation label instead." }],
+      athlete: [{ title: "Tasks, all in one place", text: "My tasks in the menu is now Tasks. It opens on All tasks, a table with when each task is due and when it was made; My tasks and Given by me are in its Show list." }, { title: "Filters that stay put", text: "Filter tasks by status, project or label, or search them: your choices now stay the same when you switch views." }],
+      designer: [{ title: "Tasks, all in one place", text: "My tasks in the menu is now Tasks. It opens on All tasks, a table with when each task is due and when it was made; My tasks and Given by me are in its Show list." }, { title: "Filters that stay put", text: "Filter tasks by status, project or label, or search them: your choices now stay the same when you switch between All tasks, My tasks and Given by me. The Automation filter is gone: choose the Automation label instead." }],
+    },
+  },
+  {
     version: "1.29.0",
     date: "2026-12-22",
     summary: "Automation accounts can work for a person and share their Scrapbook, and the logo shows MARGEN in white.",
