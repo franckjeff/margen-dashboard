@@ -15,6 +15,21 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.28.1",
+    date: "2026-12-22",
+    summary: "Automation accounts no longer get emails.",
+    notes: {
+      admin: [
+        { title: "No emails to automations", text: "Admin Automation and Marketing Automation accounts no longer get emails, such as when a task is given to one. The Emails log lists any meant for them as not sent. Their welcome email and Forgot your password? still work." },
+      ],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.28.0",
     date: "2026-12-22",
     summary: "One New order form for admins, races chosen from Events on the order form, and add-ons when editing an order's items.",
