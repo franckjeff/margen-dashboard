@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.35.0",
+    date: "2026-12-23",
+    summary: "A profile photo for each athlete.",
+    notes: {
+      admin: [{title: "Athlete profile photos", text: "Open an athlete's page and press Add photo. Drag and zoom to fit the photo in the square, then save. You can change or remove it at any time."}, {title: "Photos in lists", text: "The Athletes list and the athletes going to an event now show each athlete's small photo, or their initials until they have one."}, {title: "Who sees the photos", text: "Athletes add their own photo from their page. Other athletes only see the small photo of those going to an event. Clubs, dealers, factories and designers see none."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Athlete profile photos", text: "Open an athlete's page and press Add photo. Drag and zoom to fit the photo in the square, then save. You can change or remove it at any time."}, {title: "Photos in lists", text: "The Athletes list and the athletes going to an event now show each athlete's small photo, or their initials until they have one."}, {title: "Who sees the photos", text: "Athletes add their own photo from their page. Other athletes only see the small photo of those going to an event. Clubs, dealers, factories and designers see none."}],
+      athlete: [{title: "Your profile photo", text: "Add a photo at the top of My athlete page. Drag and zoom to fit it in the square, then save. You can change or remove it at any time."}, {title: "See who's going", text: "Events now show a small photo of each athlete going. Your small photo is shown to other athletes on events you're going to."}],
+      designer: [],
+    },
+  },
+  {
     version: "1.34.0",
     date: "2026-12-22",
     summary: "A calendar of 2027's events, with who's going to each.",
