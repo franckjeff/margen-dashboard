@@ -15,6 +15,23 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.28.4",
+    date: "2026-12-22",
+    summary: "Designer users can change the status of their tasks in a project.",
+    notes: {
+      admin: [
+        { title: "Designers' tasks in projects", text: "A Designer user can now change the status of a task you gave them in a project; saving it was refused before." },
+      ],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [
+        { title: "Tasks in a project", text: "You can now change the status of a task of yours that MARGEN put in a project, which wasn't saved before." },
+      ],
+    },
+  },
+  {
     version: "1.28.3",
     date: "2026-12-22",
     summary: "The logo is now blue, and private projects have a section of their own.",
