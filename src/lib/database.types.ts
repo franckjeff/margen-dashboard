@@ -3384,6 +3384,17 @@ export type Database = {
           updated_at: string
         }[]
       }
+      search_everything: {
+        Args: { per_kind?: number; query: string }
+        Returns: {
+          detail: Json
+          id: string
+          kind: string
+          rank: number
+          snippet: string
+          title: string
+        }[]
+      }
       send_sample_email: { Args: { kind: string }; Returns: string }
       set_admin_email: {
         Args: { enabled: boolean; kind: string; user_id: string }

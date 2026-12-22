@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { plural } from "../lib/format";
-import { useUiState } from "../lib/uiState";
+import { takeUiValue, useUiState } from "../lib/uiState";
+
+// What the next list opened starts its search on (set by the top search's "See all").
+export const LIST_SEARCH_NEXT = "listSearchNext";
 import { useSettled } from "../lib/useSettled";
 import { Count } from "./ui";
 
@@ -106,7 +109,8 @@ export type ListDeletion = {
 
 // Filters rows by a search string; rows stay mounted, so the search box keeps focus while typing.
 export function useSearch() {
-  const [query, setQuery] = useState("");
+  // Starts on what the top search's "See all" typed in, if it just opened this list.
+  const [query, setQuery] = useState(() => takeUiValue<string>(LIST_SEARCH_NEXT) ?? "");
   const matches = (text: string) => text.includes(query.trim().toLowerCase());
   return { query, setQuery, matches };
 }

@@ -16,6 +16,14 @@ export function AdminAccountSection() {
         the organizations, factories, contacts and users around them. You see everything; factory and club users see only
         their own factory's or organization's orders.
       </p>
+      <h3>Search everything</h3>
+      <p>
+        The <Ui>Search…</Ui> box at the top of every page (or <em>Ctrl K</em>, <em>⌘K</em> on a Mac) finds tasks (by number,
+        like <em>#61</em>, or title), projects, orders, clubs and contacts, athletes, events, leads and factories, including
+        words in their descriptions and notes. Results come grouped, with each task's status, who has it and when it's due;
+        use the arrows and <em>Enter</em> to open one, <em>Esc</em> to close. With nothing typed it shows what you opened
+        recently and your open tasks. Everyone finds only what they can already open.
+      </p>
       <h3>The menu</h3>
       <ul>
         <li>

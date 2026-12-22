@@ -2802,6 +2802,16 @@ select pg_temp.check('create order: Marketing can''t', 'marketing', $q$select pu
 select pg_temp.check('create order: a factory can''t', 'factory', $q$select public.create_order('ACCESS_NEW_8')$q$, 'denied');
 select pg_temp.check('create order: someone signed out can''t', 'anon', $q$select public.create_order('ACCESS_NEW_9')$q$, 'denied');
 
+-- The search at the top of every page runs under each person's own access rules.
+select pg_temp.check('search: an admin finds every order', 'admin', $q$select count(*) from public.search_everything('ACCESS_TEST', 50) where kind = 'order' and title in ('ACCESS_TEST_A', 'ACCESS_TEST_B')$q$, '2');
+select pg_temp.check('search: a club finds only its own orders', 'club', $q$select count(*) from public.search_everything('ACCESS_TEST', 50) where kind = 'order' and title in ('ACCESS_TEST_A', 'ACCESS_TEST_B')$q$, '1');
+select pg_temp.check('search: an admin finds an admins-only project', 'admin', $q$select count(*) from public.search_everything('admins-only project', 50) where kind = 'project'$q$, '1');
+select pg_temp.check('search: Marketing doesn''t find an admins-only project', 'marketing', $q$select count(*) from public.search_everything('admins-only project', 50) where kind = 'project'$q$, '0');
+select pg_temp.check('search: an admin finds a task by a note on it', 'admin', $q$select count(*) from public.search_everything('admins-only task note', 50) where kind = 'task' and detail->>'found_in' = 'note' and snippet like '%admins-only task note%'$q$, '1');
+select pg_temp.check('search: Marketing doesn''t find it through the note either', 'marketing', $q$select count(*) from public.search_everything('admins-only task note', 50)$q$, '0');
+select pg_temp.check('search: finds a task by its number', 'admin', $q$select count(*) from public.search_everything('#' || (select number from public.tasks where id = '0000ace5-0000-4000-8000-0000000a3109'), 50) where kind = 'task' and id = '0000ace5-0000-4000-8000-0000000a3109' and rank = 0$q$, '1');
+select pg_temp.check('search: someone signed out can''t search', 'anon', $q$select count(*) from public.search_everything('ACCESS_TEST')$q$, 'denied');
+
 -- Report, and undo everything above.
 do $$
 declare

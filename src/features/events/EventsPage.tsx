@@ -1,6 +1,7 @@
 import { PlaceInputs } from "../../components/PlaceInputs";
 import { EVENT_COUNTRIES } from "../../lib/places";
 import { useState } from "react";
+import { useUiState } from "../../lib/uiState";
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
@@ -9,7 +10,7 @@ import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage"
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState, Needed } from "../../components/ui";
 import { useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { useAthletes, useEventAthletes, useEvents, type RaceEvent } from "../../data/queries";
+import { useAthletes, useEventAthletes, useEvents, type Athlete, type RaceEvent } from "../../data/queries";
 import { formatDay, fullName, place } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
@@ -22,6 +23,12 @@ import { HomeFlag } from "../athletes/athleteFields";
 // Today, as YYYY-MM-DD in the user's own time zone, to split upcoming events from past ones.
 export const today = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+// "2027-03", shown as "Mar 2027", for the filter by month.
+const monthOf = (day: string) => day.slice(0, 7);
+const monthLabel = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short" });
+// The filters' choice for events with no country or state, or no athlete going.
+const NONE = "none";
 
 const WHEN_GROUPS: ListGroup[] = [
   { key: "upcoming", label: "Upcoming" },
@@ -95,7 +102,7 @@ function EventForm({ event }: { event?: RaceEvent }) {
           country={event?.country}
           state={event?.state}
           countryLabel={<Optional>Country</Optional>}
-          stateLabel={<Optional>State / region</Optional>}
+          stateLabel={<Optional>Region</Optional>}
           countries={EVENT_COUNTRIES}
         />
         <FormButtons label={event ? "Save changes" : "Add event"} cancel={back} busy={save.isPending} />
@@ -136,17 +143,112 @@ export function EventsPage({ id, editing = false }: { id?: string; editing?: boo
 
   const all = events.data ?? [];
   const now = today();
+  return <EventList all={all} now={now} me={me} canDelete={canDelete} seesAthletes={seesAthletes} ask={ask} removeMany={removeMany} athletes={athletes.data ?? []} loading={loadingState([events])} newEvent={id === "new"} role={role} />;
+}
+
+// The Events list, with its filters by country, state, month and (for admins and Marketing) athlete. Each filter only
+// offers what the events have; the choices stay while moving between pages.
+function EventList({
+  all,
+  now,
+  me,
+  canDelete,
+  seesAthletes,
+  ask,
+  removeMany,
+  athletes,
+  loading,
+  newEvent,
+  role,
+}: {
+  all: RaceEvent[];
+  now: string;
+  me: { id: string } | undefined;
+  canDelete: boolean;
+  seesAthletes: boolean;
+  ask: ReturnType<typeof useConfirm>;
+  removeMany: ReturnType<typeof useDeleteRecords>;
+  athletes: Athlete[];
+  loading: ReturnType<typeof loadingState>;
+  newEvent: boolean;
+  role: string;
+}) {
+  const [country, setCountry] = useUiState("eventsCountryFilter", "");
+  const [state, setState] = useUiState("eventsStateFilter", "");
+  const [month, setMonth] = useUiState("eventsMonthFilter", "");
+  const [athlete, setAthlete] = useUiState("eventsAthleteFilter", "");
+  const filtersAthletes = seesAthletes && role !== "athlete";
+  const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  const countries = sorted(all.flatMap((e) => (e.country ? [e.country] : [])));
+  const countryNow = country === NONE || countries.includes(country) ? country : "";
+  const inCountry = (e: RaceEvent) => countryNow === "" || (countryNow === NONE ? !e.country : e.country === countryNow);
+  // States of the chosen country only, so the list stays short.
+  const states = sorted(all.filter(inCountry).flatMap((e) => (e.state ? [e.state] : [])));
+  const stateNow = state === NONE || states.includes(state) ? state : "";
+  const months = [...new Set(all.map((e) => monthOf(e.event_date)))].sort();
+  const monthNow = months.includes(month) ? month : "";
+  // Athletes going to at least one event, A to Z.
+  const goingIds = new Set(all.flatMap((e) => e.athleteIds));
+  const goingAthletes = athletes.filter((a) => goingIds.has(a.id));
+  const athleteNow = athlete === NONE || goingAthletes.some((a) => a.id === athlete) ? athlete : "";
+  const shown = (e: RaceEvent) =>
+    inCountry(e) &&
+    (stateNow === "" || (stateNow === NONE ? !e.state : e.state === stateNow)) &&
+    (monthNow === "" || monthOf(e.event_date) === monthNow) &&
+    (!filtersAthletes || athleteNow === "" || (athleteNow === NONE ? e.athleteIds.length === 0 : e.athleteIds.includes(athleteNow)));
+
   return (
     <>
-      {id === "new" && <AddEvent />}
+      {newEvent && <AddEvent />}
       <ListPage
         title="Events"
-        count={all.length}
+        count={all.filter(shown).length}
         newTo="/events/new"
         newLabel="Add"
         placeholder="Search events"
-        loading={loadingState([events])}
+        loading={loading}
         groups={WHEN_GROUPS}
+        filters={
+          <>
+            <select className="filter" aria-label="Filter by country" value={countryNow} onChange={(e) => setCountry(e.target.value)}>
+              <option value="">All countries</option>
+              {countries.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+              <option value={NONE}>No country</option>
+            </select>
+            <select className="filter" aria-label="Filter by region" value={stateNow} onChange={(e) => setState(e.target.value)}>
+              <option value="">All regions</option>
+              {states.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+              <option value={NONE}>No region</option>
+            </select>
+            <select className="filter" aria-label="Filter by month" value={monthNow} onChange={(e) => setMonth(e.target.value)}>
+              <option value="">All months</option>
+              {months.map((m) => (
+                <option key={m} value={m}>
+                  {monthLabel(m)}
+                </option>
+              ))}
+            </select>
+            {filtersAthletes && (
+              <select className="filter" aria-label="Filter by athlete" value={athleteNow} onChange={(e) => setAthlete(e.target.value)}>
+                <option value="">All athletes</option>
+                {goingAthletes.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {fullName(a)}
+                  </option>
+                ))}
+                <option value={NONE}>No athlete going</option>
+              </select>
+            )}
+          </>
+        }
         deletion={
           canDelete
             ? {
@@ -164,7 +266,7 @@ export function EventsPage({ id, editing = false }: { id?: string; editing?: boo
           <>
             <SortHeader column="date">Date</SortHeader>
             <SortHeader column="name">Name</SortHeader>
-            <SortHeader column="state">State</SortHeader>
+            <SortHeader column="state">Region</SortHeader>
             <SortHeader column="country">Country</SortHeader>
             {seesAthletes && (
               <SortHeader column="attending" className="num">
@@ -175,6 +277,7 @@ export function EventsPage({ id, editing = false }: { id?: string; editing?: boo
         }
         rows={all.map((e) => ({
           key: e.id,
+          filteredOut: !shown(e),
           to: `/events/${e.id}`,
           label: e.name,
           group: e.event_date < now ? "past" : "upcoming",
@@ -260,7 +363,7 @@ function EventPage({ event, editing }: { event: RaceEvent; editing: boolean }) {
               <dd>{formatDay(event.event_date)}</dd>
             </div>
             <div>
-              <dt>State</dt>
+              <dt>Region</dt>
               <dd>
                 <OrDash>{event.state}</OrDash>
               </dd>

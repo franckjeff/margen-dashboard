@@ -25,6 +25,19 @@ export function useUiState<T>(key: string, initial: T): [T, (next: T | ((previou
   return [value, setValue];
 }
 
+// Sets a choice from outside a page, e.g. the top search opening Tasks with its search already typed in.
+export function setUiValue<T>(key: string, value: T) {
+  values.set(key, value);
+  emit();
+}
+
+// Reads a choice once and forgets it: what the top search hands to the next list it opens.
+export function takeUiValue<T>(key: string): T | undefined {
+  const value = values.get(key) as T | undefined;
+  values.delete(key);
+  return value;
+}
+
 // Forgets every choice, e.g. when another user signs in.
 export function resetUiState() {
   values.clear();

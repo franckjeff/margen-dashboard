@@ -118,7 +118,7 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
             <SortHeader column="age" className="num">
               Age
             </SortHeader>
-            <SortHeader column="state">State</SortHeader>
+            <SortHeader column="state">Region</SortHeader>
             <SortHeader column="country">Country</SortHeader>
             <SortHeader column="status">Status</SortHeader>
             {isAdmin && <SortHeader column="sign_in">Can sign in</SortHeader>}

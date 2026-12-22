@@ -18,6 +18,7 @@ import { useUnseenVersion } from "../features/whatsNew/seenVersion";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { MenuPageContext } from "./menuPage";
 import { BurgerIcon, ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
+import { TopSearch } from "../features/search/TopSearch";
 import { NoticeBar, useNotice } from "./Notice";
 
 // The MARGEN Customs logo, from the brand's green files, drawn in the app's ocean blue: its shape is the file's, its
@@ -261,6 +262,7 @@ export function Layout() {
         </div>
       </aside>
       <main className="page">
+        <TopSearch />
         <MessageBar />
         <NoticeBar />
         {/* Shown while a page's code downloads the first time it's opened. */}

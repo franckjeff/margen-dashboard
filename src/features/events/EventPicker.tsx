@@ -111,7 +111,7 @@ export function NewEventForm({ onCancel, onAdded }: { onCancel: () => void; onAd
         countryName="country"
         stateName="state"
         countryLabel={<Optional>Country</Optional>}
-        stateLabel={<Optional>State / region</Optional>}
+        stateLabel={<Optional>Region</Optional>}
         countries={EVENT_COUNTRIES}
       />
       <FormButtons label="Add event" cancel={onCancel} busy={busy} />

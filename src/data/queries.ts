@@ -165,7 +165,9 @@ export type OrderEvent = Pick<Tables<"order_events">, "id" | "order_id" | "actio
   author: { email: string | null } | null;
 };
 // A race. attending counts the athletes going that the signed-in user may see (an athlete sees only themselves).
-export type RaceEvent = Tables<"events"> & { attending: number };
+// attending: how many athletes are going; athleteIds: which (only those the user may see: none for a club or dealer,
+// just themselves for an athlete).
+export type RaceEvent = Tables<"events"> & { attending: number; athleteIds: string[] };
 export type EventAthlete = { event_id: string; athlete_id: string; athlete: Pick<Athlete, "id" | "first_name" | "last_name" | "state" | "country"> | null };
 export type AthleteRace = { event_id: string; event: Pick<RaceEvent, "id" | "name" | "event_date" | "state" | "country"> | null };
 export type PriceEvent = Pick<Tables<"price_events">, "id" | "kind" | "subject" | "action" | "changed_at" | "changed_by_name"> & {
@@ -897,9 +899,10 @@ export function useEvents() {
   return useQuery({
     queryKey: keys.events,
     queryFn: async (): Promise<RaceEvent[]> =>
-      unwrap(await supabase.from("events").select("*, going:event_athletes(count)").order("event_date").order("name")).map(({ going, ...e }) => ({
+      unwrap(await supabase.from("events").select("*, going:event_athletes(athlete_id)").order("event_date").order("name")).map(({ going, ...e }) => ({
         ...e,
-        attending: going[0]?.count ?? 0,
+        attending: going.length,
+        athleteIds: going.map((g) => g.athlete_id),
       })),
   });
 }
