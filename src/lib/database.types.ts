@@ -2145,6 +2145,7 @@ export type Database = {
           organization_id: string | null
           role: string
           time_zone: string | null
+          works_for: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2164,6 +2165,7 @@ export type Database = {
           organization_id?: string | null
           role?: string
           time_zone?: string | null
+          works_for?: string | null
         }
         Update: {
           athlete_id?: string | null
@@ -2182,6 +2184,7 @@ export type Database = {
           organization_id?: string | null
           role?: string
           time_zone?: string | null
+          works_for?: string | null
         }
         Relationships: [
           {
@@ -2217,6 +2220,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_works_for_fkey"
+            columns: ["works_for"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -3366,6 +3376,13 @@ export type Database = {
           profile: Json
         }
         Returns: string
+      }
+      save_scrapbook: {
+        Args: { body: string }
+        Returns: {
+          body: string
+          updated_at: string
+        }[]
       }
       send_sample_email: { Args: { kind: string }; Returns: string }
       set_admin_email: {

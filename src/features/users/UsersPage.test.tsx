@@ -15,6 +15,7 @@ const person = (id: string, role: User["role"], extra: Partial<User> = {}): User
   muted_email_kinds: [],
   role,
   automation: false,
+  works_for: null,
   factory_id: null,
   organization_id: null,
   athlete_id: null,

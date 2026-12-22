@@ -211,7 +211,7 @@ export type NoteSubject =
   | "task_id"
   | "bug_report_id"
   | "project_id";
-export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "automation" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
+export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "automation" | "works_for" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
   // When they last had the app open, or else last signed in (admins only; null for people who never signed in).
@@ -1274,7 +1274,7 @@ export function useUsers({ enabled = true }: { enabled?: boolean } = {}) {
     enabled,
     queryFn: async (): Promise<User[]> => {
       const [users, signIns, presence] = await Promise.all([
-        supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, automation, factory_id, organization_id, athlete_id, contact_id, created_at, disabled_at").order("email"),
+        supabase.from("profiles").select("id, email, first_name, last_name, muted_email_kinds, role, automation, works_for, factory_id, organization_id, athlete_id, contact_id, created_at, disabled_at").order("email"),
         supabase.rpc("user_last_sign_ins"),
         supabase.from("user_presence").select("user_id, last_seen_at"),
       ]);

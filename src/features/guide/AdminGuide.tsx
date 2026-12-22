@@ -642,6 +642,11 @@ export function AdminUsersSection() {
         Tasks lists filter <Ui>Automation</Ui> and <Ui>Manual</Ui> tasks. Automation accounts never get emails (only the
         welcome email with their first password): the <em>Emails</em> log lists any meant for them as not sent.
       </p>
+      <p>
+        An automation account can work for a real person: choose them under <Ui>Linked to</Ui>, e.g. <Ui>Works for</Ui> a
+        Marketing user. The two then share one <Ui>Scrapbook</Ui>, so what either writes, the other sees. The person's row
+        shows the automation accounts working for them.
+      </p>
       <h3>Disabling or deleting an account</h3>
       <p>
         The <Ui>Status</Ui> column shows whether each account is Active or Disabled. Tick the box in front of one or more users who

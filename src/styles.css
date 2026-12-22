@@ -1411,6 +1411,19 @@ table.price-quote tfoot td { font-size: 1.05em; }
    menu, the login page and over the home photo, the deeper one on light pages. */
 :root { --logo: #0476a8; }
 .sidebar, .login-brand, .home-head, .home-foot-logos { --logo: #2ba3db; }
+/* MARGEN itself in white: a white copy of the logo over just the letters inside the left box (its outline, and the
+   CUSTOMS box, stay blue). The box spans x 3% to 39% and y 10% to 92% of the image; the letters sit well inside. */
+.logo { position: relative; }
+.logo::after {
+  content: ""; position: absolute; inset: 0; background-color: #ffffff;
+  -webkit-mask-image: inherit; mask-image: inherit;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-position: center; mask-position: center;
+  clip-path: inset(14% 62% 12% 5%);
+}
+/* The folded menu's three strokes are MARGEN's E: white too. */
+.logo-mark { --logo: #ffffff; }
 /* The MARGEN Eco reef photo (marinegeneration.com), flipped so the deep blue sits behind the words.
    Only a soft dark shade along the top edge, so the menu reads over the bright reef; the rest of the photo is untouched. */
 .home-hero {

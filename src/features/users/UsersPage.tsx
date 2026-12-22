@@ -37,6 +37,9 @@ const nextSort = (sort: UserSort, column: SortColumn): UserSort =>
 
 // The signed-in user comes first, then the rest in the chosen order (by email when equal). Users who never
 // signed in come last either way.
+// A user's name, or their email when they have none.
+const userName = (u: User) => `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || (u.email ?? "");
+
 function sortUsers(users: User[], { column, descending }: UserSort, me: string): User[] {
   const byEmail = (a: User, b: User) => (a.email ?? "").localeCompare(b.email ?? "");
   const compare = (a: User, b: User) => {
@@ -309,6 +312,21 @@ export function UsersPage() {
         : `${user.email} isn't linked to an athlete any more, so they see no athlete page.`,
     failure: ({ user }) => `Couldn't change ${user.email}`,
   });
+  // An automation account works for a real account, and shares its Scrapbook.
+  const setWorksFor = useDbAction({
+    tables: ["profiles", "scrapbooks"],
+    run: async ({ user, works_for }: { user: User; works_for: string | null }) =>
+      expectRows(unwrap(await supabase.from("profiles").update({ works_for }).eq("id", user.id).select("id")), notChanged(user)),
+    success: ({ user, works_for }) =>
+      works_for
+        ? `${user.email} now works for ${userLabel(works_for)} and shares their Scrapbook.`
+        : `${user.email} doesn't work for anyone any more, so it has its own Scrapbook.`,
+    failure: ({ user }) => `Couldn't change ${user.email}`,
+  });
+  const userLabel = (id: string) => {
+    const person = users.data?.find((p) => p.id === id);
+    return person ? userName(person) : "";
+  };
   const athleteName = (id: string | null) => {
     const athlete = athletes.data?.find((a) => a.id === id);
     return athlete ? fullName(athlete) : "";
@@ -565,8 +583,35 @@ export function UsersPage() {
                             </option>
                           ))}
                         </select>
+                      ) : u.automation ? (
+                        // An automation account works for a real, active account, and shares its Scrapbook.
+                        <select
+                          aria-label={`Works for, for ${u.email}`}
+                          value={u.works_for ?? ""}
+                          disabled={setWorksFor.isPending && setWorksFor.variables?.user.id === u.id}
+                          onChange={(e) => setWorksFor.mutate({ user: u, works_for: e.target.value || null })}
+                        >
+                          <option value="">Works for nobody</option>
+                          {all
+                            .filter((p) => !p.automation && !p.disabled_at)
+                            .map((p) => (
+                              <option key={p.id} value={p.id}>
+                                Works for {userName(p)}
+                              </option>
+                            ))}
+                        </select>
                       ) : (
                         <Dash />
+                      )}
+                      {/* The automation accounts working for this person. */}
+                      {!u.automation && all.some((p) => p.works_for === u.id) && (
+                        <span className="muted small block">
+                          Automation:{" "}
+                          {all
+                            .filter((p) => p.works_for === u.id)
+                            .map(userName)
+                            .join(", ")}
+                        </span>
                       )}
                       {/* The person this account is, among the factory's or organization's People. */}
                       {personOf(u) && (

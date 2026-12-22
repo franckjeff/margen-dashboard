@@ -2734,6 +2734,40 @@ select pg_temp.check('automation emails: making an account an automation cancels
   if pg_temp.task_emails(made, 'pending') <> 0 then raise exception 'still waiting'; end if;
 end $d$$q$, 'ok');
 
+-- An automation account works for a real account and shares its Scrapbook (marketing_b is Marketing Automation; it
+-- works for the designer here).
+select pg_temp.check('works for: an admin links an automation account to a person', 'admin',
+  format($q$with x as (update public.profiles set works_for = %L where id = %L returning 1) select count(*) from x$q$, pg_temp.user_id('designer'), pg_temp.user_id('marketing_b')), '1');
+-- From here on, marketing_b works for the designer, whose Scrapbook says 'From the person'.
+update public.profiles set works_for = pg_temp.user_id('designer') where id = pg_temp.user_id('marketing_b');
+insert into public.scrapbooks (user_id, body) values (pg_temp.user_id('designer'), 'From the person')
+  on conflict (user_id) do update set body = excluded.body;
+select pg_temp.check('works for: the automation reads its person''s Scrapbook', 'marketing_b', $q$select count(*) from public.scrapbooks where body = 'From the person'$q$, '1');
+select pg_temp.check('works for: what the automation writes is its person''s Scrapbook', 'marketing_b', format($q$do $d$ begin
+  perform public.save_scrapbook('From the bot');
+  if not exists (select 1 from public.scrapbooks where user_id = %L and body = 'From the bot') then raise exception 'not the person''s'; end if;
+end $d$$q$, pg_temp.user_id('designer')), 'ok');
+select pg_temp.check('works for: the person still writes their own', 'designer', format($q$do $d$ begin
+  perform public.save_scrapbook('Mine again');
+  if not exists (select 1 from public.scrapbooks where user_id = %L and body = 'Mine again') then raise exception 'not saved'; end if;
+end $d$$q$, pg_temp.user_id('designer')), 'ok');
+select pg_temp.check('works for: the automation sees only the shared Scrapbook', 'marketing_b',
+  format($q$select count(*) from public.scrapbooks where user_id <> %L$q$, pg_temp.user_id('designer')), '0');
+select pg_temp.check('works for: others still can''t read it', 'club', $q$select count(*) from public.scrapbooks where body = 'From the person'$q$, '0');
+select pg_temp.check('works for: admins still can''t read it', 'admin', $q$select count(*) from public.scrapbooks where body = 'From the person'$q$, '0');
+select pg_temp.check('works for: an automation account can''t change its own link', 'marketing_b',
+  format($q$with x as (update public.profiles set works_for = null where id = %L returning 1) select count(*) from x$q$, pg_temp.user_id('marketing_b')), '0');
+select pg_temp.check('works for: not for another automation account', 'admin',
+  format($q$update public.profiles set works_for = %L where id = %L$q$, pg_temp.user_id('admin_b'), pg_temp.user_id('marketing_b')), 'error');
+select pg_temp.check('works for: only automation accounts work for someone', 'admin', format($q$do $d$ begin
+  update public.profiles set works_for = %L where id = %L;
+  if (select works_for from public.profiles where id = %L) is not null then raise exception 'a person works for someone'; end if;
+end $d$$q$, pg_temp.user_id('admin'), pg_temp.user_id('designer'), pg_temp.user_id('designer')), 'ok');
+select pg_temp.check('works for: an account others work for can''t become an automation', 'admin', format($q$do $d$ begin
+  update public.profiles set works_for = %L where id = %L;
+  update public.profiles set automation = true where id = %L;
+end $d$$q$, pg_temp.user_id('admin'), pg_temp.user_id('marketing_b'), pg_temp.user_id('admin')), 'error');
+
 -- Creating an order with its items in one step (Submit an order, for admins): admins only, all or nothing, with the
 -- usual line rules.
 create function pg_temp.made_order(wanted text) returns text language sql security definer as $f$

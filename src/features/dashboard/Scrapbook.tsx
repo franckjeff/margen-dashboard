@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { useSignedIn } from "../../auth/AuthProvider";
 import { loadingState } from "../../components/ui";
 import { keys, useScrapbook, type Scrapbook as SavedScrapbook } from "../../data/queries";
 import { formatDateTime } from "../../lib/format";
@@ -12,7 +11,8 @@ const RichTextEditor = lazy(() => import("../../components/RichTextEditor"));
 // How long after the last keystroke the scrapbook saves itself.
 const SAVE_DELAY_MS = 1000;
 
-// Each user's own page of ideas on their Dashboard. Nobody else can read it, admins included.
+// Each user's own page of ideas on their Dashboard. Nobody else can read it, admins included, except an automation
+// account working for them, which shares it.
 export function Scrapbook() {
   const scrapbook = useScrapbook();
   return (
@@ -24,17 +24,13 @@ export function Scrapbook() {
 }
 
 function ScrapbookEditor({ saved }: { saved: SavedScrapbook | null }) {
-  const { userId } = useSignedIn();
   const queryClient = useQueryClient();
   const [text, setText] = useState(saved?.body ?? "");
   const [savedText, setSavedText] = useState(saved?.body ?? "");
   const { mutate, isPending, isError, error, variables } = useMutation({
     mutationFn: async (body: string) => {
-      const { data, error } = await supabase
-        .from("scrapbooks")
-        .upsert({ user_id: userId, body, updated_at: new Date().toISOString() })
-        .select("body, updated_at")
-        .single();
+      // Saves the Scrapbook this account uses: its own, or, for an automation account, the person's it works for.
+      const { data, error } = await supabase.rpc("save_scrapbook", { body }).single();
       if (error) throw new DbError(error);
       return data;
     },
