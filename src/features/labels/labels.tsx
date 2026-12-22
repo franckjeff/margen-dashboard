@@ -55,26 +55,6 @@ export function LabelTags({ links }: { links: { label_id: string }[] | undefined
 // when one is given the task, and takes it off when a person is given it instead). Found by name, like any label.
 export const isAutomationLabel = (label: Pick<Label, "name">) => label.name.trim().toLowerCase() === "automation";
 
-// The Tasks lists' filter: tasks with the Automation label, or those without ("manual"), or all ("").
-export type AutomationChoice = "" | "automation" | "manual";
-export function useAutomationLabelId() {
-  return (useLabels().data ?? []).find(isAutomationLabel)?.id;
-}
-export const matchesAutomation = (links: { label_id: string }[] | undefined, choice: AutomationChoice, automationId: string | undefined) => {
-  if (choice === "") return true;
-  const tagged = Boolean(automationId && links?.some((l) => l.label_id === automationId));
-  return choice === "automation" ? tagged : !tagged;
-};
-export function AutomationFilter({ value, onChange }: { value: AutomationChoice; onChange: (choice: AutomationChoice) => void }) {
-  return (
-    <select className="filter" aria-label="Filter by automation" value={value} onChange={(e) => onChange(e.target.value as AutomationChoice)}>
-      <option value="">Automation and manual</option>
-      <option value="automation">Automation</option>
-      <option value="manual">Manual</option>
-    </select>
-  );
-}
-
 // Whether a project or task has the label chosen in a list's filter ("" for any).
 export const hasLabel = (links: { label_id: string }[] | undefined, labelId: string) => labelId === "" || Boolean(links?.some((l) => l.label_id === labelId));
 

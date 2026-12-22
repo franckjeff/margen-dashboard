@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { LabelPicker, matchesAutomation } from "./labels";
+import { LabelPicker } from "./labels";
 
 const labels = [
   { id: "bot", name: "Automation", color: "purple" },
@@ -28,16 +28,5 @@ describe("the Automation label", () => {
   it("stays on a task someone labelled by hand, given to a person", () => {
     render(<LabelPicker initial={[{ label_id: "bot" }]} role="admin" automation={false} />);
     expect(chosen()).toBe("bot");
-  });
-
-  it("filters the Tasks lists into automation and manual tasks", () => {
-    const bot = [{ label_id: "bot" }];
-    const person = [{ label_id: "shoot" }];
-    expect(matchesAutomation(bot, "", "bot")).toBe(true);
-    expect(matchesAutomation(bot, "automation", "bot")).toBe(true);
-    expect(matchesAutomation(person, "automation", "bot")).toBe(false);
-    expect(matchesAutomation(person, "manual", "bot")).toBe(true);
-    expect(matchesAutomation(undefined, "manual", "bot")).toBe(true);
-    expect(matchesAutomation(bot, "manual", "bot")).toBe(false);
   });
 });

@@ -136,15 +136,55 @@ beforeEach(() => {
   signedIn.userId = "me";
 });
 
+// Picks a view in the Show list: All tasks (where Tasks opens), My tasks or Given by me.
+const show = (user: ReturnType<typeof userEvent.setup>, view: string) => user.selectOptions(screen.getByRole("combobox", { name: "Show" }), view);
+
+describe("All tasks", () => {
+  it("opens on every task, with who has it, when it's due and when it was created", () => {
+    renderPage();
+    expect(screen.getByRole("combobox", { name: "Show" })).toHaveValue("all");
+    const row = screen.getByRole("link", { name: "Someone else's" }).closest("tr")!;
+    expect(within(row).getByText("Ana Lopes")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Due date/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Created/ })).toBeInTheDocument();
+  });
+
+  it("keeps the filters and the search when switching to My tasks", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by project" }), "Kit launch");
+    await user.type(screen.getByRole("searchbox", { name: "Search tasks" }), "factory");
+    await show(user, "My tasks");
+    expect(screen.getByRole("combobox", { name: "Filter by project" })).toHaveDisplayValue("Kit launch");
+    expect(screen.getByRole("searchbox", { name: "Search tasks" })).toHaveValue("factory");
+    expect(screen.getByRole("link", { name: "Call the factory" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Send size chart" })).not.toBeInTheDocument();
+  });
+
+  it("filters by project, with no assignee or automation filter", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.queryByRole("combobox", { name: "Filter by assignee" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Filter by automation" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by project" }), "Kit launch");
+    expect(screen.getByRole("link", { name: "Call the factory" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Send size chart" })).not.toBeInTheDocument();
+  });
+});
+
 describe("My tasks", () => {
   it("groups my own tasks by when they're due, with Completed folded away", async () => {
     const user = userEvent.setup();
     renderPage();
+    await show(user, "My tasks");
     expect(screen.getByRole("heading", { name: /Overdue/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Today/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Send size chart" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Someone else's" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Old thing" })).not.toBeInTheDocument();
+    // Not done is the status filter's choice, shared with All tasks: All statuses brings back Completed, folded away.
+    expect(screen.queryByRole("button", { name: /Completed/ })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by status" }), "All statuses");
     await user.click(screen.getByRole("button", { name: /Completed/ }));
     expect(screen.getByRole("link", { name: "Old thing" })).toBeInTheDocument();
   });
@@ -152,22 +192,15 @@ describe("My tasks", () => {
   it("marks a task done with its round tick", async () => {
     const user = userEvent.setup();
     renderPage();
+    await show(user, "My tasks");
     await user.click(screen.getByRole("button", { name: "Mark Send size chart done" }));
     expect(update).toHaveBeenCalledWith("t1", { status: "done" });
-  });
-
-  it("shows admins everyone's tasks under All tasks", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "All tasks" }));
-    const row = screen.getByRole("link", { name: "Someone else's" }).closest("tr")!;
-    expect(within(row).getByText("Ana Lopes")).toBeInTheDocument();
   });
 
   it("shows admins the tasks they gave to others, by who has them", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole("button", { name: "Given by me" }));
+    await show(user, "Given by me");
     const ana = screen.getByRole("heading", { name: /Ana Lopes/ }).closest(".task-group")! as HTMLElement;
     expect(within(ana).getByRole("link", { name: "Check the samples" })).toBeInTheDocument();
     // Someone else gave Ana that one, and the admin's own tasks aren't given to anyone else.
@@ -175,11 +208,10 @@ describe("My tasks", () => {
     expect(screen.queryByRole("link", { name: "Send size chart" })).not.toBeInTheDocument();
   });
 
-  it("gives factory users only their own tasks, with no Add or All tasks", () => {
+  it("gives factory users no Given by me and no Add", () => {
     signedIn.role = "factory";
     renderPage();
-    expect(screen.queryByRole("button", { name: "All tasks" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Given by me" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Given by me" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
   });
 
@@ -199,7 +231,8 @@ describe("By project", () => {
   it("shows my tasks by project, then those in none", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole("button", { name: "Project" }));
+    await show(user, "My tasks");
+    await user.click(screen.getByRole("button", { name: "By project" }));
     const launch = screen.getByRole("heading", { name: /Kit launch/ }).closest(".task-group")! as HTMLElement;
     expect(within(launch).getByRole("link", { name: "Call the factory" })).toBeInTheDocument();
     const none = screen.getByRole("heading", { name: /No project/ }).closest(".task-group")! as HTMLElement;

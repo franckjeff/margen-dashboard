@@ -117,38 +117,38 @@ const linksIn = (nav: "Main menu" | "Help") =>
     .map((a) => a.textContent);
 
 describe("the Dealer, Athlete, Marketing and Designer menus", () => {
-  it("gives dealer users Projects, My tasks and Availability under My work, Events, the User guide and Bug reports", () => {
+  it("gives dealer users Projects, Tasks and Availability under My work, Events, the User guide and Bug reports", () => {
     role = "dealer";
     markVersionSeen(); // so What's new reads plainly, without its New mark, whatever the newest release says
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks", "Availability", "Events"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "Tasks", "Availability", "Events"]);
     expect(linksIn("Help")).toEqual(["User guide", "Bugs & suggestions"]);
     expect(document.querySelector(".new-marker")).toBeNull();
   });
 
-  it("gives athlete users My tasks under My work (no Projects), their athlete page and Events, and What's new", () => {
+  it("gives athlete users Tasks under My work (no Projects), their athlete page and Events, and What's new", () => {
     role = "athlete";
     markVersionSeen();
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "My athlete page", "My tasks", "Events"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "My athlete page", "Tasks", "Events"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bugs & suggestions"]);
   });
 
-  it("gives designer users My tasks, Projects and Availability under My work, and What's new", () => {
+  it("gives designer users Tasks, Projects and Availability under My work, and What's new", () => {
     role = "designer";
     markVersionSeen();
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks", "Availability"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "Tasks", "Availability"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bugs & suggestions"]);
   });
 
-  it("gives marketing users Projects, My tasks and Availability, then Calls, Athletes and Events under Marketing, and What's new", () => {
+  it("gives marketing users Projects, Tasks and Availability, then Calls, Athletes and Events under Marketing, and What's new", () => {
     role = "marketing";
     markVersionSeen();
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "My tasks", "Availability", "Calls", "Athletes", "Events"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "Tasks", "Availability", "Calls", "Athletes", "Events"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bugs & suggestions"]);
-    // My tasks and Projects share My work; marketing users have no Clients pages.
+    // Tasks and Projects share My work; marketing users have no Clients pages.
     expect(screen.getByRole("button", { name: "My work" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Clients/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Marketing" })).toBeInTheDocument();
@@ -170,7 +170,7 @@ describe("the admin menu", () => {
     expect(groups.map((b) => b.textContent?.replace(/\(\d+\)$/, "")).sort()).toEqual(
       ["Clients", "Marketing", "My work", "Orders", "Production", "Settings"],
     );
-    expect(namesIn("My work")).toEqual(["Projects", "My tasks", "Availability"]);
+    expect(namesIn("My work")).toEqual(["Projects", "Tasks", "Availability"]);
     expect(namesIn("Orders")).toEqual(["Requests", "New", "In production", "Shipped", "Cancelled & archived"]);
     expect(namesIn("Clients")).toEqual(["Leads", "Organizations", "Contacts"]);
     expect(namesIn("Marketing")).toEqual(["Calls", "Athletes", "Events"]);

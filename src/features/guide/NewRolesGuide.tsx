@@ -63,7 +63,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
         )}
         {(marketing || designer) && (
           <>
-            <Ui>Projects</Ui>, the projects you&apos;re part of, <Ui>My tasks</Ui>, the tasks MARGEN gives you,
+            <Ui>Projects</Ui>, the projects you&apos;re part of, <Ui>Tasks</Ui>, the tasks MARGEN gives you,
             {marketing && (
               <>
                 {" "}
@@ -238,11 +238,11 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
         <p>
           {kind === "designer" ? (
             <>
-              Click <Ui>Add</Ui> on <Ui>My tasks</Ui> to make one:
+              Click <Ui>Add</Ui> on <Ui>Tasks</Ui> to make one:
             </>
           ) : (
             <>
-              Click <Ui>Create a task</Ui> on your Dashboard, or <Ui>Add</Ui> on <Ui>My tasks</Ui>, to make one:
+              Click <Ui>Create a task</Ui> on your Dashboard, or <Ui>Add</Ui> on <Ui>Tasks</Ui>, to make one:
             </>
           )} give it a title, who
           it&apos;s for, and if you like a due date, labels and details.{" "}

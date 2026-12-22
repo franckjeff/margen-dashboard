@@ -99,7 +99,7 @@ describe("Dashboard: upcoming", () => {
       .getAllByRole("listitem")
       .map((li) => within(li).getByRole("link").textContent);
     expect(titles).toEqual(Array.from({ length: 10 }, (_, i) => `Task ${i + 1}`));
-    expect(within(list).getByRole("link", { name: "2 more on My tasks" })).toHaveAttribute("href", "/tasks");
+    expect(within(list).getByRole("link", { name: "2 more on Tasks" })).toHaveAttribute("href", "/tasks");
   });
 
   it("marks a task done from the Dashboard", async () => {
@@ -115,4 +115,5 @@ describe("Dashboard: upcoming", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByRole("listitem")).toHaveTextContent(/Plan the week\s*Call with Alex Sample/);
   });
-});
+
+});

@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
-import { ListPage, SortHeader } from "../../components/ListPage";
+import { ListPage, SearchBox, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, Optional, Options, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { expectRows, saveRow, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
@@ -17,7 +17,7 @@ import { DoneTick, DueDate, TaskProject, useToggleDone } from "./TaskTick";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
-import { AutomationFilter, LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, matchesAutomation, saveLabels, useAutomationLabelId, type AutomationChoice } from "../labels/labels";
+import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels } from "../labels/labels";
 import { RichText } from "../../components/RichText";
 import { NotesSection } from "../notes/NotesSection";
 import { isOpenProject, managesProject, projectPersonName } from "../projects/projects";
@@ -275,7 +275,7 @@ export function TasksPage({ id, editing = false }: { id?: string; editing?: bool
           // #/tasks/42 by its number; an old #/tasks/<id> link moves to that.
           const byNumber = /^\d+$/.test(id);
           const task = tasks.data!.find((t) => (byNumber ? String(t.number) === id : t.id === id));
-          if (!task) return <Missing back="/tasks" backLabel="My tasks" what="task" />;
+          if (!task) return <Missing back="/tasks" backLabel="Tasks" what="task" />;
           if (!byNumber) return <Navigate to={`${taskPath(task)}${editing ? "/edit" : ""}`} replace />;
           return <TaskPage task={task} editing={editing && manages(task)} />;
         }}
@@ -290,27 +290,71 @@ export function TasksPage({ id, editing = false }: { id?: string; editing?: bool
   );
 }
 
-type View = "mine" | "given" | "all";
-const VIEWS: Record<View, string> = { mine: "My tasks", given: "Given by me", all: "All tasks" };
+// The project filter's choice for tasks in no project.
+const NONE = "none";
 
-// My tasks and, for admins and Marketing users, the tasks they gave to others, and All tasks.
+// What Search tasks looks through: the task's number, title, who has it, its project and its status.
+const taskSearchText = (t: Task) => `#${t.number} ${t.number} ${t.title} ${personName(t.assignee)} ${t.project?.name ?? ""} ${TASK_STATUSES[t.status]}`.toLowerCase();
+
+// The filters every Tasks view shares (status, project, label and the search), remembered while switching between
+// All tasks, My tasks and Given by me.
+function useTaskFilters(tasks: Task[]) {
+  const [status, setStatus] = useUiState("tasksStatusFilter", "open");
+  const [project, setProject] = useUiState("tasksProjectFilter", "");
+  const [label, setLabel] = useUiState("tasksLabelFilter", "");
+  const [query, setQuery] = useUiState("tasksSearch", "");
+  const search = { query, setQuery, matches: (text: string) => text.includes(query.trim().toLowerCase()) };
+  // The projects tasks are in, A to Z; a choice no task has any more (its project deleted, say) goes back to all.
+  const projects = [...new Map(tasks.filter((t) => t.project_id && t.project).map((t) => [t.project_id as string, t.project!.name])).entries()].sort(([, a], [, b]) => a.localeCompare(b));
+  const projectNow = project === NONE || projects.some(([id]) => id === project) ? project : "";
+  // Status, project and label; the search is applied with them, or (on All tasks) by the list itself.
+  const passes = (t: Task) =>
+    (status === "" || (status === "open" ? t.status !== "done" : t.status === status)) &&
+    (projectNow === "" || (projectNow === NONE ? !t.project_id : t.project_id === projectNow)) &&
+    hasLabel(t.labels, label);
+  const controls = (
+    <>
+      <select className="filter" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <option value="open">Not done</option>
+        <Options labels={TASK_STATUSES} />
+        <option value="">All statuses</option>
+      </select>
+      <select className="filter" aria-label="Filter by project" value={projectNow} onChange={(e) => setProject(e.target.value)}>
+        <option value="">All projects</option>
+        {projects.map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+        <option value={NONE}>No project</option>
+      </select>
+      <LabelFilter value={label} onChange={setLabel} />
+    </>
+  );
+  return { passes, search, controls, searchBox: <SearchBox value={query} onChange={setQuery} placeholder="Search tasks" /> };
+}
+
+type View = "mine" | "given" | "all";
+const VIEWS: Record<View, string> = { all: "All tasks", mine: "My tasks", given: "Given by me" };
+
+// Tasks opens on All tasks: every task the user can see, in one table with filters. My tasks (theirs, grouped by when
+// they're due) and, for those who give tasks, Given by me are the other views.
 function TaskLists() {
   const { role } = useSignedIn();
-  const [chosen, setView] = useUiState<View>("tasksView", "mine");
-  const seesAll = role === "admin" || role === "marketing";
-  // Designer and Dealer users also see the tasks they gave; only admins and Marketing see All tasks.
-  const views = (Object.keys(VIEWS) as View[]).filter((v) => v === "mine" || (v === "given" ? (TASK_CREATORS as readonly string[]).includes(role ?? "") : seesAll));
-  const view = views.includes(chosen) ? chosen : "mine";
-  const switcher =
-    views.length > 1 ? (
-      <div className="view-switch" role="group" aria-label="Show">
-        {views.map((v) => (
-          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-            {VIEWS[v]}
-          </button>
-        ))}
-      </div>
-    ) : null;
+  const [chosen, setView] = useUiState<View>("tasksView", "all");
+  // Designer and Dealer users also see the tasks they gave, like admins and Marketing users.
+  const views = (Object.keys(VIEWS) as View[]).filter((v) => v !== "given" || (TASK_CREATORS as readonly string[]).includes(role ?? ""));
+  const view = views.includes(chosen) ? chosen : "all";
+  // A list rather than buttons, so the filters fit on one line.
+  const switcher = (
+    <select className="filter" aria-label="Show" value={view} onChange={(e) => setView(e.target.value as View)}>
+      {views.map((v) => (
+        <option key={v} value={v}>
+          {VIEWS[v]}
+        </option>
+      ))}
+    </select>
+  );
   if (view === "given") return <GivenTasks switcher={switcher} />;
   return view === "mine" ? <MyTasks switcher={switcher} /> : <AllTasks switcher={switcher} />;
 }
@@ -321,12 +365,8 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
   const tasks = useTasks();
   const toggle = useToggleDone();
   const [showDone, setShowDone] = useUiState("tasksGivenShowDone", false);
-  const [label, setLabel] = useUiState("tasksLabelFilter", "");
-  const [automation, setAutomation] = useUiState<AutomationChoice>("tasksAutomationFilter", "");
-  const automationId = useAutomationLabelId();
-  const given = (tasks.data ?? []).filter(
-    (t) => t.created_by === userId && t.assignee_id !== userId && hasLabel(t.labels, label) && matchesAutomation(t.labels, automation, automationId),
-  );
+  const filters = useTaskFilters(tasks.data ?? []);
+  const given = (tasks.data ?? []).filter((t) => t.created_by === userId && t.assignee_id !== userId && filters.passes(t) && filters.search.matches(taskSearchText(t)));
   const open = given.filter((t) => t.status !== "done");
   const done = given.filter((t) => t.status === "done");
   // One section per person, A to Z, then the tasks given to nobody yet.
@@ -357,8 +397,8 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
           Tasks <Count n={open.length} />
         </h1>
         {switcher}
-        <LabelFilter value={label} onChange={setLabel} />
-        <AutomationFilter value={automation} onChange={setAutomation} />
+        {filters.controls}
+        {filters.searchBox}
         <Link to="/tasks/new" className="button primary">
           Add
         </Link>
@@ -433,10 +473,8 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
   // "groups" was the arrangement before projects replaced task groups.
   const arrange: Arrange = chosen === "due" ? "due" : "projects";
   const [showDone, setShowDone] = useUiState("tasksShowDone", false);
-  const [label, setLabel] = useUiState("tasksLabelFilter", "");
-  const [automation, setAutomation] = useUiState<AutomationChoice>("tasksAutomationFilter", "");
-  const automationId = useAutomationLabelId();
-  const mine = (tasks.data ?? []).filter((t) => t.assignee_id === userId && hasLabel(t.labels, label) && matchesAutomation(t.labels, automation, automationId));
+  const filters = useTaskFilters(tasks.data ?? []);
+  const mine = (tasks.data ?? []).filter((t) => t.assignee_id === userId && filters.passes(t) && filters.search.matches(taskSearchText(t)));
   const open = mine.filter((t) => t.status !== "done").length;
   const waiting = loadingState([tasks]);
 
@@ -447,15 +485,15 @@ function MyTasks({ switcher }: { switcher: ReactNode }) {
           Tasks <Count n={open} />
         </h1>
         {switcher}
+        {filters.controls}
+        {filters.searchBox}
         <div className="view-switch" role="group" aria-label="Group by">
           {(["due", "projects"] as const).map((a) => (
             <button key={a} type="button" aria-pressed={arrange === a} onClick={() => setArrange(a)}>
-              {a === "due" ? "Due date" : "Project"}
+              {a === "due" ? "By due date" : "By project"}
             </button>
           ))}
         </div>
-        <LabelFilter value={label} onChange={setLabel} />
-        <AutomationFilter value={automation} onChange={setAutomation} />
         {addsTasks && (
           <Link to="/tasks/new" className="button primary">
             Add
@@ -550,18 +588,15 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
   const changes = useChangesTask();
   const adds = useAddsTasks();
   const removeMany = useDeleteRecords("tasks", "tasks");
-  const [status, setStatus] = useUiState("tasksStatusFilter", "open");
-  const [label, setLabel] = useUiState("tasksLabelFilter", "");
-  const [automation, setAutomation] = useUiState<AutomationChoice>("tasksAutomationFilter", "");
-  const automationId = useAutomationLabelId();
   const all = tasks.data ?? [];
-  const shown = (t: Task) =>
-    (status === "" || (status === "open" ? t.status !== "done" : t.status === status)) && hasLabel(t.labels, label) && matchesAutomation(t.labels, automation, automationId);
+  const filters = useTaskFilters(all);
+  const shown = filters.passes;
 
   return (
     <ListPage
-      title="My tasks"
-      count={all.filter(shown).length}
+      title="Tasks"
+      count={all.filter((t) => shown(t) && filters.search.matches(taskSearchText(t))).length}
+      search={filters.search}
       newTo={adds ? "/tasks/new" : undefined}
       newLabel="Add"
       placeholder="Search tasks"
@@ -571,13 +606,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
       filters={
         <>
           {switcher}
-          <select className="filter" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="open">Not done</option>
-            <Options labels={TASK_STATUSES} />
-            <option value="">All statuses</option>
-          </select>
-          <LabelFilter value={label} onChange={setLabel} />
-          <AutomationFilter value={automation} onChange={setAutomation} />
+          {filters.controls}
         </>
       }
       deletion={role !== "admin" ? undefined : {
@@ -603,7 +632,10 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
           </SortHeader>
           <SortHeader column="assignee">Assigned to</SortHeader>
           <SortHeader column="status">Status</SortHeader>
-          <SortHeader column="due">Due</SortHeader>
+          <SortHeader column="due">Due date</SortHeader>
+          <SortHeader column="created" className="hide-sm">
+            Created
+          </SortHeader>
         </>
       }
       rows={all.map((t) => ({
@@ -617,8 +649,9 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
           status: Object.keys(TASK_STATUSES).indexOf(t.status),
           due: t.due_date,
           project: t.project?.name ?? null,
+          created: t.created_at,
         },
-        search: `#${t.number} ${t.number} ${t.title} ${personName(t.assignee)} ${t.project?.name ?? ""} ${TASK_STATUSES[t.status]}`.toLowerCase(),
+        search: taskSearchText(t),
         cells: (
           <>
             <td className="tick-cell">
@@ -638,6 +671,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
             <td>
               <DueDate task={t} />
             </td>
+            <td className="hide-sm nowrap">{formatDate(t.created_at)}</td>
           </>
         ),
       }))}
@@ -708,7 +742,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
       {task.project_id && task.project && opensProjects ? (
         <BackLink to={`/projects/${task.project_id}`}>{task.project.name}</BackLink>
       ) : (
-        <BackLink to="/tasks">My tasks</BackLink>
+        <BackLink to="/tasks">Tasks</BackLink>
       )}
       <div className="page-head">
         <div className="title-block">

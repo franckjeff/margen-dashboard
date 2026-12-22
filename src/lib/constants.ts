@@ -171,7 +171,7 @@ export const PAGES: Page[] = [
   // theirs. Athletes don't have it: their tasks show the project's name only.
   { name: "projects", label: "Projects", roles: TASK_ROLES.filter((r) => r !== "athlete"), group: "My work" },
   // To-dos admins give each other and factory, Marketing and Designer users, who see only theirs.
-  { name: "tasks", label: "My tasks", roles: [...TASK_ROLES], group: "My work" },
+  { name: "tasks", label: "Tasks", roles: [...TASK_ROLES], group: "My work" },
   // When each admin is free this week and the two after, and the times that suit two of them.
   { name: "availability", label: "Availability", roles: ["admin", "marketing", "designer", "dealer"], group: "My work" },
   // Orders sent from the Order Entry page (#/order), waiting to be turned into orders: the inbox, so first.

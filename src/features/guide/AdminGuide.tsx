@@ -28,7 +28,7 @@ export function AdminAccountSection() {
           click <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
         </li>
         <li>
-          <em>My work</em>: <Ui>Projects</Ui>, <Ui>My tasks</Ui>, your to-dos and the ones you give other people (the number
+          <em>My work</em>: <Ui>Projects</Ui>, <Ui>Tasks</Ui>, your to-dos and the ones you give other people (the number
           beside it is how many of yours aren't done yet), and <Ui>Availability</Ui>.
         </li>
         <li>
@@ -430,7 +430,8 @@ export function AdminTasksSection() {
       </p>
       <ul>
         <li>
-          <Ui>My tasks</Ui> lists your own tasks by when they're due: Overdue, Today, Next 7 days, Later and No due date, or by
+          <Ui>Tasks</Ui> opens on <em>All tasks</em>: every task, in one table you can filter by status, project and label,
+          with when each is due and was created. <em>My tasks</em> lists your own tasks by when they're due: Overdue, Today, Next 7 days, Later and No due date, or by
           project with <Ui>Project</Ui>. Click the round tick to mark one done; done tasks fold away under <em>Completed</em>.
         </li>
         <li>
@@ -638,8 +639,8 @@ export function AdminUsersSection() {
       <p>
         For an account that an automation signs in with, choose <Ui>Admin Automation</Ui> or <Ui>Marketing Automation</Ui>.
         Each has exactly the access of Admin or Marketing; only its name differs, so you can tell those accounts apart.
-        A task given to one gets the <Ui>Automation</Ui> label, which comes off again when a person is given the task; the
-        Tasks lists filter <Ui>Automation</Ui> and <Ui>Manual</Ui> tasks. Automation accounts never get emails (only the
+        A task given to one gets the <Ui>Automation</Ui> label, which comes off again when a person is given the task (choose
+        it in the label filter on <Ui>Tasks</Ui> to see those tasks). Automation accounts never get emails (only the
         welcome email with their first password): the <em>Emails</em> log lists any meant for them as not sent.
       </p>
       <p>

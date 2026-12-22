@@ -671,6 +671,19 @@ h1.mono { font-size: 1.4rem; font-weight: 500; }
 .section .empty { padding: 0 0 14px; }
 .search { width: 240px; }
 .filter { width: auto; min-width: 150px; }
+/* In a list's header the filters and search shrink a little rather than wrap, so a list with many filters (Tasks)
+   keeps them on one line; they still wrap when the window is too narrow. */
+@media (min-width: 861px) {
+  .page-head:has(> .filter) { gap: 8px; }
+  .page-head .filter { flex: 0 1 150px; min-width: 88px; text-overflow: ellipsis; }
+  .page-head .search { flex: 0 1 210px; min-width: 120px; }
+}
+/* Tasks (the list with the Show choice) keeps its title, filters, search and buttons on one line on wide screens, the
+   filters shrinking to fit. */
+@media (min-width: 1200px) {
+  .page-head:has(> select[aria-label="Show"]) { flex-wrap: nowrap; }
+  .page-head:has(> select[aria-label="Show"]) > h1 { flex: none; white-space: nowrap; }
+}
 
 .count {
   display: inline-block;
