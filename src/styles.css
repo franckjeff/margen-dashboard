@@ -1668,3 +1668,6 @@ table.price-table th:last-child, table.price-table td.tier-remove { width: 48px;
 .card.list.sectioned { padding: 22px; }
 .list-section + .list-section { margin-top: 20px; }
 .list-section h3 { margin: 0 0 8px; }
+
+/* The padlock before an Admins only project's name, on the Projects list. */
+.lock-icon { width: 0.95em; height: 0.95em; vertical-align: -0.1em; margin-right: 0.35em; color: var(--accent, currentColor); flex: none; }

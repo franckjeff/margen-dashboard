@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
+import { LockIcon } from "../../components/icons";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import { RecordHistory } from "../../components/RecordHistory";
@@ -253,6 +254,7 @@ function ProjectList() {
         cells: (
           <>
             <td>
+              {p.admins_only && <LockIcon label="Admins only: only admins can see this project" />}
               <Link to={`/projects/${p.id}`}>{p.name}</Link> <AdminsOnlyBadge project={p} /> <LabelTags links={p.labels} />
             </td>
             <td>{p.owner_id === userId ? "You" : <OrDash>{p.owner_name}</OrDash>}</td>
