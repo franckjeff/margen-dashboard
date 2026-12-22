@@ -28,7 +28,11 @@ export type Kind =
   | "project_due_soon"
   | "project_note_added"
   | "note_mention"
-  | "event_added";
+  | "event_added"
+  | "social_submitted"
+  | "social_decided"
+  | "social_changes_requested"
+  | "social_note_added";
 export type Details = Record<string, string | number | boolean | null | { name?: unknown; email?: unknown }[]>;
 
 // What a template needs to know about the email it writes.
@@ -208,6 +212,13 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
   // The email layout, with the logo served from this Dashboard.
   const page = (title: string, intro: string[], rows: Row[], button: { label: string; url: string }) => layout(title, intro, rows, button, appUrl);
   const order = open(`customs/${email.order_id}`);
+  const socialRows: Row[] = [
+    ["Post", d.post_options ? null : d.post_title],
+    ["Options", d.post_options],
+    ["Date", d.post_date],
+    ["Event", d.event_name],
+    ["Prepared by", d.created_by],
+  ];
   const message = (() => {
     switch (email.kind) {
       // To the factory's default contact. Factories don't see club details, so none are included.
@@ -587,6 +598,48 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the order", url: open(`customs/${d.order_id}`) },
           ),
         };
+      // Social calendar: to the admins, one email for all the options of a slot.
+      case "social_submitted":
+        return {
+          subject: d.post_options ? `Posts to approve for ${d.post_date}` : `Post to approve: ${d.post_title}`,
+          ...page(
+            d.post_options ? "Posts are waiting for your approval" : "A post is waiting for your approval",
+            [hello, d.post_options ? "There are several options for the same slot. Compare them and choose the winner." : "Look at it exactly as Instagram will show it, then approve it or ask for changes."],
+            socialRows,
+            { label: "Review", url: open("social/review") },
+          ),
+        };
+      // To the person who made the post.
+      case "social_decided":
+        return {
+          subject: d.post_options ? `Options decided for ${d.post_date}` : `Approved: ${d.post_title}`,
+          ...page(
+            d.post_options ? "Your options have been decided" : "Your post is approved",
+            [hello, d.post_options ? "An admin chose between the options for this slot." : "An admin approved your post. It can now be scheduled."],
+            socialRows,
+            { label: "Open the post", url: open(`social/${d.social_post_id}`) },
+          ),
+        };
+      case "social_changes_requested":
+        return {
+          subject: `Changes requested: ${d.post_title}`,
+          ...page(
+            "Your post needs changes",
+            [hello, `${d.written_by || "An admin"} asked for changes. Make them, then submit the post again.`],
+            [...socialRows, ["What to change", d.body]],
+            { label: "Open the post", url: open(`social/${d.social_post_id}`) },
+          ),
+        };
+      case "social_note_added":
+        return {
+          subject: `${d.written_by || "Someone"} commented on "${d.post_title}"`,
+          ...page(
+            `New comment on "${d.post_title}"`,
+            [hello, `${d.written_by || "Someone"} commented on your post.`],
+            [...socialRows, ["Comment", d.body]],
+            { label: "Open the post", url: open(`social/${d.social_post_id}`) },
+          ),
+        };
       case "bug_note_from_reporter": {
         const idea = d.bug_kind === "feature";
         return {
@@ -723,5 +776,10 @@ export function sampleDetails(today = new Date()): Details {
     where_kind: "project",
     where_name: "2027 team kit launch",
     path: "dashboard",
+    social_post_id: null,
+    post_title: "New jersey launch",
+    post_date: "Fri, Jan 8, 2027, 18:00 (Hong Kong time)",
+    post_options: null,
+    created_by: "Alex Sample",
   };
 }

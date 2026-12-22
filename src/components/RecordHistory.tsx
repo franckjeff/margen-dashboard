@@ -1,5 +1,6 @@
 import { useRecordHistory, type HistorySubject } from "../data/queries";
 import { BUG_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, TASK_STATUSES } from "../lib/constants";
+import { CATEGORIES, POST_STATUSES, POST_TYPES, RATIOS } from "../features/social/social";
 import { formatDay } from "../lib/format";
 import { Count, DateTime } from "./ui";
 
@@ -49,12 +50,40 @@ const RECORDS: Record<HistorySubject, { fields: Record<string, string>; statuses
     },
     statuses: BUG_STATUSES,
   },
+  social_post_id: {
+    fields: {
+      status: "Status",
+      post_date: "Date",
+      post_time: "Time",
+      event: "Event",
+      title: "Title",
+      type: "Type",
+      category: "Category",
+      ratio: "Ratio",
+      pictures: "Pictures",
+      caption: "Caption",
+      hashtags: "Hashtags",
+      mentions: "Accounts to tag",
+      product_name: "Product",
+      product_link: "Product link",
+      internal_notes: "Internal notes",
+      posted_link: "Instagram link",
+    },
+    statuses: POST_STATUSES,
+  },
+};
+// A post's type, category and ratio, as its form names them.
+const POST_VALUES: Record<string, Record<string, string>> = {
+  type: POST_TYPES,
+  category: CATEGORIES,
+  ratio: Object.fromEntries(Object.entries(RATIOS).map(([k, r]) => [k, r.label])),
 };
 
 export function recordHistoryValue(column: HistorySubject, field: string, value: unknown): string {
   if (value == null || value === "") return "None";
   if (field === "status") return RECORDS[column].statuses[value as string] ?? String(value);
-  if (field === "due_date") return formatDay(String(value));
+  if (column === "social_post_id" && field in POST_VALUES) return POST_VALUES[field][String(value)] ?? String(value);
+  if (field === "due_date" || field === "post_date") return formatDay(String(value));
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return String(value);
 }

@@ -144,11 +144,11 @@ describe("the Dealer, Athlete, Marketing and Designer menus", () => {
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bugs & suggestions"]);
   });
 
-  it("gives marketing users Projects, Tasks and Availability, then Calls, Athletes and Events under Marketing, and What's new", () => {
+  it("gives marketing users Projects, Tasks and Availability, then Calls, Athletes, Events and Social calendar under Marketing, and What's new", () => {
     role = "marketing";
     markVersionSeen();
     renderLayout("/dashboard");
-    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "Tasks", "Availability", "Calls", "Athletes", "Events"]);
+    expect(linksIn("Main menu")).toEqual(["Dashboard", "Projects", "Tasks", "Availability", "Calls", "Athletes", "Events", "Social calendar"]);
     expect(linksIn("Help")).toEqual(["User guide", "What's new", "Bugs & suggestions"]);
     // Tasks and Projects share My work; marketing users have no Clients pages.
     expect(screen.getByRole("button", { name: "My work" })).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe("the admin menu", () => {
     expect(namesIn("My work")).toEqual(["Projects", "Tasks", "Availability"]);
     expect(namesIn("Orders")).toEqual(["Requests", "Received & ready", "In production", "Shipped", "Archived"]);
     expect(namesIn("Clients")).toEqual(["Leads", "Organizations", "Contacts"]);
-    expect(namesIn("Marketing")).toEqual(["Calls", "Athletes", "Events"]);
+    expect(namesIn("Marketing")).toEqual(["Calls", "Athletes", "Events", "Social calendar"]);
     expect(namesIn("Production")).toEqual(["Factories", "Items", "Prices"]);
     expect(namesIn("Settings")).toEqual(["Users", "Email settings", "Email logs", "App errors", "Status colors", "Labels"]);
     expect(within(screen.getByRole("navigation", { name: "Main menu" })).getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");

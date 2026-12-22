@@ -136,6 +136,7 @@ export type PageName =
   | "factories"
   | "athletes"
   | "events"
+  | "social"
   | "calls"
   | "leads"
   | "organizations"
@@ -202,6 +203,8 @@ export const PAGES: Page[] = [
   { name: "athletes", label: "Athletes", roles: ["admin", "marketing"], group: "Marketing" },
   // Races: admins, Marketing, Athlete and Dealer accounts all see and add them.
   { name: "events", label: "Events", roles: ["admin", "marketing", "athlete", "dealer"], group: "Marketing" },
+  // Instagram posts planned, reviewed and approved (see the social_calendar migration).
+  { name: "social", label: "Social calendar", roles: ["admin", "marketing"], group: "Marketing" },
   // What MARGEN makes, who makes it, and what it costs.
   { name: "factories", label: "Factories", roles: ["admin"], group: "Production" },
   { name: "items", label: "Items", roles: ["admin"], group: "Production" },
@@ -231,6 +234,6 @@ export const PAGES: Page[] = [
 export const MENU_FOOTER_GROUP = "Help";
 
 // While a group is closed, its heading shows the count of the page that most needs attention, if any.
-export const GROUP_HEADLINE_PAGE: Record<string, PageName> = { "My work": "tasks", Orders: "customs", Clients: "leads" };
+export const GROUP_HEADLINE_PAGE: Record<string, PageName> = { "My work": "tasks", Orders: "customs", Clients: "leads", Marketing: "social" };
 
 export const visiblePages = (role: Role) => PAGES.filter((p) => p.roles.includes(role));

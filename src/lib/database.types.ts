@@ -512,6 +512,7 @@ export type Database = {
           sample: boolean
           send_after: string
           sent_at: string | null
+          social_post_id: string | null
           status: string
           task_id: string | null
         }
@@ -539,6 +540,7 @@ export type Database = {
           sample?: boolean
           send_after?: string
           sent_at?: string | null
+          social_post_id?: string | null
           status?: string
           task_id?: string | null
         }
@@ -565,6 +567,7 @@ export type Database = {
           sample?: boolean
           send_after?: string
           sent_at?: string | null
+          social_post_id?: string | null
           status?: string
           task_id?: string | null
         }
@@ -651,6 +654,13 @@ export type Database = {
             columns: ["recipient_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_social_post_id_fkey"
+            columns: ["social_post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
             referencedColumns: ["id"]
           },
           {
@@ -878,6 +888,8 @@ export type Database = {
           path: string
           photo_size: string | null
           size_bytes: number
+          social_post_id: string | null
+          sort_order: number | null
           task_id: string | null
           uploaded_by: string | null
         }
@@ -895,6 +907,8 @@ export type Database = {
           path: string
           photo_size?: string | null
           size_bytes: number
+          social_post_id?: string | null
+          sort_order?: number | null
           task_id?: string | null
           uploaded_by?: string | null
         }
@@ -911,6 +925,8 @@ export type Database = {
           path?: string
           photo_size?: string | null
           size_bytes?: number
+          social_post_id?: string | null
+          sort_order?: number | null
           task_id?: string | null
           uploaded_by?: string | null
         }
@@ -941,6 +957,13 @@ export type Database = {
             columns: ["item_id"]
             isOneToOne: false
             referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "files_social_post_id_fkey"
+            columns: ["social_post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
             referencedColumns: ["id"]
           },
           {
@@ -1281,6 +1304,7 @@ export type Database = {
           order_id: string | null
           organization_id: string | null
           project_id: string | null
+          social_post_id: string | null
           task_id: string | null
         }
         ComputedFields: never
@@ -1300,6 +1324,7 @@ export type Database = {
           order_id?: string | null
           organization_id?: string | null
           project_id?: string | null
+          social_post_id?: string | null
           task_id?: string | null
         }
         Update: {
@@ -1318,6 +1343,7 @@ export type Database = {
           order_id?: string | null
           organization_id?: string | null
           project_id?: string | null
+          social_post_id?: string | null
           task_id?: string | null
         }
         Relationships: [
@@ -1396,6 +1422,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_social_post_id_fkey"
+            columns: ["social_post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
             referencedColumns: ["id"]
           },
           {
@@ -2397,6 +2430,7 @@ export type Database = {
           id: string
           lead_id: string | null
           project_id: string | null
+          social_post_id: string | null
           task_id: string | null
         }
         ComputedFields: never
@@ -2410,6 +2444,7 @@ export type Database = {
           id?: string
           lead_id?: string | null
           project_id?: string | null
+          social_post_id?: string | null
           task_id?: string | null
         }
         Update: {
@@ -2422,6 +2457,7 @@ export type Database = {
           id?: string
           lead_id?: string | null
           project_id?: string | null
+          social_post_id?: string | null
           task_id?: string | null
         }
         Relationships: [
@@ -2451,6 +2487,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "record_events_social_post_id_fkey"
+            columns: ["social_post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
             referencedColumns: ["id"]
           },
           {
@@ -2485,6 +2528,177 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: true
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_posts: {
+        Row: {
+          caption: string | null
+          category: string
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          hashtags: string | null
+          id: string
+          internal_notes: string | null
+          mentions: string | null
+          option: string
+          posted_at: string | null
+          posted_link: string | null
+          product_link: string | null
+          product_name: string | null
+          ratio: string
+          slot_id: string
+          status: string
+          title: string
+          type: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string | null
+          category: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          hashtags?: string | null
+          id?: string
+          internal_notes?: string | null
+          mentions?: string | null
+          option: string
+          posted_at?: string | null
+          posted_link?: string | null
+          product_link?: string | null
+          product_name?: string | null
+          ratio?: string
+          slot_id: string
+          status?: string
+          title: string
+          type?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          caption?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          hashtags?: string | null
+          id?: string
+          internal_notes?: string | null
+          mentions?: string | null
+          option?: string
+          posted_at?: string | null
+          posted_link?: string | null
+          product_link?: string | null
+          product_name?: string | null
+          ratio?: string
+          slot_id?: string
+          status?: string
+          title?: string
+          type?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_posts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_posts_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: false
+            referencedRelation: "social_slots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_reactions: {
+        Row: {
+          created_at: string
+          post_id: string
+          reaction: string
+          user_id: string
+          user_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          post_id: string
+          reaction: string
+          user_id: string
+          user_name?: string | null
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          reaction?: string
+          user_id?: string
+          user_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_reactions_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_slots: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          event_id: string | null
+          id: string
+          post_date: string
+          post_time: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          event_id?: string | null
+          id?: string
+          post_date: string
+          post_time?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          event_id?: string | null
+          id?: string
+          post_date?: string
+          post_time?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_slots_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_slots_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
             referencedColumns: ["id"]
           },
         ]
@@ -3155,6 +3369,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      choose_social_posts: {
+        Args: { slot_id: string; versions: number[]; winners: string[] }
+        Returns: undefined
+      }
       claim_due_emails: {
         Args: { batch?: number; secret: string }
         Returns: Json
@@ -3198,6 +3416,7 @@ export type Database = {
         }
         Returns: string
       }
+      delete_social_post: { Args: { post_id: string }; Returns: undefined }
       event_going: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3338,6 +3557,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      order_social_files: {
+        Args: { file_ids: string[]; post_id: string }
+        Returns: undefined
+      }
       organization_account_count: {
         Args: {
           org: Omit<
@@ -3402,6 +3625,10 @@ export type Database = {
         }
         Returns: string
       }
+      react_to_social_post: {
+        Args: { post_id: string; reaction?: string }
+        Returns: undefined
+      }
       read_my_message: { Args: Record<PropertyKey, never>; Returns: undefined }
       remove_athlete_photo: { Args: { athlete: string }; Returns: undefined }
       save_athlete: {
@@ -3430,6 +3657,15 @@ export type Database = {
           body: string
           updated_at: string
         }[]
+      }
+      save_social_post: {
+        Args: {
+          details: Json
+          expected_version?: number
+          post_id?: string
+          slot_id?: string
+        }
+        Returns: string
       }
       search_everything: {
         Args: { per_kind?: number; query: string }
@@ -3471,6 +3707,16 @@ export type Database = {
       set_my_time_zone: { Args: { time_zone: string }; Returns: undefined }
       set_order_design_fee: {
         Args: { fee: number; order_id: string }
+        Returns: undefined
+      }
+      set_social_status: {
+        Args: {
+          expected_version: number
+          link?: string
+          new_status: string
+          note?: string
+          post_id: string
+        }
         Returns: undefined
       }
       submit_order_request: {

@@ -1586,7 +1586,7 @@ select pg_temp.check('athletes: a disabled marketing user sees none', 'marketing
 select pg_temp.check('athletes: other new roles still see none', 'designer', 'select count(*) from public.athletes', '0');
 select pg_temp.check('notes: marketing reads athlete notes', 'marketing', 'select pg_temp.athlete_notes_seen()', '1');
 select pg_temp.check('notes: marketing sees no other notes', 'marketing',
-  'select count(*) from public.notes where athlete_id is null and task_id is null and project_id is null', '0');
+  'select count(*) from public.notes where athlete_id is null and task_id is null and project_id is null and social_post_id is null', '0');
 select pg_temp.check('notes: marketing''s athlete note emails every admin', 'marketing', 'select pg_temp.marketing_note_emails()', '1');
 select pg_temp.check('notes: marketing deletes only their own athlete notes', 'marketing', 'select pg_temp.delete_athlete_notes()', '1');
 select pg_temp.check('notes: marketing can''t add a note about an organization', 'marketing',
@@ -2929,6 +2929,188 @@ select pg_temp.check('search: an admin finds a task by a note on it', 'admin', $
 select pg_temp.check('search: Marketing doesn''t find it through the note either', 'marketing', $q$select count(*) from public.search_everything('admins-only task note', 50)$q$, '0');
 select pg_temp.check('search: finds a task by its number', 'admin', $q$select count(*) from public.search_everything('#' || (select number from public.tasks where id = '0000ace5-0000-4000-8000-0000000a3109'), 50) where kind = 'task' and id = '0000ace5-0000-4000-8000-0000000a3109' and rank = 0$q$, '1');
 select pg_temp.check('search: someone signed out can''t search', 'anon', $q$select count(*) from public.search_everything('ACCESS_TEST')$q$, 'denied');
+
+-- The Social calendar: admins and Marketing plan posts; only admins who are people decide.
+-- 1: one post waiting. 2: options A and B waiting, C a draft. 3: approved. 4: five options. 5: a draft with no picture.
+insert into public.social_slots (id, post_date, post_time) values
+  ('0000ace5-0000-4000-8000-0000005c0001', '2027-01-04', '18:00'), ('0000ace5-0000-4000-8000-0000005c0002', '2027-01-05', null),
+  ('0000ace5-0000-4000-8000-0000005c0003', '2027-01-06', null), ('0000ace5-0000-4000-8000-0000005c0004', '2027-01-07', null),
+  ('0000ace5-0000-4000-8000-0000005c0005', '2027-01-08', null);
+insert into public.social_posts (id, slot_id, option, category, title, created_by) values
+  ('0000ace5-0000-4000-8000-0000005b0010', '0000ace5-0000-4000-8000-0000005c0001', 'A', 'product', 'Social one', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0020', '0000ace5-0000-4000-8000-0000005c0002', 'A', 'team', 'Social two A', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0021', '0000ace5-0000-4000-8000-0000005c0002', 'B', 'team', 'Social two B', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0022', '0000ace5-0000-4000-8000-0000005c0002', 'C', 'team', 'Social two C', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0030', '0000ace5-0000-4000-8000-0000005c0003', 'A', 'eco', 'Social three', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0040', '0000ace5-0000-4000-8000-0000005c0004', 'A', 'eco', 'Social four', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0041', '0000ace5-0000-4000-8000-0000005c0004', 'B', 'eco', 'Social four', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0042', '0000ace5-0000-4000-8000-0000005c0004', 'C', 'eco', 'Social four', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0043', '0000ace5-0000-4000-8000-0000005c0004', 'D', 'eco', 'Social four', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0044', '0000ace5-0000-4000-8000-0000005c0004', 'E', 'eco', 'Social four', pg_temp.user_id('marketing')),
+  ('0000ace5-0000-4000-8000-0000005b0050', '0000ace5-0000-4000-8000-0000005c0005', 'A', 'eco', 'Social five', pg_temp.user_id('marketing'));
+insert into public.files (id, social_post_id, uploaded_by, name, content_type, size_bytes)
+select ('0000ace5-0000-4000-8000-0000005f' || right(p.id::text, 4))::uuid, p.id, pg_temp.user_id('marketing'), 'a.jpg', 'image/jpeg', 1000
+from public.social_posts p where p.id::text like '0000ace5%' and p.title in ('Social one', 'Social two A', 'Social two B', 'Social three');
+update public.social_posts set status = 'pending' where title in ('Social one', 'Social two A', 'Social two B');
+update public.social_posts set status = 'approved' where title = 'Social three';
+update public.social_posts set version = 1 where id::text like '0000ace5%';
+insert into public.notes (id, social_post_id, body, created_by) values
+  ('0000ace5-0000-4000-8000-0000005d0001', '0000ace5-0000-4000-8000-0000005b0010', 'A social comment', pg_temp.user_id('admin'));
+insert into public.social_reactions (post_id, user_id, reaction) values ('0000ace5-0000-4000-8000-0000005b0010', pg_temp.user_id('admin'), 'up');
+delete from public.email_outbox where social_post_id is not null;
+
+select pg_temp.check('social: ' || w || ' reads the posts', w, $q$select count(*) from public.social_posts where title like 'Social %'$q$, '11')
+from unnest(array['admin', 'admin_b', 'marketing', 'marketing_b']) w;
+select pg_temp.check('social: ' || w || ' reads no ' || t, w, format('select count(*) from public.%s', q), '0')
+from unnest(array['designer', 'athlete', 'dealer', 'club', 'factory']) w,
+  (values ('slots', 'social_slots'), ('posts', 'social_posts'), ('reactions', 'social_reactions'),
+          ('files', 'files where social_post_id is not null'), ('comments', 'notes where social_post_id is not null'),
+          ('history', 'record_events where social_post_id is not null')) x(t, q);
+select pg_temp.check('social: signed out reads nothing', 'anon', $q$select count(*) from public.social_posts$q$, 'denied');
+select pg_temp.check('social: Marketing reads the files', 'marketing', $q$select count(*) from public.files where social_post_id::text like '0000ace5%'$q$, '4');
+select pg_temp.check('social: Marketing reads the comments', 'marketing', $q$select count(*) from public.notes where id = '0000ace5-0000-4000-8000-0000005d0001'$q$, '1');
+select pg_temp.check('social: Marketing reads the history', 'marketing', $q$select least(count(*), 1) from public.record_events where social_post_id = '0000ace5-0000-4000-8000-0000005b0010'$q$, '1');
+select pg_temp.check('social: a file sits in its post''s folder', 'admin', $q$select count(*) from public.files where path = 'social/0000ace5-0000-4000-8000-0000005b0010/0000ace5-0000-4000-8000-0000005f0010.jpg'$q$, '1');
+
+-- Nobody writes to the tables directly.
+select pg_temp.check('social: ' || w || ' can''t set a status directly', w, $q$update public.social_posts set status = 'approved'$q$, 'denied')
+from unnest(array['admin', 'marketing', 'marketing_b', 'club']) w;
+select pg_temp.check('social: nobody adds a post directly', 'marketing', $q$insert into public.social_posts (slot_id, option, category, title) values ('0000ace5-0000-4000-8000-0000005c0001', 'B', 'eco', 'x')$q$, 'denied');
+select pg_temp.check('social: nobody reacts as someone else', 'marketing', $q$insert into public.social_reactions (post_id, user_id, reaction) values ('0000ace5-0000-4000-8000-0000005b0010', pg_temp.user_id('admin_b'), 'up')$q$, 'denied');
+
+-- Adding and changing posts.
+select pg_temp.check('social: ' || w || ' adds a post', w, $q$select (public.save_social_post('{"type":"post","category":"eco","title":"New","ratio":"4:5","post_date":"2027-02-01"}') is not null)::int$q$, '1')
+from unnest(array['admin', 'admin_b', 'marketing', 'marketing_b']) w;
+select pg_temp.check('social: ' || w || ' can''t add a post', w, $q$select public.save_social_post('{"type":"post","category":"eco","title":"New","ratio":"4:5","post_date":"2027-02-01"}')$q$, 'denied')
+from unnest(array['designer', 'athlete', 'dealer', 'club', 'factory', 'anon']) w;
+select pg_temp.check('social: a post needs a date', 'marketing', $q$select public.save_social_post('{"type":"post","category":"eco","title":"New","ratio":"4:5"}')$q$, 'error');
+select pg_temp.check('social: an option takes the next free letter', 'marketing', $q$do $d$ begin
+  perform public.save_social_post('{"type":"post","category":"eco","title":"New","ratio":"4:5"}', null, '0000ace5-0000-4000-8000-0000005c0002');
+  if not exists (select 1 from public.social_posts where slot_id = '0000ace5-0000-4000-8000-0000005c0002' and option = 'D') then raise exception 'not D'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: a sixth option is refused', 'marketing', $q$select public.save_social_post('{"type":"post","category":"eco","title":"New","ratio":"4:5"}', null, '0000ace5-0000-4000-8000-0000005c0004')$q$, 'error');
+select pg_temp.check('social: an old version can''t overwrite', 'marketing', $q$select public.save_social_post('{"type":"post","category":"product","title":"X","ratio":"4:5","post_date":"2027-01-04"}', '0000ace5-0000-4000-8000-0000005b0010', null, 0)$q$, 'error');
+select pg_temp.check('social: 2,201 characters are refused', 'marketing', $q$select public.save_social_post(jsonb_build_object('type','post','category','eco','title','New','ratio','4:5','post_date','2027-02-01','caption',repeat('a',2201)))$q$, 'error');
+select pg_temp.check('social: 2,200 characters are fine', 'marketing', $q$select public.save_social_post(jsonb_build_object('type','post','category','eco','title','New','ratio','4:5','post_date','2027-02-01','caption',repeat('a',2200)))$q$, 'ok');
+select pg_temp.check('social: hashtags count in the caption and the box together', 'marketing', $q$select public.save_social_post(jsonb_build_object('type','post','category','eco','title','New','ratio','4:5','post_date','2027-02-01','caption',repeat('#a ',16),'hashtags',repeat('#b ',15)))$q$, 'error');
+select pg_temp.check('social: 21 tags are refused', 'marketing', $q$select public.save_social_post(jsonb_build_object('type','post','category','eco','title','New','ratio','4:5','post_date','2027-02-01','mentions',repeat('@a ',21)))$q$, 'error');
+select pg_temp.check('social: a web address must be https', 'marketing', $q$select public.save_social_post('{"type":"post","category":"eco","title":"New","ratio":"4:5","post_date":"2027-02-01","product_link":"javascript:alert(1)"}')$q$, 'error');
+
+-- What was approved is what gets posted.
+select pg_temp.check('social: a new caption on an approved post waits for approval again', w, $q$do $d$ begin
+  perform public.save_social_post('{"type":"post","category":"eco","title":"Social three","ratio":"4:5","post_date":"2027-01-06","caption":"New"}', '0000ace5-0000-4000-8000-0000005b0030', null, 1);
+  if (select status from public.social_posts where id = '0000ace5-0000-4000-8000-0000005b0030') <> 'pending' then raise exception 'not pending'; end if;
+end $d$$q$, 'ok') from unnest(array['marketing', 'admin']) w;
+select pg_temp.check('social: so does a new date', 'marketing', $q$do $d$ begin
+  perform public.save_social_post('{"type":"post","category":"eco","title":"Social three","ratio":"4:5","post_date":"2027-01-09"}', '0000ace5-0000-4000-8000-0000005b0030', null, 1);
+  if (select status from public.social_posts where id = '0000ace5-0000-4000-8000-0000005b0030') <> 'pending' then raise exception 'not pending'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: so does another picture', 'marketing', $q$do $d$ begin
+  insert into public.files (social_post_id, uploaded_by, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000005b0030', auth.uid(), 'b.jpg', 'image/jpeg', 1000);
+  if (select status from public.social_posts where id = '0000ace5-0000-4000-8000-0000005b0030') <> 'pending' then raise exception 'not pending'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: so does one picture less', 'marketing', $q$do $d$ begin
+  delete from public.files where social_post_id = '0000ace5-0000-4000-8000-0000005b0030';
+  if (select status from public.social_posts where id = '0000ace5-0000-4000-8000-0000005b0030') <> 'pending' then raise exception 'not pending'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: internal notes don''t', 'marketing', $q$do $d$ begin
+  perform public.save_social_post('{"type":"post","category":"eco","title":"Social three","ratio":"4:5","post_date":"2027-01-06","internal_notes":"New"}', '0000ace5-0000-4000-8000-0000005b0030', null, 1);
+  if (select status from public.social_posts where id = '0000ace5-0000-4000-8000-0000005b0030') <> 'approved' then raise exception 'not approved'; end if;
+end $d$$q$, 'ok');
+
+-- Pictures.
+select pg_temp.check('social: ' || w || ' can''t add a picture', w, $q$insert into public.files (social_post_id, uploaded_by, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000005b0010', auth.uid(), 'b.jpg', 'image/jpeg', 1000)$q$, 'error')
+from unnest(array['designer', 'athlete', 'dealer', 'club', 'factory']) w;
+select pg_temp.check('social: ' || w || ' can''t remove a picture', w, $q$with x as (delete from public.files where social_post_id is not null returning 1) select count(*) from x$q$, '0')
+from unnest(array['designer', 'athlete', 'dealer', 'club', 'factory']) w;
+select pg_temp.check('social: only pictures', 'marketing', $q$insert into public.files (social_post_id, uploaded_by, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000005b0010', auth.uid(), 'b.gif', 'image/gif', 1000)$q$, 'error');
+select pg_temp.check('social: 20 pictures are fine', 'marketing', $q$insert into public.files (social_post_id, uploaded_by, name, content_type, size_bytes) select '0000ace5-0000-4000-8000-0000005b0050', auth.uid(), 'b.jpg', 'image/jpeg', 1000 from generate_series(1, 20)$q$, 'ok');
+select pg_temp.check('social: the 21st is refused', 'marketing', $q$insert into public.files (social_post_id, uploaded_by, name, content_type, size_bytes) select '0000ace5-0000-4000-8000-0000005b0050', auth.uid(), 'b.jpg', 'image/jpeg', 1000 from generate_series(1, 21)$q$, 'error');
+select pg_temp.check('social: pictures are put in order', 'marketing', $q$do $d$ declare a uuid[]; begin
+  insert into public.files (social_post_id, uploaded_by, name, content_type, size_bytes) select '0000ace5-0000-4000-8000-0000005b0050', auth.uid(), 'b.jpg', 'image/jpeg', 1000 from generate_series(1, 3);
+  select array_agg(id order by sort_order desc) into a from public.files where social_post_id = '0000ace5-0000-4000-8000-0000005b0050';
+  perform public.order_social_files('0000ace5-0000-4000-8000-0000005b0050', a);
+  if a <> (select array_agg(id order by sort_order) from public.files where social_post_id = '0000ace5-0000-4000-8000-0000005b0050') then raise exception 'wrong order'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: another post''s picture can''t be slipped in', 'marketing', $q$select public.order_social_files('0000ace5-0000-4000-8000-0000005b0010', array['0000ace5-0000-4000-8000-0000005f0020']::uuid[])$q$, 'error');
+
+-- Deciding.
+select pg_temp.check('social: ' || w || ' submits a post', w, $q$do $d$ begin
+  insert into public.files (social_post_id, uploaded_by, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000005b0050', auth.uid(), 'b.jpg', 'image/jpeg', 1000);
+  perform public.set_social_status('0000ace5-0000-4000-8000-0000005b0050', 'pending', 2);
+end $d$$q$, 'ok') from unnest(array['marketing', 'marketing_b', 'admin', 'admin_b']) w;
+select pg_temp.check('social: a post with no picture can''t be submitted', 'marketing', $q$select public.set_social_status('0000ace5-0000-4000-8000-0000005b0050', 'pending', 1)$q$, 'error');
+select pg_temp.check('social: an admin approves', 'admin', $q$select public.set_social_status('0000ace5-0000-4000-8000-0000005b0010', 'approved', 1)$q$, 'ok');
+select pg_temp.check('social: ' || w || ' can''t approve', w, $q$select public.set_social_status('0000ace5-0000-4000-8000-0000005b0010', 'approved', 1)$q$, 'denied')
+from unnest(array['marketing', 'marketing_b', 'admin_b', 'designer', 'athlete', 'dealer', 'club', 'factory', 'anon']) w;
+select pg_temp.check('social: ' || w || ' can''t ask for changes', w, $q$select public.set_social_status('0000ace5-0000-4000-8000-0000005b0010', 'changes_requested', 1, 'No')$q$, 'denied')
+from unnest(array['marketing', 'marketing_b', 'admin_b']) w;
+select pg_temp.check('social: ' || w || ' can''t choose the winner', w, $q$select public.choose_social_posts('0000ace5-0000-4000-8000-0000005c0002', array['0000ace5-0000-4000-8000-0000005b0020']::uuid[], array[1])$q$, 'denied')
+from unnest(array['marketing', 'marketing_b', 'admin_b', 'club']) w;
+select pg_temp.check('social: a post changed since can''t be approved', 'admin', $q$select public.set_social_status('0000ace5-0000-4000-8000-0000005b0010', 'approved', 0)$q$, 'error');
+select pg_temp.check('social: a draft can''t be approved', 'admin', $q$select public.set_social_status('0000ace5-0000-4000-8000-0000005b0050', 'approved', 1)$q$, 'error');
+select pg_temp.check('social: one of several options isn''t approved alone', 'admin', $q$select public.set_social_status('0000ace5-0000-4000-8000-0000005b0020', 'approved', 1)$q$, 'error');
+select pg_temp.check('social: asking for changes needs a comment', 'admin', $q$select public.set_social_status('0000ace5-0000-4000-8000-0000005b0010', 'changes_requested', 1, ' ')$q$, 'error');
+select pg_temp.check('social: the comment is saved with it, in one email', 'admin', $q$do $d$ begin
+  perform public.set_social_status('0000ace5-0000-4000-8000-0000005b0010', 'changes_requested', 1, 'Use the blue one');
+  if not exists (select 1 from public.notes where social_post_id = '0000ace5-0000-4000-8000-0000005b0010' and body = 'Use the blue one' and created_by = auth.uid()) then raise exception 'no comment'; end if;
+  if (select string_agg(kind, ',') from public.email_outbox where social_post_id is not null) <> 'social_changes_requested' then raise exception 'wrong emails'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: choosing a winner leaves the others not selected', 'admin', $q$do $d$ begin
+  perform public.choose_social_posts('0000ace5-0000-4000-8000-0000005c0002', array['0000ace5-0000-4000-8000-0000005b0021']::uuid[], array[1]);
+  if (select string_agg(status, ',' order by option) from public.social_posts where slot_id = '0000ace5-0000-4000-8000-0000005c0002') <> 'not_selected,approved,not_selected' then raise exception 'wrong'; end if;
+  if (select count(*) from public.email_outbox where kind = 'social_decided') <> 1 then raise exception 'not one email'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: two winners', 'admin', $q$do $d$ begin
+  perform public.choose_social_posts('0000ace5-0000-4000-8000-0000005c0002', array['0000ace5-0000-4000-8000-0000005b0020', '0000ace5-0000-4000-8000-0000005b0021']::uuid[], array[1, 1]);
+  if (select string_agg(status, ',' order by option) from public.social_posts where slot_id = '0000ace5-0000-4000-8000-0000005c0002') <> 'approved,approved,not_selected' then raise exception 'wrong'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: a draft can''t win', 'admin', $q$select public.choose_social_posts('0000ace5-0000-4000-8000-0000005c0002', array['0000ace5-0000-4000-8000-0000005b0022']::uuid[], array[1])$q$, 'error');
+select pg_temp.check('social: a winner from another slot is refused', 'admin', $q$select public.choose_social_posts('0000ace5-0000-4000-8000-0000005c0002', array['0000ace5-0000-4000-8000-0000005b0010']::uuid[], array[1])$q$, 'error');
+select pg_temp.check('social: Marketing schedules, takes it back, then marks it posted', 'marketing', $q$do $d$ begin
+  perform public.set_social_status('0000ace5-0000-4000-8000-0000005b0030', 'scheduled', 1);
+  perform public.set_social_status('0000ace5-0000-4000-8000-0000005b0030', 'approved', 1);
+  perform public.set_social_status('0000ace5-0000-4000-8000-0000005b0030', 'posted', 1, null, 'https://www.instagram.com/p/x/');
+end $d$$q$, 'ok');
+select pg_temp.check('social: a posted post''s pictures stay', 'marketing', $q$do $d$ begin
+  perform public.set_social_status('0000ace5-0000-4000-8000-0000005b0030', 'posted', 1);
+  delete from public.files where social_post_id = '0000ace5-0000-4000-8000-0000005b0030';
+end $d$$q$, 'error');
+
+-- Comments, reactions, emails, deleting.
+select pg_temp.check('social: Marketing comments, and the author isn''t emailed about their own', 'marketing', $q$do $d$ begin
+  insert into public.notes (social_post_id, body, created_by) values ('0000ace5-0000-4000-8000-0000005b0010', 'Mine', auth.uid());
+end $d$$q$, 'ok');
+select pg_temp.check('social: a comment emails the author', 'admin', $q$do $d$ begin
+  insert into public.notes (social_post_id, body, created_by) values ('0000ace5-0000-4000-8000-0000005b0010', 'Nice', auth.uid());
+  if (select count(*) from public.email_outbox where kind = 'social_note_added' and recipient_id = pg_temp.user_id('marketing')) <> 1 then raise exception 'no email'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: Marketing doesn''t delete an admin''s comment', 'marketing', $q$with x as (delete from public.notes where id = '0000ace5-0000-4000-8000-0000005d0001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('social: ' || w || ' can''t comment', w, $q$insert into public.notes (social_post_id, body, created_by) values ('0000ace5-0000-4000-8000-0000005b0010', 'x', auth.uid())$q$, 'denied')
+from unnest(array['designer', 'athlete', 'dealer', 'club', 'factory']) w;
+select pg_temp.check('social: Marketing can be tagged, a designer can''t', 'admin', $q$select count(*) from public.mentionable_people('social_post_id', '0000ace5-0000-4000-8000-0000005b0010') where id in (pg_temp.user_id('marketing'), pg_temp.user_id('designer'))$q$, '1');
+select pg_temp.check('social: one reaction each: replaced, then taken back', 'marketing', $q$do $d$ begin
+  perform public.react_to_social_post('0000ace5-0000-4000-8000-0000005b0010', 'up');
+  perform public.react_to_social_post('0000ace5-0000-4000-8000-0000005b0010', 'down');
+  if (select string_agg(reaction, ',') from public.social_reactions where user_id = auth.uid()) <> 'down' then raise exception 'wrong'; end if;
+  perform public.react_to_social_post('0000ace5-0000-4000-8000-0000005b0010');
+  if exists (select 1 from public.social_reactions where user_id = auth.uid()) then raise exception 'still there'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: ' || w || ' can''t react', w, $q$select public.react_to_social_post('0000ace5-0000-4000-8000-0000005b0010', 'up')$q$, 'denied') from unnest(array['athlete', 'club']) w;
+select pg_temp.check('social: submitting two options sends each admin one email, and none to automation', 'admin', $q$do $d$ begin
+  insert into public.files (social_post_id, uploaded_by, name, content_type, size_bytes) select p, auth.uid(), 'b.jpg', 'image/jpeg', 1000 from unnest(array['0000ace5-0000-4000-8000-0000005b0040', '0000ace5-0000-4000-8000-0000005b0041']::uuid[]) p;
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('marketing'), 'role', 'authenticated')::text, true);
+  perform public.set_social_status('0000ace5-0000-4000-8000-0000005b0040', 'pending', 2);
+  perform public.set_social_status('0000ace5-0000-4000-8000-0000005b0041', 'pending', 2);
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('admin'), 'role', 'authenticated')::text, true);
+  if (select count(*) from public.email_outbox where kind = 'social_submitted' and recipient_id = pg_temp.user_id('admin')) <> 1 then raise exception 'not one'; end if;
+  if exists (select 1 from public.email_outbox where kind = 'social_submitted' and recipient_id = pg_temp.user_id('admin_b') and status not in ('skipped', 'cancelled')) then raise exception 'automation emailed'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: Marketing deletes a post and its empty slot', 'marketing', $q$do $d$ begin
+  perform public.delete_social_post('0000ace5-0000-4000-8000-0000005b0010');
+  if exists (select 1 from public.social_slots where id = '0000ace5-0000-4000-8000-0000005c0001') or exists (select 1 from public.files where social_post_id = '0000ace5-0000-4000-8000-0000005b0010') then raise exception 'something is left'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('social: ' || w || ' can''t delete a post', w, $q$select public.delete_social_post('0000ace5-0000-4000-8000-0000005b0010')$q$, 'denied') from unnest(array['designer', 'club']) w;
 
 -- Report, and undo everything above.
 do $$

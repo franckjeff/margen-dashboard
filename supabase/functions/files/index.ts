@@ -10,7 +10,11 @@
 //           An athlete's profile photo is different: a form with `athlete_id`, `file` (exactly 1080 x 1080) and `small`
 //           (its 160 x 160 copy), both JPEG. Their real size is read here, then the two replace the photo before in
 //           one go (see the athlete_photos migration), in athletes/<athlete>/.
-//   links   JSON { action: "links", ids: [...] }: a link for each file the user may see, valid for an hour. Files
+//           A social post's pictures (`social_post_id`) are JPEG, PNG or WebP, at most 20 (see the social_calendar
+//           migration), in social/<post>/.
+//   copy    JSON { action: "copy", from_post, to_post }: copies a social post's pictures onto another post, in order,
+//           for a new option or a duplicate.
+//   links   JSON { action: "links", ids: [...] }: a link for each file the user may see, valid for an hour. With download: true, a picture's link saves it too. Files
 //           they may not see are left out; athletes also get the small photo of athletes going to an event. A document's link downloads it under its own name, never opens it.
 // Each call also tidies a little: it deletes from R2 a few files whose rows were removed (private.removed_files), and
 // moves a few files stored before folders existed (at the top of the bucket, under their id) into their folder.
@@ -155,6 +159,7 @@ Deno.serve(async (req) => {
     const taskId = String(form.get("task_id") ?? "");
     const bugId = String(form.get("bug_report_id") ?? "");
     const itemId = String(form.get("item_id") ?? "");
+    const socialId = String(form.get("social_post_id") ?? "");
     if (!(file instanceof File)) return reply(400, { error: "No picture was sent." });
     const name = (file.name || "picture").slice(0, 200);
     // A picture keeps its own type; a document on a bug report gets the one for its extension.
@@ -167,7 +172,7 @@ Deno.serve(async (req) => {
       });
     }
     if (file.size > MAX_BYTES) return reply(400, { error: `${TYPES.includes(contentType) ? "The picture" : "The file"} is too large: 10 MB at most.` });
-    if ([callId, taskId, bugId, itemId].filter((id) => UUID.test(id)).length !== 1) return reply(400, { error: "Say which call, task, bug report or item the picture is for." });
+    if ([callId, taskId, bugId, itemId, socialId].filter((id) => UUID.test(id)).length !== 1) return reply(400, { error: "Say which call, task, bug report, item or post the picture is for." });
 
     const { data: row, error } = await asUser
       .from("files")
@@ -176,6 +181,7 @@ Deno.serve(async (req) => {
         task_id: taskId || null,
         bug_report_id: bugId || null,
         item_id: itemId || null,
+        social_post_id: socialId || null,
         name,
         content_type: contentType,
         size_bytes: file.size,
@@ -183,7 +189,8 @@ Deno.serve(async (req) => {
       })
       .select("id, path")
       .single();
-    if (error || !row) return reply(403, { error: "You can't add pictures here." });
+    // P0001 is one of our own explanations, e.g. "A post has at most 20 pictures."
+    if (error || !row) return reply(403, { error: error?.code === "P0001" ? error.message : "You can't add pictures here." });
 
     const put = await r2.client
       .fetch(r2.url(row.path), { method: "PUT", body: await file.arrayBuffer(), headers: { "Content-Type": contentType } })
@@ -199,11 +206,38 @@ Deno.serve(async (req) => {
     return reply(200, { id: row.id });
   }
 
-  let body: { action?: string; ids?: unknown };
+  let body: { action?: string; ids?: unknown; download?: unknown; from_post?: unknown; to_post?: unknown };
   try {
     body = await req.json();
   } catch {
     return reply(400, { error: "The request wasn't readable." });
+  }
+  if (body.action === "copy") {
+    const [from, to] = [String(body.from_post ?? ""), String(body.to_post ?? "")];
+    if (!UUID.test(from) || !UUID.test(to)) return reply(400, { error: "Say which post to copy the pictures from and to." });
+    const { data: pictures, error } = await asUser
+      .from("files")
+      .select("path, name, content_type, size_bytes")
+      .eq("social_post_id", from)
+      .order("sort_order");
+    if (error) return reply(400, { error: error.message });
+    // One after the other, so they keep their order.
+    for (const { path, ...picture } of pictures ?? []) {
+      const { data: row, error: refused } = await asUser
+        .from("files")
+        .insert({ ...picture, social_post_id: to, uploaded_by: caller.user.id })
+        .select("id, path")
+        .single();
+      if (refused || !row) return reply(403, { error: refused?.code === "P0001" ? refused.message : "You can't add pictures here." });
+      const copied = await r2.client
+        .fetch(r2.url(row.path), { method: "PUT", headers: { "x-amz-copy-source": `/${r2.bucket}/${path}`, "Content-Type": picture.content_type } })
+        .catch(() => null);
+      if (!copied?.ok) {
+        await admin.from("files").delete().eq("id", row.id);
+        return reply(502, { error: "Some pictures couldn't be copied. Add the missing ones by hand." });
+      }
+    }
+    return reply(200, { copied: pictures?.length ?? 0 });
   }
   if (body.action !== "links") return reply(400, { error: "Unknown action." });
   const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((id): id is string => typeof id === "string" && UUID.test(id)))].slice(0, 100) : [];
@@ -214,7 +248,7 @@ Deno.serve(async (req) => {
   const links: Record<string, string> = {};
   // A file not moved into its folder yet is still under its old key. A document is downloaded under its own name.
   for (const { id, path, old_key, name, content_type } of rows ?? []) {
-    const download = TYPES.includes(content_type)
+    const download = TYPES.includes(content_type) && body.download !== true
       ? ""
       : `&response-content-disposition=${encodeURIComponent(`attachment; filename*=UTF-8''${encodeURIComponent(name)}`)}`;
     const signed = await r2.client.sign(`${r2.url(old_key ?? path)}?X-Amz-Expires=${LINK_SECONDS}${download}`, { aws: { signQuery: true } });

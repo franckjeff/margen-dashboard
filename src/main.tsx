@@ -6,12 +6,14 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ConfirmProvider } from "./components/Confirm";
 import { NoticeProvider } from "./components/Notice";
+import { watchBack } from "./lib/backGuard";
 import { isExpected, logBackgroundErrors, logError } from "./lib/errorLog";
 import { dropFreshMark } from "./lib/newVersion";
 import { startViewAs } from "./lib/viewAs";
 import "./styles.css";
 
 logBackgroundErrors();
+watchBack();
 dropFreshMark();
 
 const queryClient = new QueryClient({

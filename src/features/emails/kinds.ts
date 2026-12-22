@@ -26,4 +26,8 @@ export const KIND_LABELS: Record<string, string> = {
   project_note_added: "Project note added (to its owner and Delegate Admins)",
   note_mention: "Mentioned in a note (to the person tagged with @)",
   event_added: "Event added by someone other than an admin (to admins)",
+  social_submitted: "Social posts submitted for approval (to admins)",
+  social_decided: "Social post approved or not selected (to the person who made it)",
+  social_changes_requested: "Changes requested on a social post (to the person who made it)",
+  social_note_added: "Comment on a social post (to the person who made it)",
 };

@@ -259,6 +259,7 @@ function noteSubject(n: Note, role?: string) {
   if (n.task_id) return { kind: "Task", to: n.task ? taskPath(n.task) : `/tasks/${n.task_id}`, name: n.task?.title };
   if (n.bug_report_id) return { kind: "Bug report", to: `/bugs/${n.bug_report_id}`, name: n.bug?.title };
   if (n.project_id) return { kind: "Project", to: `/projects/${n.project_id}`, name: n.project?.name };
+  if (n.social_post_id) return { kind: "Social post", to: `/social/${n.social_post_id}`, name: n.social?.title };
   return { kind: "Athlete", to: `/athletes/${n.athlete_id}`, name: n.athlete && fullName(n.athlete) };
 }
 

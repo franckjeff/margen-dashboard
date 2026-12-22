@@ -11,6 +11,8 @@ import { useTableLabels } from "./lib/tableLabels";
 // Each page's code is downloaded the first time it's opened, so the app starts fast however many pages it has.
 const AccountPage = lazy(() => import("./features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
 const MyAthletePage = lazy(() => import("./features/athletes/MyAthletePage").then((m) => ({ default: m.MyAthletePage })));
+const SocialPage = lazy(() => import("./features/social/SocialPage").then((m) => ({ default: m.SocialPage })));
+const PostPage = lazy(() => import("./features/social/PostPage").then((m) => ({ default: m.PostPage })));
 const EventCalendar = lazy(() => import("./features/events/EventCalendar").then((m) => ({ default: m.EventCalendar })));
 const EventsPage = lazy(() => import("./features/events/EventsPage").then((m) => ({ default: m.EventsPage })));
 const CallsPage = lazy(() => import("./features/calls/CallsPage").then((m) => ({ default: m.CallsPage })));
@@ -144,6 +146,11 @@ function AppRoutes() {
         <Route path="my-athlete" element={page("my-athlete", <MyAthletePage />)} />
         <Route path="events/calendar" element={page("events", <EventCalendar />)} />
         {records("events", (id, editing) => <EventsPage id={id} editing={editing} />)}
+        {["", "/upcoming", "/review"].map((view) => (
+          <Route key={view} path={`social${view}`} element={page("social", <div className="social-page"><SocialPage view={view.slice(1) || "calendar"} /></div>)} />
+        ))}
+        <Route path="social/:id" element={page("social", <RecordRoute render={(id) => <div className="social-page"><PostPage id={id!} /></div>} />)} />
+        <Route path="social/:id/edit" element={page("social", <RecordRoute render={(id) => <div className="social-page"><PostPage id={id!} editing /></div>} />)} />
         {records("calls", (id, editing) => <CallsPage id={id} editing={editing} />)}
         <Route path="my-athlete/edit" element={page("my-athlete", <MyAthletePage editing />)} />
         {records("leads", (id, editing) => <LeadsPage id={id} editing={editing} />)}

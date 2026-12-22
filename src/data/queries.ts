@@ -37,6 +37,7 @@ export const keys = {
   orderHistory: (orderId: string) => ["orderEvents", orderId] as const,
   athleteEvents: ["athleteEvents"] as const,
   events: ["events"] as const,
+  social: ["social"] as const,
   calls: ["calls"] as const,
   // Under the calls' key, so adding someone to a call refreshes who can be found too.
   contactDirectory: ["calls", "directory"] as const,
@@ -181,14 +182,14 @@ export type AthleteEvent = Pick<Tables<"athlete_events">, "id" | "athlete_id" | 
   author: { email: string | null } | null;
 };
 // The records whose changes are kept in record_events: one column each.
-export type HistorySubject = "lead_id" | "task_id" | "bug_report_id" | "project_id";
+export type HistorySubject = "lead_id" | "task_id" | "bug_report_id" | "project_id" | "social_post_id";
 export type RecordEvent = Pick<Tables<"record_events">, "id" | "action" | "changed_at" | "changed_by_name"> & {
   changes: Record<string, { from?: unknown; to?: unknown }>;
   author: { email: string | null } | null;
 };
 export type Note = Pick<
   Tables<"notes">,
-  "id" | "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "bug_report_id" | "project_id" | "body" | "created_at" | "created_by" | "author_name" | "from_factory" | "admins_only"
+  "id" | "contact_id" | "athlete_id" | "factory_id" | "organization_id" | "order_id" | "lead_id" | "task_id" | "bug_report_id" | "project_id" | "social_post_id" | "body" | "created_at" | "created_by" | "author_name" | "from_factory" | "admins_only"
 > & {
   author: { email: string | null } | null;
   // The name of what the note is about, so the Dashboard needn't load every contact, athlete, organization and factory.
@@ -201,6 +202,7 @@ export type Note = Pick<
   task: { title: string; number: number } | null;
   bug: { title: string } | null;
   project: { name: string } | null;
+  social: { title: string } | null;
   // The people tagged with @ in it, by the name it shows.
   mentions?: { user_id: string; mentioned_name: string }[];
 };
@@ -214,7 +216,8 @@ export type NoteSubject =
   | "lead_id"
   | "task_id"
   | "bug_report_id"
-  | "project_id";
+  | "project_id"
+  | "social_post_id";
 export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "automation" | "works_for" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
   role: Role;
   last_sign_in_at: string | null;
@@ -802,6 +805,15 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
     key: keys.bugReports,
     count: () => supabase.from("bug_reports").select("id", { count: "exact", head: true }).not("status", "in", "(fixed,closed)"),
   },
+  // What needs attention: posts to approve for admins, posts sent back for Marketing.
+  social: {
+    key: keys.social,
+    count: (role) =>
+      supabase
+        .from("social_posts")
+        .select("id", { count: "exact", head: true })
+        .eq("status", role === "admin" ? "pending" : "changes_requested"),
+  },
   // My factory and My organization list the factory's or organization's contacts.
   "my-factory": {
     key: keys.myContacts,
@@ -1074,7 +1086,7 @@ export function useOrderLines(orderId: string) {
 // Newest notes first, with who wrote them. The foreign key is named because notes also
 // reach profiles through note_dismissals, which makes a bare "profiles" ambiguous.
 const NOTE_COLUMNS =
-  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title, number), bug:bug_reports(title), project:projects(name), mentions:note_mentions(user_id, mentioned_name)";
+  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, social_post_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title, number), bug:bug_reports(title), project:projects(name), social:social_posts(title), mentions:note_mentions(user_id, mentioned_name)";
 
 // A note's athlete comes with their contact, which holds the name.
 type NoteRow = Omit<Note, "athlete"> & { athlete: { contact: { first_name: string; last_name: string } | null } | null };

@@ -40,13 +40,13 @@ function NewMarker() {
 }
 
 // How many records a menu item's page lists, beside it. Nothing shows until it has loaded.
-// Only the order pages show a count in the menu.
-const hasMenuCount = (name: Page["name"]) => countable(name) && PAGES.some((p) => p.name === name && p.group === "Orders");
+// Only the order pages show a count in the menu, and the Social calendar when posts need this user's attention.
+const hasMenuCount = (name: Page["name"]) => name === "social" || (countable(name) && PAGES.some((p) => p.name === name && p.group === "Orders"));
 
 function MenuCount({ page }: { page: Page }) {
   const { role, userId } = useSignedIn();
   const count = useMenuCount(page.name, role, userId);
-  if (count.data === undefined) return null;
+  if (count.data === undefined || (page.name === "social" && !count.data)) return null;
   return <span className="tab-count">({count.data})</span>;
 }
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Ui, type Section } from "./GuideUi";
+import { SocialGuide } from "./SocialGuide";
 
 // The guide for Dealer, Athlete, Marketing and Designer accounts: the menu, the Dashboard, signing in and reporting
 // problems. It grows as these accounts get pages of their own: Marketing accounts also have the Athletes page, Athlete
@@ -15,6 +16,7 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
     { id: "dashboard", title: "The Dashboard", body: <DashboardSection team={marketing || designer} scrapbook={marketing || kind === "dealer"} /> },
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
     ...(marketing ? [{ id: "calls", title: "Calls", body: <CallsSection /> }] : []),
+    ...(marketing ? [{ id: "social", title: "Social calendar", body: <SocialGuide approves={false} /> }] : []),
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
     ...(!designer ? [{ id: "events", title: "Events", body: <EventsSection kind={kind} /> }] : []),
     ...(designer ? [{ id: "design-work", title: "Your design work", body: <DesignWorkSection /> }] : []),
@@ -48,7 +50,7 @@ function AccountSection({ kind }: { kind: NewRolesGuide }) {
         For now your menu has <Ui>Dashboard</Ui>, your home page,{" "}
         {marketing && (
           <>
-            <Ui>Calls</Ui>, your calls with people, <Ui>Athletes</Ui> and <Ui>Events</Ui> under <em>Marketing</em>,{" "}
+            <Ui>Calls</Ui>, your calls with people, <Ui>Athletes</Ui>, <Ui>Events</Ui> and <Ui>Social calendar</Ui> under <em>Marketing</em>,{" "}
           </>
         )}
         {athlete && (

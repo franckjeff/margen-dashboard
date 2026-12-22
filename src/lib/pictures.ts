@@ -5,7 +5,8 @@ import { supabase } from "./supabase";
 // only to people who can see the call or task the picture belongs to.
 
 // What a picture belongs to: the call or task whose text it's in, a bug report, or an item (its front image).
-export type PictureOwner = { call_id: string } | { task_id: string } | { bug_report_id: string } | { item_id: string };
+export type PictureOwner = { call_id: string } | { task_id: string } | { bug_report_id: string } | { item_id: string }
+  | { social_post_id: string };
 
 export const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_SIDE = 2000;
@@ -219,4 +220,61 @@ export async function storeHeldPictures(html: string | null, owner: PictureOwner
     held.delete(id);
   }
   return { html: out, failed };
+}
+
+// A social post's pictures: JPEG, PNG or WebP, sent as JPEG (what Instagram takes) with their shortest side at most
+// 1920 pixels, so a wide or tall one still fills the frame once it's cropped. Kept in the order they're added.
+export const SOCIAL_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const SOCIAL_SIDE = 1920;
+
+async function socialPicture(file: File): Promise<File> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error(`${file.name} couldn't be read. Export it as a JPEG and add it again.`);
+  }
+  const scale = Math.min(1, SOCIAL_SIDE / Math.min(bitmap.width, bitmap.height));
+  if (scale === 1 && file.type === "image/jpeg" && file.size <= MAX_BYTES) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext("2d");
+  if (!context) return file;
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.92));
+  return blob ? new File([blob], `${file.name.replace(/\.[^.]*$/, "")}.jpg`, { type: "image/jpeg" }) : file;
+}
+
+export async function uploadSocialPicture(file: File, postId: string): Promise<string> {
+  if (!SOCIAL_PICTURE_TYPES.includes(file.type)) throw new Error(`${file.name} isn't a JPEG, PNG or WebP picture.`);
+  const picture = await socialPicture(file);
+  if (picture.size > MAX_BYTES) throw new Error(`${file.name} is too large: 10 MB at most.`);
+  const form = new FormData();
+  form.append("file", picture);
+  form.append("social_post_id", postId);
+  const { data, error } = await supabase.functions.invoke("files", { body: form });
+  if (error) throw await failure(error);
+  const id = (data as { id?: string }).id;
+  if (!isPictureId(id)) throw new Error("The picture couldn't be stored.");
+  links.set(id, { at: Date.now(), link: Promise.resolve(URL.createObjectURL(picture)) });
+  return id;
+}
+
+// Copies a post's pictures onto another post, in order.
+export async function copySocialPictures(fromPost: string, toPost: string) {
+  const { error } = await supabase.functions.invoke("files", { body: { action: "copy", from_post: fromPost, to_post: toPost } });
+  if (error) throw await failure(error);
+}
+
+// A link that saves the picture instead of opening it.
+export async function downloadLink(id: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke("files", { body: { action: "links", ids: [id], download: true } });
+  if (error) throw await failure(error);
+  const link = (data as { links: Record<string, string> }).links[id];
+  if (!link) throw new Error("The picture is no longer there.");
+  return link;
 }

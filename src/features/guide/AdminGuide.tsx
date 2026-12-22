@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { OrderBadge, ProductionBadge } from "../../components/ui";
 import { LEAD_STATUSES, ORDER_STATUSES, PRODUCTION_STATUSES } from "../../lib/constants";
 import { Ui } from "./GuideUi";
+import { SocialGuide } from "./SocialGuide";
 import { ORDER_STATUS_MEANINGS } from "./guideText";
 import { StatusFlow } from "./StatusFlow";
 
@@ -48,7 +49,7 @@ export function AdminAccountSection() {
           <em>Clients</em>: <Ui>Leads</Ui>, <Ui>Organizations</Ui> and <Ui>Contacts</Ui>.
         </li>
         <li>
-          <em>Marketing</em>: <Ui>Calls</Ui>, <Ui>Athletes</Ui> and <Ui>Events</Ui>.
+          <em>Marketing</em>: <Ui>Calls</Ui>, <Ui>Athletes</Ui>, <Ui>Events</Ui> and <Ui>Social calendar</Ui>.
         </li>
         <li>
           <em>Production</em>: <Ui>Factories</Ui>, <Ui>Items</Ui> and <Ui>Prices</Ui>.
@@ -429,6 +430,7 @@ export function AdminLeadsSection() {
         a contact, best linked to their club or factory. Nothing is sent to them. Only admins and Marketing users see calls;
         a contact&apos;s and an athlete&apos;s page list the calls they were on.
       </p>
+      <SocialGuide approves />
     </>
   );
 }

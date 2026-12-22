@@ -1892,3 +1892,131 @@ tr[hidden], .list-section[hidden] { display: none !important; }
 .photo-note { min-height: 68px; }
 .photo-warning { padding: 8px 12px; background: var(--warn-soft); color: var(--warn); }
 @media (max-width: 600px) { .photo-keys { display: none; } .photo-note { min-height: 92px; } .photo-preview-page { width: 120px; height: 120px; } .photo-crop { gap: 12px; } .photo-stage { flex: 0 0 min(100%, 260px); margin: 0 auto; } .photo-previews { grid-template-rows: auto auto; grid-auto-flow: column; column-gap: 20px; } }
+
+/* ---------- social calendar (features/social) ---------- */
+/* The preview. The frame's height always follows from its width; when it doesn't fit the screen, all of it shrinks. */
+.post-preview { display: grid; gap: 8px; justify-items: center; min-width: 0; }
+.post-preview > * { max-width: 100%; }
+.post-frame { position: relative; box-sizing: content-box; width: min(100%, var(--frame-w), calc((100vh - 120px) * var(--frame-ratio))); aspect-ratio: var(--frame-ratio); overflow: hidden; background: var(--surface-2); touch-action: pan-y; }
+.post-frame > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.post-frame:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.slide-wait { display: grid; place-items: center; width: 100%; height: 100%; background: var(--surface-2); color: var(--muted); font-size: 0.8rem; }
+.post-frame > .slide-wait { position: absolute; inset: 0; }
+.slide-count { position: absolute; top: 10px; right: 10px; padding: 3px 9px; border-radius: 999px; background: rgb(17 17 17 / 0.75); color: #ffffff; font-size: 0.75rem; }
+.slide-go { position: absolute; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(17 17 17 / 0.6); background-clip: content-box; padding: 6px; color: #ffffff; font: 400 1.6rem/1 var(--body); }
+.slide-go:hover { background: rgb(17 17 17 / 0.85) content-box; }
+.slide-go.before { left: 0; }
+.slide-go.after { right: 0; }
+/* Guides: thirds, a safe margin and, at 9:16, the parts Instagram's own buttons and text cover. */
+.post-guides { position: absolute; inset: 0; pointer-events: none; }
+.post-guides i { position: absolute; background: rgb(255 255 255 / 0.75); box-shadow: 0 0 1px rgb(0 0 0 / 0.8); }
+.post-guides i:nth-of-type(1), .post-guides i:nth-of-type(2) { top: 0; bottom: 0; width: 1px; left: 33.333%; }
+.post-guides i:nth-of-type(2) { left: 66.667%; }
+.post-guides i:nth-of-type(3), .post-guides i:nth-of-type(4) { left: 0; right: 0; height: 1px; top: 33.333%; }
+.post-guides i:nth-of-type(4) { top: 66.667%; }
+.post-guides b { position: absolute; inset: 5%; border: 1px dashed #ffffff; box-shadow: 0 0 1px rgb(0 0 0 / 0.8); }
+.post-guides.tall { background: linear-gradient(rgb(167 1 0 / 0.45) 14%, transparent 14% 80%, rgb(167 1 0 / 0.45) 80%); }
+.post-guides.tall b { inset: 14% 5% 20%; }
+.slide-strip { display: flex; gap: 4px; margin: 0; padding: 2px; list-style: none; overflow-x: auto; width: var(--frame-w); }
+.slide-strip button { position: relative; display: block; width: 44px; height: 44px; padding: 0; border: 2px solid transparent; overflow: hidden; }
+.slide-strip button[aria-current] { border-color: var(--ocean); }
+.slide-strip img, .social-thumb img, .post-picture img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.slide-strip button > span:last-child, .post-picture b { position: absolute; left: 0; bottom: 0; padding: 1px 5px; background: rgb(17 17 17 / 0.75); color: #ffffff; font-size: 0.65rem; font-weight: 600; }
+.post-size { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; width: var(--frame-w); font-size: 0.85rem; }
+.post-preview > .small { width: var(--frame-w); }
+.post-preview > .small p { margin: 4px 0 0; }
+.post-warning { color: var(--warn); }
+
+/* A post: its preview beside its details. */
+.post-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
+.post-side { display: grid; gap: 14px; justify-items: center; min-width: 0; }
+.post-main { display: grid; gap: 18px; min-width: 0; }
+.post-fields { padding: 20px; min-width: 0; }
+.post-fields h2 { margin-top: 0; }
+.post-fields .drop-over { outline: 2px dashed var(--ocean); outline-offset: 6px; }
+.post-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+.post-buttons p { margin: 0; flex-basis: 100%; }
+.post-buttons:empty { display: none; }
+.post-caption { margin-bottom: 18px; max-width: 65ch; overflow-wrap: anywhere; }
+.post-caption p { margin: 0 0 10px; }
+.option-switch { margin-bottom: 16px; }
+.reactions { display: inline-flex; gap: 6px; }
+.reactions button[aria-pressed="true"] { border-color: var(--ocean); box-shadow: inset 0 0 0 1px var(--ocean); }
+.post-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.post-pictures li { border: 1px solid var(--border); cursor: grab; }
+.post-pictures li.dragged { opacity: 0.45; }
+.post-picture { position: relative; display: block; aspect-ratio: 1; overflow: hidden; }
+.post-picture-buttons { display: flex; justify-content: space-between; }
+
+/* The month: each day lists its events, then its posts. */
+.social-waiting { margin: 0 0 10px; }
+.social-waiting a { display: inline-block; padding: 4px 12px; background: #ffe066; color: #3d3100; font-weight: 600; font-size: 0.85rem; }
+.social-month { border: 1px solid var(--border); background: var(--surface); }
+.social-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+.social-day { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 118px; padding: 6px; font-size: 12px; }
+div.social-day:not(.outside) { cursor: pointer; }
+.social-day + .social-day { border-left: 1px solid var(--border); }
+.social-day.outside { background: var(--surface-2); color: var(--muted); }
+.social-day.today { box-shadow: inset 0 0 0 2px var(--ocean); }
+.social-day-head { display: flex; align-items: center; pointer-events: none; }
+.social-add { margin-left: auto; width: 24px; height: 24px; display: grid; place-items: center; color: var(--text); font-size: 1.1rem; line-height: 1; opacity: 0; pointer-events: auto; }
+.social-day:hover .social-add, .social-add:focus-visible { opacity: 1; }
+.social-add:hover { background: var(--surface-dim); text-decoration: none; }
+.social-event { padding: 2px 6px; border-left: 3px solid var(--ocean); background: var(--surface-2); color: var(--text); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.social-entry { display: flex; gap: 6px; min-width: 0; padding: 4px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.social-entry:hover, .social-row:hover { background: var(--surface-2); text-decoration: none; }
+.social-thumb { flex: 0 0 auto; width: 34px; height: 42px; overflow: hidden; background: var(--surface-dim); }
+.social-entry-text { display: grid; gap: 3px; align-content: start; min-width: 0; }
+.social-entry-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
+.social-entry-meta { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+.social-entry-meta .status { font-size: 0.56rem; padding: 1px 5px; white-space: normal; }
+.social-entry.is-not_selected { opacity: 0.6; }
+.social-day-list { display: grid; gap: 8px; }
+.social-day-list .social-event { font-size: 0.875rem; padding: 6px 10px; white-space: normal; }
+.social-day-list .button { justify-self: start; }
+
+.social-past { margin-bottom: 14px; }
+.social-upcoming h2 { font-size: 1rem; margin: 18px 0 8px; }
+.social-upcoming ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.social-row { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--border); color: var(--text); }
+.social-row-title { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+
+.review-slot { margin-bottom: 34px; }
+.review-slot > h2 { font-size: 1.05rem; margin: 0 0 10px; }
+.review-options { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.review-card { flex: 0 1 362px; min-width: 0; padding: 16px 20px; display: grid; gap: 10px; }
+.review-card h3, .review-card > p { margin: 0; overflow-wrap: anywhere; }
+.review-card .post-caption { max-height: 180px; overflow-y: auto; margin: 0; }
+.review-card .post-buttons { margin: 0; }
+.review-tabs { display: none; margin-bottom: 10px; }
+.review-choose { margin: 14px 0 0; }
+
+@media (max-width: 1000px) {
+  .post-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .post-fields { padding: 14px; }
+  .social-head h2 { font-size: 1.05rem; }
+  .social-month.compact .cal-weekdays span { padding: 6px 0; text-align: center; }
+  .social-month.compact .social-day { position: relative; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 4px 0; border: 0; background: none; color: var(--text); text-transform: none; }
+  .social-month.compact .social-day + .social-day { border-left: 1px solid var(--border); }
+  .social-month.compact .social-day.outside { background: var(--surface-2); color: var(--muted); }
+  .social-month.compact .social-day.open { background: var(--surface-dim); }
+  .social-month.compact b { min-width: 20px; padding: 1px 5px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-size: 11px; line-height: 1.4; }
+  .social-month.compact i { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ocean); }
+  .social-open-day { margin-top: 16px; }
+  .social-open-day h3 { margin: 0 0 10px; }
+  .social-page .page-head button, .social-page .page-head .button, .social-page .view-switch > *, .social-page .reactions button, .social-page .section-head .button,
+  .post-buttons button, .post-buttons .button, .social-head button, .review-choose button, .review-tabs button,
+  .post-layout .form-actions button, .post-layout .form-actions .button, .social-open-day .button, .option-switch a { min-height: 44px; }
+  .social-page a.button { display: inline-flex; align-items: center; justify-content: center; }
+  .social-page .view-switch > * { min-width: 44px; display: grid; place-items: center; }
+  .post-picture-buttons .icon-btn { width: 33.3%; height: 44px; }
+  .post-pictures { grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); }
+  .social-row { flex-wrap: wrap; }
+  /* Options side by side become one swipe each. */
+  .review-options { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; gap: 0; }
+  .review-card { flex: 0 0 100%; scroll-snap-align: start; padding: 14px; }
+  .review-tabs { display: inline-flex; }
+  .review-tabs button { min-width: 44px; }
+}
