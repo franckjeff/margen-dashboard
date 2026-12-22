@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.34.0",
+    date: "2026-12-22",
+    summary: "A calendar of 2027's events, with who's going to each.",
+    notes: {
+      admin: [{title: "Events calendar for 2027", text: "Events now has a List / Calendar switch. The calendar shows one month at a time, with the races athletes are going to filled in and how many are going. The filters work in both views, and you can share a month by its link."}, {title: "Who's going, from the calendar", text: "Click an event in the calendar to see its details and add or remove athletes."}, {title: "Athletes see each other's races", text: "Athletes can now see who else is going to each event, by name and home flag only, so they can meet up."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Events calendar for 2027", text: "Events now has a List / Calendar switch. The calendar shows one month at a time, with the races athletes are going to filled in and how many are going. The filters work in both views, and you can share a month by its link."}, {title: "Who's going, from the calendar", text: "Click an event in the calendar to see its details and add or remove athletes."}, {title: "Athletes see each other's races", text: "Athletes can now see who else is going to each event, by name and home flag only, so they can meet up."}],
+      athlete: [{title: "Events calendar for 2027", text: "Events now has a List / Calendar switch. The calendar shows one month at a time. Click an event to see its details and say whether you're going."}, {title: "See who's going", text: "You can now see which athletes are going to each event, and they can see which ones you're going to. Athletes only see each other's names and home flags."}, {title: "Only my events", text: "Choose Only my events in the athletes filter to see just your own races."}],
+      designer: [],
+    },
+  },
+  {
     version: "1.33.1",
     date: "2026-12-22",
     summary: "Brazil and Portugal in the Country lists.",
