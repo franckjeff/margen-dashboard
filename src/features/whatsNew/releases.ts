@@ -15,6 +15,29 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.28.0",
+    date: "2026-12-22",
+    summary: "One New order form for admins, races chosen from Events on the order form, and add-ons when editing an order's items.",
+    notes: {
+      admin: [
+        { title: "One order form", text: "Add on New, Create an order on the Dashboard and on an organization all open New order: give the Margen order ID and organization, then the items, as a club would, or the order template. Create order makes the order with its items at once, and Create order without items works when you don't have them yet." },
+        { title: "Races from Events", text: "On the order form, type a race's name to choose it from Events, with its date and place. Missing? Add a new event right there." },
+        { title: "New events to check", text: "When a club, athlete, dealer or Marketing user adds an event, every admin gets an email to check it's right. Turn it off on the Email page under New events to check." },
+        { title: "Add-ons on Order items", text: "Edit on an order's items now shows the add-ons for its styles, ticked for the whole order and saved as you tick." },
+        { title: "Orders out of projects", text: "Orders are no longer put in projects. A project holds its tasks, notes and calls." },
+      ],
+      factory: [],
+      club: [
+        { title: "Choose your race", text: "On Submit an order, type your race's name to choose it from the list, with its date and place. Not there? Click Add a new event to add it: MARGEN checks it." },
+      ],
+      marketing: [
+        { title: "Orders out of projects", text: "Orders are no longer put in projects. A project holds its tasks, notes and calls." },
+      ],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.27.0",
     date: "2026-12-21",
     summary: "Tasks given to automation accounts get the Automation label, and the Tasks lists filter Automation or Manual tasks.",
