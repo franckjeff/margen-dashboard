@@ -15,6 +15,21 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.28.2",
+    date: "2026-12-22",
+    summary: "A padlock marks Admins only projects on the Projects list.",
+    notes: {
+      admin: [
+        { title: "Padlock on private projects", text: "On the Projects list, a padlock before a project's name shows it's Admins only: no one but admins can see it." },
+      ],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.28.1",
     date: "2026-12-22",
     summary: "Automation accounts no longer get emails.",
