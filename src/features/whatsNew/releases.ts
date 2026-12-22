@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.31.1",
+    date: "2026-12-22",
+    summary: "Shareable event filters with With and Without athletes, a folded read-only Scrapbook, safer Delete on lists, and a narrower menu.",
+    notes: {
+      admin: [{title: "Event filters, shareable", text: "On Events, the Athletes filter now offers With athletes and Without athletes, Clear filters resets them all, and the heading shows how many of the events are shown, like 10 of 68. The filters are in the page's link, so you can share a filtered list, and they stay when you open an event and come back."}, {title: "A tidier Scrapbook", text: "Your Scrapbook now opens folded and read-only on the Dashboard: Expand shows it all, and only Edit lets you change it. Done saves; Cancel puts back what was there when you pressed Edit."}, {title: "Safer Delete on lists", text: "A ticked row that a filter or search hides is now unticked, so changing the filter never adds it back to what Delete would remove."}, {title: "A narrower menu", text: "The menu's text is a little smaller, so the menu takes less room."}],
+      factory: [{title: "A narrower menu", text: "The menu's text is a little smaller, so the menu takes less room."}],
+      club: [{title: "A narrower menu", text: "The menu's text is a little smaller, so the menu takes less room."}],
+      marketing: [{title: "Event filters, shareable", text: "On Events, the Athletes filter now offers With athletes and Without athletes, Clear filters resets them all, and the heading shows how many of the events are shown, like 10 of 68. The filters are in the page's link, so you can share a filtered list, and they stay when you open an event and come back."}, {title: "A tidier Scrapbook", text: "Your Scrapbook now opens folded and read-only on the Dashboard: Expand shows it all, and only Edit lets you change it. Done saves; Cancel puts back what was there when you pressed Edit."}, {title: "Safer Delete on lists", text: "A ticked row that a filter or search hides is now unticked, so changing the filter never adds it back to what Delete would remove."}, {title: "A narrower menu", text: "The menu's text is a little smaller, so the menu takes less room."}],
+      athlete: [{title: "Event filters, shareable", text: "On Events, Clear filters resets them all, the heading shows how many of the events are shown, and the filters are in the page's link, so you can share a filtered list."}, {title: "A narrower menu", text: "The menu's text is a little smaller, so the menu takes less room."}],
+      designer: [{title: "A narrower menu", text: "The menu's text is a little smaller, so the menu takes less room."}],
+    },
+  },
+  {
     version: "1.31.0",
     date: "2026-12-22",
     summary: "Search everything from the top of any page, filter events by country, region, month and athlete, and events say Region instead of State.",
