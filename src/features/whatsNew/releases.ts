@@ -15,6 +15,22 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.28.3",
+    date: "2026-12-22",
+    summary: "The logo is now blue, and private projects have a section of their own.",
+    notes: {
+      admin: [
+        { title: "Private projects section", text: "On Projects, the Dashboard's My projects and a label's page, Admins only projects are listed in their own Private projects section, below the shared ones." },
+        { title: "Blue logo", text: "The MARGEN Customs logo is now the app's ocean blue, so it stands out on the menu." },
+      ],
+      factory: [{ title: "Blue logo", text: "The MARGEN Customs logo is now the app's ocean blue, so it stands out on the menu." }],
+      club: [{ title: "Blue logo", text: "The MARGEN Customs logo is now the app's ocean blue, so it stands out on the menu." }],
+      marketing: [{ title: "Blue logo", text: "The MARGEN Customs logo is now the app's ocean blue, so it stands out on the menu." }],
+      athlete: [{ title: "Blue logo", text: "The MARGEN Customs logo is now the app's ocean blue, so it stands out on the menu." }],
+      designer: [{ title: "Blue logo", text: "The MARGEN Customs logo is now the app's ocean blue, so it stands out on the menu." }],
+    },
+  },
+  {
     version: "1.28.2",
     date: "2026-12-22",
     summary: "A padlock marks Admins only projects on the Projects list.",
