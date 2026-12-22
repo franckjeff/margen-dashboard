@@ -3184,6 +3184,16 @@ export type Database = {
         }
         Returns: string
       }
+      event_going: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          athlete_id: string
+          event_id: string
+          first_name: string
+          home: string
+          last_name: string
+        }[]
+      }
       factory_open_order_count: {
         Args: {
           f: Omit<

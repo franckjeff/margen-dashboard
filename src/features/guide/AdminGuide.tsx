@@ -410,7 +410,13 @@ export function AdminLeadsSection() {
         empty for a one-day event). Admins, Marketing, Athlete, Dealer and club users all add
         events (clubs from the race box on <Ui>Submit an order</Ui>); whoever added one can edit it, and only admins delete them.
         When anyone but an admin adds one, every admin gets a <em>New event to check</em> email: fix or remove it here if it&apos;s wrong. Add athletes to an event on its page, or events on an
-        athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Dealers see the events but not who goes.
+        athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Athletes see who else is going, by name and home flag only. Dealers see the events but not who goes.
+      </p>
+      <p>
+        <Ui>Calendar</Ui>, at the top of Events, shows 2027 a month at a time. An event athletes go to is filled in, with how
+        many; one with none is an outline. Click an event to see its details and add or remove athletes, and{" "}
+        <Ui>+N more</Ui> for a busy day&apos;s full list. The filters work in both views, and the link keeps the month, so you can
+        share it.
       </p>
       <p>
         <Link to="/calls">Calls</Link> keeps the calls MARGEN schedules or has had: its topic, when, whether it&apos;s
@@ -623,7 +629,7 @@ export function AdminUsersSection() {
               <td className="strong">Athlete</td>
               <td>
                 Its own athlete page, without notes: sees and edits its details, except clubs, sponsors and status. Sees every
-                event, adds events, and sets which ones it goes to. Added with the athlete it belongs to, chosen under{" "}
+                event and who&apos;s going to it (names and flags only), adds events, and sets which ones it goes to. Added with the athlete it belongs to, chosen under{" "}
                 <Ui>Linked to</Ui>.
               </td>
             </tr>

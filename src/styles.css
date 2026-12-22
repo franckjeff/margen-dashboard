@@ -1806,3 +1806,56 @@ tr[hidden], .list-section[hidden] { display: none !important; }
 /* The report window opened from the menu: bug or suggestion, and the way to the list. */
 .report-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1rem; }
 .report-top a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Events as a list or a calendar. */
+.view-switch a { padding: 6px 14px; background: var(--surface); color: var(--text); text-decoration: none; }
+.view-switch a + a { border-left: 1px solid var(--border); }
+.view-switch a[aria-current] { background: var(--accent); color: var(--accent-text); }
+
+/* The events calendar: weeks of seven days, each event a bar across its days. */
+.cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.cal-head h2 { margin: 0; min-width: 230px; text-align: center; }
+.cal-head select { width: auto; margin-left: auto; }
+.cal { border: 1px solid var(--border); background: var(--surface); }
+.cal-weekdays, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-weekdays { background: var(--surface-2); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.cal-weekdays span { padding: 8px; }
+.cal-week { min-height: 104px; row-gap: 3px; border-top: 1px solid var(--border); padding-bottom: 4px; }
+.cal-day { padding: 6px 8px; margin-bottom: -4px; font-size: 12px; min-width: 0; }
+.cal-day + .cal-day { border-left: 1px solid var(--border); }
+.cal-day.outside { background: var(--surface-2); color: var(--muted); }
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--ocean); }
+.cal-week > .cal-event, .cal-week > .cal-more { z-index: 1; align-self: start; margin: 0 4px; }
+/* The first line holds the day's number, which sits in the day's box behind the bars. */
+.cal-week::before { content: ""; grid-row: 1; grid-column: 1; height: 26px; }
+.cal-today { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--ocean); }
+.cal-event {
+  display: block; min-width: 0; padding: 3px 6px; text-align: left; font-size: 12px; font-weight: 500; line-height: 1.35;
+  letter-spacing: 0; text-transform: none; white-space: normal; background: var(--surface); color: var(--text); border: 1px solid var(--muted);
+}
+.cal-event:hover { background: var(--surface-2); }
+.cal-event.has-athletes { background: var(--ocean); border-color: var(--ocean); color: var(--on-ocean); }
+.cal-event.has-athletes:hover { filter: brightness(1.1); }
+/* A race that goes on past the bar, into the week or month beside it, runs to the edge with an arrow. */
+.cal-event.goes-before, .cal-event.goes-after { position: relative; }
+.cal-week > .cal-event.goes-before { margin-left: 0; padding-left: 18px; border-left: 0; }
+.cal-week > .cal-event.goes-after { margin-right: 0; padding-right: 18px; border-right: 0; }
+.cal-event.goes-before::before { content: "\2039"; left: 6px; }
+.cal-event.goes-after::after { content: "\203A"; right: 6px; }
+.cal-event.goes-before::before, .cal-event.goes-after::after { position: absolute; top: 50%; translate: 0 -50%; font-size: 16px; line-height: 1; }
+.cal-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.cal-dates { display: block; font-size: 11px; }
+.cal-meta, .cal-mine { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; }
+.cal-mine { margin-left: 6px; }
+.cal-meta svg { width: 11px; height: 11px; }
+.cal-more { padding: 1px 6px; border: 0; background: none; color: var(--text); text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; text-decoration: underline; }
+.cal-day-list { display: grid; gap: 6px; }
+.cal-day-list .cal-event { padding: 8px 10px; font-size: 14px; }
+.cal-days { display: grid; gap: 18px; }
+.cal-days h3 { margin: 0; font-size: 13px; }
+.cal-window-going { margin: 18px 0; }
+@media (max-width: 760px) {
+  .cal-head { gap: 8px; }
+  .cal-head h2 { order: -1; flex: 1 0 100%; text-align: left; min-width: 0; }
+  .cal-head select { flex: 1 1 100px; min-width: 0; margin-left: 0; }
+}

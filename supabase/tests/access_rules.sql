@@ -1778,6 +1778,26 @@ select pg_temp.check('event_athletes: marketing sees who goes', 'marketing',
   $q$select count(*) from public.event_athletes where event_id = '0000ace5-0000-4000-8000-0000000e0001'$q$, '2');
 select pg_temp.check('event_athletes: an athlete sees only their own', 'athlete', 'select count(*) from public.event_athletes', '1');
 select pg_temp.check('event_athletes: a dealer sees no one', 'dealer', 'select count(*) from public.event_athletes', '0');
+-- Athletes see everyone who's going, by name and flag only, through event_going; nobody else gets anything from it.
+select pg_temp.check('event_going: an athlete sees everyone going', 'athlete',
+  $q$select count(*) from public.event_going() where event_id = '0000ace5-0000-4000-8000-0000000e0001' and first_name is not null$q$, '2');
+select pg_temp.check('event_going: only names and the flag', 'athlete',
+  $q$select count(distinct k) from public.event_going() g, jsonb_object_keys(to_jsonb(g)) k where k not in ('event_id', 'athlete_id', 'first_name', 'last_name', 'home')$q$, '0');
+select pg_temp.check('event_going: the flag is one of four, never the place itself', 'athlete',
+  $q$select count(*) from public.event_going() where home not in ('hawaii', 'tahiti', 'usa', 'fiji')$q$, '0');
+select pg_temp.check('event_going: another athlete''s record stays closed', 'athlete',
+  $q$select count(*) from public.athletes a join public.event_going() g on g.athlete_id = a.id where a.id <> '0000ace5-0000-4000-8000-0000000b0003'$q$, '0');
+select pg_temp.check('event_going: another athlete''s contact stays closed', 'athlete', 'select count(*) from public.contacts', '1');
+do $$
+declare who text;
+begin
+  foreach who in array array['admin', 'marketing', 'dealer', 'club', 'factory', 'designer'] loop
+    perform pg_temp.check('event_going: ' || who || ' gets nothing', who, 'select count(*) from public.event_going()', '0');
+  end loop;
+end $$;
+select pg_temp.check('event_going: signed out is refused', 'anon', 'select count(*) from public.event_going()', 'denied');
+select pg_temp.check('event_athletes: an athlete can''t take another athlete off', 'athlete',
+  $q$with x as (delete from public.event_athletes where athlete_id = '0000ace5-0000-4000-8000-0000000b0007' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('event_athletes: an athlete signs up to an event', 'athlete',
   $q$with x as (insert into public.event_athletes (event_id, athlete_id) values ('0000ace5-0000-4000-8000-0000000e0002', '0000ace5-0000-4000-8000-0000000b0003') returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('event_athletes: an athlete can''t sign up another athlete', 'athlete',

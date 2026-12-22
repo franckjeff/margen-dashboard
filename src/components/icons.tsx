@@ -125,3 +125,16 @@ export const LockIcon = ({ label }: { label: string }) => (
     <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
   </svg>
 );
+
+export const PersonIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="12" cy="7.5" r="4.5" />
+    <path d="M3.5 21a8.5 8.5 0 0 1 17 0z" />
+  </svg>
+);
+
+export const CheckIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 12.5l5.5 5.5L20 6.5" />
+  </svg>
+);

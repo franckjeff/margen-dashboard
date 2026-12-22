@@ -923,6 +923,16 @@ export function useEventAthletes(eventId: string) {
   });
 }
 
+// Everyone going to every event, by name and home flag only: what athletes see of each other. Nobody else gets any.
+export type EventGoing = { event_id: string; athlete_id: string; first_name: string; last_name: string; home: string | null };
+export function useEventGoing(enabled: boolean) {
+  return useQuery({
+    queryKey: [...keys.eventAthletes, "going"],
+    enabled,
+    queryFn: async (): Promise<EventGoing[]> => unwrap(await supabase.rpc("event_going")),
+  });
+}
+
 // The events an athlete goes to, soonest first.
 export function useAthleteRaces(athleteId: string) {
   return useQuery({

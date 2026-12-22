@@ -256,7 +256,9 @@ export function homeOf(a: Pick<Athlete, "state" | "country">): Home | null {
 
 // The flag of where an athlete is from, or an empty space of the same width so names line up.
 export function HomeFlag({ athlete }: { athlete: Pick<Athlete, "state" | "country"> }) {
-  const home = homeOf(athlete);
+  return <Flag home={homeOf(athlete)} />;
+}
+export function Flag({ home }: { home: Home | null }) {
   return (
     <span className="home-flag" title={home ? HOME_NAMES[home] : undefined}>
       {home === "hawaii" && <HawaiiFlag />}

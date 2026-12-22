@@ -7,7 +7,8 @@ import { ConfirmProvider } from "../../components/Confirm";
 import { NoticeProvider } from "../../components/Notice";
 import type { RaceEvent } from "../../data/queries";
 import { eventProblem } from "./EventDateInputs";
-import { EventsPage, today } from "./EventsPage";
+import { today } from "./eventDates";
+import { EventsPage } from "./EventsPage";
 
 let signedIn = { userId: "me", role: "admin" };
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => signedIn }));
@@ -27,12 +28,14 @@ const event = (id: string, name: string, event_date: string, extra: Partial<Race
   ...extra,
 });
 let events: RaceEvent[] = [];
+let going: { event_id: string; athlete_id: string; first_name: string; last_name: string | null; home: string | null }[] = [];
 let athletes: { id: string; first_name?: string; last_name?: string }[] = [];
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useEvents: () => done(events),
   useAthletes: () => done(athletes),
   useEventAthletes: () => done([]),
+  useEventGoing: () => done(going),
 }));
 
 const show = (id?: string, at = "/events") =>
@@ -99,11 +102,18 @@ describe("Events", () => {
   it("lets an athlete say on the list whether they're going", () => {
     signedIn = { userId: "me", role: "athlete" };
     athletes = [{ id: "a1" }];
+    going = [
+      { event_id: "next", athlete_id: "a1", first_name: "Kai", last_name: "Lenny", home: "hawaii" },
+      { event_id: "next", athlete_id: "a2", first_name: "Ana", last_name: "Lopes", home: null },
+      { event_id: "mine", athlete_id: "a2", first_name: "Ana", last_name: "Lopes", home: null },
+    ];
     show();
-    // The athlete sees only their own sign-up, so "attending" is 1 when they're going.
+    // Everyone going is named; the buttons are about the athlete themselves.
+    expect(screen.getByTitle("Kai Lenny, Ana Lopes")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "I'm not going to Molokai Hoe" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "I'm going to Dealer race" })).toBeInTheDocument();
     athletes = [];
+    going = [];
   });
 
   it("shows an event's dates and how many days it lasts, and finds it in each month it's on", async () => {

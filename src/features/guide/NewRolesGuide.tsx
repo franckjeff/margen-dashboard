@@ -211,6 +211,13 @@ function EventsSection({ kind }: { kind: NewRolesGuide }) {
         if it lasts more than one day, and its region and country if you know them.
       </p>
       <p>
+        <Ui>Calendar</Ui>, at the top of the page, shows 2027 a month at a time. Click an event for its details
+        {kind === "marketing" && " and to add or remove athletes"}
+        {kind === "athlete" && " and to say whether you're going"}, or <Ui>+N more</Ui> to see everything on a busy day.
+        {kind !== "dealer" && " An event athletes are going to is filled in, with how many; one with none is an outline."} The
+        filters work in both views.
+      </p>
+      <p>
         {kind === "marketing"
           ? "You can edit any event. Events can't be deleted from your account: ask a MARGEN admin."
           : "You can edit the events you added; MARGEN edits the others. Events can't be deleted from your account: ask MARGEN."}
@@ -224,7 +231,9 @@ function EventsSection({ kind }: { kind: NewRolesGuide }) {
       {kind === "athlete" && (
         <p>
           On an event&apos;s page, click <Ui>I&apos;m going</Ui> to add it to your athlete page, or <Ui>I&apos;m not going</Ui>{" "}
-          to take it off. MARGEN sees which events you&apos;re going to; other athletes don&apos;t.
+          to take it off; you can do the same in the list and the calendar. MARGEN and the other athletes see which events
+          you&apos;re going to, and you see who else is going, so you can meet up. Athletes only see each other&apos;s names
+          and home flags. To see your own races, choose <em>Only my events</em> in the athletes filter.
         </p>
       )}
     </>

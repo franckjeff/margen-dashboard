@@ -11,7 +11,7 @@ import { formatDays } from "../../lib/format";
 import { EVENT_COUNTRIES } from "../../lib/places";
 import { DbError, messageOf, supabase } from "../../lib/supabase";
 import { EventDateInputs, eventProblem } from "./EventDateInputs";
-import { lastDay, today } from "./EventsPage";
+import { lastDay, today } from "./eventDates";
 
 // The race an order is for, chosen from Events: type to search the upcoming events, or add the one that's missing.
 // Anyone but an admin who adds an event gets it checked: every admin is emailed about it. The chosen event's id goes
