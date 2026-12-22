@@ -4,7 +4,7 @@
 
 // Hong Kong stays in the list: the Hong Kong clubs, their deliveries and events use it.
 // In A to Z order, as every Country list shows them.
-export const COUNTRIES = ["China", "Fiji", "France", "French Polynesia", "Hong Kong", "United States"] as const;
+export const COUNTRIES = ["Brazil", "China", "Fiji", "France", "French Polynesia", "Hong Kong", "Portugal", "United States"] as const;
 export const UNITED_STATES = "United States";
 // Events also take place in these (races abroad), so their Country list adds them.
 export const EVENT_COUNTRIES = [...COUNTRIES, "Australia", "New Zealand"].sort((a, b) => a.localeCompare(b));
@@ -81,6 +81,9 @@ const COUNTRY_ALIASES: Record<string, string> = {
   "polynesie francaise": "French Polynesia",
   hk: "Hong Kong",
   fj: "Fiji",
+  br: "Brazil",
+  brasil: "Brazil",
+  pt: "Portugal",
 };
 
 // A country in its full name: "USA" becomes "United States", "france" becomes "France". Anything else is kept as typed.

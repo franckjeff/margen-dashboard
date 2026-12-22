@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { COUNTRIES, UNITED_STATES, US_STATE_NAMES, normalizeCountry, normalizeUsState } from "../lib/places";
 
-// The Country and State boxes, the same on every form. Country is a list, A to Z (China, Fiji, France, French
-// Polynesia, Hong Kong, United States; events add Australia and New Zealand); with United States chosen, State lists the US states in full, otherwise it's typed as a
+// The Country and State boxes, the same on every form. Country is a list, A to Z (Brazil, China, Fiji, France, French
+// Polynesia, Hong Kong, Portugal, United States; events add Australia and New Zealand); with United States chosen, State lists the US states in full, otherwise it's typed as a
 // region. A value saved before the lists existed still shows, written in full where it can be ("USA, HI" shows as
 // United States, Hawaii). The fields are named countryName and stateName, so forms read them as before.
 export function PlaceInputs({
