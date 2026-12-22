@@ -2238,6 +2238,8 @@ select pg_temp.check('tasks: project owner deletes one', 'marketing', $q$with x 
 select pg_temp.check('tasks: can''t move one to a project they don''t manage', 'marketing', $q$update public.tasks set project_id = '0000ace5-0000-4000-8000-0000000a3002' where id = '0000ace5-0000-4000-8000-0000000a3101'$q$, 'denied');
 select pg_temp.check('tasks: Delegate Admin can''t change another project''s', 'marketing_b', $q$with x as (update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a3101' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('tasks: designer still only changes the status in a project', 'designer', $q$update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a3102'$q$, 'denied');
+select pg_temp.check('tasks: designer changes the status of theirs in a project', 'designer', $q$with x as (update public.tasks set status = 'in_progress' where id = '0000ace5-0000-4000-8000-0000000a3102' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('tasks: designer can''t move their own into a project', 'designer', $q$update public.tasks set project_id = '0000ace5-0000-4000-8000-0000000a3001' where id = '0000ace5-0000-4000-8000-0000000a0004'$q$, 'denied');
 select pg_temp.check('tasks: the assignee''s name is kept on it', 'marketing', $q$select count(*) from public.tasks where id = '0000ace5-0000-4000-8000-0000000a3101' and assignee_name = 'factory@access-test.invalid'$q$, '1');
 
 select pg_temp.check('orders: project owner sees none', 'marketing', $q$select count(*) from public.orders$q$, '0');
