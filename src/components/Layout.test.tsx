@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
@@ -12,10 +13,11 @@ let role = "factory";
 vi.mock("../auth/AuthProvider", () => ({
   useSignedIn: () => ({ email: `${role}@example.com`, role }),
 }));
-vi.mock("../lib/supabase", () => ({ supabase: { auth: { signOut: vi.fn() }, rpc: vi.fn(async () => ({ data: null, error: null })) } }));
+vi.mock("../lib/supabase", async (original) => ({ ...(await original<typeof import("../lib/supabase")>()), supabase: { auth: { signOut: vi.fn() }, rpc: vi.fn(async () => ({ data: null, error: null })) } }));
 // The message bar has its own tests; here it shows nothing.
 vi.mock("../features/users/userMessages", () => ({ MessageBar: () => null }));
-vi.mock("../data/queries", () => ({
+vi.mock("../data/queries", async (original) => ({
+  ...(await original<typeof import("../data/queries")>()),
   hasMenuCount: (page: string) => ["customs", "production-orders", "shipped-orders", "archived-orders", "my-organization", "my-factory"].includes(page),
   useMenuCount: (page: string) => ({ data: { customs: 7, "production-orders": 4, "shipped-orders": 5, "archived-orders": 3, "my-organization": 2, "my-factory": 2 }[page] }),
   useProfile: () => ({ data: { automation: false } }),
@@ -281,5 +283,50 @@ describe("the version", () => {
       expect(within(screen.getByRole("navigation", { name: "Main menu" })).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
     }
     expect(within(help).getByRole("link", { name: /What's new/ }).querySelector(".new-marker")).toBeInTheDocument();
+  });
+});
+
+describe("Bugs & suggestions in the menu", () => {
+  const show = (path: string) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NoticeProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route path="/order" element={<input aria-label="Quantity" />} />
+                <Route path="/bugs" element={<p>All the reports</p>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </NoticeProvider>
+      </QueryClientProvider>,
+    );
+
+  it("opens the report form over the page, keeping what was typed on both", async () => {
+    const user = userEvent.setup();
+    show("/order");
+    await user.type(screen.getByLabelText("Quantity"), "25");
+    await user.click(screen.getByRole("link", { name: "Bugs & suggestions" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Report a bug" });
+    await user.type(within(dialog).getByPlaceholderText(/The Save button/), "Sizes missing");
+    // Switching to a suggestion keeps the title.
+    await user.click(within(dialog).getByRole("button", { name: "Suggest a feature" }));
+    expect(screen.getByRole("dialog", { name: "Suggest a feature" })).toBeInTheDocument();
+    expect(within(dialog).getByDisplayValue("Sizes missing")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Quantity")).toHaveValue("25");
+  });
+
+  it("goes to the list from the window", async () => {
+    const user = userEvent.setup();
+    show("/order");
+    await user.click(screen.getByRole("link", { name: "Bugs & suggestions" }));
+    await user.click(screen.getByRole("link", { name: /See all reports/ }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("All the reports")).toBeInTheDocument();
   });
 });

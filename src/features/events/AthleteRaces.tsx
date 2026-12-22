@@ -5,7 +5,7 @@ import { SearchSelect } from "../../components/SearchSelect";
 import { Count, loadingState } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
 import { useAthleteRaces, useEvents } from "../../data/queries";
-import { formatDay, place } from "../../lib/format";
+import { formatDays, place } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
 
 // The events an athlete goes to, on their page: admins and Marketing users, and the athlete on their own page, add
@@ -47,7 +47,7 @@ export function AthleteRaces({ athleteId }: { athleteId: string }) {
               (r) =>
                 r.event && (
                   <li key={r.event_id}>
-                    <span className="race-date">{formatDay(r.event.event_date)}</span>
+                    <span className="race-date">{formatDays(r.event.event_date, r.event.end_date)}</span>
                     <Link to={`/events/${r.event_id}`} className="strong">
                       {r.event.name}
                     </Link>
@@ -87,7 +87,7 @@ export function AthleteRaces({ athleteId }: { athleteId: string }) {
           name="event_id"
           label={<span className="sr-only">Event to add</span>}
           emptyLabel={choices.length ? "Choose an event…" : "No other events yet"}
-          options={choices.map((e) => ({ value: e.id, label: e.name, hint: [formatDay(e.event_date), place(e)].filter(Boolean).join(" · ") }))}
+          options={choices.map((e) => ({ value: e.id, label: e.name, hint: [formatDays(e.event_date, e.end_date), place(e)].filter(Boolean).join(" · ") }))}
           disabled={events.isPending || !choices.length}
           onChange={setPicked}
         />

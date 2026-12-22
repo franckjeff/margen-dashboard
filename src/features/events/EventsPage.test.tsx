@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { resetUiState } from "../../lib/uiState";
 import { MemoryRouter } from "react-router";
 import { ConfirmProvider } from "../../components/Confirm";
 import { NoticeProvider } from "../../components/Notice";
 import type { RaceEvent } from "../../data/queries";
+import { eventProblem } from "./EventDateInputs";
 import { EventsPage, today } from "./EventsPage";
 
 let signedIn = { userId: "me", role: "admin" };
@@ -16,6 +17,7 @@ const event = (id: string, name: string, event_date: string, extra: Partial<Race
   id,
   name,
   event_date,
+  end_date: null,
   state: null,
   country: null,
   created_by: null,
@@ -102,6 +104,38 @@ describe("Events", () => {
     expect(screen.getByRole("button", { name: "I'm not going to Molokai Hoe" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "I'm going to Dealer race" })).toBeInTheDocument();
     athletes = [];
+  });
+
+  it("shows an event's dates and how many days it lasts, and finds it in each month it's on", async () => {
+    signedIn = { userId: "me", role: "admin" };
+    events = [
+      event("long", "Channel Week", "2999-01-30", { end_date: "2999-02-02" }),
+      event("one", "Sprint Day", "2999-03-05"),
+      // Started long ago and still on: upcoming until its last day.
+      event("on", "Endless Race", "2020-05-01", { end_date: "2999-12-31" }),
+    ];
+    const user = userEvent.setup();
+    show();
+    const row = (name: string) => within(screen.getByRole("link", { name }).closest("tr")!);
+    expect(row("Channel Week").getByText("4 days")).toBeInTheDocument();
+    expect(row("Sprint Day").getByText("1 day")).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toContain("Upcoming 3");
+    for (const month of ["2999-01", "2999-02"]) {
+      await user.selectOptions(screen.getByLabelText("Filter by month"), month);
+      expect(screen.getByRole("link", { name: "Channel Week" }).closest("tr")).not.toHaveAttribute("hidden");
+    }
+  });
+
+  it("works out the duration in the form, and refuses an end before the start", () => {
+    signedIn = { userId: "me", role: "admin" };
+    show("new");
+    fireEvent.change(screen.getByLabelText(/Start date/), { target: { value: "2999-10-02" } });
+    expect(screen.getByText("Duration: 1 day.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/End date/), { target: { value: "2999-10-05" } });
+    expect(screen.getByText("Duration: 4 days.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/End date/), { target: { value: "2999-10-01" } });
+    expect(screen.getByText("The end date is before the start date.")).toBeInTheDocument();
+    expect(eventProblem({ name: "X", event_date: "2999-10-02", end_date: "2999-10-01" })).toMatch(/can't be before/);
   });
 
   it("filters by country, region, month and athlete", async () => {

@@ -5,7 +5,7 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { LIST_SEARCH_NEXT } from "../../components/ListPage";
 import { useTasks } from "../../data/queries";
 import { LEAD_STATUSES, ORDER_STATUSES, PROJECT_STATUSES, TASK_STATUSES, visiblePages, type PageName } from "../../lib/constants";
-import { formatDate, formatDay } from "../../lib/format";
+import { formatDate, formatDay, formatDays } from "../../lib/format";
 import type { Role } from "../../lib/roles";
 import { supabase, unwrap } from "../../lib/supabase";
 import { setUiValue } from "../../lib/uiState";
@@ -92,7 +92,7 @@ export function subOf(hit: Pick<Hit, "kind" | "detail">): string {
       case "athlete":
         return [place];
       case "event":
-        return [str(d.date) ? formatDay(str(d.date)) : "", place];
+        return [str(d.date) ? formatDays(str(d.date), str(d.end)) : "", place];
       case "lead":
         return [str(d.organization), LEAD_STATUSES[str(d.status)] ?? "", str(d.country)];
       case "factory":

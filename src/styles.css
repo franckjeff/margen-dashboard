@@ -1802,3 +1802,7 @@ table.price-table th:last-child, table.price-table td.tier-remove { width: 48px;
 .dash-block:has(> .dash-block-body:empty) { display: none; }
 /* A row a filter or search hides stays hidden on phones too, where table rows are shown as cards. */
 tr[hidden], .list-section[hidden] { display: none !important; }
+
+/* The report window opened from the menu: bug or suggestion, and the way to the list. */
+.report-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+.report-top a { text-decoration: underline; text-underline-offset: 3px; }

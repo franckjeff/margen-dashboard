@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Dash, Optional, Needed } from "../../components/ui";
 import { useEvents, type Order } from "../../data/queries";
-import { formatDay } from "../../lib/format";
+import { formatDay, formatDays } from "../../lib/format";
 
 // When the club needs an order, and the race it's for: an event from Events, or another race typed in. With an
 // event linked, the database copies its name and date onto the order (and keeps them in step), so factories and
@@ -37,7 +37,7 @@ export function NeededByAndRaceFields({ order }: { order?: Order }) {
   const [race, setRace] = useState(order?.event_id ?? (order?.race_name || order?.race_date ? OTHER : ""));
   const today = new Date().toLocaleDateString("en-CA"); // The local day, as YYYY-MM-DD.
   // Events from today on, and the one the order is linked to even if it's past.
-  const choices = (events.data ?? []).filter((e) => e.event_date >= today || e.id === order?.event_id);
+  const choices = (events.data ?? []).filter((e) => (e.end_date ?? e.event_date) >= today || e.id === order?.event_id);
   return (
     <>
       <label>
@@ -51,7 +51,7 @@ export function NeededByAndRaceFields({ order }: { order?: Order }) {
           <option value="">No race</option>
           {choices.map((e) => (
             <option key={e.id} value={e.id}>
-              {e.name} · {formatDay(e.event_date)}
+              {e.name} · {formatDays(e.event_date, e.end_date)}
             </option>
           ))}
           <option value={OTHER}>Another race (not in Events)</option>

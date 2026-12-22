@@ -206,9 +206,9 @@ function EventsSection({ kind }: { kind: NewRolesGuide }) {
   return (
     <>
       <p>
-        <Ui>Events</Ui> lists the races, upcoming ones first, then past ones, each with its date and where it is. Click one to
-        open it. To add a race that isn&apos;t there yet, click <Ui>Add</Ui> and give its name and date, and its state and
-        country if you know them.
+        <Ui>Events</Ui> lists the races, upcoming ones first, then past ones, each with its start and end dates, how many days it lasts and where it is. Click one to
+        open it. To add a race that isn&apos;t there yet, click <Ui>Add</Ui> and give its name and start date, its end date
+        if it lasts more than one day, and its region and country if you know them.
       </p>
       <p>
         {kind === "marketing"
@@ -323,7 +323,7 @@ function QuestionsSection({ kind }: { kind: NewRolesGuide }) {
     [
       "Something in the app doesn't work.",
       <>
-        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and
+        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em>, at the foot of the menu. It opens over the page you&apos;re on, so nothing you were typing there is lost. Give it a title and
         say what happened, and add screenshots if they help (up to 5; you can paste them, or add more on the report later). The
         page you were on, the app&apos;s version and your browser are added for you. MARGEN gets an
         email. If they have a question, you get an email and the report shows <em>Waiting for you</em>: answer with a note on
@@ -333,7 +333,7 @@ function QuestionsSection({ kind }: { kind: NewRolesGuide }) {
     [
       "I'd like the app to do something new.",
       <>
-        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em> and click <Ui>Suggest a feature</Ui>. Say what you&apos;d like
+        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em> and choose <Ui>Suggest a feature</Ui>. Say what you&apos;d like
         and how it would help. MARGEN gets an email, and you follow it like a bug report.
       </>,
     ],

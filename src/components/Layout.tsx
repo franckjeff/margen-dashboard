@@ -10,6 +10,7 @@ import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { APP_VERSION, RELEASES, notesFor } from "../features/whatsNew/releases";
 import { useRememberPage } from "../features/bugs/lastPage";
+import { ReportBug } from "../features/bugs/ReportBug";
 import { usePresence } from "../lib/presence";
 import { MessageBar } from "../features/users/userMessages";
 import { audienceOf } from "../features/guide/guideText";
@@ -89,6 +90,8 @@ export function Layout() {
   const [menuCollapsed, setMenuCollapsed] = useMenuCollapsed();
   // On phones the menu is closed behind a Menu button, and closes again once a page is picked.
   const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
+  // Bugs & suggestions opens its form over the page, so what they were typing there isn't lost. Null while it's closed.
+  const [reporting, setReporting] = useState<"bug" | "feature" | null>(null);
   // The menu item a page claims (see useMenuPage), or else the one its address starts with.
   const [menuPage, setMenuPage] = useState<string | null>(null);
   const page = menuPage ?? pathname.split("/")[1];
@@ -234,7 +237,17 @@ export function Layout() {
               Help
             </span>
             {helpPages.map((p) => (
-              <NavLink key={p.name} to={`/${p.name}`} className={({ isActive }) => (isActive ? "active" : undefined)}>
+              <NavLink
+                key={p.name}
+                to={`/${p.name}`}
+                className={({ isActive }) => (isActive ? "active" : undefined)}
+                onClick={(e) => {
+                  // On the reports' own pages it goes to the list; Ctrl or Cmd click still opens the list in a new tab.
+                  if (p.name !== "bugs" || page === "bugs" || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                  e.preventDefault();
+                  setReporting("bug");
+                }}
+              >
                 {p.label}
                 {hasMenuCount(p.name) && <MenuCount page={p} />}
                 {p.name === "whats-new" && <NewMarker />}
@@ -267,6 +280,9 @@ export function Layout() {
           </div>
         </div>
       </aside>
+      {reporting && (
+        <ReportBug kind={reporting} onKind={setReporting} onClose={() => setReporting(null)} onSent={() => setReporting(null)} />
+      )}
       <main className="page">
         <TopSearch />
         <MessageBar />

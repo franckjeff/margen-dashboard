@@ -61,6 +61,17 @@ export const formatDate = (date: string) =>
 // A calendar day stored as "YYYY-MM-DD", shown as that same day wherever the user is.
 export const formatDay = (day: string) =>
   new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+// An event's days: "Oct 2 – 5, 2027", or just its day when it has no end date or ends the day it starts.
+export const formatDays = (start: string, end?: string | null) =>
+  end && end !== start
+    ? new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).formatRange(
+        new Date(`${start}T00:00:00`),
+        new Date(`${end}T00:00:00`),
+      )
+    : formatDay(start);
+// How many days that is, the first and last included. Counted in UTC, where every day has 24 hours.
+export const dayCount = (start: string, end?: string | null) =>
+  end ? Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1 : 1;
 export const formatDateTime = (date: string) =>
   new Date(date).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 

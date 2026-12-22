@@ -710,7 +710,7 @@ function NewOrderSection() {
         <li>Check your organization, name and email, which are filled in for you, and add a phone number if you like.</li>
         <li>
           Under <em>When you need it</em>, give the day you need the order in hand. If it&apos;s for a race, type its name in <em>Race</em> and
-          choose it. Not in the list? Click <Ui>Add a new event</Ui> and give its name, date and place: MARGEN checks it, and
+          choose it. Not in the list? Click <Ui>Add a new event</Ui> and give its name, dates and place: MARGEN checks it, and
           plans the order around the race.
         </li>
         <li>
@@ -855,7 +855,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       "Something in the app doesn't work.",
       <>
-        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em>, at the foot of the menu, and click <Ui>Report a bug</Ui>. Give it a title and say what happened, and add
+        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em>, at the foot of the menu. It opens over the page you&apos;re on, so nothing you were typing there is lost. Give it a title and say what happened, and add
         screenshots if they help (up to 5; you can paste them, or add more on the report later). The page you were on, the
         app&apos;s version and your browser are added for you. MARGEN gets an email. If they have a question,
         you get an email and the report shows <em>Waiting for you</em>: answer with a note on the report. When it&apos;s fixed,
@@ -866,7 +866,7 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       "I'd like the app to do something new.",
       <>
-        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em> and click <Ui>Suggest a feature</Ui>. Say what you&apos;d like
+        Open <Ui>Bugs &amp; suggestions</Ui> under <em>Help</em> and choose <Ui>Suggest a feature</Ui>. Say what you&apos;d like
         and how it would help, with screenshots if they help. MARGEN gets an email, and you follow it like a bug report: a
         question from MARGEN, or the news that it&apos;s done, comes by email.
       </>,

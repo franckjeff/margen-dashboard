@@ -1724,6 +1724,18 @@ end $f$;
 select pg_temp.check('events: a club adding one emails every admin', 'club', $q$select pg_temp.add_emailed_event('Club race')$q$, '1');
 select pg_temp.check('events: an athlete adding one emails every admin', 'athlete', $q$select pg_temp.add_emailed_event('Athlete race')$q$, '1');
 select pg_temp.check('events: an admin adding one emails no one', 'admin', $q$select pg_temp.add_emailed_event('Admin race')$q$, '0');
+select pg_temp.check('events: an end date can''t be before the start', 'admin',
+  $q$insert into public.events (name, event_date, end_date) values ('X', '2027-07-02', '2027-07-01')$q$, 'error');
+select pg_temp.check('events: a club adds one lasting several days', 'club',
+  $q$with x as (insert into public.events (name, event_date, end_date) values ('Long race', '2027-07-01', '2027-07-04') returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('events: the search says when an event ends', 'admin', $q$do $d$
+declare e uuid;
+begin
+  insert into public.events (name, event_date, end_date) values ('Access long race', '2027-07-01', '2027-07-04') returning id into e;
+  if (select s.detail ->> 'end' from public.search_everything('Access long race', 5) s where s.id = e) is distinct from '2027-07-04' then
+    raise exception 'no end date';
+  end if;
+end $d$$q$, 'ok');
 select pg_temp.check('events: a club edits the event it added', 'club', $q$do $d$
 declare e uuid;
 begin

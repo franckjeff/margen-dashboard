@@ -11,9 +11,10 @@ import { useNotice } from "../../components/Notice";
 import { BackLink, Count, Dash, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState, Needed } from "../../components/ui";
 import { useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { useAthletes, useEventAthletes, useEvents, type Athlete, type RaceEvent } from "../../data/queries";
-import { formatDay, fullName, place } from "../../lib/format";
+import { dayCount, formatDay, formatDays, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
+import { EventDateInputs, eventProblem } from "./EventDateInputs";
 import { HomeFlag } from "../athletes/athleteFields";
 
 // Events are races. Admins, Marketing, Athlete and Dealer accounts see and add them; whoever added one edits it, as do
@@ -24,9 +25,22 @@ import { HomeFlag } from "../athletes/athleteFields";
 export const today = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
+// An event's last day: it's upcoming until that day has passed.
+export const lastDay = (e: Pick<RaceEvent, "event_date" | "end_date">) => e.end_date ?? e.event_date;
+
 // "2027-03", shown as "Mar 2027", for the filter by month.
 const monthOf = (day: string) => day.slice(0, 7);
 const monthLabel = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short" });
+// Every month an event is on in, e.g. both for one from January 30 to February 2.
+function monthsOf(e: RaceEvent) {
+  const months = [monthOf(e.event_date)];
+  const last = monthOf(lastDay(e));
+  while (months.at(-1)! < last) {
+    const [y, m] = months.at(-1)!.split("-").map(Number);
+    months.push(m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`);
+  }
+  return months;
+}
 // The filters' choice for events with no country or state, or no athlete going.
 const NONE = "none";
 
@@ -83,8 +97,9 @@ function EventForm({ event }: { event?: RaceEvent }) {
         className="stack"
         onSubmit={(e) => {
           const v = formValues(e);
-          const row = { name: v.name.trim(), event_date: v.event_date, state: orNull(v.state), country: orNull(v.country) };
-          if (!row.name || !row.event_date) return notify("error", "The event needs a name and a date.");
+          const row = { name: v.name.trim(), event_date: v.event_date, end_date: orNull(v.end_date), state: orNull(v.state), country: orNull(v.country) };
+          const problem = eventProblem(row);
+          if (problem) return notify("error", problem);
           save.mutate({ row, id: event?.id, label: row.name });
         }}
       >
@@ -92,10 +107,7 @@ function EventForm({ event }: { event?: RaceEvent }) {
           <Needed>Name</Needed>
           <input name="name" required autoFocus autoComplete="off" maxLength={200} defaultValue={event?.name} placeholder="e.g. Molokai Hoe" />
         </label>
-        <label>
-          <Needed>Date</Needed>
-          <input type="date" name="event_date" required defaultValue={event?.event_date} />
-        </label>
+        <EventDateInputs start={event?.event_date} end={event?.end_date} />
         <PlaceInputs
           countryName="country"
           stateName="state"
@@ -230,7 +242,7 @@ function EventList({
   // States of the chosen country only, so the list stays short.
   const states = sorted(all.filter(inCountry).flatMap((e) => (e.state ? [e.state] : [])));
   const stateNow = state === NONE || states.includes(state) ? state : "";
-  const months = [...new Set(all.map((e) => monthOf(e.event_date)))].sort();
+  const months = [...new Set(all.flatMap(monthsOf))].sort();
   const monthNow = months.includes(month) ? month : "";
   // Athletes going to at least one event, A to Z.
   const goingIds = new Set(all.flatMap((e) => e.athleteIds));
@@ -241,7 +253,7 @@ function EventList({
   const shown = (e: RaceEvent) =>
     inCountry(e) &&
     (stateNow === "" || (stateNow === NONE ? !e.state : e.state === stateNow)) &&
-    (monthNow === "" || monthOf(e.event_date) === monthNow) &&
+    (monthNow === "" || monthsOf(e).includes(monthNow)) &&
     (!filtersAthletes ||
       athleteNow === "" ||
       (athleteNow === NONE ? e.athleteIds.length === 0 : athleteNow === WITH ? e.athleteIds.length > 0 : e.athleteIds.includes(athleteNow)));
@@ -323,7 +335,9 @@ function EventList({
         }
         head={
           <>
-            <SortHeader column="date">Date</SortHeader>
+            <SortHeader column="date">Start date</SortHeader>
+            <SortHeader column="end">End date</SortHeader>
+            <SortHeader column="days">Duration</SortHeader>
             <SortHeader column="name">Name</SortHeader>
             <SortHeader column="state">Region</SortHeader>
             <SortHeader column="country">Country</SortHeader>
@@ -339,13 +353,17 @@ function EventList({
           filteredOut: !shown(e),
           to: `/events/${e.id}`,
           label: e.name,
-          group: e.event_date < now ? "past" : "upcoming",
+          group: lastDay(e) < now ? "past" : "upcoming",
           search: `${e.name} ${place(e)}`.toLowerCase(),
-          sort: { date: e.event_date, name: e.name, state: e.state, country: e.country, attending: e.attending },
+          sort: { date: e.event_date, end: lastDay(e), days: dayCount(e.event_date, e.end_date), name: e.name, state: e.state, country: e.country, attending: e.attending },
           cells: (
             <>
               <td className="nowrap">{formatDay(e.event_date)}</td>
-              <td>
+              <td className="nowrap">
+                <OrDash>{e.end_date && formatDay(e.end_date)}</OrDash>
+              </td>
+              <td className="nowrap">{plural(dayCount(e.event_date, e.end_date), "day")}</td>
+              <td className="wrap-cell">
                 <Link to={`/events/${e.id}`} className="strong">
                   {e.name}
                 </Link>
@@ -410,7 +428,7 @@ function EventPage({ event, editing }: { event: RaceEvent; editing: boolean }) {
         <div className="title-block">
           <h1>{event.name}</h1>
           <p className="muted">
-            {formatDay(event.event_date)}
+            {formatDays(event.event_date, event.end_date)} · {plural(dayCount(event.event_date, event.end_date), "day")}
             {place(event) && ` · ${place(event)}`}
           </p>
         </div>
@@ -441,8 +459,18 @@ function EventPage({ event, editing }: { event: RaceEvent; editing: boolean }) {
           </div>
           <dl className="details across">
             <div>
-              <dt>Date</dt>
+              <dt>Start date</dt>
               <dd>{formatDay(event.event_date)}</dd>
+            </div>
+            <div>
+              <dt>End date</dt>
+              <dd>
+                <OrDash>{event.end_date && formatDay(event.end_date)}</OrDash>
+              </dd>
+            </div>
+            <div>
+              <dt>Duration</dt>
+              <dd>{plural(dayCount(event.event_date, event.end_date), "day")}</dd>
             </div>
             <div>
               <dt>Region</dt>

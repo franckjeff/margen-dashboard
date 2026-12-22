@@ -406,7 +406,8 @@ export function AdminLeadsSection() {
         to their details, with when and who made it.
       </p>
       <p>
-        <Link to="/events">Events</Link> lists the races, upcoming ones first. Admins, Marketing, Athlete, Dealer and club users all add
+        <Link to="/events">Events</Link> lists the races, upcoming ones first, with their start and end dates and how many days they last (leave the end date
+        empty for a one-day event). Admins, Marketing, Athlete, Dealer and club users all add
         events (clubs from the race box on <Ui>Submit an order</Ui>); whoever added one can edit it, and only admins delete them.
         When anyone but an admin adds one, every admin gets a <em>New event to check</em> email: fix or remove it here if it&apos;s wrong. Add athletes to an event on its page, or events on an
         athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Dealers see the events but not who goes.
@@ -802,7 +803,8 @@ export function AdminMoreSection() {
       </li>
       <li>
         <Link to="/bugs">Bugs &amp; suggestions</Link> lists the problems anyone reports with the app, and the features they
-        suggest; each person sees only their own. The <em>Type</em> menu shows bugs or suggestions only; a suggestion is marked{" "}
+        suggest; each person sees only their own. In the menu it opens the report form over your page: click{" "}
+        <Ui>See all reports</Ui> there for the list. The <em>Type</em> menu shows bugs or suggestions only; a suggestion is marked{" "}
         <Ui>Mark done</Ui> rather than fixed, and has no app errors.
         On a report you see where they were, the app&apos;s version, their browser and screen, and the app errors logged for
         them around then. Ask a question with a note: they get an email, and the report waits for their answer (tick{" "}

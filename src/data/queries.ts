@@ -169,7 +169,7 @@ export type OrderEvent = Pick<Tables<"order_events">, "id" | "order_id" | "actio
 // just themselves for an athlete).
 export type RaceEvent = Tables<"events"> & { attending: number; athleteIds: string[] };
 export type EventAthlete = { event_id: string; athlete_id: string; athlete: Pick<Athlete, "id" | "first_name" | "last_name" | "state" | "country"> | null };
-export type AthleteRace = { event_id: string; event: Pick<RaceEvent, "id" | "name" | "event_date" | "state" | "country"> | null };
+export type AthleteRace = { event_id: string; event: Pick<RaceEvent, "id" | "name" | "event_date" | "end_date" | "state" | "country"> | null };
 export type PriceEvent = Pick<Tables<"price_events">, "id" | "kind" | "subject" | "action" | "changed_at" | "changed_by_name"> & {
   changes: Record<string, { from?: unknown; to?: unknown }>;
   author: { email: string | null } | null;
@@ -929,7 +929,7 @@ export function useAthleteRaces(athleteId: string) {
     queryKey: [...keys.eventAthletes, "athlete", athleteId],
     queryFn: async (): Promise<AthleteRace[]> =>
       unwrap(
-        await supabase.from("event_athletes").select("event_id, event:events(id, name, event_date, state, country)").eq("athlete_id", athleteId),
+        await supabase.from("event_athletes").select("event_id, event:events(id, name, event_date, end_date, state, country)").eq("athlete_id", athleteId),
       ).sort((a, b) => (a.event?.event_date ?? "").localeCompare(b.event?.event_date ?? "")),
   });
 }
