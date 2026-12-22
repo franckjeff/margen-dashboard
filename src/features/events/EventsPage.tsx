@@ -1,8 +1,8 @@
 import { PlaceInputs } from "../../components/PlaceInputs";
 import { EVENT_COUNTRIES } from "../../lib/places";
-import { useState } from "react";
-import { useUiState } from "../../lib/uiState";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { setUiValue, useUiState } from "../../lib/uiState";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
@@ -146,8 +146,52 @@ export function EventsPage({ id, editing = false }: { id?: string; editing?: boo
   return <EventList all={all} now={now} me={me} canDelete={canDelete} seesAthletes={seesAthletes} ask={ask} removeMany={removeMany} athletes={athletes.data ?? []} loading={loadingState([events])} newEvent={id === "new"} role={role} />;
 }
 
-// The Events list, with its filters by country, state, month and (for admins and Marketing) athlete. Each filter only
-// offers what the events have; the choices stay while moving between pages.
+// The Events list's filters live in its link (#/events?country=…&region=…&month=…&athletes=…), so a filtered list
+// can be shared. They're also remembered: opening Events again with none in the link brings back the last ones.
+const FILTER_KEYS = ["country", "region", "month", "athletes"] as const;
+type FilterKey = (typeof FILTER_KEYS)[number];
+const LAST_FILTERS = "eventsListFilters";
+// The Athletes filter's choices besides one athlete: events with anyone going.
+const WITH = "with";
+
+function useEventFilters() {
+  const [params, setParams] = useSearchParams();
+  const [last] = useUiState(LAST_FILTERS, "");
+  const kept = new URLSearchParams();
+  for (const k of FILTER_KEYS) if (params.get(k)) kept.set(k, params.get(k)!);
+  const now = kept.toString();
+  useEffect(() => {
+    if (!now && last) setParams(new URLSearchParams(last), { replace: true });
+    // Only when the list opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Remembers the filters in the link, however they got there (a shared link included).
+  useEffect(() => {
+    if (now) setUiValue(LAST_FILTERS, now);
+  }, [now]);
+  const write = (next: URLSearchParams) => {
+    setParams(next, { replace: true });
+    const nextKept = new URLSearchParams();
+    for (const k of FILTER_KEYS) if (next.get(k)) nextKept.set(k, next.get(k)!);
+    setUiValue(LAST_FILTERS, nextKept.toString());
+  };
+  const get = (key: FilterKey) => params.get(key) ?? "";
+  const set = (key: FilterKey) => (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    write(next);
+  };
+  const clear = () => {
+    const next = new URLSearchParams(params);
+    for (const k of FILTER_KEYS) next.delete(k);
+    write(next);
+  };
+  return { get, set, clear };
+}
+
+// The Events list, with its filters by country, region, month and (for admins and Marketing) athletes going. Each
+// filter only offers what the events have.
 function EventList({
   all,
   now,
@@ -173,10 +217,11 @@ function EventList({
   newEvent: boolean;
   role: string;
 }) {
-  const [country, setCountry] = useUiState("eventsCountryFilter", "");
-  const [state, setState] = useUiState("eventsStateFilter", "");
-  const [month, setMonth] = useUiState("eventsMonthFilter", "");
-  const [athlete, setAthlete] = useUiState("eventsAthleteFilter", "");
+  const filter = useEventFilters();
+  const [country, setCountry] = [filter.get("country"), filter.set("country")];
+  const [state, setState] = [filter.get("region"), filter.set("region")];
+  const [month, setMonth] = [filter.get("month"), filter.set("month")];
+  const [athlete, setAthlete] = [filter.get("athletes"), filter.set("athletes")];
   const filtersAthletes = seesAthletes && role !== "athlete";
   const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
   const countries = sorted(all.flatMap((e) => (e.country ? [e.country] : [])));
@@ -190,19 +235,22 @@ function EventList({
   // Athletes going to at least one event, A to Z.
   const goingIds = new Set(all.flatMap((e) => e.athleteIds));
   const goingAthletes = athletes.filter((a) => goingIds.has(a.id));
-  const athleteNow = athlete === NONE || goingAthletes.some((a) => a.id === athlete) ? athlete : "";
+  const athleteNow = athlete === NONE || athlete === WITH || goingAthletes.some((a) => a.id === athlete) ? athlete : "";
+  const filtered = Boolean(countryNow || stateNow || monthNow || (filtersAthletes && athleteNow));
   const shown = (e: RaceEvent) =>
     inCountry(e) &&
     (stateNow === "" || (stateNow === NONE ? !e.state : e.state === stateNow)) &&
     (monthNow === "" || monthOf(e.event_date) === monthNow) &&
-    (!filtersAthletes || athleteNow === "" || (athleteNow === NONE ? e.athleteIds.length === 0 : e.athleteIds.includes(athleteNow)));
+    (!filtersAthletes ||
+      athleteNow === "" ||
+      (athleteNow === NONE ? e.athleteIds.length === 0 : athleteNow === WITH ? e.athleteIds.length > 0 : e.athleteIds.includes(athleteNow)));
 
   return (
     <>
       {newEvent && <AddEvent />}
       <ListPage
         title="Events"
-        count={all.filter(shown).length}
+        countShown
         newTo="/events/new"
         newLabel="Add"
         placeholder="Search events"
@@ -239,13 +287,23 @@ function EventList({
             {filtersAthletes && (
               <select className="filter" aria-label="Filter by athlete" value={athleteNow} onChange={(e) => setAthlete(e.target.value)}>
                 <option value="">All athletes</option>
-                {goingAthletes.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {fullName(a)}
-                  </option>
-                ))}
-                <option value={NONE}>No athlete going</option>
+                <option value={WITH}>With athletes</option>
+                <option value={NONE}>Without athletes</option>
+                {goingAthletes.length > 0 && (
+                  <optgroup label="Going">
+                    {goingAthletes.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {fullName(a)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
+            )}
+            {filtered && (
+              <button type="button" className="ghost small" onClick={filter.clear}>
+                Clear filters
+              </button>
             )}
           </>
         }

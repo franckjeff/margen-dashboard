@@ -33,12 +33,12 @@ vi.mock("../../data/queries", async (original) => ({
   useEventAthletes: () => done([]),
 }));
 
-const show = (id?: string) =>
+const show = (id?: string, at = "/events") =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NoticeProvider>
         <ConfirmProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[at]}>
             <EventsPage id={id} />
           </MemoryRouter>
         </ConfirmProvider>
@@ -131,6 +131,101 @@ describe("Events", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by athlete" }), "Ana Lopes");
     expect(shown()).toEqual(["Fiji Cup"]);
     athletes = [];
+  });
+
+  describe("filters in the link", () => {
+    const race = (id: string, name: string, date: string, country: string, going: string[] = []) =>
+      event(id, name, date, { country, attending: going.length, athleteIds: going });
+    beforeEach(() => {
+      signedIn = { userId: "me", role: "admin" };
+      athletes = [{ id: "a1", first_name: "Kai", last_name: "Lenny" }];
+      events = [
+        race("e1", "Waikato Sprint", "2999-03-07", "New Zealand", ["a1"]),
+        race("e2", "Auckland Relay", "2999-03-21", "New Zealand"),
+        race("e3", "Gold Coast Ocean", "2999-04-11", "Australia"),
+        race("e4", "Sydney Harbour", "2999-03-14", "Australia", ["a1"]),
+        race("e5", "Tahiti Va'a", "2999-05-02", "French Polynesia"),
+      ];
+    });
+    afterEach(() => {
+      athletes = [];
+    });
+    const names = () => screen.getAllByRole("link").map((l) => l.textContent ?? "").filter((t) => /Sprint|Relay|Ocean|Harbour|Va'a/.test(t)).sort();
+    const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+
+    it("filters by country, month and Without athletes, alone and together, with X of the total in the heading", async () => {
+      const user = userEvent.setup();
+      show();
+      expect(heading()).toBe("Events 5");
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by country" }), "New Zealand");
+      expect(names()).toEqual(["Auckland Relay", "Waikato Sprint"]);
+      expect(heading()).toBe("Events 2 of 5");
+      await user.click(screen.getByRole("button", { name: "Clear filters" }));
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by month" }), "2999-03");
+      expect(names()).toEqual(["Auckland Relay", "Sydney Harbour", "Waikato Sprint"]);
+      expect(heading()).toBe("Events 3 of 5");
+      await user.click(screen.getByRole("button", { name: "Clear filters" }));
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by athlete" }), "Without athletes");
+      expect(names()).toEqual(["Auckland Relay", "Gold Coast Ocean", "Tahiti Va'a"]);
+      expect(heading()).toBe("Events 3 of 5");
+      // All three together.
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by country" }), "New Zealand");
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by month" }), "2999-03");
+      expect(names()).toEqual(["Auckland Relay"]);
+      expect(heading()).toBe("Events 1 of 5");
+      // With athletes, and the search on top.
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by athlete" }), "With athletes");
+      expect(names()).toEqual(["Waikato Sprint"]);
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by country" }), "All countries");
+      await user.type(screen.getByRole("searchbox", { name: "Search events" }), "sydney");
+      expect(names()).toEqual(["Sydney Harbour"]);
+      expect(heading()).toBe("Events 1 of 5");
+      await user.clear(screen.getByRole("searchbox", { name: "Search events" }));
+      // One click clears every filter.
+      await user.click(screen.getByRole("button", { name: "Clear filters" }));
+      expect(names()).toHaveLength(5);
+      expect(heading()).toBe("Events 5");
+      expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+    });
+
+    it("opens a shared link already filtered", () => {
+      show(undefined, "/events?country=Australia&athletes=none");
+      expect(names()).toEqual(["Gold Coast Ocean"]);
+      expect(screen.getByRole("combobox", { name: "Filter by country" })).toHaveValue("Australia");
+      expect(screen.getByRole("combobox", { name: "Filter by athlete" })).toHaveValue("none");
+      expect(heading()).toBe("Events 1 of 5");
+    });
+
+    it("brings back the last filters when Events opens again with none in the link", async () => {
+      const user = userEvent.setup();
+      const first = show();
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by country" }), "Australia");
+      first.unmount();
+      show();
+      expect(names()).toEqual(["Gold Coast Ocean", "Sydney Harbour"]);
+    });
+
+    it("remembers a shared link's filters for the next time Events opens", () => {
+      show(undefined, "/events?country=French%20Polynesia").unmount();
+      show();
+      expect(names()).toEqual(["Tahiti Va'a"]);
+    });
+
+    it("never lets a filter change widen what's ticked for Delete", async () => {
+      const user = userEvent.setup();
+      show();
+      await user.click(screen.getByRole("checkbox", { name: "Select Gold Coast Ocean" }));
+      await user.click(screen.getByRole("checkbox", { name: "Select Waikato Sprint" }));
+      expect(screen.getByText("2 selected")).toBeInTheDocument();
+      // Hiding Gold Coast unticks it…
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by country" }), "New Zealand");
+      expect(screen.getByText("1 selected")).toBeInTheDocument();
+      // …so showing it again doesn't tick it back.
+      await user.click(screen.getByRole("button", { name: "Clear filters" }));
+      expect(screen.getByText("1 selected")).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: "Select Gold Coast Ocean" })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "Select Waikato Sprint" })).toBeChecked();
+    });
   });
 
   it("offers no athlete filter to dealers or athletes", () => {

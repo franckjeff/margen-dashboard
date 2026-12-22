@@ -196,6 +196,7 @@ function useRowSelection(visibleKeys: string[]) {
 export function ListPage({
   title,
   count,
+  countShown = false,
   newTo,
   newLabel,
   placeholder,
@@ -216,6 +217,8 @@ export function ListPage({
   title: string;
   // Shown beside the title; leave out for a list with no count (Items, whose rows are genders, not items).
   count?: number;
+  // Instead of count: how many rows the filters and search show, as "12 of 68" when some are hidden.
+  countShown?: boolean;
   // Leave out for a list the user can't add to.
   newTo?: string;
   newLabel?: string;
@@ -250,6 +253,15 @@ export function ListPage({
   // Ticked rows: only those shown that can be deleted count, and the header box ticks every one of them.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
   const tickedKeys = sorted.filter((r) => visible(r) && !r.blocker && ticked.has(r.key)).map((r) => r.key);
+  // A row the filters or search hide is unticked, so showing it again never adds it back to what Delete would remove.
+  const shownKeys = sorted.filter(visible).map((r) => r.key).join("\n");
+  const [ticksFor, setTicksFor] = useState(shownKeys);
+  if (ticksFor !== shownKeys) {
+    setTicksFor(shownKeys);
+    const stillShown = new Set(shownKeys.split("\n"));
+    if ([...ticked].some((k) => !stillShown.has(k))) setTicked(new Set([...ticked].filter((k) => stillShown.has(k))));
+  }
+  const shownCount = rows.filter(visible).length;
   const tick = (keys: string[], on: boolean) =>
     setTicked((current) => {
       const next = new Set(current);
@@ -410,7 +422,14 @@ export function ListPage({
     <>
       <div className="page-head">
         <h1>
-          {title} {count !== undefined && <Count n={count} />}
+          {title}{" "}
+          {countShown ? (
+            loading ? null : (
+              <span className="count">{shownCount < rows.length ? `${shownCount} of ${rows.length}` : rows.length}</span>
+            )
+          ) : (
+            count !== undefined && <Count n={count} />
+          )}
         </h1>
         {filters}
         <SearchBox value={query} onChange={setQuery} placeholder={placeholder} />

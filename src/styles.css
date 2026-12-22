@@ -334,7 +334,7 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 }
 .site-bar a { color: #7cf74e; text-decoration: none; }
 .site-bar a:hover { text-decoration: underline; }
-.app-shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: calc(100vh - var(--site-bar)); }
+.app-shell { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: calc(100vh - var(--site-bar)); }
 .sidebar {
   position: sticky;
   top: var(--site-bar);
@@ -354,16 +354,16 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   color: var(--on-olive);
 }
 /* Clear space around the logo: at least the width of two strokes. */
-.sidebar .brand { padding: 14px 24px 12px; }
+.sidebar .brand { padding: 14px 18px 12px; }
 .sidebar .brand:hover { text-decoration: none; }
 .tabs { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
   display: flex;
   align-items: center;
-  padding: 8px 24px 8px 21px;
+  padding: 7px 18px 7px 15px;
   color: var(--on-olive-soft);
-  font: 400 0.8rem var(--heading);
+  font: 400 0.72rem var(--heading);
   text-transform: uppercase;
   letter-spacing: 0.025em;
   white-space: nowrap;
@@ -377,11 +377,11 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 8px 20px 8px 24px;
+  padding: 7px 14px 7px 18px;
   border: 0;
   border-radius: 0;
   background: none;
-  font: 400 0.8rem var(--heading);
+  font: 400 0.72rem var(--heading);
   text-transform: uppercase;
   letter-spacing: 0.025em;
   color: var(--on-olive-soft);
@@ -393,9 +393,9 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .tab-group.open > .tab-group-label .chevron { transform: rotate(90deg); }
 .tab-group-pages { display: flex; flex-direction: column; gap: 2px; }
 .tab-group:not(.open) .tab-group-pages { display: none; }
-.tab-group .tab { padding-left: 53px; font-size: 0.78rem; }
+.tab-group .tab { padding-left: 43px; font-size: 0.7rem; }
 /* The icon in front of a top-level menu entry; group pages line up with the text after it. */
-.menu-icon { width: 17px; height: 17px; flex: none; margin-right: 12px; opacity: 0.85; }
+.menu-icon { width: 15px; height: 15px; flex: none; margin-right: 10px; opacity: 0.85; }
 .tab.active .menu-icon, .tab:hover .menu-icon, .tab-group-label:hover .menu-icon { opacity: 1; }
 .tab-group-name { display: flex; align-items: center; }
 .tab-count { margin-left: 6px; font-weight: 600; color: var(--on-olive); }
@@ -445,28 +445,28 @@ legend { padding: 0; margin-bottom: 6px; font: 500 0.75rem var(--heading); text-
 .footer-heading .theme-toggle { margin-left: auto; margin-right: -6px; }
 .help-links {
   margin-top: auto;
-  padding: 14px 24px 16px;
+  padding: 14px 18px 16px;
   border-top: 1px solid var(--on-olive-12);
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
 }
-.help-links a { color: var(--on-olive-soft); font-size: 0.78rem; text-decoration: none; white-space: nowrap; }
+.help-links a { color: var(--on-olive-soft); font-size: 0.72rem; text-decoration: none; white-space: nowrap; }
 .help-links a:hover, .help-links a.active { color: var(--on-olive); text-decoration: underline; }
 .help-links .tab-count { margin-left: 4px; }
 .help-links .new-marker { margin-left: 6px; }
 .help-links + .user { margin-top: 0; }
 .user {
   margin-top: auto;
-  padding: 14px 24px 20px;
+  padding: 14px 18px 20px;
   border-top: 1px solid var(--on-olive-12);
   display: grid;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: 0.74rem;
 }
-.user-email { color: var(--on-olive); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-email { color: var(--on-olive); font-size: 0.72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-actions { display: flex; align-items: center; gap: 6px; }
 /* Small text links under the role: Change password and Sign out. */
 .user-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.user-links a, .user-links .link-button { color: var(--on-olive-soft); font: inherit; font-size: 0.78rem; text-decoration: none; }
+.user-links a, .user-links .link-button { color: var(--on-olive-soft); font: inherit; font-size: 0.72rem; text-decoration: none; }
 .user-links a:hover, .user-links .link-button:hover { color: var(--on-olive); text-decoration: underline; }
 .account-form { max-width: 420px; }
 .theme-toggle { color: var(--on-olive-soft); }
@@ -855,6 +855,15 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .dashboard-notes, .scrapbook { margin-top: 20px; }
 .scrapbook-text { line-height: 1.5; }
 .scrapbook p { margin: 8px 0 0; }
+/* Folded and read-only until Expand or Edit: the title, when it was saved, and its first few lines. */
+.scrapbook-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.scrapbook-head h2 { margin: 0; }
+.scrapbook-saved { flex: 1 1 auto; }
+.scrapbook-actions { display: flex; gap: 8px; margin-left: auto; }
+.scrapbook-head + .scrapbook-text, .scrapbook-head + p { margin-top: 10px; }
+.scrapbook-preview { max-height: 7.5em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+.scrapbook-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.scrapbook-foot p { margin: 0; flex: 1 1 auto; }
 .dashboard-notes .notes-list { margin-top: 0; }
 .dashboard-notes .empty { padding: 0; }
 
