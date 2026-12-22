@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.35.1",
+    date: "2026-12-23",
+    summary: "AVIF files work as profile photos.",
+    notes: {
+      admin: [{title: "AVIF profile photos", text: "A profile photo can now also be an AVIF file, as well as a JPEG, PNG or WebP."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "AVIF profile photos", text: "A profile photo can now also be an AVIF file, as well as a JPEG, PNG or WebP."}],
+      athlete: [{title: "AVIF profile photos", text: "A profile photo can now also be an AVIF file, as well as a JPEG, PNG or WebP."}],
+      designer: [],
+    },
+  },
+  {
     version: "1.35.0",
     date: "2026-12-23",
     summary: "A profile photo for each athlete.",
