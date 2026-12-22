@@ -224,11 +224,14 @@ export function useDbAction<V>({
   run,
   success,
   failure,
+  onError,
 }: {
   tables: TableName[];
   run: (variables: V) => Promise<unknown>;
   success?: (variables: V) => string | null | undefined;
   failure: (variables: V) => string;
+  // Also run when it fails, e.g. to undo what a form showed ahead of the save.
+  onError?: (variables: V) => void;
 }) {
   const queryClient = useQueryClient();
   const { notify, clear } = useNotice();
@@ -240,7 +243,9 @@ export function useDbAction<V>({
       if (text) notify("success", text);
       else if (text === null) clear();
     },
-    onError: (error, variables) =>
-      notify("error", error instanceof NotChanged ? error.message : `${failure(variables)}: ${messageOf(error)}`),
+    onError: (error, variables) => {
+      onError?.(variables);
+      notify("error", error instanceof NotChanged ? error.message : `${failure(variables)}: ${messageOf(error)}`);
+    },
   });
 }

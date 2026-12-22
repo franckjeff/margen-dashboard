@@ -82,7 +82,6 @@ export const keys = {
   // Under the projects key: a project's orders refresh with it.
   projects: ["projects"] as const,
   projectPeople: ["projects", "people"] as const,
-  projectOrders: (projectId: string) => ["projects", projectId, "orders"] as const,
   availability: ["availability"] as const,
   meetings: ["meetings"] as const,
   bugReports: ["bugReports"] as const,
@@ -130,7 +129,7 @@ export type Lead = Tables<"leads">;
 // Only the order page fetches the delivery details (useOrder), so lists and reports don't have them.
 type DeliveryField = Extract<keyof Tables<"orders">, `delivery_${string}`>;
 // Only an order's own page reads these and the delivery details.
-type PageField = DeliveryField | "delivery_from_organization" | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id" | "project_id";
+type PageField = DeliveryField | "delivery_from_organization" | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id";
 export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
   Partial<Pick<Tables<"orders">, PageField>> & {
   created_at: string;
@@ -421,7 +420,7 @@ const DELIVERY_COLUMNS =
   "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note, delivery_from_organization";
 
 // When the club needs the order, and the race it's for. Only the order's page reads them.
-const RACE_COLUMNS = "needed_by, event_id, race_date, race_name, project_id";
+const RACE_COLUMNS = "needed_by, event_id, race_date, race_name";
 
 // One order, for its page, with its delivery details; null when it doesn't exist or the user can't see it.
 export function useOrder(id: string) {
@@ -618,7 +617,7 @@ export function useOrderIdSuggestions(text: string) {
 }
 
 // The orders a task can be about: those not shipped, cancelled or archived yet, newest first.
-export type OrderChoice = Pick<Order, "id" | "margen_order_id"> & { factory: { name: string } | null; project_id?: string | null };
+export type OrderChoice = Pick<Order, "id" | "margen_order_id"> & { factory: { name: string } | null };
 export function useOpenOrders() {
   return useQuery({
     queryKey: keys.openOrders,
@@ -626,7 +625,7 @@ export function useOpenOrders() {
       unwrap(
         await supabase
           .from("orders")
-          .select("id, margen_order_id, factory:factories(name), project_id")
+          .select("id, margen_order_id, factory:factories(name)")
           .is("archived_at", null)
           .in("order_status", OPEN_ORDER_STATUSES)
           .order("created_at", { ascending: false }),
@@ -724,25 +723,6 @@ export function useMeetingPeople() {
   return useQuery({
     queryKey: [...keys.projectPeople, "meetings"],
     queryFn: async (): Promise<MeetingPerson[]> => unwrap(await supabase.rpc("meeting_people")),
-  });
-}
-
-// A project's orders: all of them for admins, a factory's own for factory users, none for anyone else.
-export type ProjectOrder = Pick<Tables<"orders">, "id" | "margen_order_id" | "order_status" | "production_status"> & {
-  organization: { name: string } | null;
-};
-export function useProjectOrders(projectId: string, enabled = true) {
-  return useQuery({
-    queryKey: keys.projectOrders(projectId),
-    enabled,
-    queryFn: async (): Promise<ProjectOrder[]> =>
-      unwrap(
-        await supabase
-          .from("orders")
-          .select("id, margen_order_id, order_status, production_status, organization:organizations(name)")
-          .eq("project_id", projectId)
-          .order("margen_order_id"),
-      ),
   });
 }
 

@@ -47,7 +47,6 @@ const pages: [string, string, ReactElement][] = [
   ["athlete", "/athletes", <AthletesPage id="new" />],
   ["lead", "/leads", <LeadsPage id="new" />],
   ["item", "/items", <ItemsPage id="new" />],
-  ["order", "/customs", <OrdersPage id="new" />],
 ];
 
 describe.each(pages)("Adding a %s", (noun, path, page) => {
@@ -63,5 +62,18 @@ describe.each(pages)("Adding a %s", (noun, path, page) => {
     renderAt(path, page);
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.getByTestId("where")).toHaveTextContent(new RegExp(`^${path}$`));
+  });
+});
+
+// Orders are created on the order form, not in a window: Add on New opens it, and the old address goes there.
+describe("Adding an order", () => {
+  it("opens the order form from Add", () => {
+    renderAt("/customs", <OrdersPage />);
+    expect(screen.getByRole("link", { name: "Add" })).toHaveAttribute("href", "/order");
+  });
+
+  it("sends the old Add order address to the order form", () => {
+    renderAt("/customs", <OrdersPage id="new" />);
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/order$/);
   });
 });

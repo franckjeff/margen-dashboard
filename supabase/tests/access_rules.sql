@@ -1686,23 +1686,68 @@ insert into public.event_athletes (event_id, athlete_id) values
 do $$
 declare who text;
 begin
-  foreach who in array array['admin', 'marketing', 'athlete', 'dealer'] loop
+  foreach who in array array['admin', 'marketing', 'athlete', 'dealer', 'club'] loop
     perform pg_temp.check('events: ' || who || ' sees them', who,
       $q$select count(*) from public.events where id in ('0000ace5-0000-4000-8000-0000000e0001', '0000ace5-0000-4000-8000-0000000e0002')$q$, '2');
     perform pg_temp.check('events: ' || who || ' adds one', who,
       $q$with x as (insert into public.events (name, event_date) values ('New race', '2027-07-01') returning 1) select count(*) from x$q$, '1');
   end loop;
-  foreach who in array array['anon', 'club', 'factory', 'designer'] loop
+  foreach who in array array['anon', 'factory', 'designer'] loop
     perform pg_temp.check('events: ' || who || ' sees none', who, 'select count(*) from public.events', '0');
+  end loop;
+  foreach who in array array['anon', 'club', 'factory', 'designer'] loop
     perform pg_temp.check('event_athletes: ' || who || ' sees none', who, 'select count(*) from public.event_athletes', '0');
   end loop;
-  foreach who in array array['club', 'factory', 'designer'] loop
+  foreach who in array array['factory', 'designer'] loop
     perform pg_temp.check('events: ' || who || ' can''t add', who, $q$insert into public.events (name, event_date) values ('X', '2027-07-01')$q$, 'denied');
   end loop;
 end $$;
 select pg_temp.check('events: an event can''t be added in someone else''s name', 'dealer',
   format($q$insert into public.events (name, event_date, created_by) values ('X', '2027-07-01', %L)$q$, pg_temp.user_id('admin')), 'denied');
 select pg_temp.check('events: a blank name is refused', 'admin', $q$insert into public.events (name, event_date) values ('  ', '2027-07-01')$q$, 'error');
+
+-- Someone other than an admin adding an event emails every admin, to check it; an admin adding one emails no one.
+create function pg_temp.event_added_emails(e uuid) returns bigint language sql security definer as $f$
+  select count(*) from public.email_outbox o where o.kind = 'event_added' and o.event_id = e
+$f$;
+create function pg_temp.admins_emailed(e uuid) returns int language sql security definer as $f$
+  select (pg_temp.event_added_emails(e) = (select count(*) from public.profiles p where p.role = 'admin' and p.disabled_at is null
+                                              and coalesce(btrim(p.email), '') <> '') and pg_temp.event_added_emails(e) > 0)::int
+$f$;
+create function pg_temp.add_emailed_event(race text) returns int language plpgsql as $f$
+declare e uuid;
+begin
+  insert into public.events (name, event_date) values (race, '2027-08-01') returning id into e;
+  return pg_temp.admins_emailed(e);
+end $f$;
+select pg_temp.check('events: a club adding one emails every admin', 'club', $q$select pg_temp.add_emailed_event('Club race')$q$, '1');
+select pg_temp.check('events: an athlete adding one emails every admin', 'athlete', $q$select pg_temp.add_emailed_event('Athlete race')$q$, '1');
+select pg_temp.check('events: an admin adding one emails no one', 'admin', $q$select pg_temp.add_emailed_event('Admin race')$q$, '0');
+select pg_temp.check('events: a club edits the event it added', 'club', $q$do $d$
+declare e uuid;
+begin
+  insert into public.events (name, event_date) values ('Club race', '2027-08-01') returning id into e;
+  update public.events set name = 'Club race renamed' where id = e;
+  if not found then raise exception 'not changed'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('events: a club can''t edit someone else''s event', 'club',
+  $q$with x as (update public.events set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000e0001' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('events: a club can''t delete', 'club', 'with x as (delete from public.events returning 1) select count(*) from x', '0');
+-- A club's order request keeps its race's event, and the order made from it is linked to it.
+select pg_temp.check('events: an order request keeps its event, and the order gets it', 'admin', $q$do $d$
+declare made uuid;
+begin
+  perform public.submit_order_request('Club', 'Name', 'access-event@example.invalid', '', '', '',
+    '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 1}]', '', '{}', null, null, null,
+    '0000ace5-0000-4000-8000-0000000e0001');
+  if (select r.race_name from public.order_requests r where r.email = 'access-event@example.invalid') is distinct from 'Access test race' then
+    raise exception 'the request didn''t copy the race';
+  end if;
+  made := public.convert_order_request((select id from public.order_requests where email = 'access-event@example.invalid'), 'ACCESS_EVENT');
+  if (select o.event_id from public.orders o where o.id = made) is distinct from '0000ace5-0000-4000-8000-0000000e0001' then
+    raise exception 'the order isn''t linked to the event';
+  end if;
+end $d$$q$, 'ok');
 select pg_temp.check('events: a dealer edits the event they added', 'dealer',
   $q$with x as (update public.events set name = 'Renamed' where id = '0000ace5-0000-4000-8000-0000000e0002' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('events: a dealer can''t edit someone else''s event', 'dealer',
@@ -2113,7 +2158,6 @@ insert into public.tasks (id, title, assignee_id, project_id) values
   ('0000ace5-0000-4000-8000-0000000a3102', 'Access test project task for the designer', pg_temp.user_id('designer'), '0000ace5-0000-4000-8000-0000000a3001'),
   ('0000ace5-0000-4000-8000-0000000a3103', 'Access test project task for marketing', pg_temp.user_id('marketing'), '0000ace5-0000-4000-8000-0000000a3002'),
   ('0000ace5-0000-4000-8000-0000000a3104', 'Access test project task for the admin', pg_temp.user_id('admin'), '0000ace5-0000-4000-8000-0000000a3001');
-update public.orders set project_id = '0000ace5-0000-4000-8000-0000000a3001' where id::text like '0000ace5-0000-4000-8000-0000000d000%';
 insert into public.notes (project_id, body) values ('0000ace5-0000-4000-8000-0000000a3001', 'Access test project note');
 create function pg_temp.outbox(k text, project uuid, who text) returns bigint language sql security definer as $f$
   select count(*) from public.email_outbox where kind = k and project_id = project and recipient_id = pg_temp.user_id(who);
@@ -2121,8 +2165,7 @@ $f$;
 create function pg_temp.delete_project_1() returns bigint language plpgsql as $f$
 begin
   delete from public.projects where id = '0000ace5-0000-4000-8000-0000000a3001';
-  return (select count(*) from public.tasks where id in ('0000ace5-0000-4000-8000-0000000a3101', '0000ace5-0000-4000-8000-0000000a3102', '0000ace5-0000-4000-8000-0000000a3104') and project_id is null)
-       + (select count(*) from public.orders where id::text like '0000ace5-0000-4000-8000-0000000d000%' and project_id is null);
+  return (select count(*) from public.tasks where id in ('0000ace5-0000-4000-8000-0000000a3101', '0000ace5-0000-4000-8000-0000000a3102', '0000ace5-0000-4000-8000-0000000a3104') and project_id is null);
 end $f$;
 create function pg_temp.add_delegate_to_1() returns bigint language plpgsql as $f$
 begin
@@ -2146,12 +2189,6 @@ begin
   update public.projects set due_date = current_date + 3 where id = '0000ace5-0000-4000-8000-0000000a3001';
   perform private.queue_project_due_soon_emails();
   return pg_temp.outbox('project_due_soon', '0000ace5-0000-4000-8000-0000000a3001', 'marketing');
-end $f$;
-create function pg_temp.order_b_moves_project() returns bigint language plpgsql as $f$
-begin
-  update public.orders set project_id = '0000ace5-0000-4000-8000-0000000a3002' where id = '0000ace5-0000-4000-8000-0000000d0002';
-  return (select count(*) from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0002'
-          and changes -> 'project' ->> 'to' = 'Access test project two');
 end $f$;
 
 select pg_temp.check('projects: admin sees all', 'admin', $q$select count(*) from public.projects where id::text like '0000ace5-%'$q$, '2');
@@ -2178,7 +2215,7 @@ select pg_temp.check('projects: designer can''t change it', 'designer', $q$with 
 select pg_temp.check('projects: only admins change the owner', 'marketing', format($q$update public.projects set owner_id = %L where id = '0000ace5-0000-4000-8000-0000000a3001'$q$, pg_temp.user_id('marketing_b')), 'denied');
 select pg_temp.check('projects: admin changes the owner, who is emailed', 'admin', 'select pg_temp.give_project_1_to_marketing_b()', '1');
 select pg_temp.check('projects: owner can''t delete it', 'marketing', $q$with x as (delete from public.projects returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('projects: deleting one keeps its tasks and orders', 'admin', 'select pg_temp.delete_project_1()', '5');
+select pg_temp.check('projects: deleting one keeps its tasks', 'admin', 'select pg_temp.delete_project_1()', '3');
 select pg_temp.check('projects: due soon emails the owner', 'admin', 'select pg_temp.project_1_due_soon()', '1');
 
 select pg_temp.check('project_delegates: owner adds one, who is emailed', 'marketing', 'select pg_temp.add_delegate_to_1()', '1');
@@ -2202,10 +2239,8 @@ select pg_temp.check('tasks: Delegate Admin can''t change another project''s', '
 select pg_temp.check('tasks: designer still only changes the status in a project', 'designer', $q$update public.tasks set title = 'x' where id = '0000ace5-0000-4000-8000-0000000a3102'$q$, 'denied');
 select pg_temp.check('tasks: the assignee''s name is kept on it', 'marketing', $q$select count(*) from public.tasks where id = '0000ace5-0000-4000-8000-0000000a3101' and assignee_name = 'factory@access-test.invalid'$q$, '1');
 
-select pg_temp.check('orders: factory sees its own in a project', 'factory', $q$select count(*) from public.orders where project_id = '0000ace5-0000-4000-8000-0000000a3001'$q$, '1');
 select pg_temp.check('orders: project owner sees none', 'marketing', $q$select count(*) from public.orders$q$, '0');
-select pg_temp.check('orders: factory can''t take one out of a project', 'factory', $q$update public.orders set project_id = null where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
-select pg_temp.check('orders: moving one to a project shows in its history', 'admin', 'select pg_temp.order_b_moves_project()', '1');
+select pg_temp.check('orders: aren''t in projects any more', 'admin', $q$select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'project_id'$q$, '0');
 
 select pg_temp.check('calls: project owner puts one in their project', 'marketing', $q$with x as (update public.calls set project_id = '0000ace5-0000-4000-8000-0000000a3001' where id = '0000ace5-0000-4000-8000-0000000c0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('calls: not into a project they don''t manage', 'marketing_b', $q$update public.calls set project_id = '0000ace5-0000-4000-8000-0000000a3001' where id = '0000ace5-0000-4000-8000-0000000c0001'$q$, 'denied');
@@ -2222,7 +2257,6 @@ select pg_temp.check('notes: designer sees their project task''s notes', 'design
 select pg_temp.check('notes: a project note emails its owner, not the writer', 'admin', 'select pg_temp.note_on_project_1()', '1');
 
 select pg_temp.check('record_events: project owner sees its tasks joining', 'marketing', $q$select count(*) from public.record_events where project_id = '0000ace5-0000-4000-8000-0000000a3001' and changes ? 'task'$q$, '3');
-select pg_temp.check('record_events: no orders in a project''s history', 'admin', $q$select count(*) from public.record_events where project_id = '0000ace5-0000-4000-8000-0000000a3001' and changes ? 'order'$q$, '0');
 select pg_temp.check('record_events: designer sees none of the project''s', 'designer', $q$select count(*) from public.record_events where project_id is not null$q$, '0');
 select pg_temp.check('record_events: factory sees none of the project''s', 'factory', $q$select count(*) from public.record_events where project_id is not null$q$, '0');
 select pg_temp.check('record_events: marketing reads every project''s history', 'marketing_b', $q$select count(*) from public.record_events where project_id = '0000ace5-0000-4000-8000-0000000a3001'$q$, '4');
@@ -2670,6 +2704,40 @@ select pg_temp.check('automation tasks: the label comes off when a person is giv
 end $d$$q$, 'ok');
 select pg_temp.check('automation tasks: the people list says who is an automation account', 'admin',
   $q$select count(*) from public.project_people() where automation$q$, '2');
+
+-- Creating an order with its items in one step (Submit an order, for admins): admins only, all or nothing, with the
+-- usual line rules.
+create function pg_temp.made_order(wanted text) returns text language sql security definer as $f$
+  select format('%s lines, %s pieces, %s notes, org %s',
+    (select count(*) from public.order_items i join public.orders o on o.id = i.order_id where o.margen_order_id = wanted),
+    (select coalesce(sum(i.quantity), 0) from public.order_items i join public.orders o on o.id = i.order_id where o.margen_order_id = wanted),
+    (select count(*) from public.notes n join public.orders o on o.id = n.order_id where o.margen_order_id = wanted),
+    (select (o.organization_id is not null)::text from public.orders o where o.margen_order_id = wanted))
+$f$;
+select pg_temp.check('create order: an admin creates an order with its items, merged, and its note', 'admin', $q$do $d$ begin
+  perform public.create_order('ACCESS_NEW_1', '0000ace5-0000-4000-8000-0000000b0001', '{}', null, null, '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}, {"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 3}, {"item_id": "0000ace5-0000-4000-8000-0000000e0091", "size": "One Size", "quantity": 1}]', 'Call the club first');
+  if pg_temp.made_order('ACCESS_NEW_1') <> '2 lines, 6 pieces, 1 notes, org true' then raise exception '%', pg_temp.made_order('ACCESS_NEW_1'); end if;
+end $d$$q$, 'ok');
+select pg_temp.check('create order: an admin can create one with no items yet', 'admin', $q$do $d$ begin
+  perform public.create_order('ACCESS_NEW_2');
+  if pg_temp.made_order('ACCESS_NEW_2') <> '0 lines, 0 pieces, 0 notes, org false' then raise exception '%', pg_temp.made_order('ACCESS_NEW_2'); end if;
+end $d$$q$, 'ok');
+select pg_temp.check('create order: a size the style doesn''t come in stops the whole order', 'admin', $q$do $d$ begin
+  begin
+    perform public.create_order('ACCESS_NEW_3', null, '{}', null, null, '[{"item_id": "0000ace5-0000-4000-8000-0000000e0001", "size": "M", "quantity": 2}, {"item_id": "0000ace5-0000-4000-8000-0000000e0091", "size": "M", "quantity": 1}]');
+  exception when others then null;
+  end;
+  if exists (select 1 from public.orders where margen_order_id = 'ACCESS_NEW_3') then raise exception 'half an order was left'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('create order: a custom name on a style without name print is refused', 'admin',
+  $q$select public.create_order('ACCESS_NEW_4', null, '{}', null, null, '[{"item_id": "0000ace5-0000-4000-8000-0000000e0091", "size": "One Size", "quantity": 1, "custom_name": "KAI"}]')$q$, 'error');
+select pg_temp.check('create order: a Margen order ID already used is refused', 'admin',
+  $q$select public.create_order((select margen_order_id from public.orders limit 1))$q$, 'error');
+select pg_temp.check('create order: an Admin Automation account can, as an admin can', 'admin_b', $q$select (public.create_order('ACCESS_NEW_5') is not null)::int$q$, '1');
+select pg_temp.check('create order: a club can''t', 'club', $q$select public.create_order('ACCESS_NEW_6')$q$, 'denied');
+select pg_temp.check('create order: Marketing can''t', 'marketing', $q$select public.create_order('ACCESS_NEW_7')$q$, 'denied');
+select pg_temp.check('create order: a factory can''t', 'factory', $q$select public.create_order('ACCESS_NEW_8')$q$, 'denied');
+select pg_temp.check('create order: someone signed out can''t', 'anon', $q$select public.create_order('ACCESS_NEW_9')$q$, 'denied');
 
 -- Report, and undo everything above.
 do $$

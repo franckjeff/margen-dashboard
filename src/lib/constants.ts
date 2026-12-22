@@ -166,7 +166,7 @@ export const PAGES: Page[] = [
   // production, then reports and settings; Help sits apart, beside the signed-in user (see MENU_FOOTER_GROUP).
   // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
   { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
-  // Shared work with an owner, a due date, tasks, notes, orders and calls. Admins see every project; Marketing those
+  // Shared work with an owner, a due date, tasks, notes and calls. Admins see every project; Marketing those
   // they own or help manage, and those with a task of theirs; Designer, Dealer and factory users only those with a task of
   // theirs. Athletes don't have it: their tasks show the project's name only.
   { name: "projects", label: "Projects", roles: TASK_ROLES.filter((r) => r !== "athlete"), group: "My work" },

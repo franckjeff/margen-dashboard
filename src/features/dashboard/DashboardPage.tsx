@@ -54,7 +54,7 @@ function ActionBar() {
   return (
     <section className="card action-bar">
       {role === "admin" && (
-        <Link to="/customs/new" className="button primary action-button">
+        <Link to="/order" className="button primary action-button">
           <MenuIcon name="Orders" />
           Create an order
         </Link>

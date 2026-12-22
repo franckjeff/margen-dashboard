@@ -1,9 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearchParams } from "react-router";
+import { Dialog } from "../../components/Dialog";
+import { useNotice } from "../../components/Notice";
+import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
+import { NewOrganizationForm } from "../organizations/OrganizationsPage";
 import { useMyOrganizations } from "../organizations/ShipsTo";
 import { useState, type FormEvent } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { EmailInput, Optional, SizeSelect, Needed } from "../../components/ui";
-import { keys, usePrices } from "../../data/queries";
+import { keys, useOrganizations, usePrices } from "../../data/queries";
 import { SIZES, sizesOf } from "../../lib/constants";
 import { formValues } from "../../lib/forms";
 import { downloadSheets, readSheets } from "../../lib/spreadsheet";
@@ -14,12 +19,14 @@ import { AddonPicker } from "../prices/AddonPicker";
 import { asCurrency, takesNames } from "../prices/pricing";
 import { ItemThumb } from "../items/ItemImage";
 import { ItemGenderSelect } from "../items/ItemGenderSelect";
+import { EventPicker } from "../events/EventPicker";
 import { linesFromWorkbook, mergeLines, MAX_QUANTITY, templateSheets, type EntryItem, type EntryLine } from "./orderTemplate";
 
-// The Order Entry page (#/order): signed-in clubs (and admins) send an order request with
-// items, sizes and quantities. It reads only item names and sends the request through one
-// database function; admins see the requests on the Order requests page. People without an
-// account ask for a quote instead (#/quote), which becomes a lead.
+// The order form (#/order), the one place orders start. Clubs send an order request with items, sizes and quantities
+// ("Submit an order"), which admins turn into an order on the Order requests page. Admins create the order itself
+// ("New order"): with its Margen order ID and organization, and its items now or later, in one step. From an
+// organization's page (#/order?organization=<id>) that organization is already chosen. People without an account ask
+// for a quote instead (#/quote), which becomes a lead.
 export function OrderEntryPage() {
   const items = useQuery({
     queryKey: keys.orderEntryItems,
@@ -59,6 +66,17 @@ export function OrderEntryPage() {
 
 function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: { organization: string; email: string }) => void }) {
   const { role, email, firstName } = useSignedIn();
+  // Admins create the order itself; clubs send a request.
+  const isAdmin = role === "admin";
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { notify } = useNotice();
+  const [params] = useSearchParams();
+  // The admin's chosen organization: from an organization's page, it starts chosen.
+  const [chosenOrganization, setChosenOrganization] = useState(isAdmin ? (params.get("organization") ?? "") : "");
+  const [addingOrganization, setAddingOrganization] = useState(false);
+  // Bumped when one is added here, so the box starts again showing it.
+  const [organizationsAdded, setOrganizationsAdded] = useState(0);
   // A club sees only their own organizations: with one, its name fills in the form; with several, they choose. An
   // admin types the name (their list is every organization, to find its currency).
   const organizations = useMyOrganizations(role === "club" || role === "admin");
@@ -67,7 +85,9 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
   // The order is priced in the chosen organization's currency, as the database will price it.
   const [typedOrganization, setTypedOrganization] = useState<string | null>(null);
   const chosenName = (typedOrganization ?? ownOrganization).trim().toLowerCase();
-  const currency = asCurrency(organizations.data?.find((o) => o.name.trim().toLowerCase() === chosenName)?.currency);
+  const currency = asCurrency(
+    organizations.data?.find((o) => (isAdmin ? o.id === chosenOrganization : o.name.trim().toLowerCase() === chosenName))?.currency,
+  );
   const [lines, setLines] = useState<EntryLine[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileProblems, setFileProblems] = useState<string[]>([]);
@@ -140,6 +160,7 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
 
   async function send(event: FormEvent<HTMLFormElement>) {
     const v = formValues(event);
+    if (isAdmin) return create(v);
     if (!lines.length) return setError("Add at least one item, or upload the order template.");
     setBusy(true);
     // Blank optional fields are sent as "": the database stores them as empty.
@@ -154,21 +175,54 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
       website: v.website ?? "",
       addon_ids: ticked,
       needed_by: v.needed_by,
-      race_date: v.race_date || undefined,
-      race_name: v.race_name ?? "",
+      event_id: v.event_id || undefined,
     });
     setBusy(false);
     if (failed) return setError(`Your order wasn't sent: ${failed.message}`);
     onSent({ organization: v.organization_name.trim(), email: v.email.trim() });
   }
 
+  // An admin's order is made at once, with its items (if any), add-ons and note, all or nothing; its page then opens.
+  async function create(v: Record<string, string>) {
+    setBusy(true);
+    const { data: id, error: failed } = await supabase.rpc("create_order", {
+      margen_order_id: v.margen_order_id,
+      organization_id: chosenOrganization || undefined,
+      addon_ids: ticked,
+      needed_by: v.needed_by || undefined,
+      event_id: v.event_id || undefined,
+      lines,
+      note: v.notes ?? "",
+    });
+    setBusy(false);
+    if (failed) return setError(`The order wasn't created: ${failed.message}`);
+    await queryClient.invalidateQueries();
+    notify("success", `Order ${v.margen_order_id.trim()} created.`);
+    navigate(`/customs/${id}`);
+  }
+
   return (
+    <>
     <form className="stack titles-outside" onSubmit={send}>
       <div>
-        <h1>Submit an order</h1>
-        <p className="muted">Tell us what you need. We'll confirm your order by email.</p>
+        <h1>{isAdmin ? "New order" : "Submit an order"}</h1>
+        <p className="muted">
+          {isAdmin
+            ? "Create an order with its items. Add them now, or later on the order's page."
+            : "Tell us what you need. We'll confirm your order by email."}
+        </p>
       </div>
 
+      {isAdmin && (
+        <AdminOrderFields
+          chosen={chosenOrganization}
+          onChoose={setChosenOrganization}
+          added={organizationsAdded}
+          onAddOrganization={() => setAddingOrganization(true)}
+        />
+      )}
+
+      {!isAdmin && (
       <section className="card section stack">
         <h2>Your details</h2>
         <label>
@@ -216,24 +270,16 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
           <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </section>
+      )}
 
       <section className="card section stack">
         <h2>When you need it</h2>
         <label>
-          <Needed>Needed by</Needed>
-          <input type="date" name="needed_by" required min={new Date().toLocaleDateString("en-CA")} />
+          {isAdmin ? <Optional>Needed by</Optional> : <Needed>Needed by</Needed>}
+          <input type="date" name="needed_by" required={!isAdmin} min={new Date().toLocaleDateString("en-CA")} />
         </label>
-        <p className="muted small">The day you need the order in hand. If it's for a race, tell us which one.</p>
-        <div className="field-row">
-          <label>
-            <Optional>Race</Optional>
-            <input name="race_name" maxLength={100} autoComplete="off" placeholder="e.g. Hong Kong Open" />
-          </label>
-          <label>
-            <Optional>Race date</Optional>
-            <input type="date" name="race_date" />
-          </label>
-        </div>
+        <p className="muted small">The day you need the order in hand. If it's for a race, find it in the list, or add it if it's missing.</p>
+        <EventPicker label={<Optional>Race</Optional>} />
       </section>
 
       <section className="card section stack">
@@ -413,8 +459,69 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
         </p>
       )}
       <button type="submit" className="primary public-send" disabled={busy}>
-        {busy ? "Sending…" : "Send order"}
+        {isAdmin ? (busy ? "Creating…" : lines.length ? "Create order" : "Create order without items") : busy ? "Sending…" : "Send order"}
       </button>
     </form>
+    {addingOrganization && (
+      <Dialog title="Add organization" onClose={() => setAddingOrganization(false)}>
+        <NewOrganizationForm
+          submitLabel="Add organization"
+          intro={<p className="muted small">It&apos;s chosen for this order once it&apos;s added. The rest of the order stays as you filled it in.</p>}
+          onCancel={() => setAddingOrganization(false)}
+          onAdded={async (organizationId) => {
+            // Wait for the lists to have it, so the Organization box can show it and its currency.
+            await queryClient.refetchQueries({ queryKey: keys.organizations });
+            setChosenOrganization(organizationId);
+            setOrganizationsAdded((n) => n + 1);
+            setAddingOrganization(false);
+          }}
+        />
+      </Dialog>
+    )}
+    </>
+  );
+}
+
+// The order's own details, which only an admin gives: its Margen order ID and organization.
+function AdminOrderFields({
+  chosen,
+  onChoose,
+  added,
+  onAddOrganization,
+}: {
+  chosen: string;
+  onChoose: (id: string) => void;
+  added: number;
+  onAddOrganization: () => void;
+}) {
+  const organizations = useOrganizations();
+  return (
+    <section className="card section stack">
+      <h2>Order</h2>
+      <label>
+        <Needed>Margen order ID</Needed>
+        <input name="margen_order_id" required autoFocus autoComplete="off" maxLength={100} placeholder="e.g. 2026_1_OUTRIGGER" />
+      </label>
+      {/* Optional: an order can be added before its club is known, but it can't be marked Ready for prod without one. */}
+      <SearchSelect
+        name="organization_id"
+        label={<Optional>Organization</Optional>}
+        options={organizationOptions(organizations.data)}
+        defaultValue={chosen}
+        emptyLabel="No organization"
+        disabled={organizations.isPending}
+        onChange={onChoose}
+        key={`${organizations.data ? "ready" : "loading"}-${added}`}
+      />
+      <p className="small muted">
+        Not in the list?{" "}
+        <button type="button" className="link-button" onClick={onAddOrganization}>
+          Add a new organization
+        </button>
+      </p>
+      <p className="muted small">
+        The order starts as Received, with production Not started. Mark it Ready for prod, then assign a factory to start production.
+      </p>
+    </section>
   );
 }

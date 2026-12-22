@@ -4,7 +4,7 @@ import { useNotice } from "../../components/Notice";
 import { Count, SizeSelect } from "../../components/ui";
 import { sizesOf } from "../../lib/constants";
 import { expectRows, useDbAction } from "../../data/mutations";
-import { useItems, useOrderLines, usePrices, type Order } from "../../data/queries";
+import { useAddonNames, useItems, useOrderLines, usePrices, type Order } from "../../data/queries";
 import { ItemThumb } from "../items/ItemImage";
 import { ItemGenderSelect } from "../items/ItemGenderSelect";
 import { takesNames } from "../prices/pricing";
@@ -12,6 +12,7 @@ import { DbError, isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { CUSTOM_NAME_MAX, cleanCustomName, orderLinesOf, parseQuantity, type LineWithItem } from "./lines";
 import { useConfirm } from "../../components/Confirm";
 import { UploadItems } from "./UploadItems";
+import { AddonPicker } from "../prices/AddonPicker";
 
 const QUANTITY_RULE = "The quantity must be a whole number of 1 or more.";
 
@@ -127,7 +128,8 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
       {editing && (
         <>
           <AddLineForm order={order} />
-          <p className="muted small">Item changes are saved as you make them.</p>
+          <OrderAddons order={order} styleIds={[...new Set(lines.map((l) => l.item.catalog?.style_id).filter((id): id is string => !!id))]} />
+          <p className="muted small">Item and add-on changes are saved as you make them.</p>
         </>
       )}
       {uploading && <UploadItems order={order} onClose={() => setUploading(false)} />}
@@ -363,5 +365,40 @@ function AddLineForm({ order }: { order: Order }) {
         Add
       </button>
     </form>
+  );
+}
+
+// The add-ons of the styles on the order, ticked for the whole order, as on the order form. Each tick is saved at once.
+// The tick shows straight away (not after the order reloads), and the boxes stay usable while it saves, so nothing
+// flickers. If a save fails, the ticks go back to what's saved.
+function OrderAddons({ order, styleIds }: { order: Order; styleIds: string[] }) {
+  const addons = useAddonNames();
+  const saved = order.addon_ids ?? [];
+  const [ticked, setTicked] = useState<string[] | null>(null);
+  const save = useDbAction({
+    tables: ["orders"],
+    run: async (ids: string[]) =>
+      expectRows(
+        unwrap(await supabase.from("orders").update({ addon_ids: ids }).eq("id", order.id).select("id")),
+        "The add-ons weren't changed. You may not have permission.",
+      ),
+    success: () => "Saved the add-ons.",
+    onError: () => setTicked(null),
+    failure: () => "Couldn't change the add-ons",
+  });
+  return (
+    <fieldset className="addon-fieldset">
+      <legend>Add-ons</legend>
+      <AddonPicker
+        addons={addons.data ?? []}
+        styleIds={styleIds}
+        chosen={ticked ?? saved}
+        onChange={(ids) => {
+          setTicked(ids);
+          save.mutate(ids);
+        }}
+        emptyText={addons.isPending ? "Loading add-ons…" : styleIds.length ? "No add-ons for the styles in this order." : "Add items to see the add-ons for their styles."}
+      />
+    </fieldset>
   );
 }

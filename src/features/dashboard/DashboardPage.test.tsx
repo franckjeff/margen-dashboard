@@ -74,7 +74,7 @@ describe("Dashboard layout", () => {
     renderPage();
     expect(order()).toEqual(["Welcome", "Quote", "Actions", "Counts", "Mentions", "Projects", "Tasks", "Meetings", "Flow", "Scrapbook", "Notes", "Errors"]);
     // The action bar's button does what Add does on New.
-    expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/customs/new");
+    expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/order");
     expect(screen.getByRole("link", { name: "Create a task" })).toHaveAttribute("href", "/tasks/new");
     expect(screen.queryByRole("link", { name: "Upload an order" })).not.toBeInTheDocument();
     // Welcome back and the quote sit side by side.

@@ -495,6 +495,7 @@ export type Database = {
           claimed_at: string | null
           contact_id: string | null
           created_at: string
+          event_id: string | null
           id: string
           kind: string
           last_error: string | null
@@ -521,6 +522,7 @@ export type Database = {
           claimed_at?: string | null
           contact_id?: string | null
           created_at?: string
+          event_id?: string | null
           id?: string
           kind: string
           last_error?: string | null
@@ -546,6 +548,7 @@ export type Database = {
           claimed_at?: string | null
           contact_id?: string | null
           created_at?: string
+          event_id?: string | null
           id?: string
           kind?: string
           last_error?: string | null
@@ -585,6 +588,13 @@ export type Database = {
             columns: ["contact_id"]
             isOneToOne: false
             referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
             referencedColumns: ["id"]
           },
           {
@@ -1646,6 +1656,7 @@ export type Database = {
           created_at: string
           currency: string
           email: string
+          event_id: string | null
           file_name: string | null
           id: string
           needed_by: string | null
@@ -1665,6 +1676,7 @@ export type Database = {
           created_at?: string
           currency?: string
           email: string
+          event_id?: string | null
           file_name?: string | null
           id?: string
           needed_by?: string | null
@@ -1683,6 +1695,7 @@ export type Database = {
           created_at?: string
           currency?: string
           email?: string
+          event_id?: string | null
           file_name?: string | null
           id?: string
           needed_by?: string | null
@@ -1696,6 +1709,13 @@ export type Database = {
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "order_requests_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "order_requests_order_id_fkey"
             columns: ["order_id"]
@@ -1742,7 +1762,6 @@ export type Database = {
           organization_name: string | null
           pieces: number
           production_status: string | null
-          project_id: string | null
           race_date: string | null
           race_name: string | null
           shipping_method: string | null
@@ -1779,7 +1798,6 @@ export type Database = {
           organization_name?: string | null
           pieces?: number
           production_status?: string | null
-          project_id?: string | null
           race_date?: string | null
           race_name?: string | null
           shipping_method?: string | null
@@ -1814,7 +1832,6 @@ export type Database = {
           organization_name?: string | null
           pieces?: number
           production_status?: string | null
-          project_id?: string | null
           race_date?: string | null
           race_name?: string | null
           shipping_method?: string | null
@@ -1840,13 +1857,6 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "orders_project_id_fkey"
-            columns: ["project_id"]
-            isOneToOne: false
-            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -3149,6 +3159,18 @@ export type Database = {
         }
         Returns: string
       }
+      create_order: {
+        Args: {
+          addon_ids?: string[]
+          event_id?: string
+          lines?: Json
+          margen_order_id: string
+          needed_by?: string
+          note?: string
+          organization_id?: string
+        }
+        Returns: string
+      }
       factory_open_order_count: {
         Args: {
           f: Omit<
@@ -3381,6 +3403,7 @@ export type Database = {
           addon_ids?: string[]
           contact_name: string
           email: string
+          event_id?: string
           file_name: string
           lines: Json
           needed_by?: string

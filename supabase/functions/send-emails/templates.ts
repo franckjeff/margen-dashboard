@@ -27,7 +27,8 @@ export type Kind =
   | "project_delegate"
   | "project_due_soon"
   | "project_note_added"
-  | "note_mention";
+  | "note_mention"
+  | "event_added";
 export type Details = Record<string, string | number | boolean | null | { name?: unknown; email?: unknown }[]>;
 
 // What a template needs to know about the email it writes.
@@ -549,6 +550,24 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
       }
       // To the admins: the person who reported it answered, or reopened it.
       // To the admins: the factory added files to Factory Files (usually the job sheet), to check and approve.
+      // To the admins: someone other than an admin added an event (a club on the order form, an athlete, a dealer or a
+      // Marketing user). Admins check it's right, and fix or remove it on Events.
+      case "event_added":
+        return {
+          subject: `New event to check: ${d.event_name}`,
+          ...page(
+            `New event: ${d.event_name}`,
+            [hello, `${d.added_by || "Someone"} added an event. Please check its name, date and place are right, and fix or remove it on Events if not.`],
+            [
+              ["Event", d.event_name],
+              ["Date", d.event_date],
+              ["Where", d.event_place],
+              ["Added by", d.added_by_role ? `${d.added_by} (${d.added_by_role})` : d.added_by],
+              ["Club", d.organization_name],
+            ],
+            { label: "Check the event", url: open(`events/${d.event_id}`) },
+          ),
+        };
       case "job_sheet_added":
         return {
           subject: `${d.factory_name} added a job sheet to order ${d.margen_order_id}`,
@@ -691,6 +710,11 @@ export function sampleDetails(today = new Date()): Details {
     fixed_in: "1.2.0",
     files: "Job sheet SAMPLE-001.pdf\nTemplate SAMPLE-001.xlsx",
     added_by: "Alex Sample",
+    event_id: null,
+    event_name: "Sample Va'a Race",
+    event_date: "Mar 14, 2027",
+    event_place: "Tahiti, French Polynesia",
+    added_by_role: "Club",
     project_id: null,
     project_name: "2027 team kit launch",
     project_status: "active",

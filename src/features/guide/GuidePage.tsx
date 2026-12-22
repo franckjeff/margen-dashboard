@@ -709,8 +709,9 @@ function NewOrderSection() {
       <ol className="guide-steps">
         <li>Check your organization, name and email, which are filled in for you, and add a phone number if you like.</li>
         <li>
-          Under <em>When you need it</em>, give the day you need the order in hand. If it&apos;s for a race, add its name and
-          date: MARGEN plans the order around them.
+          Under <em>When you need it</em>, give the day you need the order in hand. If it&apos;s for a race, type its name in <em>Race</em> and
+          choose it. Not in the list? Click <Ui>Add a new event</Ui> and give its name, date and place: MARGEN checks it, and
+          plans the order around the race.
         </li>
         <li>
           Choose each item and its gender (Men, Women, Junior or Unisex), then its size (only the sizes it comes in: hats are One Size) and quantity, and add it. To print a name on a jersey, type it as the <em>Custom name</em>: each name

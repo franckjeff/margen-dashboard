@@ -34,7 +34,7 @@ export function AdminAccountSection() {
         <li>
           <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>New</Ui>,{" "}
           <Ui>In production</Ui>, <Ui>Shipped</Ui> and <Ui>Cancelled &amp; archived</Ui>. The Dashboard's{" "}
-          <Ui>Create an order</Ui> button does the same as <Ui>Add</Ui> on New.
+          <Ui>Create an order</Ui> button does the same as <Ui>Add</Ui> on New: both open the <Ui>New order</Ui> form.
         </li>
         <li>
           <em>Clients</em>: <Ui>Leads</Ui>, <Ui>Organizations</Ui> and <Ui>Contacts</Ui>.
@@ -150,16 +150,19 @@ export function AdminNewOrdersSection() {
       <h3>By hand</h3>
       <ol className="guide-steps">
         <li>
-          On <Link to="/customs">New</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard). On an
-          organization&apos;s page, <Ui>Create an order</Ui> in its <em>Orders</em> section starts one with that organization
-          already chosen.
+          On <Link to="/customs">New</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard). The{" "}
+          <Link to="/order">New order</Link> form opens. On an organization&apos;s page, <Ui>Create an order</Ui> in its{" "}
+          <em>Orders</em> section opens it with that organization already chosen.
         </li>
         <li>
-          Enter its Margen order ID and, if you have it, its organization. The factory order ID and the estimated shipping
-          date come later: the factory sets them once the order is assigned to it.
+          Enter its Margen order ID and, if you have it, its organization. Add its items as a club would: choose a
+          style, then the item, size and quantity, or upload the order template. Tick its add-ons, and add notes if you like: they
+          become the order&apos;s first note. The factory order ID and the estimated shipping date come later: the factory sets them
+          once the order is assigned to it.
         </li>
         <li>
-          Click <Ui>Add order</Ui>. The order's page opens: click <Ui>Edit</Ui> on <em>Order items</em> and add its items.
+          Click <Ui>Create order</Ui>. The order and its items are created together, and its page opens. Don&apos;t have the items
+          yet? Click <Ui>Create order without items</Ui>, then add them later with <Ui>Edit</Ui> on <em>Order items</em>.
         </li>
       </ol>
       <h3>From an order request</h3>
@@ -208,8 +211,8 @@ export function AdminNewOrdersSection() {
       </p>
       <h3>For a club</h3>
       <p>
-        You can also fill in <Link to="/order">Submit an order</Link> yourself on a club's behalf (it's no longer in the
-        menu: open it from <Ui>Requests</Ui>), typing the items or uploading the order template. It becomes an order request like any other.
+        To enter a club&apos;s order yourself, use <Link to="/order">New order</Link> (above): it creates the order straight
+        away, with no request to turn into an order.
       </p>
     </>
   );
@@ -251,7 +254,8 @@ export function AdminOrderSection() {
         on <em>Order items</em> it opens the lines for changes until you click <Ui>Done</Ui>. There, choose an item, its gender and a size, type
         a custom name if one is printed on the jersey, enter the quantity and click <Ui>Add</Ui>. Adding the same item, size
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
-        Item changes are saved as you make them, and the order's history records them.
+        Below them, tick the add-ons for the styles on the order, for the whole order.
+        Item and add-on changes are saved as you make them, and the order's history records them.
         To read them from a spreadsheet, click <Ui>Upload items</Ui> and drop a filled-in order template on the window, or
         choose it (it's the one clubs fill in, with a sheet per style and its add-ons; the window can download it). It shows what
         it read before saving, asks whether to add to the order's items or replace them, and keeps the spreadsheet in the
@@ -394,8 +398,9 @@ export function AdminLeadsSection() {
         to their details, with when and who made it.
       </p>
       <p>
-        <Link to="/events">Events</Link> lists the races, upcoming ones first. Admins, Marketing, Athlete and Dealer users all add
-        events; whoever added one can edit it, and only admins delete them. Add athletes to an event on its page, or events on an
+        <Link to="/events">Events</Link> lists the races, upcoming ones first. Admins, Marketing, Athlete, Dealer and club users all add
+        events (clubs from the race box on <Ui>Submit an order</Ui>); whoever added one can edit it, and only admins delete them.
+        When anyone but an admin adds one, every admin gets a <em>New event to check</em> email: fix or remove it here if it&apos;s wrong. Add athletes to an event on its page, or events on an
         athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Dealers see the events but not who goes.
       </p>
       <p>
@@ -443,24 +448,23 @@ export function AdminTasksSection() {
       </p>
       <h3>Projects</h3>
       <p>
-        A <Link to="/projects">project</Link> gathers the tasks, notes and calls of one piece of work, and the orders it&apos;s
-        about, with an owner, a description and a due date. Click <Ui>Add</Ui> on <Ui>Projects</Ui>, then add tasks from its{" "}
-        <em>Tasks</em> section, and orders and calls from theirs (an order or a call is in one project at most). You can also
-        choose an order&apos;s or a call&apos;s project when you <Ui>Edit</Ui> it. Its <Ui>Status</Ui> menu marks it{" "}
+        A <Link to="/projects">project</Link> gathers the tasks, notes and calls of one piece of work, with an owner, a
+        description and a due date. Orders aren&apos;t put in projects. Click <Ui>Add</Ui> on <Ui>Projects</Ui>, then add tasks
+        from its <em>Tasks</em> section, and calls from theirs (a call is in one project at most). You can also choose a
+        call&apos;s project when you <Ui>Edit</Ui> it. Its <Ui>Status</Ui> menu marks it{" "}
         <em>In progress</em> once work starts, <em>Done</em> when it&apos;s finished, then <em>Archived</em> to take it out of the
         list. Projects shows the open ones (Active and In progress) unless you choose another status.
       </p>
       <ul>
-        <li>Admins see and change every project, and only admins delete one, change its owner or add orders to it.</li>
+        <li>Admins see and change every project, and only admins delete one or change its owner.</li>
         <li>
           A Marketing user can start projects, which they own. They run the projects they own, and those they&apos;re a{" "}
           <em>Delegate Admin</em> of: details, tasks, notes, history and calls. The owner and admins choose its Delegate Admins.
           Marketing users see every project and every task, and can add notes to any project, but change only the ones they
-          run, and the tasks they&apos;re given. They never see a project&apos;s orders.
+          run, and the tasks they&apos;re given.
         </li>
         <li>
-          Anyone given a task in a project sees its details and their own tasks in it, nothing else. A factory also sees its own
-          orders in the project.
+          Anyone given a task in a project sees its details and their own tasks in it, nothing else.
         </li>
         <li>
           A factory user can start projects for their factory, which show its name under <em>Factory</em>. Everyone at that

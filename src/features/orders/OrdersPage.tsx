@@ -24,7 +24,7 @@ import {
   loadingState, Needed } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import { DatePicker, todayIso } from "../../components/DatePicker";
-import { keys, useAddonNames, useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, useProjects, type Order } from "../../data/queries";
+import { keys, useAddonNames, useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, type Order } from "../../data/queries";
 import { ORDER_STATUSES, PAGES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
 import { formatDate, formatDay, plural } from "../../lib/format";
@@ -42,7 +42,6 @@ import {
 } from "../../lib/statusFlow";
 import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { OrderDelivery } from "./OrderDelivery";
-import { isOpenProject } from "../projects/projects";
 import { NeededByAndRaceFields, neededByAndRace, neededByAndRaceRow } from "./OrderRace";
 import { NotesSection } from "../notes/NotesSection";
 import { OrderFiles } from "./OrderFiles";
@@ -75,12 +74,6 @@ const OrderOrganization = ({ order }: { order: Order }) =>
     <Dash />
   );
 
-// The project the order is in, linked (admins only see the order page's details with it).
-function OrderProject({ order }: { order: Order }) {
-  const projects = useProjects();
-  const project = order.project_id ? projects.data?.find((p) => p.id === order.project_id) : undefined;
-  return project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : <Dash />;
-}
 const OrderFactory = ({ order }: { order: Order }) =>
   order.factory ? <Link to={`/factories/${order.factory.id}`}>{order.factory.name}</Link> : <Dash />;
 
@@ -159,9 +152,6 @@ function OrderAddons({ order }: { order: Order }) {
 function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?: string }) {
   const save = useSaveRecord("orders");
   const organizations = useOrganizations();
-  const projects = useProjects();
-  // Active projects, and the one the order is in now, whatever its status.
-  const projectChoices = (projects.data ?? []).filter((p) => isOpenProject(p) || p.id === order?.project_id);
   const factories = useFactories();
   const addonNames = useAddonNames();
   const { notify } = useNotice();
@@ -184,7 +174,6 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
             // Each ticked add-on is charged on the pieces of its own style.
             addon_ids: new FormData(event.currentTarget).getAll("addon_ids").map(String),
             ...neededByAndRaceRow(v),
-            project_id: orNull(v.project_id),
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
             // Before production they aren't in the form at all (see showsFactoryOrderId), so they're left as they are.
             ...(order && showsFactoryOrderId(order) && { factory_order_id: orNull(v.factory_order_id) }),
@@ -234,17 +223,6 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
           />
         </fieldset>
         <NeededByAndRaceFields order={order} />
-        <label>
-          <Optional>Project</Optional>
-          <select key={projects.isPending ? "loading" : "ready"} name="project_id" defaultValue={order?.project_id ?? ""} disabled={projects.isPending}>
-            <option value="">Not in a project</option>
-            {projectChoices.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
         {order ? (
           <>
             {/* A factory is picked once the order is Ready for prod, so a Received order doesn't offer it. */}
@@ -298,18 +276,12 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
 // orders may have been archived at another status).
 // Factory users see the same pages without club details, and change only production and shipping;
 // club users see them read only, without factory details. The database only returns each one's own orders.
-// Adding an order happens in a window over the list (#/customs/new); it opens the new one's page.
-// Add order, over the New list. From an organization's page (#/customs/new?organization=<id>) it has that organization
-// chosen, and closing it goes back there.
+// Orders are created on the order form (#/order). The old address for adding one (#/customs/new, with
+// ?organization=<id> from an organization's page) still works: it goes there.
 function AddOrder() {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
-  const forOrganization = params.get("organization") ?? undefined;
-  return (
-    <Dialog title="Add order" onClose={() => navigate(forOrganization ? `/organizations/${forOrganization}` : "/customs")}>
-      <OrderForm forOrganization={forOrganization} />
-    </Dialog>
-  );
+  const forOrganization = params.get("organization");
+  return <Navigate to={forOrganization ? `/order?organization=${forOrganization}` : "/order"} replace />;
 }
 
 export function OrdersPage({ id, editing = false, list = "customs" }: { id?: string; editing?: boolean; list?: OrderList | "archived-orders" }) {
@@ -395,7 +367,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
             </div>
           ),
         }}
-        newTo={adminView && isNew ? "/customs/new" : undefined}
+        newTo={adminView && isNew ? "/order" : undefined}
         newLabel="Add"
         placeholder="Search orders"
         loading={loadingState([orders])}
@@ -932,7 +904,6 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
                 )}
                 {showsFactory(order) && detail("Factory", <OrderFactory order={order} />)}
                 {detail("Add-ons", <OrderAddons order={order} />)}
-                {detail("Project", <OrderProject order={order} />)}
                 {neededByAndRace(order, detail, true)}
                 {shippingDetails(order)}
                 {detail("Added", formatDate(order.created_at))}

@@ -571,7 +571,7 @@ function OrganizationOrders({ org }: { org: Organization }) {
         <h2>
           Orders <Count n={own.length} />
         </h2>
-        <Link to={`/customs/new?organization=${org.id}`} className="button small">
+        <Link to={`/order?organization=${org.id}`} className="button small">
           Create an order
         </Link>
       </div>

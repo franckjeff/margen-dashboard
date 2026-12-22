@@ -12,15 +12,13 @@ import { expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../d
 import {
   countNotes,
   useCalls,
-  useOpenOrders,
-  useProjectOrders,
   useProjectPeople,
   useProjects,
   useTasks,
   type Project,
   type Task,
 } from "../../data/queries";
-import { ORDER_STATUSES, PROJECT_STATUSES, PROJECT_TONES } from "../../lib/constants";
+import { PROJECT_STATUSES, PROJECT_TONES } from "../../lib/constants";
 import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
 import { deleteMessage, formValues, orNull } from "../../lib/forms";
 import { ROLE_LABELS, type Role } from "../../lib/roles";
@@ -33,11 +31,11 @@ import { TaskBadge } from "../tasks/TasksPage";
 import { choosesDelegates, dueSoon, isOpenProject, managesProject, projectPersonName, startsProjects, byDueDate } from "./projects";
 import { taskPath } from "../tasks/tasks";
 
-// Projects: shared work with an owner (an admin or Marketing user), a due date and a description, holding tasks, notes,
-// orders and calls. Admins see and change every project. An Admins only project, and everything in it, is for admins
+// Projects: shared work with an owner (an admin or Marketing user), a due date and a description, holding tasks, notes
+// and calls. Admins see and change every project. An Admins only project, and everything in it, is for admins
 // alone: its owner is an admin and its tasks are only given to admins. Marketing users manage the projects they own, made or are a
-// Delegate Admin of. Anyone with a task in a project sees its details and their own tasks only. A project's orders
-// show only to admins, and to the factory whose order it is. The database enforces all of it.
+// Delegate Admin of. Anyone with a task in a project sees its details and their own tasks only. The database
+// enforces all of it.
 
 // The description's formatting toolbar, loaded when the form opens.
 const RichTextEditor = lazy(() => import("../../components/RichTextEditor"));
@@ -206,7 +204,7 @@ function ProjectList() {
         role === "factory"
           ? "No projects yet. Add one to gather your factory's tasks and notes."
           : startsProjects(role)
-            ? "No projects yet. Add one to gather its tasks, notes, orders and calls."
+            ? "No projects yet. Add one to gather its tasks, notes and calls."
             : "You have no task in any project yet."
       }
       loading={loadingState([projects, tasks])}
@@ -331,7 +329,7 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
             onClick={async () => {
               const notes = await countNotes("project_id", [project.id]);
               const message = deleteMessage(label, [
-                "Its tasks, orders and calls stay, outside any project.",
+                "Its tasks and calls stay, outside any project.",
                 notes > 0 && `Its ${plural(notes, "note")} will be deleted too.`,
               ]);
               if (await ask(message)) remove.mutate({ id: project.id, label });
@@ -385,11 +383,6 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
         {seesAll && role !== "factory" && (
           <section className="card section half">
             <ProjectCalls project={project} manages={manages} />
-          </section>
-        )}
-        {(isAdmin || role === "factory") && (
-          <section className="card section">
-            <ProjectOrders project={project} />
           </section>
         )}
         {seesAll && (
@@ -615,82 +608,3 @@ function ProjectCalls({ project, manages }: { project: Project; manages: boolean
   );
 }
 
-// The project's orders: admins see, add and remove them; a factory sees only its own (the database shows no others).
-function ProjectOrders({ project }: { project: Project }) {
-  const { role } = useSignedIn();
-  const isAdmin = role === "admin";
-  const orders = useProjectOrders(project.id);
-  const open = useOpenOrders();
-  const [adding, setAdding] = useState("");
-  const list = orders.data ?? [];
-  const free = (open.data ?? []).filter((o) => !o.project_id);
-  const link = useDbAction({
-    tables: ["orders"],
-    run: async ({ id, into }: { id: string; into: string | null }) =>
-      expectRows(
-        unwrap(await supabase.from("orders").update({ project_id: into }).eq("id", id).select("id")),
-        "The order wasn't changed. You may not have permission.",
-      ),
-    success: ({ into }) => {
-      setAdding("");
-      return into ? `Added the order to "${project.name}".` : `Took the order out of "${project.name}".`;
-    },
-    failure: () => "Couldn't change the order",
-  });
-
-  return (
-    <>
-      <h2>
-        {isAdmin ? "Orders" : "Your orders"} <Count n={list.length} />
-      </h2>
-      {loadingState([orders]) ??
-        (list.length ? (
-          <ul className="link-list">
-            {list.map((o) => (
-              <li key={o.id}>
-                <Link to={`/customs/${o.id}`}>{o.margen_order_id}</Link>
-                <span className="muted small">
-                  {[o.organization?.name, ORDER_STATUSES[o.order_status] ?? o.order_status].filter(Boolean).join(" · ")}
-                </span>
-                {isAdmin && (
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={`Take ${o.margen_order_id} out of the project`}
-                    disabled={link.isPending}
-                    onClick={() => link.mutate({ id: o.id, into: null })}
-                  >
-                    ×
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="empty">No orders in this project.</p>
-        ))}
-      {isAdmin && (
-        <form
-          className="inline-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (adding) link.mutate({ id: adding, into: project.id });
-          }}
-        >
-          <select aria-label="Add an order" value={adding} onChange={(e) => setAdding(e.target.value)} disabled={open.isPending}>
-            <option value="">{free.length ? "Choose an open order not in a project" : "No open orders outside a project"}</option>
-            {free.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.margen_order_id}
-                {o.factory ? ` · ${o.factory.name}` : ""}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="small" disabled={!adding || link.isPending}>
-            Add
-          </button>
-        </form>
-      )}
-    </>
-  );
-}

@@ -213,7 +213,7 @@ describe("Organizations page", () => {
 
   it("starts an order for it from its Orders section", () => {
     renderPage("/organizations/open");
-    expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/customs/new?organization=open");
+    expect(screen.getByRole("link", { name: "Create an order" })).toHaveAttribute("href", "/order?organization=open");
   });
 
   it("can't be deleted from its own page while it has orders still going", () => {
