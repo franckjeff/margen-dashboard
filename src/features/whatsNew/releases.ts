@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.36.0",
+    date: "2026-12-23",
+    summary: "A Social calendar to plan and approve Instagram posts.",
+    notes: {
+      admin: [{title: "Social calendar", text: "Plan MARGEN's Instagram posts under Marketing, by month or as a list of what's coming up. Events show on their days too. All times are Hong Kong time."}, {title: "Approve posts in Review", text: "Marketing prepares posts and you approve them, ask for changes with a note, or choose the winner between up to five options. The menu shows how many wait for you, and you get an email. An approved post that changes comes back for approval."}, {title: "See it as Instagram will", text: "A post's preview is cropped exactly as Instagram does it and says how much is cut. A carousel takes up to 20 pictures. Videos will come in a later version."}, {title: "Ready to post", text: "The app doesn't post for you: use Copy caption and Download on the day, post it on Instagram, then press Mark posted."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Social calendar", text: "Plan MARGEN's Instagram posts under Marketing, by month or as a list of what's coming up. Events show on their days too. All times are Hong Kong time."}, {title: "Send posts for approval", text: "Prepare a post, add up to five options for the same date, then press Submit for approval. You get an email when an admin approves it or asks for changes. An approved post that changes goes back for approval."}, {title: "See it as Instagram will", text: "A post's preview is cropped exactly as Instagram does it and says how much is cut. A carousel takes up to 20 pictures. Videos will come in a later version."}, {title: "Ready to post", text: "The app doesn't post for you: use Copy caption and Download on the day, post it on Instagram, then press Mark posted."}],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.35.1",
     date: "2026-12-23",
     summary: "AVIF files work as profile photos.",
