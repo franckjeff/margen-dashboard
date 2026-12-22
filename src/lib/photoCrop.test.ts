@@ -75,13 +75,19 @@ describe("Reading a chosen photo", () => {
     opens(500, 800);
     await expect(readPhoto(file("a.png", "image/png"))).resolves.toMatchObject({ width: 500, height: 800 });
   });
+  it("takes an AVIF photo, even when the computer doesn't say what it is", async () => {
+    opens(900, 900);
+    await expect(readPhoto(file("a.avif", "image/avif"))).resolves.toMatchObject({ width: 900 });
+    await expect(readPhoto(file("a.AVIF", ""))).resolves.toMatchObject({ width: 900 });
+    await expect(readPhoto(file("a.avif", "application/octet-stream"))).resolves.toMatchObject({ width: 900 });
+  });
   it("refuses a smaller one, saying its size", async () => {
     opens(1200, 499);
     await expect(readPhoto(file("a.jpg", "image/jpeg"))).rejects.toThrow("too small (1200 × 499 pixels)");
   });
   it("refuses other files, and explains an iPhone photo that can't be read", async () => {
     vi.stubGlobal("createImageBitmap", async () => Promise.reject(new Error("no")));
-    await expect(readPhoto(file("a.pdf", "application/pdf"))).rejects.toThrow("Only JPEG, PNG and WebP");
+    await expect(readPhoto(file("a.pdf", "application/pdf"))).rejects.toThrow("Only JPEG, PNG, WebP and AVIF");
     await expect(readPhoto(file("IMG_1.HEIC", ""))).rejects.toThrow("iPhone HEIC photo");
     await expect(readPhoto(file("a.jpg", "image/jpeg"))).rejects.toThrow("can't be read");
   });

@@ -196,7 +196,7 @@ function MyAthleteSection() {
         sponsors. Click <Ui>Edit</Ui> on any section to change them. Only your status is set by MARGEN. MARGEN links your account to your page; until they have, it says so.
       </p>
       <p>
-        To add your profile photo, click <Ui>Add photo</Ui> and choose a JPEG, PNG or WebP of at least 500 pixels (1080 or
+        To add your profile photo, click <Ui>Add photo</Ui> and choose a JPEG, PNG, WebP or AVIF of at least 500 pixels (1080 or
         more looks best). Drag it and zoom until the square frame shows what you want, then click <Ui>Save photo</Ui>. You can{" "}
         <Ui>Change photo</Ui> or <Ui>Remove</Ui> it at any time. MARGEN sees your photo; other athletes see only a small copy,
         on events you&apos;re going to.

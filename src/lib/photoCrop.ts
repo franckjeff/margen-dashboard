@@ -7,7 +7,7 @@ export const SMALL_SIDE = 160;
 export const MIN_SIDE = 500; // The shortest side a chosen photo may have.
 export const MAX_ZOOM = 4;
 const MAX_BYTES = 20 * 1024 * 1024;
-export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 export type Photo = { image: CanvasImageSource; width: number; height: number };
 // turns: quarter turns clockwise. zoom: 1 fills the frame. x, y: the middle of the frame.
@@ -79,7 +79,9 @@ export async function cutPhoto(photo: Photo, crop: Crop) {
 export async function readPhoto(file: File): Promise<Photo & { image: ImageBitmap }> {
   // iPhones' own format: some browsers read it (Safari), most don't.
   const heic = /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
-  if (!heic && !PHOTO_TYPES.includes(file.type)) throw new Error("Only JPEG, PNG and WebP photos can be added.");
+  // Some computers don't know what an .avif file is, and give it no type or a general one.
+  const avif = /\.avif$/i.test(file.name);
+  if (!heic && !avif && !PHOTO_TYPES.includes(file.type)) throw new Error("Only JPEG, PNG, WebP and AVIF photos can be added.");
   if (file.size > MAX_BYTES) throw new Error("This photo is too large: 20 MB at most.");
   let image: ImageBitmap;
   try {
