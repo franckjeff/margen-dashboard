@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.33.0",
+    date: "2026-12-22",
+    summary: "Events with a start date, an end date and their number of days, and bug reports that open over the page you're on.",
+    notes: {
+      admin: [{title: "Events lasting several days", text: "Events now have a start date and an end date, and show how many days they last. Leave the end date empty for a one-day event. An event stays under Upcoming until its last day."}, {title: "Report without losing work", text: "Bugs & suggestions in the menu now opens over the page you're on, so an order or form you're filling in stays as it was. See all reports in that window opens the full list."}],
+      factory: [{title: "Report without losing work", text: "Bugs & suggestions in the menu now opens over the page you're on, so an order or form you're filling in stays as it was. See all reports in that window opens the full list."}],
+      club: [{title: "Race dates", text: "The race list on the order form shows all the days a race lasts, and you can give an end date when you add a missing one."}, {title: "Report without losing work", text: "Bugs & suggestions in the menu now opens over the page you're on, so an order or form you're filling in stays as it was. See all reports in that window opens the full list."}],
+      marketing: [{title: "Events lasting several days", text: "Events now have a start date and an end date, and show how many days they last. Leave the end date empty for a one-day event. An event stays under Upcoming until its last day."}, {title: "Report without losing work", text: "Bugs & suggestions in the menu now opens over the page you're on, so an order or form you're filling in stays as it was. See all reports in that window opens the full list."}],
+      athlete: [{title: "Events lasting several days", text: "Events now have a start date and an end date, and show how many days they last. Leave the end date empty for a one-day event. An event stays under Upcoming until its last day."}, {title: "Report without losing work", text: "Bugs & suggestions in the menu now opens over the page you're on, so an order or form you're filling in stays as it was. See all reports in that window opens the full list."}],
+      designer: [{title: "Report without losing work", text: "Bugs & suggestions in the menu now opens over the page you're on, so an order or form you're filling in stays as it was. See all reports in that window opens the full list."}],
+    },
+  },
+  {
     version: "1.32.0",
     date: "2026-12-22",
     summary: "A tidier menu, clearer order names, Tasks by owner, better search results, athlete names on Events, a shorter Dashboard and smoother page changes.",
