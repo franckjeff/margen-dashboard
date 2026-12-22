@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.31.0",
+    date: "2026-12-22",
+    summary: "Search everything from the top of any page, filter events by country, region, month and athlete, and events say Region instead of State.",
+    notes: {
+      admin: [{title: "Search everything", text: "The Search… box at the top of every page, or Ctrl K (⌘K on a Mac), finds tasks by number or title, projects, orders, clubs, contacts, athletes, events, leads and factories, including words in their notes. Use the arrows and Enter to open a result, Esc to close; with nothing typed it shows what you opened recently and your open tasks."}, {title: "Event filters", text: "Events can now be filtered by country, region, month and the athlete going, and your choices stay set while you work."}, {title: "Region, not State", text: "Events, and the Athletes list, now say Region instead of State, since many are regions such as Waikato or Tahiti."}],
+      factory: [{title: "Search everything", text: "The Search… box at the top of every page, or Ctrl K (⌘K on a Mac), finds what you can open by name, number or words in its notes. Use the arrows and Enter to open a result, Esc to close; with nothing typed it shows what you opened recently and your open tasks."}],
+      club: [{title: "Search everything", text: "The Search… box at the top of every page, or Ctrl K (⌘K on a Mac), finds what you can open by name, number or words in its notes. Use the arrows and Enter to open a result, Esc to close; with nothing typed it shows what you opened recently and your open tasks."}, {title: "Region, not State", text: "When you add a race from the order form, its place is now called Region instead of State."}],
+      marketing: [{title: "Search everything", text: "The Search… box at the top of every page, or Ctrl K (⌘K on a Mac), finds what you can open by name, number or words in its notes. Use the arrows and Enter to open a result, Esc to close; with nothing typed it shows what you opened recently and your open tasks."}, {title: "Event filters", text: "Events can now be filtered by country, region, month and the athlete going, and your choices stay set while you work."}, {title: "Region, not State", text: "Events, and the Athletes list, now say Region instead of State, since many are regions such as Waikato or Tahiti."}],
+      athlete: [{title: "Search everything", text: "The Search… box at the top of every page, or Ctrl K (⌘K on a Mac), finds what you can open by name, number or words in its notes. Use the arrows and Enter to open a result, Esc to close; with nothing typed it shows what you opened recently and your open tasks."}, {title: "Event filters", text: "Events can now be filtered by country, region and month, and your choices stay set while you work."}, {title: "Region, not State", text: "Events now say Region instead of State, since many are regions such as Waikato or Tahiti."}],
+      designer: [{title: "Search everything", text: "The Search… box at the top of every page, or Ctrl K (⌘K on a Mac), finds what you can open by name, number or words in its notes. Use the arrows and Enter to open a result, Esc to close; with nothing typed it shows what you opened recently and your open tasks."}],
+    },
+  },
+  {
     version: "1.30.0",
     date: "2026-12-22",
     summary: "Tasks opens on all tasks, with project filters and creation dates, and keeps your filters when you switch views.",
