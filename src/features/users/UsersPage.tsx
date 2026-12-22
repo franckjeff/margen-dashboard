@@ -692,7 +692,7 @@ function ViewAsLog() {
 // What a user is, and what each access level can see, above the list. Must follow PAGES (src/lib/constants.ts).
 const ACCESS_LEVELS: [AccessLevel, string, string][] = [
   ["admin", "—", "Everything: orders, clients, production, marketing, reports and settings, including this page."],
-  ["admin_automation", "—", "Exactly what an Admin sees and changes, for an account an automation signs in with."],
+  ["admin_automation", "—", "Exactly what an Admin sees and changes, for an account an automation signs in with. Gets no emails."],
   ["factory", "A factory", "The orders assigned to that factory, with their files, delivery details and shipping, its details and contacts, and the tasks and projects MARGEN gives it. Never prices."],
   [
     "club",
@@ -700,7 +700,7 @@ const ACCESS_LEVELS: [AccessLevel, string, string][] = [
     "Those organizations' orders and their prices, Submit an order, and their contacts. A club user belongs to the organization set here and to every organization their contact belongs to.",
   ],
   ["marketing", "—", "Athletes, Events and Calls, and every project and task, changing only the projects they run and the tasks they're given. Never orders."],
-  ["marketing_automation", "—", "Exactly what a Marketing user sees and changes, for an account an automation signs in with."],
+  ["marketing_automation", "—", "Exactly what a Marketing user sees and changes, for an account an automation signs in with. Gets no emails."],
   ["designer", "—", "The tasks they're given, and the projects those tasks are in."],
   ["athlete", "An athlete", "Their own athlete page, and Events."],
   ["dealer", "—", "The Dashboard and Events for now, until MARGEN decides what dealers see."],

@@ -322,8 +322,9 @@ end $f$;
 create function pg_temp.note_emails(note uuid, kind text) returns int language sql security definer as $f$
   select count(*)::int from public.email_outbox o where o.note_id = note and o.kind = note_emails.kind and o.status = 'pending';
 $f$;
+-- The admins who get emails: with an address, and not automation accounts (which never get emails).
 create function pg_temp.admins_with_email() returns int language sql security definer as $f$
-  select count(*)::int from public.profiles where role = 'admin' and coalesce(btrim(email), '') <> '';
+  select count(*)::int from public.profiles where role = 'admin' and coalesce(btrim(email), '') <> '' and not automation;
 $f$;
 -- The signed-in factory user adds a note to their order: 1 when it's marked as the factory's and
 -- emails every admin with an email address.
@@ -2092,9 +2093,9 @@ select pg_temp.check('order_file_events: nobody adds one', 'factory', $q$insert 
 select pg_temp.check('order_file_events: nobody changes one', 'admin', $q$update public.order_file_events set name = 'x'$q$, 'denied');
 select pg_temp.check('order_file_events: the factory user is named', 'admin', $q$select count(*) from public.order_file_events where item_id = 'ACCESS-2' and changed_by_name = 'factory@access-test.invalid'$q$, '1');
 select pg_temp.check('order_file_events: two job sheets, one email per admin', 'admin',
-  $q$select ((select count(*) from public.email_outbox where kind = 'job_sheet_added' and order_id = '0000ace5-0000-4000-8000-0000000d0001')
+  $q$select ((select count(*) from public.email_outbox where kind = 'job_sheet_added' and order_id = '0000ace5-0000-4000-8000-0000000d0001' and status = 'pending')
           = (select count(*) from public.profiles where role = 'admin' and disabled_at is null and coalesce(btrim(email), '') <> ''
-               and not ('job_sheet_added' = any (muted_email_kinds))))::int$q$, '1');
+               and not automation and not ('job_sheet_added' = any (muted_email_kinds))))::int$q$, '1');
 select pg_temp.check('onedrive: a folder outside CLIENTS is refused', 'admin', $q$update public.orders set onedrive_path = '../Finance' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 
 -- History of leads, tasks and bug reports: one row when each test record was added (as the test's owner, so no
@@ -2704,6 +2705,32 @@ select pg_temp.check('automation tasks: the label comes off when a person is giv
 end $d$$q$, 'ok');
 select pg_temp.check('automation tasks: the people list says who is an automation account', 'admin',
   $q$select count(*) from public.project_people() where automation$q$, '2');
+
+-- Automation accounts never get emails: one queued for them is kept as cancelled, and can't be sent again.
+create function pg_temp.task_emails(task uuid, wanted text) returns int language sql security definer as $f$
+  select count(*)::int from public.email_outbox o where o.task_id = task and o.status = wanted
+$f$;
+select pg_temp.check('automation emails: a task given to an automation account sends it no email', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('Bot email task', pg_temp.user_id('admin_b')) returning id into made;
+  if pg_temp.task_emails(made, 'pending') <> 0 then raise exception 'an email is waiting to go'; end if;
+  if pg_temp.task_emails(made, 'cancelled') < 1 then raise exception 'no cancelled email in the log'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('automation emails: a task given to a person still emails them', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('Person email task', pg_temp.user_id('designer')) returning id into made;
+  if pg_temp.task_emails(made, 'pending') < 1 then raise exception 'no email'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('automation emails: an email to an automation account can''t be sent again', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('Bot retry task', pg_temp.user_id('admin_b')) returning id into made;
+  update public.email_outbox set status = 'pending', last_error = null where task_id = made;
+  if pg_temp.task_emails(made, 'pending') <> 0 then raise exception 'sent again'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('automation emails: making an account an automation cancels its waiting emails', 'admin', $q$do $d$ declare made uuid; begin
+  update public.profiles set automation = false where id = pg_temp.user_id('marketing');
+  insert into public.tasks (title, assignee_id) values ('Becomes bot task', pg_temp.user_id('marketing')) returning id into made;
+  if pg_temp.task_emails(made, 'pending') < 1 then raise exception 'no email to start with'; end if;
+  update public.profiles set automation = true where id = pg_temp.user_id('marketing');
+  if pg_temp.task_emails(made, 'pending') <> 0 then raise exception 'still waiting'; end if;
+end $d$$q$, 'ok');
 
 -- Creating an order with its items in one step (Submit an order, for admins): admins only, all or nothing, with the
 -- usual line rules.
