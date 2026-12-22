@@ -1859,3 +1859,36 @@ tr[hidden], .list-section[hidden] { display: none !important; }
   .cal-head h2 { order: -1; flex: 1 0 100%; text-align: left; min-width: 0; }
   .cal-head select { flex: 1 1 100px; min-width: 0; margin-left: 0; }
 }
+
+/* An athlete's profile photo: large on their page, small in front of their name in lists, or their initials. */
+.photo-square { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
+.photo-square.loading { animation: photo-wait 1.2s ease-in-out infinite alternate; }
+@keyframes photo-wait { to { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .photo-square.loading { animation: none; } }
+.athlete-thumb { display: inline-block; flex: none; width: 40px; margin-right: 10px; vertical-align: middle; font-size: 0.8rem; }
+.athlete-thumb:hover { text-decoration: none; }
+.race-list .athlete-thumb, .race-list .home-flag { margin-right: 0; }
+.athlete-photo { flex: none; width: 160px; display: grid; gap: 8px; font-size: 2.6rem; }
+.athlete-photo.drop-over { outline: 2px dashed var(--accent); outline-offset: 4px; }
+.photo-open, .photo-open:hover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 6px; font-size: 1rem; }
+.photo-actions label.button.disabled { opacity: 0.6; pointer-events: none; }
+.photo-large { display: block; width: 100%; aspect-ratio: 1; }
+@media (max-width: 600px) { .athlete-photo { width: 120px; } }
+/* The window to fit a photo: the frame is a twelfth in from each side, as MARGIN in PhotoCropper. */
+.athlete-photo .dialog { font-size: 1rem; }
+.athlete-photo .dialog p { margin: 0; }
+.photo-crop { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.photo-stage { position: relative; flex: 0 1 320px; min-width: 220px; aspect-ratio: 1; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.photo-stage:active { cursor: grabbing; }
+.photo-stage-canvas { display: block; width: 100%; height: 100%; }
+.photo-frame { position: absolute; inset: 8.3333%; border: 2px solid #ffffff; box-shadow: 0 0 0 100px rgb(0 0 0 / 0.55); pointer-events: none; }
+.photo-previews { display: grid; gap: 6px; justify-items: start; }
+.photo-preview-page { width: 160px; height: 160px; border: 1px solid var(--border); }
+.photo-preview-small { width: 40px; height: 40px; border: 1px solid var(--border); }
+.photo-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.photo-zoom { display: flex; align-items: center; gap: 10px; flex: 1 1 200px; margin: 0; }
+.photo-zoom input { flex: 1; min-width: 0; padding: 0; }
+.photo-note { min-height: 68px; }
+.photo-warning { padding: 8px 12px; background: var(--warn-soft); color: var(--warn); }
+@media (max-width: 600px) { .photo-keys { display: none; } .photo-note { min-height: 92px; } .photo-preview-page { width: 120px; height: 120px; } .photo-crop { gap: 12px; } .photo-stage { flex: 0 0 min(100%, 260px); margin: 0 auto; } .photo-previews { grid-template-rows: auto auto; grid-auto-flow: column; column-gap: 20px; } }

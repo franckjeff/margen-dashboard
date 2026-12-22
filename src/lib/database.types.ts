@@ -866,6 +866,7 @@ export type Database = {
       }
       files: {
         Row: {
+          athlete_id: string | null
           bug_report_id: string | null
           call_id: string | null
           content_type: string
@@ -875,12 +876,14 @@ export type Database = {
           name: string
           old_key: string | null
           path: string
+          photo_size: string | null
           size_bytes: number
           task_id: string | null
           uploaded_by: string | null
         }
         ComputedFields: never
         Insert: {
+          athlete_id?: string | null
           bug_report_id?: string | null
           call_id?: string | null
           content_type: string
@@ -890,11 +893,13 @@ export type Database = {
           name: string
           old_key?: string | null
           path: string
+          photo_size?: string | null
           size_bytes: number
           task_id?: string | null
           uploaded_by?: string | null
         }
         Update: {
+          athlete_id?: string | null
           bug_report_id?: string | null
           call_id?: string | null
           content_type?: string
@@ -904,11 +909,19 @@ export type Database = {
           name?: string
           old_key?: string | null
           path?: string
+          photo_size?: string | null
           size_bytes?: number
           task_id?: string | null
           uploaded_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "files_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "files_bug_report_id_fkey"
             columns: ["bug_report_id"]
@@ -3118,6 +3131,7 @@ export type Database = {
           name: string
         }[]
       }
+      can_change_athlete_photo: { Args: { athlete: string }; Returns: boolean }
       cancel_meeting: { Args: { meeting_id: string }; Returns: undefined }
       catalog_item_order_count: {
         Args: {
@@ -3192,6 +3206,7 @@ export type Database = {
           first_name: string
           home: string
           last_name: string
+          small_photo_id: string
         }[]
       }
       factory_open_order_count: {
@@ -3233,6 +3248,13 @@ export type Database = {
         Returns: undefined
       }
       forget_removed_files: { Args: { done: string[] }; Returns: undefined }
+      going_photo_paths: {
+        Args: { ids: string[] }
+        Returns: {
+          id: string
+          path: string
+        }[]
+      }
       item_order_count: {
         Args: {
           i: Omit<
@@ -3381,6 +3403,7 @@ export type Database = {
         Returns: string
       }
       read_my_message: { Args: Record<PropertyKey, never>; Returns: undefined }
+      remove_athlete_photo: { Args: { athlete: string }; Returns: undefined }
       save_athlete: {
         Args: {
           athlete_id: string
@@ -3389,6 +3412,17 @@ export type Database = {
           profile: Json
         }
         Returns: string
+      }
+      save_athlete_photo: {
+        Args: {
+          athlete: string
+          by_user: string
+          full_bytes: number
+          full_id: string
+          small_bytes: number
+          small_id: string
+        }
+        Returns: undefined
       }
       save_scrapbook: {
         Args: { body: string }

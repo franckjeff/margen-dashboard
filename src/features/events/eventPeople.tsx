@@ -6,6 +6,7 @@ import { useDbAction } from "../../data/mutations";
 import { useAthletes, useEventAthletes, useEventGoing, useEvents, type RaceEvent } from "../../data/queries";
 import { fullName, place } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
+import { AthleteThumb } from "../athletes/AthleteThumb";
 import { Flag, HomeFlag, homeOf, type Home } from "../athletes/athleteFields";
 
 // Who goes to events, and who may see and change it: the list, an event's page and the calendar share these.
@@ -22,7 +23,7 @@ export function useEventRights(event?: RaceEvent) {
 }
 
 // An athlete as shown on events: all that athletes see of each other.
-export type Goer = { id: string; first_name: string; last_name: string; home: Home | null };
+export type Goer = { id: string; first_name: string; last_name: string; home: Home | null; small_photo_id?: string | null };
 export type EventPeople = {
   byId: Map<string, Goer>; // A to Z
   me: { id: string } | undefined; // an athlete user's own athlete, if their account is linked to one
@@ -30,7 +31,7 @@ export type EventPeople = {
 };
 
 // Every event with who goes to it, as far as the signed-in user may see. Admins and Marketing users read the athletes
-// themselves; athletes get names and flags only (event_going).
+// themselves; athletes get names, flags and small photos only (event_going).
 export function useEventsWithPeople() {
   const { role } = useSignedIn();
   const isAthlete = role === "athlete";
@@ -41,12 +42,12 @@ export function useEventsWithPeople() {
   const me = isAthlete ? athletes.data?.[0] : undefined;
 
   const byId = new Map<string, Goer>();
-  if (manager) for (const a of athletes.data ?? []) byId.set(a.id, { id: a.id, first_name: a.first_name, last_name: a.last_name, home: homeOf(a) });
+  if (manager) for (const a of athletes.data ?? []) byId.set(a.id, { id: a.id, first_name: a.first_name, last_name: a.last_name, home: homeOf(a), small_photo_id: a.small_photo_id });
   let all = events.data ?? [];
   if (isAthlete) {
     const goingTo = new Map<string, string[]>();
     for (const g of going.data ?? []) {
-      byId.set(g.athlete_id, { id: g.athlete_id, first_name: g.first_name, last_name: g.last_name, home: g.home as Home | null });
+      byId.set(g.athlete_id, { id: g.athlete_id, first_name: g.first_name, last_name: g.last_name, home: g.home as Home | null, small_photo_id: g.small_photo_id });
       goingTo.set(g.event_id, [...(goingTo.get(g.event_id) ?? []), g.athlete_id]);
     }
     all = all.map((e) => ({ ...e, athleteIds: goingTo.get(e.id) ?? [], attending: goingTo.get(e.id)?.length ?? 0 }));
@@ -82,8 +83,8 @@ export function GoingButtons({ event, athleteId, going }: { event: RaceEvent; at
   );
 }
 
-// The athletes going: admins and Marketing users add and remove any; an athlete sees everyone by name and flag, and
-// sets only themselves. On an event's page and in the calendar's window.
+// The athletes going: admins and Marketing users add and remove any; an athlete sees everyone by name, flag and small photo,
+// and sets only themselves. On an event's page and in the calendar's window.
 export function EventAthletes({ event, people }: { event: RaceEvent; people: EventPeople }) {
   const { managesAthletes } = useEventRights(event);
   const going = useEventAthletes(event.id);
@@ -125,6 +126,7 @@ export function EventAthletes({ event, people }: { event: RaceEvent; people: Eve
           <ul className="race-list">
             {names.map((a) => (
               <li key={a.id}>
+                <AthleteThumb athlete={a} photoId={a.small_photo_id} />
                 <Flag home={a.home} />
                 <span className="strong">{fullName(a)}</span>
                 {a.id === me.id && <span className="muted">You</span>}
@@ -152,6 +154,7 @@ export function EventAthletes({ event, people }: { event: RaceEvent; people: Eve
               (g) =>
                 g.athlete && (
                   <li key={g.athlete_id}>
+                    <AthleteThumb athlete={g.athlete} photoId={people.byId.get(g.athlete_id)?.small_photo_id} to={`/athletes/${g.athlete_id}`} />
                     <HomeFlag athlete={g.athlete} />
                     <Link to={`/athletes/${g.athlete_id}`} className="strong">
                       {fullName(g.athlete)}

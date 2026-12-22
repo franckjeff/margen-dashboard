@@ -38,4 +38,13 @@ describe("Athlete history", () => {
     expect(screen.getByText("Added")).toBeInTheDocument();
     expect(screen.getByText("System")).toBeInTheDocument();
   });
+
+  it("says when the photo was added, replaced and removed", () => {
+    const photo = (id: string, from: boolean, to: boolean): AthleteEvent => ({
+      id, athlete_id: "a1", action: "updated", changed_at: "2026-12-22T10:00:00Z", changed_by_name: "Kai", author: null, changes: { photo: { from, to } },
+    });
+    events = [photo("3", true, false), photo("2", true, true), photo("1", false, true)];
+    render(<AthleteHistory athleteId="a1" />);
+    for (const text of ["Photo removed", "Photo replaced", "Photo added"]) expect(screen.getByText(text)).toBeInTheDocument();
+  });
 });

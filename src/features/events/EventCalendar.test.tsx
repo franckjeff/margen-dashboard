@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { ConfirmProvider } from "../../components/Confirm";
@@ -21,7 +21,7 @@ const event = (id: string, name: string, event_date: string, extra: Partial<Race
 });
 let events: RaceEvent[] = [];
 let athletes: { id: string; first_name: string; last_name: string }[] = [];
-let going: { event_id: string; athlete_id: string; first_name: string; last_name: string; home: string | null }[] = [];
+let going: { event_id: string; athlete_id: string; first_name: string; last_name: string; home: string | null; small_photo_id?: string }[] = [];
 let loading = false;
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
@@ -30,6 +30,10 @@ vi.mock("../../data/queries", async (original) => ({
   useEventGoing: () => done(going),
   useEventAthletes: (id: string) =>
     done((events.find((e) => e.id === id)?.athleteIds ?? []).map((a) => ({ event_id: id, athlete_id: a, athlete: { ...athletes.find((x) => x.id === a)!, state: null, country: null } }))),
+}));
+vi.mock("../../lib/pictures", async (original) => ({
+  ...(await original<typeof import("../../lib/pictures")>()),
+  pictureLink: async (id: string) => `https://r2.test/${id}`,
 }));
 const calls: string[] = [];
 vi.mock("../../lib/supabase", async (original) => ({
@@ -194,9 +198,9 @@ describe("Events calendar", () => {
     signedIn = { userId: "me", role: "athlete" };
     athletes = [{ id: "a1", first_name: "Kai", last_name: "Lenny" }];
     going = [
-      { event_id: "long", athlete_id: "a2", first_name: "Ana", last_name: "Lopes", home: "fiji" },
+      { event_id: "long", athlete_id: "a2", first_name: "Ana", last_name: "Lopes", home: "fiji", small_photo_id: "small2" },
       { event_id: "long", athlete_id: "a1", first_name: "Kai", last_name: "Lenny", home: "hawaii" },
-      { event_id: "two", athlete_id: "a2", first_name: "Ana", last_name: "Lopes", home: "fiji" },
+      { event_id: "two", athlete_id: "a2", first_name: "Ana", last_name: "Lopes", home: "fiji", small_photo_id: "small2" },
     ];
     const user = userEvent.setup();
     show("/events/calendar?month=2027-01");
@@ -204,6 +208,10 @@ describe("Events calendar", () => {
     const w = within(screen.getByRole("dialog"));
     expect(w.getByText("Ana Lopes")).toBeInTheDocument();
     expect(w.getByRole("img", { name: "Fiji flag" })).toBeInTheDocument();
+    // Ana's small photo and Kai's initials, neither of them a link.
+    await waitFor(() => expect(document.querySelector("img.photo-square")).toHaveAttribute("src", "https://r2.test/small2"));
+    expect(w.getByText("KL")).toBeInTheDocument();
+    expect(document.querySelector("a.athlete-thumb")).toBeNull();
     expect(w.getAllByRole("link").map((l) => l.textContent)).toEqual(["Open the event's page"]);
     expect(w.queryByRole("button", { name: /Remove|Add athlete/ })).toBeNull();
     await user.click(w.getByRole("button", { name: "I'm not going to Island Tour" }));

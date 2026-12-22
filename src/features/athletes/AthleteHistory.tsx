@@ -42,6 +42,9 @@ export function historyValue(field: string, value: unknown): string {
 
 const Arrow = () => <span className="muted">→</span>;
 
+// The history keeps only whether there was a photo before and after, not the photos.
+const photoChange = ({ from, to }: { from?: unknown; to?: unknown }) => (!to ? "Photo removed" : from ? "Photo replaced" : "Photo added");
+
 // Every change to the athlete, newest first, with who made it. Written by a database trigger, so changes from the
 // athlete's own account and from imports show too ("System" when no one was signed in).
 export function AthleteHistory({ athleteId }: { athleteId: string }) {
@@ -62,7 +65,7 @@ export function AthleteHistory({ athleteId }: { athleteId: string }) {
                   <DateTime value={e.changed_at} />
                   <span className="note-author">{e.changed_by_name ?? e.author?.email ?? "System"}</span>
                 </div>
-                <p className="note-body strong">{HISTORY_ACTIONS[e.action] ?? e.action}</p>
+                <p className="note-body strong">{e.changes.photo ? photoChange(e.changes.photo) : (HISTORY_ACTIONS[e.action] ?? e.action)}</p>
                 {fields.length > 0 && (
                   <ul className="audit-changes">
                     {fields.map((field) => {

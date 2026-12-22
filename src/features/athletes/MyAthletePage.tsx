@@ -6,6 +6,7 @@ import { saveAthlete, useDbAction, type AthleteSave } from "../../data/mutations
 import { useAthletes, type Athlete } from "../../data/queries";
 import { fullName, addressMissing, addressMessage, place } from "../../lib/format";
 import { formValues } from "../../lib/forms";
+import { AthletePhoto } from "./AthletePhoto";
 import { AthleteInputs, AthleteSections, athleteRow } from "./athleteFields";
 import { AthleteRaces } from "../events/AthleteRaces";
 
@@ -39,9 +40,11 @@ function AthletePageBody({ athlete, editing }: { athlete: Athlete; editing: bool
   return (
     <>
       <div className="page-head">
+        <AthletePhoto athlete={athlete} />
         <div className="title-block">
           <h1>{fullName(athlete)}</h1>
           <p className="muted">{place(athlete) || "No location yet"}</p>
+          <p className="muted small">Your small photo is shown to other athletes on events you&apos;re going to.</p>
         </div>
       </div>
       <div className="detail-grid stacked titles-outside">

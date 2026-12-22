@@ -1781,8 +1781,8 @@ select pg_temp.check('event_athletes: a dealer sees no one', 'dealer', 'select c
 -- Athletes see everyone who's going, by name and flag only, through event_going; nobody else gets anything from it.
 select pg_temp.check('event_going: an athlete sees everyone going', 'athlete',
   $q$select count(*) from public.event_going() where event_id = '0000ace5-0000-4000-8000-0000000e0001' and first_name is not null$q$, '2');
-select pg_temp.check('event_going: only names and the flag', 'athlete',
-  $q$select count(distinct k) from public.event_going() g, jsonb_object_keys(to_jsonb(g)) k where k not in ('event_id', 'athlete_id', 'first_name', 'last_name', 'home')$q$, '0');
+select pg_temp.check('event_going: only names, the flag and the small photo', 'athlete',
+  $q$select count(distinct k) from public.event_going() g, jsonb_object_keys(to_jsonb(g)) k where k not in ('event_id', 'athlete_id', 'first_name', 'last_name', 'home', 'small_photo_id')$q$, '0');
 select pg_temp.check('event_going: the flag is one of four, never the place itself', 'athlete',
   $q$select count(*) from public.event_going() where home not in ('hawaii', 'tahiti', 'usa', 'fiji')$q$, '0');
 select pg_temp.check('event_going: another athlete''s record stays closed', 'athlete',
@@ -1798,6 +1798,87 @@ end $$;
 select pg_temp.check('event_going: signed out is refused', 'anon', 'select count(*) from public.event_going()', 'denied');
 select pg_temp.check('event_athletes: an athlete can''t take another athlete off', 'athlete',
   $q$with x as (delete from public.event_athletes where athlete_id = '0000ace5-0000-4000-8000-0000000b0007' returning 1) select count(*) from x$q$, '0');
+
+-- Athlete photos (athlete_photos migration). b0003 is the athlete user's own; b0007 goes to an event; b0008 to none.
+insert into public.contacts (id, first_name, last_name) values ('0000ace5-0000-4000-8000-0000000c9008', 'Stay', 'Home');
+insert into public.athletes (id, contact_id) values ('0000ace5-0000-4000-8000-0000000b9008', '0000ace5-0000-4000-8000-0000000c9008');
+insert into public.files (id, athlete_id, photo_size, name, content_type, size_bytes) values
+  ('0000ace5-0000-4000-8000-0000000f3001', '0000ace5-0000-4000-8000-0000000b0003', 'full', 'photo.jpg', 'image/jpeg', 10),
+  ('0000ace5-0000-4000-8000-0000000f3002', '0000ace5-0000-4000-8000-0000000b0003', 'small', 'photo-small.jpg', 'image/jpeg', 10),
+  ('0000ace5-0000-4000-8000-0000000f7001', '0000ace5-0000-4000-8000-0000000b0007', 'full', 'photo.jpg', 'image/jpeg', 10),
+  ('0000ace5-0000-4000-8000-0000000f7002', '0000ace5-0000-4000-8000-0000000b0007', 'small', 'photo-small.jpg', 'image/jpeg', 10),
+  ('0000ace5-0000-4000-8000-0000000f8001', '0000ace5-0000-4000-8000-0000000b9008', 'full', 'photo.jpg', 'image/jpeg', 10),
+  ('0000ace5-0000-4000-8000-0000000f8002', '0000ace5-0000-4000-8000-0000000b9008', 'small', 'photo-small.jpg', 'image/jpeg', 10);
+create function pg_temp.photo_ids() returns uuid[] language sql as $f$
+  select array['0000ace5-0000-4000-8000-0000000f3001', '0000ace5-0000-4000-8000-0000000f3002', '0000ace5-0000-4000-8000-0000000f7001',
+               '0000ace5-0000-4000-8000-0000000f7002', '0000ace5-0000-4000-8000-0000000f8001', '0000ace5-0000-4000-8000-0000000f8002']::uuid[]
+$f$;
+select pg_temp.check('athlete photos: stored in the athlete''s folder', 'admin',
+  $q$select count(*) from public.files where path = 'athletes/0000ace5-0000-4000-8000-0000000b0003/photo-small-0000ace5-0000-4000-8000-0000000f3002.jpg'$q$, '1');
+select pg_temp.check('athlete photos: an athlete sees only their own pair', 'athlete', 'select count(*) from public.files where athlete_id is not null', '2');
+select pg_temp.check('athlete photos: an athlete can''t see another''s full photo', 'athlete',
+  $q$select count(*) from public.files where id = '0000ace5-0000-4000-8000-0000000f7001'$q$, '0');
+select pg_temp.check('athlete photos: going gives an athlete the small photo', 'athlete',
+  $q$select count(distinct small_photo_id) from public.event_going() where small_photo_id = '0000ace5-0000-4000-8000-0000000f7002'$q$, '1');
+select pg_temp.check('athlete photos: an athlete gets links to small photos of those going only', 'athlete',
+  $q$select count(*) from public.going_photo_paths(pg_temp.photo_ids()) where id in ('0000ace5-0000-4000-8000-0000000f3002', '0000ace5-0000-4000-8000-0000000f7002')$q$, '2');
+select pg_temp.check('athlete photos: never a full photo, nor one of an athlete going to none', 'athlete',
+  $q$select count(*) from public.going_photo_paths(pg_temp.photo_ids()) where id not in ('0000ace5-0000-4000-8000-0000000f3002', '0000ace5-0000-4000-8000-0000000f7002')$q$, '0');
+select pg_temp.check('athlete photos: an athlete may change their own', 'athlete',
+  $q$select public.can_change_athlete_photo('0000ace5-0000-4000-8000-0000000b0003')::int$q$, '1');
+select pg_temp.check('athlete photos: an athlete can''t change another''s', 'athlete',
+  $q$select public.can_change_athlete_photo('0000ace5-0000-4000-8000-0000000b0007')::int$q$, '0');
+select pg_temp.check('athlete photos: an athlete removes their own, both sizes', 'athlete', $q$do $d$ begin
+  perform public.remove_athlete_photo('0000ace5-0000-4000-8000-0000000b0003');
+  if exists (select 1 from public.files where athlete_id = '0000ace5-0000-4000-8000-0000000b0003') then raise exception 'still there'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('athlete photos: an athlete can''t remove another''s', 'athlete',
+  $q$select public.remove_athlete_photo('0000ace5-0000-4000-8000-0000000b0007')$q$, 'denied');
+select pg_temp.check('athlete photos: one size can''t be deleted on its own', 'admin',
+  $q$with x as (delete from public.files where id = '0000ace5-0000-4000-8000-0000000f7002' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('athlete photos: removing is in the history', 'marketing', $q$do $d$ begin
+  perform public.remove_athlete_photo('0000ace5-0000-4000-8000-0000000b0007');
+  if not exists (select 1 from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0007'
+                   and changes -> 'photo' = '{"from": true, "to": false}' and changed_by = auth.uid()) then raise exception 'not recorded'; end if;
+end $d$$q$, 'ok');
+do $$
+declare who text;
+begin
+  foreach who in array array['admin', 'marketing'] loop
+    perform pg_temp.check('athlete photos: ' || who || ' sees every photo', who, 'select count(*) from public.files where id = any(pg_temp.photo_ids())', '6');
+    perform pg_temp.check('athlete photos: ' || who || ' may change any', who,
+      $q$select public.can_change_athlete_photo('0000ace5-0000-4000-8000-0000000b9008')::int$q$, '1');
+  end loop;
+  foreach who in array array['dealer', 'club', 'factory', 'designer'] loop
+    perform pg_temp.check('athlete photos: ' || who || ' sees none', who, 'select count(*) from public.files where athlete_id is not null', '0');
+    perform pg_temp.check('athlete photos: ' || who || ' gets no small photo', who, 'select count(*) from public.going_photo_paths(pg_temp.photo_ids())', '0');
+    perform pg_temp.check('athlete photos: ' || who || ' can''t remove one', who,
+      $q$select public.remove_athlete_photo('0000ace5-0000-4000-8000-0000000b0007')$q$, 'denied');
+  end loop;
+  -- Only the file service saves one, after checking its real size.
+  foreach who in array array['admin', 'marketing', 'athlete', 'dealer', 'club', 'factory', 'designer'] loop
+    perform pg_temp.check('athlete photos: ' || who || ' can''t add a row themselves', who,
+      $q$insert into public.files (athlete_id, photo_size, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000b0003', 'full', 'x.jpg', 'image/jpeg', 10)$q$, 'denied');
+    perform pg_temp.check('athlete photos: ' || who || ' can''t save around the file service', who,
+      $q$select public.save_athlete_photo('0000ace5-0000-4000-8000-0000000b0003', auth.uid(), gen_random_uuid(), 10, gen_random_uuid(), 10)$q$, 'denied');
+  end loop;
+end $$;
+select pg_temp.check('athlete photos: signed out gets nothing', 'anon', 'select count(*) from public.going_photo_paths(array[]::uuid[])', 'denied');
+do $$
+begin
+  perform public.save_athlete_photo('0000ace5-0000-4000-8000-0000000b9008', pg_temp.user_id('admin'), '0000ace5-0000-4000-8000-0000000f8003', 10, '0000ace5-0000-4000-8000-0000000f8004', 10);
+end $$;
+select pg_temp.check('athlete photos: a new photo replaces both sizes', 'admin',
+  $q$select count(*) from public.files where athlete_id = '0000ace5-0000-4000-8000-0000000b9008' and id in ('0000ace5-0000-4000-8000-0000000f8003', '0000ace5-0000-4000-8000-0000000f8004')$q$, '2');
+select pg_temp.check('athlete photos: the replaced ones are gone', 'admin',
+  $q$select count(*) from public.files where id in ('0000ace5-0000-4000-8000-0000000f8001', '0000ace5-0000-4000-8000-0000000f8002')$q$, '0');
+select pg_temp.check('athlete photos: deleting the athlete deletes the photo', 'admin', $q$do $d$ begin
+  delete from public.athletes where id = '0000ace5-0000-4000-8000-0000000b9008';
+  if exists (select 1 from public.files where athlete_id = '0000ace5-0000-4000-8000-0000000b9008') then raise exception 'still there'; end if;
+end $d$$q$, 'ok');
+-- The pictures checks below count every file.
+delete from public.files where athlete_id is not null;
+delete from public.athletes where id = '0000ace5-0000-4000-8000-0000000b9008';
 select pg_temp.check('event_athletes: an athlete signs up to an event', 'athlete',
   $q$with x as (insert into public.event_athletes (event_id, athlete_id) values ('0000ace5-0000-4000-8000-0000000e0002', '0000ace5-0000-4000-8000-0000000b0003') returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('event_athletes: an athlete can''t sign up another athlete', 'athlete',
@@ -2447,6 +2528,11 @@ create function pg_temp.in_view(sid uuid) returns void language sql as $f$
   select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('club'), 'role', 'authenticated', 'session_id', sid)::text, true);
 $f$;
 select pg_temp.check('view as: the view sees what the club sees', 'club', $q$select count(*) from (select pg_temp.in_view('0000ace5-0000-4000-8000-0000000c7001')) x, public.profiles p where p.id = pg_temp.user_id('club')$q$, '1');
+select pg_temp.check('view as: an athlete''s photo can''t be changed', 'athlete', $q$do $d$ begin
+  perform set_config('request.jwt.claims', json_build_object('sub', auth.uid(), 'role', 'authenticated', 'session_id', '0000ace5-0000-4000-8000-0000000c7001')::text, true);
+  if public.can_change_athlete_photo('0000ace5-0000-4000-8000-0000000b0003') then raise exception 'allowed'; end if;
+  perform public.remove_athlete_photo('0000ace5-0000-4000-8000-0000000b0003');
+end $d$$q$, 'denied');
 select pg_temp.check('view as: the view can''t change their organization', 'club', $q$do $d$ begin perform pg_temp.in_view('0000ace5-0000-4000-8000-0000000c7001'); update public.organizations set city = 'x' where id = '0000ace5-0000-4000-8000-0000000b0001'; end $d$$q$, 'denied');
 select pg_temp.check('view as: the view can''t log an error either', 'club', $q$do $d$ begin perform pg_temp.in_view('0000ace5-0000-4000-8000-0000000c7001'); perform public.log_app_error('crash', 'x', null, null, null); end $d$$q$, 'denied');
 select pg_temp.check('view as: the club user''s own sign-in still changes things', 'club', $q$with x as (update public.organizations set city = city where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from x$q$, '1');

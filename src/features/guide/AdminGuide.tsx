@@ -403,14 +403,16 @@ export function AdminLeadsSection() {
       <p>
         <Link to="/athletes">Athletes</Link> keeps the athletes MARGEN works with, in sections by where they&apos;re from. A new
         note about an athlete emails the other admins. Each athlete&apos;s page has their <em>Athlete history</em>: every change
-        to their details, with when and who made it.
+        to their details, with when and who made it. <Ui>Add photo</Ui> on an athlete&apos;s page adds their square profile
+        photo: move and zoom it in the frame, then <Ui>Save photo</Ui>. Athletes can do it for themselves. Admins, Marketing and
+        the athlete see it; other athletes see only a small copy, on events the athlete is going to.
       </p>
       <p>
         <Link to="/events">Events</Link> lists the races, upcoming ones first, with their start and end dates and how many days they last (leave the end date
         empty for a one-day event). Admins, Marketing, Athlete, Dealer and club users all add
         events (clubs from the race box on <Ui>Submit an order</Ui>); whoever added one can edit it, and only admins delete them.
         When anyone but an admin adds one, every admin gets a <em>New event to check</em> email: fix or remove it here if it&apos;s wrong. Add athletes to an event on its page, or events on an
-        athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Athletes see who else is going, by name and home flag only. Dealers see the events but not who goes.
+        athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Athletes see who else is going, by name, home flag and small photo only. Dealers see the events but not who goes.
       </p>
       <p>
         <Ui>Calendar</Ui>, at the top of Events, shows 2027 a month at a time. An event athletes go to is filled in, with how
@@ -629,7 +631,7 @@ export function AdminUsersSection() {
               <td className="strong">Athlete</td>
               <td>
                 Its own athlete page, without notes: sees and edits its details, except clubs, sponsors and status. Sees every
-                event and who&apos;s going to it (names and flags only), adds events, and sets which ones it goes to. Added with the athlete it belongs to, chosen under{" "}
+                event and who&apos;s going to it (names, flags and small photos only), adds events, and sets which ones it goes to. Added with the athlete it belongs to, chosen under{" "}
                 <Ui>Linked to</Ui>.
               </td>
             </tr>

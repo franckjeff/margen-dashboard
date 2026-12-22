@@ -14,6 +14,8 @@ import { AthleteRaces } from "../events/AthleteRaces";
 import { ContactCalls } from "../calls/CallsPage";
 import { useConfirm } from "../../components/Confirm";
 import { AthleteSignIn } from "./AthleteSignIn";
+import { AthletePhoto } from "./AthletePhoto";
+import { AthleteThumb } from "./AthleteThumb";
 import { AthleteInputs, AthleteSections, HomeFlag, STATUS_LABELS, ageOn, athleteRow, homeOf } from "./athleteFields";
 
 // The list's sections, by where athletes are from: Hawaii, then Tahiti, then Fiji, then the rest of the United States.
@@ -144,6 +146,7 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
           cells: (
             <>
               <td>
+                <AthleteThumb athlete={a} photoId={a.small_photo_id} to={`/athletes/${a.id}`} />
                 <HomeFlag athlete={a} />
                 <Link to={`/athletes/${a.id}`} className="strong">
                   {a.first_name}
@@ -203,6 +206,7 @@ function AthletePage({ athlete, editing }: { athlete: Athlete; editing: boolean 
     <>
       <BackLink to="/athletes">Athletes</BackLink>
       <div className="page-head">
+        <AthletePhoto athlete={athlete} />
         <div className="title-block">
           <h1>{label}</h1>
           <p className="muted">{place(athlete) || "No location yet"}</p>

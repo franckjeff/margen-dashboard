@@ -7,8 +7,11 @@
 //           items/<item>/front-<file>.jpg, tasks/<task>/<file>.png, calls/…, bug-reports/…. An item keeps one front
 //           image: adding one removes the one before. A bug report also takes documents (DOCUMENTS below), whose
 //           type is set from the file name's extension (bug_report_files migration).
+//           An athlete's profile photo is different: a form with `athlete_id`, `file` (exactly 1080 x 1080) and `small`
+//           (its 160 x 160 copy), both JPEG. Their real size is read here, then the two replace the photo before in
+//           one go (see the athlete_photos migration), in athletes/<athlete>/.
 //   links   JSON { action: "links", ids: [...] }: a link for each file the user may see, valid for an hour. Files
-//           they may not see are left out. A document's link downloads it under its own name, never opens it.
+//           they may not see are left out; athletes also get the small photo of athletes going to an event. A document's link downloads it under its own name, never opens it.
 // Each call also tidies a little: it deletes from R2 a few files whose rows were removed (private.removed_files), and
 // moves a few files stored before folders existed (at the top of the bucket, under their id) into their folder.
 //
@@ -16,6 +19,7 @@
 // R2_SECRET_ACCESS_KEY and R2_BUCKET. The R2 keys never reach the browser.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { AwsClient } from "npm:aws4fetch@1";
+import { jpegSize } from "./jpeg.ts";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 // Documents a bug report can carry, by extension. Their type comes from the name, as browsers don't always give one.
@@ -29,6 +33,7 @@ const DOCUMENTS: Record<string, string> = {
 };
 const documentType = (name: string) => DOCUMENTS[name.toLowerCase().split(".").pop() ?? ""] ?? null;
 const MAX_BYTES = 10 * 1024 * 1024;
+const PHOTO = { full: { side: 1080, bytes: 5 * 1024 * 1024 }, small: { side: 160, bytes: 512 * 1024 } };
 const LINK_SECONDS = 3600;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -93,6 +98,49 @@ Deno.serve(async (req) => {
     }
   };
 
+  const savePhoto = async (form: FormData) => {
+    const athlete = String(form.get("athlete_id") ?? "");
+    const full = form.get("file");
+    const small = form.get("small");
+    if (!UUID.test(athlete) || !(full instanceof File) || !(small instanceof File)) return reply(400, { error: "The photo wasn't readable." });
+    const { data: allowed } = await asUser.rpc("can_change_athlete_photo", { athlete });
+    if (allowed !== true) return reply(403, { error: "You can't change this photo." });
+
+    const photos = [];
+    for (const [size, file] of [["full", full], ["small", small]] as const) {
+      const { side, bytes: most } = PHOTO[size];
+      if (file.size > most) return reply(400, { error: "The photo is too large." });
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const found = jpegSize(bytes);
+      if (found?.width !== side || found.height !== side) return reply(400, { error: "A profile photo must be a 1080 x 1080 JPEG, with its small copy." });
+      const id = crypto.randomUUID();
+      // The same path as private.file_path gives the row.
+      photos.push({ id, bytes, key: `athletes/${athlete.toLowerCase()}/photo-${size}-${id}.jpg` });
+    }
+    // Both files first, then both rows: until then the photo before stays.
+    const stored = await Promise.all(
+      photos.map((p) => r2.client.fetch(r2.url(p.key), { method: "PUT", body: p.bytes, headers: { "Content-Type": "image/jpeg" } }).catch(() => null)),
+    );
+    const error = stored.every((res) => res?.ok)
+      ? (
+          await admin.rpc("save_athlete_photo", {
+            athlete,
+            by_user: caller.user!.id,
+            full_id: photos[0].id,
+            full_bytes: photos[0].bytes.length,
+            small_id: photos[1].id,
+            small_bytes: photos[1].bytes.length,
+          })
+        ).error
+      : true;
+    if (error) {
+      await Promise.all(photos.map((p) => r2.client.fetch(r2.url(p.key), { method: "DELETE" }).catch(() => null)));
+      return reply(502, { error: "The photo couldn't be stored. Try again in a moment." });
+    }
+    await tidy().catch(() => {});
+    return reply(200, { id: photos[0].id, small_id: photos[1].id });
+  };
+
   const type = req.headers.get("Content-Type") ?? "";
   if (type.startsWith("multipart/form-data")) {
     let form: FormData;
@@ -101,6 +149,7 @@ Deno.serve(async (req) => {
     } catch {
       return reply(400, { error: "The picture wasn't readable." });
     }
+    if (form.has("athlete_id")) return await savePhoto(form);
     const file = form.get("file");
     const callId = String(form.get("call_id") ?? "");
     const taskId = String(form.get("task_id") ?? "");
@@ -170,6 +219,14 @@ Deno.serve(async (req) => {
       : `&response-content-disposition=${encodeURIComponent(`attachment; filename*=UTF-8''${encodeURIComponent(name)}`)}`;
     const signed = await r2.client.sign(`${r2.url(old_key ?? path)}?X-Amz-Expires=${LINK_SECONDS}${download}`, { aws: { signQuery: true } });
     links[id] = signed.url;
+  }
+  // The small photos of athletes going to an event, for other athletes.
+  const missing = ids.filter((id) => !links[id]);
+  if (missing.length) {
+    const { data: going } = await asUser.rpc("going_photo_paths", { ids: missing });
+    for (const { id, path } of (going as { id: string; path: string }[] | null) ?? []) {
+      links[id] = (await r2.client.sign(`${r2.url(path)}?X-Amz-Expires=${LINK_SECONDS}`, { aws: { signQuery: true } })).url;
+    }
   }
   await tidy().catch(() => {});
   return reply(200, { links });

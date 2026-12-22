@@ -169,6 +169,11 @@ function AthletesSection() {
         events they go to, and their <em>Athlete history</em>: every change to their details, with when and who made it.
       </p>
       <p>
+        Each athlete can have a profile photo, always square. On their page, click <Ui>Add photo</Ui>, move and zoom the photo
+        in the frame, then click <Ui>Save photo</Ui>. <Ui>Change photo</Ui> and <Ui>Remove</Ui> are there once they have one. MARGEN
+        and the athlete see the photo; other athletes see only a small copy, on events the athlete is going to.
+      </p>
+      <p>
         To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit</Ui> on <em>Athlete details</em>. Athletes
         can&apos;t be deleted from your account: ask a MARGEN admin.
       </p>
@@ -189,6 +194,12 @@ function MyAthleteSection() {
         <Ui>My athlete page</Ui> shows your details as MARGEN keeps them: your name, where you&apos;re from, your date of
         birth, how to reach you and where to deliver your kit, your sizes, what goes on your jersey, and your clubs and
         sponsors. Click <Ui>Edit</Ui> on any section to change them. Only your status is set by MARGEN. MARGEN links your account to your page; until they have, it says so.
+      </p>
+      <p>
+        To add your profile photo, click <Ui>Add photo</Ui> and choose a JPEG, PNG or WebP of at least 500 pixels (1080 or
+        more looks best). Drag it and zoom until the square frame shows what you want, then click <Ui>Save photo</Ui>. You can{" "}
+        <Ui>Change photo</Ui> or <Ui>Remove</Ui> it at any time. MARGEN sees your photo; other athletes see only a small copy,
+        on events you&apos;re going to.
       </p>
       <p>
         Below your details are the events you&apos;re going to. Choose one and click <Ui>Add event</Ui>, or <Ui>Remove</Ui>{" "}
@@ -232,8 +243,8 @@ function EventsSection({ kind }: { kind: NewRolesGuide }) {
         <p>
           On an event&apos;s page, click <Ui>I&apos;m going</Ui> to add it to your athlete page, or <Ui>I&apos;m not going</Ui>{" "}
           to take it off; you can do the same in the list and the calendar. MARGEN and the other athletes see which events
-          you&apos;re going to, and you see who else is going, so you can meet up. Athletes only see each other&apos;s names
-          and home flags. To see your own races, choose <em>Only my events</em> in the athletes filter.
+          you&apos;re going to, and you see who else is going, so you can meet up. Athletes only see each other&apos;s names,
+          home flags and small photos. To see your own races, choose <em>Only my events</em> in the athletes filter.
         </p>
       )}
     </>

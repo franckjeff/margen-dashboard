@@ -116,7 +116,9 @@ export type AthletePerson = Pick<
   Tables<"contacts">,
   "first_name" | "last_name" | "email" | "phone" | "whatsapp" | "address_line1" | "address_line2" | "city" | "postal_code" | "state" | "country"
 >;
-export type Athlete = Tables<"athletes"> & AthletePerson;
+// Their profile photo's files: the full one and the small copy for lists (see the athlete_photos migration).
+type AthletePhotos = { photo_id?: string | null; small_photo_id?: string | null };
+export type Athlete = Tables<"athletes"> & AthletePerson & AthletePhotos;
 const NO_PERSON: AthletePerson = {
   first_name: "", last_name: "", email: null, phone: null, whatsapp: false, address_line1: null, address_line2: null, city: null, postal_code: null, state: null, country: null,
 };
@@ -393,9 +395,12 @@ export function useAthletes() {
       unwrap(
         await supabase
           .from("athletes")
-          .select(`*, contact:contacts(${ATHLETE_PERSON})`),
+          .select(`*, contact:contacts(${ATHLETE_PERSON}), photos:files(id, photo_size)`),
       )
-        .map((a) => withPerson(a))
+        .map(({ photos, ...a }) => {
+          const photo = (size: string) => photos.find((p) => p.photo_size === size)?.id ?? null;
+          return { ...withPerson(a), photo_id: photo("full"), small_photo_id: photo("small") };
+        })
         .sort(byAthleteName),
   });
 }
@@ -923,8 +928,8 @@ export function useEventAthletes(eventId: string) {
   });
 }
 
-// Everyone going to every event, by name and home flag only: what athletes see of each other. Nobody else gets any.
-export type EventGoing = { event_id: string; athlete_id: string; first_name: string; last_name: string; home: string | null };
+// Everyone going to every event, by name, home flag and small photo only: what athletes see of each other. Nobody else gets any.
+export type EventGoing = { event_id: string; athlete_id: string; first_name: string; last_name: string; home: string | null; small_photo_id?: string | null };
 export function useEventGoing(enabled: boolean) {
   return useQuery({
     queryKey: [...keys.eventAthletes, "going"],

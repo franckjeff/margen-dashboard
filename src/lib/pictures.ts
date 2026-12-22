@@ -29,12 +29,18 @@ async function fetchLinks() {
   waiting = [];
   const ids = [...new Set(batch.map((w) => w.id))];
   let found: Record<string, string> = {};
-  try {
-    const { data, error } = await supabase.functions.invoke("files", { body: { action: "links", ids } });
-    if (!error) found = (data as { links: Record<string, string> }).links ?? {};
-  } catch {
-    // Shown as missing.
-  }
+  // The files function makes at most 100 links at a time.
+  const groups = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+  await Promise.all(
+    groups.map(async (group) => {
+      try {
+        const { data, error } = await supabase.functions.invoke("files", { body: { action: "links", ids: group } });
+        if (!error) found = { ...found, ...(data as { links: Record<string, string> }).links };
+      } catch {
+        // Shown as missing.
+      }
+    }),
+  );
   for (const w of batch) w.done(found[w.id] ?? null);
   // A picture that couldn't be shown is asked for again next time.
   for (const id of ids) if (!found[id]) links.delete(id);
@@ -124,6 +130,21 @@ export async function uploadItemImage(file: File, itemId: string): Promise<strin
   if (!isPictureId(id)) throw new Error("The image couldn't be stored.");
   links.set(id, { at: Date.now(), link: Promise.resolve(URL.createObjectURL(small)) });
   return id;
+}
+
+// Stores an athlete's profile photo, already cut to size (see photoCrop): the full one and its small copy together,
+// in place of the photo before.
+export async function uploadAthletePhoto({ full, small }: { full: File; small: File }, athleteId: string) {
+  const form = new FormData();
+  form.append("file", full);
+  form.append("small", small);
+  form.append("athlete_id", athleteId);
+  const { data, error } = await supabase.functions.invoke("files", { body: form });
+  if (error) throw await failure(error);
+  const { id, small_id } = data as { id?: string; small_id?: string };
+  if (!isPictureId(id) || !isPictureId(small_id)) throw new Error("The photo couldn't be stored.");
+  links.set(id, { at: Date.now(), link: Promise.resolve(URL.createObjectURL(full)) });
+  links.set(small_id, { at: Date.now(), link: Promise.resolve(URL.createObjectURL(small)) });
 }
 
 // Stores a picture for a call or task and gives back its id, for the text.
