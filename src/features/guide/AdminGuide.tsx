@@ -274,10 +274,10 @@ export function AdminOrderSection() {
       <h3>Items</h3>
       <p>
         Each section of an order has its own <Ui>Edit</Ui>: on <em>Order details</em> it opens a window for the order's details, and
-        on <em>Order items</em> it opens the lines for changes until you click <Ui>Done</Ui>. There, choose an item, its gender and a size, type
-        a custom name if one is printed on the jersey, enter the quantity and click <Ui>Add</Ui>. Adding the same item, size
+        on <em>Order items</em> it opens the lines for changes until you click <Ui>Done</Ui>. There, choose a style, then the item. Pick its
+        gender and size, enter the quantity, type a custom name if one is printed on the jersey, and click <Ui>Add item</Ui>. Adding the same item, size
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
-        Below them, tick the add-ons for the styles on the order, for the whole order.
+        A style&apos;s add-ons show as soon as you choose it: tick them for the whole order.
         Item and add-on changes are saved as you make them, and the order's history records them.
         To read them from a spreadsheet, click <Ui>Upload items</Ui> and drop a filled-in order template on the window, or
         choose it (it's the one clubs fill in, with a sheet per style and its add-ons; the window can download it). It shows what

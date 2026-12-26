@@ -37,7 +37,6 @@ import { NotesSection } from "../notes/NotesSection";
 import { OrderFiles } from "./OrderFiles";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
-import { AddonPicker } from "../prices/AddonPicker";
 import { addonsText } from "../prices/pricing";
 import { OrderPrice } from "../prices/OrderPrice";
 import { isReady, listWarnings, readinessOf } from "./readiness";
@@ -143,7 +142,6 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
   const save = useSaveRecord("orders");
   const organizations = useOrganizations();
   const factories = useFactories();
-  const addonNames = useAddonNames();
   const { notify } = useNotice();
   const queryClient = useQueryClient();
   const back = order ? `/customs/${order.id}` : forOrganization ? `/organizations/${forOrganization}` : "/customs";
@@ -161,8 +159,7 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
           const row = {
             margen_order_id: v.margen_order_id,
             organization_id: orNull(v.organization_id),
-            // Each ticked add-on is charged on the pieces of its own style.
-            addon_ids: new FormData(event.currentTarget).getAll("addon_ids").map(String),
+            // The add-ons aren't here: they're ticked with the order's items (see OrderLines).
             ...neededByAndRaceRow(v),
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
             // While it's New they aren't in the form at all (see showsFactoryOrderId), so they're left as they are.
@@ -203,15 +200,6 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
             Add a new organization
           </button>
         </p>
-        <fieldset className="addon-fieldset">
-          <legend>Add-ons</legend>
-          <AddonPicker
-            key={addonNames.data ? "ready" : "loading"}
-            addons={addonNames.data ?? []}
-            defaultChosen={order?.addon_ids ?? []}
-            emptyText={addonNames.isPending ? "Loading add-ons…" : "No style has add-ons yet: add them on Prices."}
-          />
-        </fieldset>
         <NeededByAndRaceFields order={order} />
         {order ? (
           <>
@@ -225,7 +213,7 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
               </label>
             )}
             {showsFactory(order) && canChangeFactory(order) && (
-              <p className="muted small">Another factory gets the order as Sent to factory, and its artwork needs approving again.</p>
+              <p className="muted small">Another factory gets the order as Sent to factory, and its job sheet or PI and its artwork need approving again.</p>
             )}
             <p className="muted small">Change the order&apos;s status from the buttons at the top of the page.</p>
           </>

@@ -1,4 +1,4 @@
-import { useState, type Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { genderLabel, genderOrder } from "../prices/pricing";
 
 // One item in one gender (its code), as a picker needs it. style: its style's name (Racer Jerseys, Hats…), and
@@ -9,6 +9,8 @@ export type PickItem = { id: string; gender: string; catalogId: string; itemName
 // or "" until both are chosen. An item that comes in one gender only has it chosen straight away. Items are listed in
 // the order given, each once. When the items have styles, a Style list comes first, and the Item list shows only the
 // chosen style's items.
+// stepped: each list has its label above it and shows only once it can be used: Item after a style, Gender after an item
+// that comes in several. onStyle gets the chosen style's name, or "".
 export function ItemGenderSelect({
   items,
   value,
@@ -16,6 +18,8 @@ export function ItemGenderSelect({
   name,
   required,
   selectRef,
+  stepped = false,
+  onStyle,
 }: {
   items: PickItem[];
   value: string;
@@ -23,6 +27,8 @@ export function ItemGenderSelect({
   name?: string;
   required?: boolean;
   selectRef?: Ref<HTMLSelectElement>;
+  stepped?: boolean;
+  onStyle?: (style: string) => void;
 }) {
   const [picked, setPicked] = useState("");
   const [pickedStyle, setPickedStyle] = useState("");
@@ -46,16 +52,20 @@ export function ItemGenderSelect({
     onChange(own.length === 1 ? own[0].id : "");
   }
 
+  const box = (label: string, list: ReactNode) => (stepped ? <label>{label}{list}</label> : list);
+
   return (
     <>
-      {grouped && (
+      {grouped && box("Style",
         <select
+          ref={stepped ? selectRef : undefined}
           aria-label="Style"
           className="style-select"
           required={required}
           value={style}
           onChange={(e) => {
             setPickedStyle(e.target.value);
+            onStyle?.(e.target.value);
             // An item of another style is no longer chosen.
             if (catalogId) choose("");
           }}
@@ -66,10 +76,11 @@ export function ItemGenderSelect({
               {s}
             </option>
           ))}
-        </select>
+        </select>,
       )}
+      {(!stepped || !grouped || style) && box("Item",
       <select
-        ref={selectRef}
+        ref={stepped && grouped ? undefined : selectRef}
         aria-label="Item"
         className="item-select"
         required={required}
@@ -83,15 +94,19 @@ export function ItemGenderSelect({
             {i.itemName}
           </option>
         ))}
-      </select>
+      </select>,
+      )}
+      {stepped && genders.length === 1 && <input type="hidden" name={name} value={value} />}
+      {(!stepped || genders.length > 1) && box("Gender",
       <select name={name} aria-label="Gender" required={required} value={value} disabled={!catalogId} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Gender</option>
+        <option value="">{stepped ? "Choose…" : "Gender"}</option>
         {genders.map((g) => (
           <option key={g.id} value={g.id}>
             {genderLabel(g.gender)}
           </option>
         ))}
-      </select>
+      </select>,
+      )}
     </>
   );
 }

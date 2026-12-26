@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { useNotice } from "../../components/Notice";
-import { Count, SizeSelect } from "../../components/ui";
+import { Count, Optional, SizeSelect } from "../../components/ui";
 import { sizesOf } from "../../lib/constants";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useAddonNames, useItems, useOrderLines, usePrices, type Order } from "../../data/queries";
@@ -39,6 +39,8 @@ async function saveLine(change: () => Promise<unknown>) {
 export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // The style chosen for the next item, so its add-ons show straight away.
+  const [nextStyle, setNextStyle] = useState("");
   const items = useItems();
   const orderLines = useOrderLines(order.id);
   const lines = orderLinesOf(orderLines.data ?? [], items.data ?? [], order.id);
@@ -103,8 +105,10 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
 
   const empty = loading
     ? "Loading…"
-    : editing || !canEdit
-      ? "No items on this order yet."
+    : editing
+      ? "No items on this order yet. Choose a style to add the first one."
+      : !canEdit
+        ? "No items on this order yet."
       : "No items on this order yet. Click Upload items to read them from a spreadsheet, or Edit to add them one by one.";
 
   return (
@@ -118,7 +122,7 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
             <button type="button" className="small" onClick={() => setUploading(true)}>
               Upload items
             </button>
-            <button type="button" className="small" onClick={() => setEditing((on) => !on)}>
+            <button type="button" className="small" onClick={() => { setEditing((on) => !on); setNextStyle(""); }}>
               {editing ? "Done" : "Edit"}
             </button>
           </div>
@@ -127,9 +131,9 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
       {table || <p className="empty">{empty}</p>}
       {editing && (
         <>
-          <AddLineForm order={order} />
-          <OrderAddons order={order} styleIds={[...new Set(lines.map((l) => l.item.catalog?.style_id).filter((id): id is string => !!id))]} />
-          <p className="muted small">Item and add-on changes are saved as you make them.</p>
+          <AddLineForm order={order} onStyle={setNextStyle} />
+          <OrderAddons order={order} styleIds={[...new Set([...lines.map((l) => l.item.catalog?.style_id), nextStyle].filter((id): id is string => !!id))]} />
+          {lines.length > 0 && <p className="muted small">Changes are saved as you make them.</p>}
         </>
       )}
       {uploading && <UploadItems order={order} onClose={() => setUploading(false)} />}
@@ -257,7 +261,8 @@ function EditableLine({ line }: { line: LineWithItem }) {
 
 // Adds an item in a size, with a custom name or none, to the order; if the order already has that item, size and
 // name, adds to its quantity.
-function AddLineForm({ order }: { order: Order }) {
+// One box at a time: the style, then the item, then the rest. onStyle gets the chosen style's id, or "".
+function AddLineForm({ order, onStyle }: { order: Order; onStyle: (styleId: string) => void }) {
   const items = useItems();
   const orderLines = useOrderLines(order.id);
   // The styles' names, to group the item picker by style.
@@ -268,7 +273,7 @@ function AddLineForm({ order }: { order: Order }) {
   };
   const { notify } = useNotice();
   const form = useRef<HTMLFormElement>(null);
-  const itemSelect = useRef<HTMLSelectElement>(null);
+  const firstSelect = useRef<HTMLSelectElement>(null);
   const [itemId, setItemId] = useState("");
   const [size, setSize] = useState("");
   // The chosen item's style's sizes.
@@ -315,7 +320,8 @@ function AddLineForm({ order }: { order: Order }) {
   return (
     <form
       ref={form}
-      className="line-form"
+      className="line-form stepped"
+      aria-label="Add an item"
       onSubmit={(event) => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
@@ -335,7 +341,8 @@ function AddLineForm({ order }: { order: Order }) {
               setItemId("");
               setSize("");
               setRound((r) => r + 1);
-              setTimeout(() => itemSelect.current?.focus());
+              onStyle("");
+              setTimeout(() => firstSelect.current?.focus());
             },
           },
         );
@@ -354,23 +361,39 @@ function AddLineForm({ order }: { order: Order }) {
         }}
         name="item_id"
         required
-        selectRef={itemSelect}
+        selectRef={firstSelect}
+        stepped
+        onStyle={(name) => onStyle(prices.data?.styles.find((s) => s.name === name)?.id ?? "")}
       />
-      <SizeSelect sizes={sizes} value={size} onChange={setSize} required />
-      <input type="number" name="quantity" min={1} step={1} required placeholder="Qty" aria-label="Quantity" className="qty" />
-      {named && (
-        <input name="custom_name" maxLength={CUSTOM_NAME_MAX} placeholder="Custom name (optional)" aria-label="Custom name" className="custom-name" autoComplete="off" />
+      {itemId && (
+        <>
+          <label className="narrow">
+            Size
+            <SizeSelect sizes={sizes} value={size} onChange={setSize} required />
+          </label>
+          <label className="narrow">
+            Quantity
+            <input type="number" name="quantity" min={1} step={1} required className="qty" />
+          </label>
+          {named && (
+            <label>
+              <Optional>Custom name</Optional>
+              <input name="custom_name" maxLength={CUSTOM_NAME_MAX} className="custom-name" autoComplete="off" />
+            </label>
+          )}
+          <button type="submit" className="primary" disabled={add.isPending}>
+            Add item
+          </button>
+        </>
       )}
-      <button type="submit" className="primary" disabled={add.isPending}>
-        Add
-      </button>
     </form>
   );
 }
 
 // The add-ons of the styles on the order, ticked for the whole order, as on the order form. Each tick is saved at once.
 // The tick shows straight away (not after the order reloads), and the boxes stay usable while it saves, so nothing
-// flickers. If a save fails, the ticks go back to what's saved.
+// flickers. If a save fails, the ticks go back to what's saved. Nothing shows until there's a style with add-ons; one
+// already ticked shows even when no item of its style is left, so that it can be unticked.
 function OrderAddons({ order, styleIds }: { order: Order; styleIds: string[] }) {
   const addons = useAddonNames();
   const saved = order.addon_ids ?? [];
@@ -386,18 +409,19 @@ function OrderAddons({ order, styleIds }: { order: Order; styleIds: string[] }) 
     onError: () => setTicked(null),
     failure: () => "Couldn't change the add-ons",
   });
+  const shown = (addons.data ?? []).filter((a) => styleIds.includes(a.style_id) || saved.includes(a.id)).map((a) => a.style_id);
+  if (!shown.length) return null;
   return (
-    <fieldset className="addon-fieldset">
-      <legend>Add-ons</legend>
+    <fieldset className="addon-fieldset order-addons">
+      <legend>Add-ons for the whole order</legend>
       <AddonPicker
         addons={addons.data ?? []}
-        styleIds={styleIds}
+        styleIds={shown}
         chosen={ticked ?? saved}
         onChange={(ids) => {
           setTicked(ids);
           save.mutate(ids);
         }}
-        emptyText={addons.isPending ? "Loading add-ons…" : styleIds.length ? "No add-ons for the styles in this order." : "Add items to see the add-ons for their styles."}
       />
     </fieldset>
   );
