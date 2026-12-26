@@ -46,3 +46,8 @@ export function groupTasks<T extends Groupable>(tasks: T[], today = localDay()) 
 // A person's name for a task: first and last name, or their email.
 export const personName = (p: { first_name: string | null; last_name: string | null; email: string | null } | null) =>
   p ? [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || p.email || "Someone" : "Nobody";
+
+// Who a task is for, or null for nobody yet. Only admins read other people's profiles, so for everyone else the name
+// kept on the task is used.
+export const ownerName = (t: { assignee_id: string | null; assignee: Parameters<typeof personName>[0]; assignee_name: string | null }) =>
+  t.assignee_id ? (t.assignee ? personName(t.assignee) : (t.assignee_name ?? "Someone")) : null;

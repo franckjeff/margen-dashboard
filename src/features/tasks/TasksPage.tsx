@@ -21,7 +21,7 @@ import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels
 import { RichText } from "../../components/RichText";
 import { NotesSection } from "../notes/NotesSection";
 import { isOpenProject, managesProject, projectPersonName } from "../projects/projects";
-import { DUE_GROUPS, groupTasks, personName, taskPath } from "./tasks";
+import { DUE_GROUPS, groupTasks, ownerName, taskPath } from "./tasks";
 
 // Tasks, Asana style: admins give tasks to each other and to factory, Marketing and Designer users, and Marketing users
 // give tasks in the projects they manage. My tasks lists the signed-in user's own, grouped by when they're due or by
@@ -301,7 +301,7 @@ function useTaskFilters(tasks: Task[]) {
   const [label, setLabel] = useUiState("tasksLabelFilter", "");
   const [owner, setOwner] = useUiState("tasksOwnerFilter", "");
   // Everyone who has tasks, A to Z; a choice nobody has tasks for any more goes back to all.
-  const owners = [...new Map(tasks.filter((t) => t.assignee_id).map((t) => [t.assignee_id as string, personName(t.assignee)])).entries()].sort(([, a], [, b]) => a.localeCompare(b));
+  const owners = [...new Map(tasks.filter((t) => t.assignee_id).map((t) => [t.assignee_id as string, ownerName(t) ?? ""])).entries()].sort(([, a], [, b]) => a.localeCompare(b));
   const ownerNow = owners.some(([id]) => id === owner) ? owner : "";
   // The projects tasks are in, A to Z; a choice no task has any more (its project deleted, say) goes back to all.
   const projects = [...new Map(tasks.filter((t) => t.project_id && t.project).map((t) => [t.project_id as string, t.project!.name])).entries()].sort(([, a], [, b]) => a.localeCompare(b));
@@ -380,7 +380,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
   const open = given.filter((t) => t.status !== "done");
   const done = given.filter((t) => t.status === "done");
   // One section per person, A to Z, then the tasks given to nobody yet.
-  const people = [...new Map(open.map((t) => [t.assignee_id ?? "", t.assignee_id ? personName(t.assignee) : "Nobody yet"])).entries()].sort(
+  const people = [...new Map(open.map((t) => [t.assignee_id ?? "", ownerName(t) ?? "Nobody yet"])).entries()].sort(
     ([a, x], [b, y]) => (a === "" ? 1 : b === "" ? -1 : x.localeCompare(y)),
   );
   const row = (t: Task) => (
@@ -394,7 +394,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
         <LabelTags links={t.labels} />
         {t.status !== "todo" && <TaskBadge status={t.status} />}
         {t.order && <span className="muted">{t.order.margen_order_id}</span>}
-        {t.status === "done" && <span className="muted">{personName(t.assignee)}</span>}
+        {t.status === "done" && <span className="muted">{ownerName(t) ?? "Nobody yet"}</span>}
         {t.due_date && <DueDate task={t} />}
       </span>
     </li>
@@ -655,7 +655,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
         filteredOut: !shown(t),
         sort: {
           title: t.title,
-          assignee: personName(t.assignee),
+          assignee: ownerName(t) ?? "Nobody",
           status: Object.keys(TASK_STATUSES).indexOf(t.status),
           due: t.due_date,
           project: t.project?.name ?? null,
@@ -674,7 +674,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
               <LabelTags links={t.labels} />
             </td>
             <td className="hide-sm wrap-cell">{t.project ? t.project.name : <Dash />}</td>
-            <td>{t.assignee ? personName(t.assignee) : <Dash />}</td>
+            <td>{ownerName(t) ?? <Dash />}</td>
             <td>
               <TaskBadge status={t.status} />
             </td>
@@ -744,7 +744,7 @@ function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
       <dd>{value}</dd>
     </div>
   );
-  const assignee = task.assignee_id === userId ? "You" : task.assignee ? personName(task.assignee) : (task.assignee_name ?? "Nobody yet");
+  const assignee = task.assignee_id === userId ? "You" : (ownerName(task) ?? "Nobody yet");
 
   return (
     <>

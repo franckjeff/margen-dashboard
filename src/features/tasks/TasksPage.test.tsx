@@ -160,6 +160,24 @@ describe("All tasks", () => {
     expect(screen.queryByRole("link", { name: "Send size chart" })).not.toBeInTheDocument();
   });
 
+  // Marketing reads every task, but not other people's profiles: only the name kept on the task.
+  it("names the owners for someone who can't read their profiles", async () => {
+    signedIn.role = "marketing";
+    tasks.push({ ...tasks[3], id: "t6", title: "Draw the hats", assignee_id: "rich", assignee: null, assignee_name: "Rich Drawer" } as never);
+    try {
+      const user = userEvent.setup();
+      renderPage();
+      const owners = screen.getByRole("combobox", { name: "Filter by owner" });
+      expect(within(owners).queryByRole("option", { name: "Nobody" })).not.toBeInTheDocument();
+      await user.selectOptions(owners, "Rich Drawer");
+      const row = screen.getByRole("link", { name: "Draw the hats" }).closest("tr")!;
+      expect(within(row).getByText("Rich Drawer")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Send size chart" })).not.toBeInTheDocument();
+    } finally {
+      tasks.pop();
+    }
+  });
+
   it("keeps the filters when switching to My tasks", async () => {
     const user = userEvent.setup();
     renderPage();
