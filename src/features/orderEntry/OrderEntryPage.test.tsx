@@ -42,7 +42,7 @@ vi.mock("../organizations/OrganizationsPage", () => ({ NewOrganizationForm: () =
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   usePrices: () => ({
-    data: { styles: [{ id: "s-hats", name: "Hats" }], groups: [{ id: "g-hats", style_id: "s-hats" }], addons: [], prices: [] },
+    data: { styles: [{ id: "s-hats", name: "Hats" }], groups: [{ id: "g-hats", style_id: "s-hats" }], addons: [{ id: "patch", style_id: "s-hats", label: "Rubber patch", charge: "piece", unit_price: null, unit_price_hkd: null }], prices: [] },
     isPending: false,
     isError: false,
   }),
@@ -82,7 +82,7 @@ describe("The order form", () => {
     await user.selectOptions(screen.getByLabelText("Style"), "Hats");
     await user.selectOptions(screen.getByLabelText("Item"), "cap");
     await user.type(screen.getByLabelText("Quantity"), "12");
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Add item" }));
     // The race is an event, found by typing.
     await user.type(screen.getByRole("combobox", { name: /Race/ }), "molokai");
     await user.click(await screen.findByRole("option", { name: /Molokai Hoe/ }));
@@ -99,6 +99,33 @@ describe("The order form", () => {
         note: "Logo on the side",
       }),
     );
+  });
+
+  it("shows a style's add-ons once it's chosen, and sends them only with an item of that style", async () => {
+    signedIn.role = "admin";
+    const user = userEvent.setup();
+    renderAt("/order");
+    await user.type(await screen.findByLabelText(/Margen order ID/), "2027_3_LANAKILA");
+    expect(screen.queryByText(/add-ons for/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Item")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add item" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Style"), "Hats");
+    await user.click(screen.getByLabelText("Rubber patch"));
+    await user.click(screen.getByRole("button", { name: "Create order without items" }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_order", expect.objectContaining({ addon_ids: [] })));
+  });
+
+  it("keeps an add-on ticked before its item was added", async () => {
+    signedIn.role = "admin";
+    const user = userEvent.setup();
+    renderAt("/order");
+    await user.type(await screen.findByLabelText(/Margen order ID/), "2027_4_LANAKILA");
+    await user.selectOptions(screen.getByLabelText("Style"), "Hats");
+    await user.click(screen.getByLabelText("Rubber patch"));
+    await user.selectOptions(screen.getByLabelText("Item"), "cap");
+    await user.type(screen.getByLabelText("Quantity"), "3{Enter}");
+    await user.click(screen.getByRole("button", { name: "Create order" }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_order", expect.objectContaining({ addon_ids: ["patch"] })));
   });
 
   it("lets an admin create an order without items yet", async () => {

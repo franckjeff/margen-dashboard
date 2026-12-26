@@ -713,14 +713,14 @@ function NewOrderSection() {
           plans the order around the race.
         </li>
         <li>
-          Choose each item and its gender (Men, Women, Junior or Unisex), then its size (only the sizes it comes in: hats are One Size) and quantity, and add it. To print a name on a jersey, type it as the <em>Custom name</em>: each name
+          Choose a style, then the item. Its gender (Men, Women, Junior or Unisex), size and quantity then show, when there's a choice: hats are One Size. Click <Ui>Add item</Ui>. To print a name on a jersey, type it as the <em>Custom name</em>: each name
           gets its own line, so add one line per name. Ordering a lot? Click <Ui>Download the order template</Ui>: it has a sheet per style (Racer Jerseys, Hats…). Fill in the
           quantities for each item and size, type <em>yes</em> beside each of the style&apos;s add-ons you want, and add one row per name on its{" "}
           <em>Names</em> sheet, with its quantity (a row without one isn't ordered), then upload it.
         </li>
         <li>
-          Under <em>Add-ons and price</em>, each style in your order shows the add-ons you can choose for it, such as Hi-Vis or
-          Heavyweight for Racer Jerseys: a ticked one is added to every piece of that style. The price updates as you go. The
+          A style&apos;s add-ons show under the items as soon as you choose it, such as Hi-Vis or Heavyweight for Racer Jerseys: a
+          ticked one is added to every piece of that style. The price updates below as you go. The
           price per piece depends on the number of pieces in the whole order, and a personalized name adds to each piece that has one. Shipping is added later, once it's known. Prices are in your
           organization&apos;s currency (US or Hong Kong dollars), shown on <em>My organization</em>.
         </li>

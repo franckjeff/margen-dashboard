@@ -96,7 +96,14 @@ export function ItemGenderSelect({
         ))}
       </select>,
       )}
-      {stepped && genders.length === 1 && <input type="hidden" name={name} value={value} />}
+      {stepped && name && genders.length === 1 && <input type="hidden" name={name} value={value} />}
+      {/* The only gender it comes in, said rather than asked (nothing for Unisex). */}
+      {stepped && genders.length === 1 && genders[0].gender !== "unisex" && (
+        <div className="fixed-choice">
+          <span>Gender</span>
+          <strong>{genderLabel(genders[0].gender)}</strong>
+        </div>
+      )}
       {(!stepped || genders.length > 1) && box("Gender",
       <select name={name} aria-label="Gender" required={required} value={value} disabled={!catalogId} onChange={(e) => onChange(e.target.value)}>
         <option value="">{stepped ? "Choose…" : "Gender"}</option>

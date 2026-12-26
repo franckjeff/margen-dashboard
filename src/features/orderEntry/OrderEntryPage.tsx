@@ -5,7 +5,7 @@ import { useNotice } from "../../components/Notice";
 import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
 import { NewOrganizationForm } from "../organizations/OrganizationsPage";
 import { useMyOrganizations } from "../organizations/ShipsTo";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { EmailInput, Optional, SizeSelect, Needed } from "../../components/ui";
 import { keys, useOrganizations, usePrices } from "../../data/queries";
@@ -108,9 +108,15 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
   // Only add-ons of styles still in the order are sent.
   const ticked = addonIds.filter((id) => orderStyles.includes(addons.find((a) => a.id === id)?.style_id ?? ""));
 
+  // The style chosen for the next item: its add-ons show straight away, with those of the styles in the order.
+  const [nextStyle, setNextStyle] = useState("");
+  const shownStyles = [...orderStyles, prices.data?.styles.find((s) => s.name === nextStyle)?.id ?? ""];
+  const shownAddons = addons.filter((a) => shownStyles.includes(a.style_id));
+
   // Whether an item's style prints names (a name print add-on): only then can its lines have a custom name.
   const styleIdOf = (item?: EntryItem) => prices.data?.styles.find((s) => s.name === item?.style_name)?.id;
   const namedItem = (item?: EntryItem) => takesNames(prices.data?.addons, styleIdOf(item));
+  const chosenImage = items.find((i) => i.id === itemId)?.image_id;
   const chosenTakesNames = namedItem(items.find((i) => i.id === itemId));
   // The items as the order template reads them: with their style's sizes, and whether they take names.
   const fileItems = items.map((i) => ({ ...i, takes_names: namedItem(i) }));
@@ -129,6 +135,13 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
     setQuantity("");
     setSize("");
     setCustomName("");
+  }
+
+  // Enter adds the line rather than sending the whole order.
+  function addOnEnter(event: KeyboardEvent) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    addLine();
   }
 
   async function downloadTemplate() {
@@ -284,9 +297,9 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
 
       <section className="card section stack">
         <h2>Items</h2>
-        <div className="line-form">
-          {/* The chosen item's front image, so clubs see what they're ordering. */}
-          <ItemThumb imageId={items.find((i) => i.id === itemId)?.image_id} name="the chosen item" />
+        {!lines.length && <p className="muted">Choose a style to add {isAdmin ? "the" : "your"} first item.</p>}
+        {/* One box at a time: the style, then the item, then the rest. */}
+        <div className="line-form stepped" role="group" aria-label="Add an item">
           <ItemGenderSelect
             items={items.map((i) => ({ id: i.id, gender: i.gender ?? "unisex", catalogId: i.catalog_item_id ?? i.id, itemName: i.item_name ?? i.name, style: i.style_name, stylePosition: i.style_position }))}
             value={itemId}
@@ -295,75 +308,47 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
               setItemId(id);
               setSize("");
             }}
+            stepped
+            onStyle={setNextStyle}
           />
-          <SizeSelect sizes={sizesOf(items.find((i) => i.id === itemId)?.style_sizes)} value={size} onChange={setSize} />
-          <input
-            type="number"
-            className="qty"
-            min={1}
-            max={MAX_QUANTITY}
-            step={1}
-            placeholder="Qty"
-            aria-label="Quantity"
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            // Enter adds the line rather than sending the whole order.
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addLine();
-              }
-            }}
-          />
-          {chosenTakesNames && (
-            <input
-              className="custom-name"
-              maxLength={CUSTOM_NAME_MAX}
-              placeholder="Custom name (optional)"
-              aria-label="Custom name"
-              autoComplete="off"
-              value={customName}
-              onChange={(e) => setCustomName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addLine();
-                }
-              }}
-            />
-          )}
-          <button type="button" onClick={addLine}>
-            Add
-          </button>
-        </div>
-
-        <div className="public-upload">
-          <p className="muted small">
-            Ordering a lot? <button type="button" className="link-button" onClick={downloadTemplate} disabled={prices.isPending}>Download the order template</button>:
-            it has a sheet per style. Fill in a quantity for each item and size, type yes beside the style&apos;s add-ons you want, and on
-            its Names sheet one row for each name to print, with its quantity, then upload it here.
-          </p>
-          <label>
-            <Optional>Upload the filled-in template</Optional>
-            <input
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) readTemplate(file);
-                event.target.value = "";
-              }}
-            />
-          </label>
-          {fileProblems.length > 0 && (
-            <div className="notice error">
-              <p>Some rows of the file couldn't be used{lines.length ? "; the others were added" : ""}:</p>
-              <ul>
-                {fileProblems.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </div>
+          {/* The chosen item's front image, if it has one, so clubs see what they're ordering. */}
+          {chosenImage && <ItemThumb imageId={chosenImage} name="the chosen item" />}
+          {itemId && (
+            <>
+              <label className="narrow">
+                Size
+                <SizeSelect sizes={sizesOf(items.find((i) => i.id === itemId)?.style_sizes)} value={size} onChange={setSize} />
+              </label>
+              <label className="narrow">
+                Quantity
+                <input
+                  type="number"
+                  className="qty"
+                  min={1}
+                  max={MAX_QUANTITY}
+                  step={1}
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  onKeyDown={addOnEnter}
+                />
+              </label>
+              {chosenTakesNames && (
+                <label>
+                  <Optional>Custom name</Optional>
+                  <input
+                    className="custom-name"
+                    maxLength={CUSTOM_NAME_MAX}
+                    autoComplete="off"
+                    value={customName}
+                    onChange={(e) => setCustomName(e.target.value)}
+                    onKeyDown={addOnEnter}
+                  />
+                </label>
+              )}
+              <button type="button" onClick={addLine}>
+                Add item
+              </button>
+            </>
           )}
         </div>
 
@@ -414,21 +399,52 @@ function OrderEntryForm({ items, onSent }: { items: EntryItem[]; onSent: (sent: 
               </tfoot>
             </table>
           </div>
-        ) : (
-          <p className="empty">No items yet.</p>
+        ) : null}
+        {shownAddons.length > 0 && (
+          <fieldset className="addon-fieldset order-addons">
+            <legend>Add-ons for the whole order</legend>
+            <AddonPicker
+              addons={addons}
+              styleIds={shownStyles}
+              chosen={addonIds.filter((id) => shownAddons.some((a) => a.id === id))}
+              onChange={setAddonIds}
+              currency={currency}
+            />
+          </fieldset>
         )}
+        <div className="public-upload">
+          <p className="muted small">
+            Ordering a lot? <button type="button" className="link-button" onClick={downloadTemplate} disabled={prices.isPending}>Download the order template</button>:
+            it has a sheet per style. Fill in a quantity for each item and size, type yes beside the style&apos;s add-ons you want, and on
+            its Names sheet one row for each name to print, with its quantity, then upload it here.
+          </p>
+          <label>
+            <Optional>Upload the filled-in template</Optional>
+            <input
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) readTemplate(file);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {fileProblems.length > 0 && (
+            <div className="notice error">
+              <p>Some rows of the file couldn't be used{lines.length ? "; the others were added" : ""}:</p>
+              <ul>
+                {fileProblems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       </section>
 
       <section className="card section stack">
-        <h2>Add-ons and price</h2>
-        <AddonPicker
-          addons={addons}
-          styleIds={orderStyles}
-          chosen={ticked}
-          onChange={setAddonIds}
-          currency={currency}
-          emptyText={lines.length ? "No add-ons for the styles in your order." : "Add items to see the add-ons for their styles."}
-        />
+        <h2>Price</h2>
         {prices.isPending ? (
           <p className="empty">Loading prices…</p>
         ) : prices.isError ? (

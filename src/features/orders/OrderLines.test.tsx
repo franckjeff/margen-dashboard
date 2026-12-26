@@ -21,7 +21,7 @@ const addons = [
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useItems: () => ({
-    data: [item("ss-m", "men", "ss", "Short Sleeve", "racer"), item("ss-w", "women", "ss", "Short Sleeve", "racer"), item("cap", "unisex", "cap", "Cap", "hats"), item("bean", "unisex", "bean", "Beanie", "beanies")],
+    data: [item("ss-m", "men", "ss", "Short Sleeve", "racer"), item("ss-w", "women", "ss", "Short Sleeve", "racer"), item("cap", "unisex", "cap", "Cap", "hats"), item("bean", "unisex", "bean", "Beanie", "beanies"), item("rb-w", "women", "rb", "Racerback", "racer")],
     isPending: false,
   }),
   useOrderLines: () => ({ data: [], isPending: false }),
@@ -83,6 +83,14 @@ describe("adding an order's items", () => {
     expect(screen.queryByLabelText(/Custom name/)).not.toBeInTheDocument();
     expect(screen.getByText("One Size")).toBeInTheDocument();
     expect(document.querySelector<HTMLInputElement>('input[name="item_id"]')).toHaveValue("cap");
+  });
+
+  it("says which gender an item comes in when there's only one", () => {
+    edit();
+    choose("Style", "Racer Jerseys");
+    choose("Item", "rb");
+    expect(screen.getByText("Women")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Gender" })).not.toBeInTheDocument();
   });
 
   it("says nothing about add-ons for a style without any", () => {
