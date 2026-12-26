@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.37.3",
+    date: "2026-12-27",
+    summary: "Tasks show everyone's name again.",
+    notes: {
+      admin: [{title: "Task owners for Marketing", text: "Marketing now sees who each task is for, and can choose anyone in the Owner filter on Tasks. Before, everyone else showed as Nobody."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "See who has each task", text: "Tasks now shows the name of the person each task is for, and the Owner filter lists everyone with tasks. Before, only your own name showed."}],
+      athlete: [],
+      designer: [{title: "Names on tasks you give", text: "Tasks you give to someone else now show their name."}],
+    },
+  },
+  {
     version: "1.37.2",
     date: "2026-12-27",
     summary: "The order form is clearer, one step at a time.",
