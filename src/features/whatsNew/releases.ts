@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.37.2",
+    date: "2026-12-27",
+    summary: "The order form is clearer, one step at a time.",
+    notes: {
+      admin: [{title: "Clearer New order form", text: "New order now works like an order's items: choose the style first, and the item, its other choices and the style's add-ons show as you go. Clubs get the same in Submit an order."}, {title: "Items in one gender", text: "When an item comes in only one gender, such as Women, the form now says so."}],
+      factory: [],
+      club: [{title: "Easier to order", text: "In Submit an order, choose a style first: the item, then its size and quantity, show as you go, so you're only asked for what that item needs."}, {title: "Add-ons beside your items", text: "A style's add-ons, such as Hi-Vis, show with their prices as soon as you choose the style."}],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.37.1",
     date: "2026-12-27",
     summary: "Adding items to an order is clearer, one step at a time.",
