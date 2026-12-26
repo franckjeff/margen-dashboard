@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.37.0",
+    date: "2026-12-27",
+    summary: "One simpler status for every order, with the job sheet or PI and the artwork approved before production.",
+    notes: {
+      admin: [{title: "One status for each order", text: "Every order now follows the same steps, whichever factory makes it: New, Sent to factory, Accepted, Artwork approved, In production and Shipped. The button at the top of the order offers the next one."}, {title: "Job sheet or PI, then artwork", text: "You approve the factory's job sheet or PI, which makes the order Accepted, then its artwork files, all together. Production can't start before both are approved, and nobody can skip them."}, {title: "Files sent by email", text: "When a factory emails its files, add them to the order yourself with Add job sheet, Add PI or Add artwork, then approve them. The order needs its OneDrive folder first."}, {title: "Complete before sending", text: "An order can only go to a factory once it has a client with a contact email, items and delivery details."}, {title: "Job sheet or PI per factory", text: "Each factory's page says whether it agrees to orders with a job sheet or a PI. Use Edit to change it."}, {title: "New orders and a flow diagram", text: "Received & ready is now called New orders. The User guide has a diagram of every step: who does it and what they add."}],
+      factory: [{title: "Simpler order steps", text: "Orders now have one status, with fewer steps: Sent to factory, Accepted, Artwork approved, In production and Shipped."}, {title: "Add your job sheet or PI", text: "When you receive an order, add your job sheet or PI from the button at the top of the order, with your order ID and estimated shipping date. The order is Accepted once MARGEN approves it."}, {title: "Add your artwork", text: "Next, add all your artwork files together. You can start production once MARGEN approves them, and the order says which files were approved."}, {title: "Notes for MARGEN", text: "Printing, sewing and trimming are no longer steps. Write a note on the order when there's something MARGEN should know."}],
+      club: [{title: "Simpler order status", text: "Your orders now show one of three steps: Received, In production or Shipped. You still get an email when an order ships."}],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.36.0",
     date: "2026-12-23",
     summary: "A Social calendar to plan and approve Instagram posts.",
