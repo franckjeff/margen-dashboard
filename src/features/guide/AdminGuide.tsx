@@ -1,6 +1,6 @@
 import { Link } from "react-router";
-import { OrderBadge, ProductionBadge } from "../../components/ui";
-import { LEAD_STATUSES, ORDER_STATUSES, PRODUCTION_STATUSES } from "../../lib/constants";
+import { OrderBadge } from "../../components/ui";
+import { LEAD_STATUSES, ORDER_STATUSES } from "../../lib/constants";
 import { Ui } from "./GuideUi";
 import { SocialGuide } from "./SocialGuide";
 import { ORDER_STATUS_MEANINGS } from "./guideText";
@@ -13,7 +13,7 @@ export function AdminAccountSection() {
   return (
     <>
       <p>
-        As an admin you run MARGEN's side of the Dashboard: you create orders and mark them ready for production, assign them to factories, and manage
+        As an admin you run MARGEN's side of the Dashboard: you create orders, send them to factories and approve their artwork, and manage
         the organizations, factories, contacts and users around them. You see everything; factory and club users see only
         their own factory's or organization's orders.
       </p>
@@ -28,8 +28,7 @@ export function AdminAccountSection() {
       <h3>The menu</h3>
       <ul>
         <li>
-          <Ui>Dashboard</Ui>: your next 10 tasks, the meetings you've agreed on with other admins, how many orders are at each status (and, for those in
-          production, at each production step), <em>Counts</em> (how many of your tasks are still to do, how many projects are open, how many organizations, athletes and
+          <Ui>Dashboard</Ui>: your next 10 tasks, the meetings you've agreed on with other admins, how many orders are at each status, <em>Counts</em> (how many of your tasks are still to do, how many projects are open, how many organizations, athletes and
           users there are, and how many bug reports are still open; click one to open its page), and the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
           stays on the page it was added to. Click <Ui>Customize</Ui> to arrange the Dashboard your way: drag sections by their
           bar (or use the arrows), <Ui>Remove</Ui> the ones you don't use (they wait under <em>Add a section</em> to come back),
@@ -41,9 +40,9 @@ export function AdminAccountSection() {
           beside it is how many of yours aren't done yet), and <Ui>Availability</Ui>.
         </li>
         <li>
-          <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>Received &amp; ready</Ui>,{" "}
+          <em>Orders</em>: <Ui>Requests</Ui>, the orders clubs send, then the order pages <Ui>New orders</Ui>,{" "}
           <Ui>In production</Ui>, <Ui>Shipped</Ui> and <Ui>Archived</Ui>. The Dashboard's{" "}
-          <Ui>Create an order</Ui> button does the same as <Ui>Add</Ui> on Received &amp; ready: both open the <Ui>New order</Ui> form.
+          <Ui>Create an order</Ui> button does the same as <Ui>Add</Ui> on New orders: both open the <Ui>New order</Ui> form.
         </li>
         <li>
           <em>Clients</em>: <Ui>Leads</Ui>, <Ui>Organizations</Ui> and <Ui>Contacts</Ui>.
@@ -89,8 +88,9 @@ export function AdminFlowSection() {
   return (
     <>
       <p>
-        Every order has an <strong>order status</strong>, set by MARGEN, and a <strong>production status</strong>, set by the
-        factory. Both follow this flow one step at a time, for everyone, admins included: nobody can skip a step.
+        Every order has one <strong>status</strong>, the same steps for every factory. It moves one step at a time, for
+        everyone, admins included: nobody can skip a step. Clubs see only <em>Received</em>, <em>In production</em> (from the
+        moment a factory has the order) and <em>Shipped</em>.
       </p>
       <StatusFlow audience="admin" />
       <div className="table-wrap">
@@ -117,35 +117,33 @@ export function AdminFlowSection() {
       <ul>
         <li>
           Every record page works the same way: the status badge sits next to the title, the usual next step is the main
-          button at the top (<Ui>Mark ready for prod</Ui>, <Ui>Start production</Ui>, <Ui>Mark done</Ui>, <Ui>Mark fixed</Ui>…), and the{" "}
+          button at the top (<Ui>Send to factory</Ui>, <Ui>Approve job sheet</Ui>, <Ui>Approve artwork</Ui>, <Ui>Mark done</Ui>, <Ui>Mark fixed</Ui>…), and the{" "}
           <Ui>Status</Ui> menu beside it makes any other change. If something is missing, the button says what.
         </li>
         <li>
-          A new order always starts <em>Received</em>, with production <em>Not started</em> and no factory.
+          A new order starts <em>New</em>, with no factory. It must be complete before it can be sent to one: an organization
+          whose contact has an email, items, and delivery details.
         </li>
         <li>
-          By hand, an order goes from <em>Received</em> to <em>Ready for prod</em> and back, or to <em>Cancelled</em> until it ships.
-          Shipped and cancelled orders don't change status any more.
+          You approve the factory&apos;s files in two goes: its job sheet (Red Knot) or PI (other factories), which
+          makes the order <em>Accepted</em>, then its artwork, which lets production start. Nobody can skip either, and
+          there&apos;s no approving without the file.
         </li>
         <li>
-          <em>In production</em> and <em>Shipped</em> are never set by hand: <Ui>Start production</Ui> assigns a factory to a
-          Ready for prod order and moves it to In production, and production reaching Shipped marks the order Shipped.
+          The factory adds its files, starts production and ships it. You can do those steps too, for a factory that
+          doesn&apos;t use the Dashboard: add the job sheet, PI or artwork it emailed you, then approve it.
         </li>
         <li>
-          A factory can be assigned, changed or taken off only while the order is Ready for prod or In production. Once production is
-          past Accepted, you can move the order to another factory but not take the factory off.
+          To correct a mistake, take an order back one step with the <Ui>Status</Ui> menu, even from Shipped. Back to{" "}
+          <em>Accepted</em>, its artwork needs approving again; back to <em>Sent to factory</em>, its job sheet or PI does too;
+          back to <em>New</em>, its factory is taken off.
         </li>
         <li>
-          Production moves one step either way while the order is In production:{" "}
-          <span className="guide-badges">
-            <ProductionBadge status={null} />
-            {Object.keys(PRODUCTION_STATUSES).map((s) => (
-              <ProductionBadge key={s} status={s} />
-            ))}
-          </span>
-          . Stepping production back from Shipped puts the order back to In production.
+          Moving an order to another factory (<Ui>Edit</Ui> on Order details) takes it back to <em>Sent to factory</em>: both
+          approvals start again, and the new factory doesn&apos;t see what the last one added.
         </li>
-        <li>Only shipped orders can be archived, and an archived order's statuses and factory don't change until it's unarchived.</li>
+        <li>An order can be cancelled until it ships. That&apos;s final.</li>
+        <li>Only shipped orders can be archived, and an archived order's status and factory don't change until it's unarchived.</li>
       </ul>
       <p>The menus on an order only offer the changes these rules allow.</p>
     </>
@@ -155,11 +153,11 @@ export function AdminFlowSection() {
 export function AdminNewOrdersSection() {
   return (
     <>
-      <p>There are four ways an order gets into the Dashboard. Each one starts as Received.</p>
+      <p>There are four ways an order gets into the Dashboard. Each one starts as New.</p>
       <h3>By hand</h3>
       <ol className="guide-steps">
         <li>
-          On <Link to="/customs">Received &amp; ready</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard). The{" "}
+          On <Link to="/customs">New orders</Link>, click <Ui>Add</Ui> (or <Ui>Create an order</Ui> on the Dashboard). The{" "}
           <Link to="/order">New order</Link> form opens. On an organization&apos;s page, <Ui>Create an order</Ui> in its{" "}
           <em>Orders</em> section opens it with that organization already chosen.
         </li>
@@ -167,7 +165,7 @@ export function AdminNewOrdersSection() {
           Enter its Margen order ID and, if you have it, its organization. Add its items as a club would: choose a
           style, then the item, size and quantity, or upload the order template. Tick its add-ons, and add notes if you like: they
           become the order&apos;s first note. The factory order ID and the estimated shipping date come later: the factory sets them
-          once the order is assigned to it.
+          once it accepts the order.
         </li>
         <li>
           Click <Ui>Create order</Ui>. The order and its items are created together, and its page opens. Don&apos;t have the items
@@ -193,7 +191,7 @@ export function AdminNewOrdersSection() {
       <h3>Files in OneDrive</h3>
       <p>
         Each order&apos;s files live in the business OneDrive, in its own folder under the client&apos;s, for example{" "}
-        <em>CLIENTS / USA / LANAKILA / 2026_4_LANAKILA</em>, with <em>MARGEN Files / Artwork</em> and <em>Factory Files</em> in
+        <em>CLIENTS / USA / LANAKILA / 2026_4_LANAKILA</em>, with <em>MARGEN Files</em> and <em>Factory Files</em> in
         it. On the order&apos;s <em>Files</em> card, give the client&apos;s folder (pick it from the list or type it, e.g.{" "}
         <em>USA/LANAKILA</em>) and click <Ui>Create the folders</Ui>; the organization remembers it for its next orders. An order
         whose folder is already there just uses it: a folder made by hand in OneDrive and named with the order ID (e.g.{" "}
@@ -202,20 +200,25 @@ export function AdminNewOrdersSection() {
       </p>
       <ul>
         <li>
-          <strong>Artwork</strong>: what you add here is seen by the order&apos;s factory and club.
+          <strong>Artwork from MARGEN</strong>: what you add here is seen by the order&apos;s factory and club.
         </li>
         <li>
           <strong>MARGEN Files</strong>: everything else in that folder, such as quotes: only admins see it, never the factory or
           the club.
         </li>
         <li>
-          <strong>Factory Files</strong>: the factory adds its job sheets and templates; the club never sees them. Once
-          you&apos;ve checked the job sheet against the order, <Ui>Approve job sheet</Ui> moves production from Received to
-          Accepted.
+          <strong>Job sheet</strong> or <strong>PI</strong>, then <strong>Factory artwork</strong>: the files you approve, in{" "}
+          <em>Factory Files</em>, each in its own folder. An approved file is marked ✓ and can&apos;t be deleted until the
+          order goes back a step.
+        </li>
+        <li>
+          <strong>Other factory files</strong>: anything else from the factory, such as templates. The club never sees any of
+          the factory&apos;s files.
         </li>
       </ul>
       <p>
-        Add files with <Ui>Add files</Ui> or by dropping them on a part; several go up at once, each with its own progress bar. Files added or changed straight in OneDrive show up on the order too. Deleting a file here sends it to the OneDrive
+        Add files with <Ui>Add files</Ui> or by dropping them on a part; several go up at once, each with its own progress bar. Files added or changed straight in OneDrive show up on the order too, but a job sheet, PI or factory
+        artwork must be added here to be approved. Deleting a file here sends it to the OneDrive
         recycle bin.
       </p>
       <h3>For a club</h3>
@@ -230,20 +233,31 @@ export function AdminNewOrdersSection() {
 export function AdminOrderSection() {
   return (
     <>
-      <h3>Ready for prod</h3>
+      <h3>Sending it to a factory</h3>
       <p>
-        A Received order shows whether it can be marked Ready for prod, and lists only what's missing. It needs an organization (an order without one has <Ui>Add organization</Ui> under Order details, to pick one or add a new one),
-        at least one item, and an organization whose person who gets the emails has an email address, so the club hears about its order. A red{" "}
-        <strong>✕</strong> is needed before it can be marked Ready for prod; an amber <strong>!</strong> is worth adding but doesn't stop it. When it's
-        ready, click <Ui>Mark ready for prod</Ui> at the top of the page; until then, it says what's missing. Organization and factory pages list what they're missing the same way.
+        A New order says whether it&apos;s complete, and lists only what&apos;s missing. It needs an organization (an order
+        without one has <Ui>Add organization</Ui> under Order details, to pick one or add a new one), at least one item,
+        delivery details, and an email address for the organization&apos;s contact, so the club hears about its order. On{" "}
+        <Ui>New orders</Ui>, a ✓ marks the orders ready to send, and a red or amber sign the ones missing something. Organization
+        and factory pages list what they&apos;re missing the same way.
       </p>
-      <h3>Assigning a factory</h3>
       <p>
-        Once the order is Ready for prod, click <Ui>Start production</Ui> at the top of the order and pick its factory. The order moves to{" "}
-        <em>In production</em> with production at <em>Not started</em>, and a few minutes later the person who gets the factory's emails
-        gets an email about it. From then on the factory moves production along with the main button (<Ui>Move to Sewing</Ui>,{" "}
-        <Ui>Mark shipped</Ui>…) or the <Ui>Production status</Ui> menu, and adds the shipping details; you can too. To move
-        the order to another factory, use <Ui>Edit</Ui> on <em>Order details</em>.
+        Then click <Ui>Send to factory</Ui> at the top of the order and pick the factory. It sees the order from then on, and
+        the person who gets its emails hears about it a few minutes later.
+      </p>
+      <h3>Approving the job sheet or PI, then the artwork</h3>
+      <p>
+        The factory first adds its job sheet (Red Knot) or PI (other factories), with its own order ID and the estimated
+        shipping date, and you get an email. Check it against the order and click <Ui>Approve job sheet</Ui> or{" "}
+        <Ui>Approve PI</Ui>, at the top of the order or on its files: the order is then <em>Accepted</em>. The factory adds its
+        artwork next, often several files, and <Ui>Approve artwork</Ui> approves them together: untick any that shouldn&apos;t be
+        used, such as old versions. Production can then start. If a new file arrives after that, <em>Order details</em> says it
+        isn&apos;t approved: take the order back a step to approve the full set again.
+      </p>
+      <p>
+        When a factory sends its file by email, click <Ui>Add job sheet</Ui>, <Ui>Add PI</Ui> or <Ui>Add artwork</Ui> to put it
+        on the order yourself, then approve it. The order needs its OneDrive folder first (<em>Files</em>). Whether a factory
+        sends a job sheet or a PI is set on its page, with <Ui>Edit</Ui>.
       </p>
       <h3>Delivery details</h3>
       <p>
@@ -251,7 +265,7 @@ export function AdminOrderSection() {
         address and a shipping note. Click <Ui>Add delivery details</Ui> (or <Ui>Edit</Ui>): a window lists the club's
         address and each of its contacts' addresses to choose from, with <Ui>Use this address</Ui>, or click{" "}
         <Ui>Type an address</Ui> to enter one for this order. An order needs complete delivery details (a recipient, their
-        phone, address line 1, city and country) before it can be marked Ready for prod, so no order reaches a factory
+        phone, address line 1, city and country) before it can be sent to a factory, so no order reaches a factory
         without them. Every address in the Dashboard comes with a phone: a club's address also has the recipient who
         takes deliveries there, and a contact's address needs the contact's phone. The club's own address is on its
         organization page: <Ui>Edit</Ui> on its <em>Organization details</em>. The factory assigned to the order and the club read the delivery details;
@@ -283,7 +297,7 @@ export function AdminOrderSection() {
       <h3>Shipping, cancelling and archiving</h3>
       <ul>
         <li>
-          <Ui>Mark shipped</Ui>, or choosing <em>Shipped</em> in the Production status menu, opens a window asking for the
+          <Ui>Mark shipped</Ui>, or choosing <em>Shipped</em> in the Status menu, opens a window asking for the
           actual shipping date (today to start with), the shipping method and the tracker: all three are needed. The order
           then becomes Shipped and the person who gets the organization's emails is told it's on its way, with the shipping details.
         </li>
@@ -379,7 +393,7 @@ export function AdminPeopleSection() {
         <strong>Where orders ship.</strong> <em>Orders ship to</em> on an organization&apos;s page shows where its orders go: its own
         address, or one of its people&apos;s. <Ui>Edit</Ui> chooses it and changes the organization&apos;s address; the club&apos;s own users
         can do the same from their Contacts page. An order without delivery details takes this address on its own, and changes
-        with it while the order is Received; from Ready for prod on, the order keeps what it has. To send one order
+        with it while the order is New; once it&apos;s sent to a factory, it keeps what it has. To send one order
         elsewhere, use <Ui>Edit</Ui> under <em>Order delivery</em>. Once an order has shipped, its delivery details can&apos;t
         change, so it always shows where it went.
       </p>
@@ -613,7 +627,7 @@ export function AdminUsersSection() {
             <tr>
               <td className="strong">Factory</td>
               <td>
-                Its factory's orders, without club details. Updates production and shipping details, adds order notes, manages
+                Its factory's orders, without club details. Updates their status and shipping details, adds order notes, manages
                 its own contacts.
               </td>
             </tr>
@@ -747,7 +761,7 @@ export function AdminEmailsSection() {
       </div>
       <p>
         Order emails wait a few minutes before they go, so a mistake can be undone first: moving the order to another factory,
-        or stepping production back from Shipped, cancels the email still waiting.
+        or taking it back from Shipped, cancels the email still waiting.
       </p>
       <p>
         On <Link to="/email-settings">Email settings</Link> you can pause all sending, turn each kind of email off, choose

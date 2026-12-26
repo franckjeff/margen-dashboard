@@ -1,0 +1,173 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ConfirmProvider } from "../../components/Confirm";
+import { NoticeBar, NoticeProvider } from "../../components/Notice";
+import type { Order } from "../../data/queries";
+import { OrderStatusActions } from "./OrdersPage";
+
+const update = vi.fn();
+const approve = vi.fn();
+const files = vi.hoisted(() => ({ document_name: "job_sheet", document: [] as object[], artwork: [] as object[] }));
+const addFile = vi.hoisted(() => vi.fn());
+vi.mock("./orderFileUpload", async (original) => ({ ...(await original<typeof import("./orderFileUpload")>()), addOrderFile: addFile }));
+vi.mock("../../lib/supabase", async (original) => ({
+  ...(await original<typeof import("../../lib/supabase")>()),
+  supabase: {
+    from: () => ({
+      update: (changes: unknown) => {
+        update(changes);
+        return { eq: () => ({ select: async () => ({ data: [{ id: "o1" }], error: null }) }) };
+      },
+    }),
+    rpc: async (name: string, args: unknown) => {
+      if (name === "order_approvals_state")
+        return { data: { document_name: files.document_name, document: { files: files.document, approved: null }, artwork: { files: files.artwork, approved: null } }, error: null };
+      approve(name, args);
+      return { data: null, error: null };
+    },
+  },
+}));
+vi.mock("../../data/queries", async (original) => ({
+  ...(await original<typeof import("../../data/queries")>()),
+  useFactories: () => ({ data: [{ id: "f1", name: "Factory One" }] }),
+}));
+
+// Everything a factory needs.
+const complete = {
+  organization_id: "org",
+  pieces: 2,
+  has_contact_email: true,
+  delivery_name: "Kai Lee",
+  delivery_phone: "+1 808 555 0100",
+  delivery_address_line1: "1 Beach Road",
+  delivery_city: "Honolulu",
+  delivery_country: "United States",
+};
+const show = (o: Partial<Order>, admin = true) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NoticeProvider>
+        <NoticeBar />
+        <ConfirmProvider>
+          <OrderStatusActions order={{ id: "o1", margen_order_id: "2026_1_TEST", factory_id: "f1", archived_at: null, ...complete, ...o } as Order} admin={admin} />
+        </ConfirmProvider>
+      </NoticeProvider>
+    </QueryClientProvider>,
+  );
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+// The button at the foot of the window, named like the one that opened it.
+const confirm = (name: string) => fireEvent.click(screen.getAllByRole("button", { name }).at(-1)!);
+const changed = (changes: object) => waitFor(() => expect(update.mock.calls).toEqual([[changes]]));
+
+describe("an order's status controls", () => {
+  beforeEach(() => {
+    update.mockClear();
+    approve.mockClear();
+    addFile.mockClear();
+    Object.assign(files, { document_name: "job_sheet", document: [], artwork: [] });
+  });
+
+  it("sends a complete New order to the factory picked", async () => {
+    show({ order_status: "new", factory_id: null });
+    press("Send to factory");
+    fireEvent.change(screen.getByLabelText(/^Factory/), { target: { value: "f1" } });
+    confirm("Send to factory");
+    await changed({ factory_id: "f1" });
+  });
+
+  it("doesn't send an incomplete one", () => {
+    show({ order_status: "new", factory_id: null, pieces: 0 });
+    press("Send to factory");
+    expect(screen.queryByLabelText(/^Factory/)).not.toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  const file = (item_id: string) => ({ item_id, name: `${item_id}.pdf`, added_at: "2027-01-05T00:00:00Z" });
+  const sheet = new File(["x"], "RKU.pdf");
+
+  it("has the factory add its job sheet with its own order ID and shipping date", async () => {
+    show({ order_status: "sent_to_factory", factory_order_id: null, estimated_ship_date: null }, false);
+    fireEvent.click(await screen.findByRole("button", { name: "Add job sheet" }));
+    // Set as a plain property: jsdom has no file picker, and its form check doesn't see files given to it.
+    const input = await screen.findByLabelText(/Job sheet file/);
+    Object.defineProperty(input, "files", { value: [sheet] });
+    fireEvent.change(screen.getByLabelText(/Factory order ID/), { target: { value: "RKU-1" } });
+    fireEvent.change(screen.getByLabelText(/Estimated shipping date/), { target: { value: "2027-01-15" } });
+    fireEvent.submit(input.closest("form")!);
+    await changed({ factory_order_id: "RKU-1", estimated_ship_date: "2027-01-15" });
+    await waitFor(() => expect(addFile).toHaveBeenCalledWith("o1", "document", sheet, expect.any(Function)));
+  });
+
+  it("calls it a PI for the factories that send one", async () => {
+    files.document_name = "pi";
+    show({ order_status: "sent_to_factory" }, false);
+    expect(await screen.findByRole("button", { name: "Add PI" })).toBeInTheDocument();
+  });
+
+  it("tells the factory to wait once its file is there", async () => {
+    files.document = [file("sheet")];
+    show({ order_status: "sent_to_factory" }, false);
+    expect(await screen.findByText("Waiting for MARGEN to approve your job sheet.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /job sheet/ })).not.toBeInTheDocument();
+  });
+
+  it("can't approve without the file, only add it", async () => {
+    files.document = [file("sheet")];
+    show({ order_status: "factory_accepted" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add artwork" }));
+    expect(await screen.findByLabelText(/Artwork files/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Approve/ })).not.toBeInTheDocument();
+  });
+
+  it("approves the version MARGEN chooses", async () => {
+    files.document = [file("v2"), file("v1")];
+    show({ order_status: "sent_to_factory" });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve job sheet" }));
+    expect(await screen.findByLabelText(/^v2\.pdf/)).toBeChecked();
+    fireEvent.click(screen.getByLabelText(/^v1\.pdf/));
+    confirm("Approve job sheet");
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("approve_order_files", { order_id: "o1", step: "document", item_ids: ["v1"] }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument());
+  });
+
+  it("approves the artwork files together, but for those unticked", async () => {
+    files.artwork = [file("front"), file("back"), file("old")];
+    show({ order_status: "factory_accepted" });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve artwork" }));
+    for (const name of [/^front/, /^back/, /^old/]) expect(await screen.findByLabelText(name)).toBeChecked();
+    fireEvent.click(screen.getByLabelText(/^old/));
+    confirm("Approve artwork");
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("approve_order_files", { order_id: "o1", step: "artwork", item_ids: ["front", "back"] }));
+  });
+
+  it("adds several artwork files, and names the one that failed", async () => {
+    addFile.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Dropped."));
+    show({ order_status: "factory_accepted" }, false);
+    fireEvent.click(await screen.findByRole("button", { name: "Add artwork" }));
+    const input = await screen.findByLabelText(/Artwork files/);
+    Object.defineProperty(input, "files", { value: [sheet, new File(["y"], "back.pdf")] });
+    fireEvent.submit(input.closest("form")!);
+    expect(await screen.findByText(/Couldn't add back\.pdf: Dropped\./)).toBeInTheDocument();
+    expect(addFile).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts production straight away, and steps back with the menu", async () => {
+    const { unmount } = show({ order_status: "artwork_approved" }, false);
+    press("Start production");
+    await changed({ order_status: "in_production" });
+    unmount();
+    update.mockClear();
+    show({ order_status: "in_production" }, false);
+    fireEvent.change(screen.getByRole("combobox", { name: "Order status" }), { target: { value: "artwork_approved" } });
+    await changed({ order_status: "artwork_approved" });
+  });
+
+  it("asks for the shipping details before shipping", async () => {
+    show({ order_status: "in_production", actual_ship_date: "2027-01-20" }, false);
+    press("Mark shipped");
+    fireEvent.change(screen.getByLabelText(/Shipping method/), { target: { value: "DHL" } });
+    fireEvent.change(screen.getByLabelText(/Tracker/), { target: { value: "1Z9" } });
+    confirm("Mark shipped");
+    await changed({ order_status: "shipped", actual_ship_date: "2027-01-20", shipping_method: "DHL", tracking_number: "1Z9" });
+  });
+});

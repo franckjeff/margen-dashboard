@@ -2,11 +2,17 @@
 //
 // Each order has its own folder, named after its Margen order ID, under the client's folder:
 //   <ONEDRIVE_ROOT>/<orders.onedrive_path>/<order id>/MARGEN Files/Artwork
-//                                                    /Factory Files
-// and the order page shows it in three parts:
-//   artwork  MARGEN Files/Artwork                    admins (add, delete), the order's factory and club (see)
-//   margen   the rest of MARGEN Files (quotes...)    admins only: it may hold prices, which factories never see
-//   factory  Factory Files (job sheets, templates)   admins (add, delete), the order's factory (see, add)
+//                                                    /Factory Files/Job sheet or PI
+//                                                    /Factory Files/Artwork
+// and the order page shows it in parts:
+//   artwork          MARGEN Files/Artwork            admins (add, delete), the order's factory and club (see)
+//   margen           the rest of MARGEN Files        admins only: it may hold prices, which factories never see
+//   document         Factory Files/Job sheet or PI   admins (add, delete), the order's factory (see, add). Which of the
+//                                                    two is its factory's (factories.order_document)
+//   factory_artwork  Factory Files/Artwork           the same people
+//   factory          the rest of Factory Files       the same people
+// MARGEN approves one document, then the factory_artwork files (the approve_order_files database function, by the additions
+// recorded here); an approved file can't be deleted. A factory doesn't see what was added for the order's factory before.
 //
 // JSON { action, ... }, from a signed-in user:
 //   folders  { path }                     admins: the folders under ROOT/path, to pick a client's folder from.
@@ -34,11 +40,22 @@ const MAX_FILES = 500;
 const MAX_DEPTH = 4;
 
 type Role = "admin" | "factory" | "club";
-type PartKey = "artwork" | "margen" | "factory";
-const PARTS: Record<PartKey, { title: string; path: string[]; see: Role[]; add: Role[]; remove: Role[] }> = {
+type PartKey = "artwork" | "margen" | "document" | "factory_artwork" | "factory";
+const DOCUMENTS: Record<string, string> = { job_sheet: "Job sheet", pi: "PI" };
+// skip: the subfolders that are parts of their own. document's folder is one of DOCUMENTS (see pathOf).
+const PARTS: Record<PartKey, { title: string; path: string[]; skip?: string[]; see: Role[]; add: Role[]; remove: Role[] }> = {
   artwork: { title: "Artwork", path: ["MARGEN Files", "Artwork"], see: ["admin", "factory", "club"], add: ["admin"], remove: ["admin"] },
-  margen: { title: "MARGEN Files", path: ["MARGEN Files"], see: ["admin"], add: ["admin"], remove: ["admin"] },
-  factory: { title: "Factory Files", path: ["Factory Files"], see: ["admin", "factory"], add: ["admin", "factory"], remove: ["admin"] },
+  margen: { title: "MARGEN Files", path: ["MARGEN Files"], skip: ["Artwork"], see: ["admin"], add: ["admin"], remove: ["admin"] },
+  document: { title: "Job sheet or PI", path: ["Factory Files"], see: ["admin", "factory"], add: ["admin", "factory"], remove: ["admin"] },
+  factory_artwork: { title: "Factory artwork", path: ["Factory Files", "Artwork"], see: ["admin", "factory"], add: ["admin", "factory"], remove: ["admin"] },
+  factory: {
+    title: "Other factory files",
+    path: ["Factory Files"],
+    skip: [...Object.values(DOCUMENTS), "Artwork"],
+    see: ["admin", "factory"],
+    add: ["admin", "factory"],
+    remove: ["admin"],
+  },
 };
 const PART_KEYS = Object.keys(PARTS) as PartKey[];
 
@@ -269,10 +286,28 @@ Deno.serve(async (req) => {
     if (!UUID.test(orderId)) throw new Problem(400, "Say which order.");
     const { data: order } = await asUser
       .from("orders")
-      .select("id, margen_order_id, organization_id, onedrive_path, onedrive_folder_id, organization:organizations(name)")
+      .select("id, margen_order_id, organization_id, onedrive_path, onedrive_folder_id, factory_id, sent_to_factory_at, organization:organizations(name)")
       .eq("id", orderId)
       .maybeSingle();
     if (!order) throw new Problem(404, "That order isn't there, or isn't yours to see.");
+    // What its factory sends: a job sheet or a PI. Null before it has a factory.
+    const { data: factory } = order.factory_id
+      ? await admin.from("factories").select("order_document").eq("id", order.factory_id).maybeSingle()
+      : { data: null };
+    const documentName = factory ? (DOCUMENTS[factory.order_document] ?? DOCUMENTS.pi) : null;
+    // Where a part's new files go.
+    const pathOf = (key: PartKey) => {
+      if (key !== "document") return PARTS[key].path;
+      if (!documentName) throw new Problem(409, "Send the order to a factory first.");
+      return [...PARTS.document.path, documentName];
+    };
+    // A part's files. The document's are read from both folders: the order may have had a factory of the other kind.
+    const partFiles = async (folderId: string, key: PartKey) => {
+      if (key !== "document") return filesIn(folderId, PARTS[key].path, PARTS[key].skip);
+      const lists = await Promise.all(Object.values(DOCUMENTS).map((name) => filesIn(folderId, [...PARTS.document.path, name])));
+      return lists.flat();
+    };
+    const FACTORY_PARTS: PartKey[] = ["document", "factory_artwork", "factory"];
 
     // The order's own folder, if it has one that's still in OneDrive.
     const orderFolder = async () => {
@@ -287,12 +322,30 @@ Deno.serve(async (req) => {
     // Every file this user may see in the order, by id, with the part it's in. The parts are read at the same time:
     // one after another is seconds of waiting on OneDrive.
     const visibleFiles = async (folderId: string) => {
-      const lists = await Promise.all(
-        partsFor(role).map(async (key) =>
-          (await filesIn(folderId, PARTS[key].path, key === "margen" ? ["Artwork"] : [])).map((f) => ({ ...f, part: key })),
-        ),
-      );
-      return new Map(lists.flat().map((f) => [f.id, f]));
+      const [lists, earlier] = await Promise.all([
+        Promise.all(partsFor(role).map(async (key) => (await partFiles(folderId, key)).map((f) => ({ ...f, part: key })))),
+        // The factory the order had before may have added its own, with its prices: this one doesn't see them.
+        role === "factory" && order.sent_to_factory_at
+          ? admin
+              .from("order_file_events")
+              .select("item_id")
+              .eq("order_id", order.id)
+              .eq("action", "added")
+              .lt("changed_at", order.sent_to_factory_at)
+              .then(({ data, error }) => {
+                if (error) throw new Problem(500, "Couldn't check the order's files. Try again in a moment.");
+                return new Set((data ?? []).map((e) => e.item_id as string));
+              })
+          : new Set<string>(),
+      ]);
+      const files = lists.flat().filter((f) => !(FACTORY_PARTS.includes(f.part) && earlier.has(f.id)));
+      return new Map(files.map((f) => [f.id, f]));
+    };
+
+    // The folders inside an order's own. The document's needs its factory: before that, adding one makes it.
+    const makeFolders = async (folderId: string) => {
+      await Promise.all([ensurePath(folderId, PARTS.artwork.path), ensurePath(folderId, PARTS.factory_artwork.path)]);
+      if (documentName) await ensurePath(folderId, pathOf("document"));
     };
 
     if (body.action === "setup") {
@@ -314,8 +367,7 @@ Deno.serve(async (req) => {
         folder = await moved.json();
       }
       folder ??= await ensureFolder(client.id, name);
-      // MARGEN Files/Artwork makes MARGEN Files too.
-      await Promise.all([ensurePath(folder!.id, PARTS.artwork.path), ensurePath(folder!.id, PARTS.factory.path)]);
+      await makeFolders(folder!.id);
       const { error } = await asUser.from("orders").update({ onedrive_path: path, onedrive_folder_id: folder!.id }).eq("id", order.id);
       if (error) throw new Problem(400, error.message);
       if (order.organization_id)
@@ -346,7 +398,7 @@ Deno.serve(async (req) => {
       if (orders.length === 1) {
         const { item, path: full } = orders[0];
         const path = full.slice(0, full.lastIndexOf("/"));
-        await Promise.all([ensurePath(item.id, PARTS.artwork.path), ensurePath(item.id, PARTS.factory.path)]);
+        await makeFolders(item.id);
         const { error } = await asUser.from("orders").update({ onedrive_path: path, onedrive_folder_id: item.id }).eq("id", order.id);
         if (error) throw new Problem(400, error.message);
         if (order.organization_id)
@@ -382,10 +434,14 @@ Deno.serve(async (req) => {
         found = await visibleFiles(folder.id);
       }
       const files = [...found.values()] as (Item & { folderPath: string; part: PartKey })[];
-      const parts = partsFor(role).map((key) => ({
+      // Before the order has a factory, there's nothing to add for one: those parts show only if they hold files.
+      const shown = partsFor(role).filter((key) => documentName || !FACTORY_PARTS.includes(key) || files.some((f) => f.part === key));
+      const titleOf = (key: PartKey) =>
+        key === "document" ? (documentName ?? PARTS.document.title) : key === "artwork" && role !== "club" ? "Artwork from MARGEN" : PARTS[key].title;
+      const parts = shown.map((key) => ({
         key,
-        title: PARTS[key].title,
-        can_add: PARTS[key].add.includes(role),
+        title: titleOf(key),
+        can_add: PARTS[key].add.includes(role) && (key !== "document" || Boolean(documentName)),
         can_delete: PARTS[key].remove.includes(role),
         files: files
           .filter((f) => f.part === key)
@@ -406,7 +462,10 @@ Deno.serve(async (req) => {
     }
 
     const folder = await orderFolder();
-    if (!folder) throw new Problem(409, "This order has no folder in OneDrive yet.");
+    if (!folder)
+      throw new Problem(409, role === "admin"
+        ? "This order has no folder in OneDrive yet: create it under Files first."
+        : "MARGEN hasn't set up this order's files yet. Add a note on the order to ask for them.");
 
     if (body.action === "upload") {
       const key = String(body.part) as PartKey;
@@ -414,7 +473,7 @@ Deno.serve(async (req) => {
       const size = Number(body.size);
       if (!Number.isFinite(size) || size <= 0) throw new Problem(400, "The file is empty.");
       if (size > MAX_UPLOAD) throw new Problem(400, "The file is too large: 2 GB at most.");
-      const target = await ensurePath(folder.id, PARTS[key].path);
+      const target = await ensurePath(folder.id, pathOf(key));
       const name = safeName(String(body.name ?? ""));
       const session = await graphJson(`${drive()}/items/${target.id}:/${encodeURIComponent(name)}:/createUploadSession`, {
         method: "POST",
@@ -428,7 +487,7 @@ Deno.serve(async (req) => {
       const key = String(body.part) as PartKey;
       if (!PART_KEYS.includes(key) || !PARTS[key].add.includes(role)) throw new Problem(403, "You can't add files there.");
       const itemId = String(body.item_id ?? "");
-      const file = (await filesIn(folder.id, PARTS[key].path, key === "margen" ? ["Artwork"] : [])).find((f) => f.id === itemId);
+      const file = (await partFiles(folder.id, key)).find((f) => f.id === itemId);
       const recent = file?.lastModifiedDateTime && Date.now() - Date.parse(file.lastModifiedDateTime) < 60 * 60 * 1000;
       if (!file || !recent) throw new Problem(404, "That file isn't in the order's folder.");
       const { count } = await admin
@@ -462,6 +521,13 @@ Deno.serve(async (req) => {
         return reply(200, { url: link, name: file.name });
       }
       if (!PARTS[file.part].remove.includes(role)) throw new Problem(403, "You can't delete files there.");
+      const { count: approved, error: unknown } = await admin
+        .from("order_approvals")
+        .select("item_id", { count: "exact", head: true })
+        .eq("order_id", order.id)
+        .eq("item_id", itemId);
+      if (unknown) throw new Problem(500, "Couldn't check whether the file is approved. Try again in a moment.");
+      if (approved) throw new Problem(409, "That file is approved. Move the order back a step first, then delete it.");
       await graphJson(`${drive()}/items/${encodeURIComponent(itemId)}`, { method: "DELETE" });
       await admin.from("order_file_events").insert({
         order_id: order.id,

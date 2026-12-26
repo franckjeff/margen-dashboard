@@ -11,7 +11,6 @@ import {
   Missing,
   OrDash,
   OrderBadge,
-  ProductionBadge,
   QueryGate,
   loadingState,
 } from "../../components/ui";
@@ -591,9 +590,6 @@ function OrganizationOrders({ org }: { org: Organization }) {
                   </td>
                   <td>
                     <OrderBadge status={o.order_status} />
-                  </td>
-                  <td>
-                    <ProductionBadge status={o.production_status} />
                   </td>
                   <td className="muted num hide-sm">{formatDate(o.created_at)}</td>
                 </tr>

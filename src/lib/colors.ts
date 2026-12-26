@@ -9,11 +9,12 @@ export function textOn(background: string): string {
 // Where the color picker starts for a status that still has the app's built-in color.
 // Close to the built-in light-mode colors in styles.css (.tone-* classes).
 export const BUILT_IN_COLORS: Record<string, string> = {
-  "order:received": "#ffa94d",
-  "order:accepted": "#ffe066",
+  "order:new": "#ffa94d",
+  "order:sent_to_factory": "#ffe066",
+  "order:factory_accepted": "#ffe066",
+  "order:artwork_approved": "#ffe066",
   "order:in_production": "#ffe066",
   "order:shipped": "#111111",
   "order:cancelled": "#e5484d",
-  "production:shipped": "#111111",
 };
 export const builtInColor = (key: string) => BUILT_IN_COLORS[key] ?? "#ededed";

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { LIST_SEARCH_NEXT } from "../../components/ListPage";
 import { useTasks } from "../../data/queries";
-import { LEAD_STATUSES, ORDER_STATUSES, PROJECT_STATUSES, TASK_STATUSES, visiblePages, type PageName } from "../../lib/constants";
+import { LEAD_STATUSES, CLUB_STATUSES, ORDER_STATUSES, clubStatus, PROJECT_STATUSES, TASK_STATUSES, visiblePages, type PageName } from "../../lib/constants";
 import { formatDate, formatDay, formatDays } from "../../lib/format";
 import type { Role } from "../../lib/roles";
 import { supabase, unwrap } from "../../lib/supabase";
@@ -73,7 +73,8 @@ export function doneOf(hit: Pick<Hit, "kind" | "detail">): string | null {
 }
 
 // The short line under a result: status, who has it, when it's due (or else when it was created), and so on.
-export function subOf(hit: Pick<Hit, "kind" | "detail">): string {
+// A club sees an order's status with fewer steps.
+export function subOf(hit: Pick<Hit, "kind" | "detail">, club = false): string {
   const d = hit.detail;
   const due = str(d.due) ? `due ${formatDay(str(d.due))}` : str(d.created) ? `created ${formatDate(str(d.created))}` : "";
   const place = [str(d.state), str(d.country)].filter(Boolean).join(", ");
@@ -84,7 +85,7 @@ export function subOf(hit: Pick<Hit, "kind" | "detail">): string {
       case "project":
         return [PROJECT_STATUSES[str(d.status)] ?? "", str(d.owner), due, d.admins_only ? "Private" : ""];
       case "order":
-        return [str(d.organization), ORDER_STATUSES[str(d.status)] ?? "", d.archived ? "Archived" : "", due];
+        return [str(d.organization), (club ? CLUB_STATUSES[clubStatus(str(d.status))] : ORDER_STATUSES[str(d.status)]) ?? "", d.archived ? "Archived" : "", due];
       case "organization":
         return ["Club", place];
       case "contact":
@@ -234,7 +235,7 @@ export function SearchWindow({ onClose }: { onClose: () => void }) {
           const path = pathOf(h, role);
           if (!path) return [];
           const title = h.kind === "task" ? `#${String(h.detail.number)} ${h.title}` : h.title;
-          const sub = subOf(h);
+          const sub = subOf(h, role === "club");
           return [
             {
               key: `${h.kind}-${h.id}`,

@@ -102,13 +102,20 @@ describe("folding the menu", () => {
 
 describe("the menu counts", () => {
   it("show beside the order pages only", () => {
+    role = "club";
     renderLayout();
-    expect(screen.getByRole("link", { name: /^Received & ready/ })).toHaveTextContent("Received & ready(7)");
+    expect(screen.getByRole("link", { name: /^New orders/ })).toHaveTextContent("New orders(7)");
     expect(screen.getByRole("link", { name: /In production/ })).toHaveTextContent("In production(4)");
     expect(screen.getByRole("link", { name: /Shipped/ })).toHaveTextContent("Shipped(5)");
     expect(screen.getByRole("link", { name: /^Archived/ })).toHaveTextContent("Archived(3)");
-    // Other pages, such as My factory, show no count.
-    expect(screen.getByRole("link", { name: /My factory/ })).toHaveTextContent(/^My factory$/);
+    // Other pages, such as My organization, show no count.
+    expect(screen.getByRole("link", { name: /My organization/ })).toHaveTextContent(/^My organization$/);
+  });
+
+  it("leaves New orders out of a factory's menu: it gets an order once it's sent to it", () => {
+    renderLayout();
+    expect(screen.getByRole("link", { name: /In production/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^New orders/ })).not.toBeInTheDocument();
   });
 });
 
@@ -173,7 +180,7 @@ describe("the admin menu", () => {
       ["Clients", "Marketing", "My work", "Orders", "Production", "Settings"],
     );
     expect(namesIn("My work")).toEqual(["Projects", "Tasks", "Availability"]);
-    expect(namesIn("Orders")).toEqual(["Requests", "Received & ready", "In production", "Shipped", "Archived"]);
+    expect(namesIn("Orders")).toEqual(["Requests", "New orders", "In production", "Shipped", "Archived"]);
     expect(namesIn("Clients")).toEqual(["Leads", "Organizations", "Contacts"]);
     expect(namesIn("Marketing")).toEqual(["Calls", "Athletes", "Events", "Social calendar"]);
     expect(namesIn("Production")).toEqual(["Factories", "Items", "Prices"]);
@@ -200,7 +207,7 @@ describe("the admin menu", () => {
     renderLayout("/dashboard");
     const orders = screen.getByRole("button", { name: /^Orders/ });
     expect(orders).toHaveAttribute("aria-expanded", "false");
-    expect(orders).toHaveTextContent("Orders(7)"); // the Received & ready orders
+    expect(orders).toHaveTextContent("Orders(7)"); // the New orders orders
     await user.click(orders);
     expect(orders).toHaveTextContent(/^Orders$/);
   });
@@ -229,7 +236,8 @@ describe("an order's page", () => {
     return <Link to="/customs">Back to New</Link>;
   }
 
-  it("highlights the list the order is on, not Received & ready, and lets go when it closes", async () => {
+  it("highlights the list the order is on, not New orders, and lets go when it closes", async () => {
+    role = "club";
     const user = userEvent.setup();
     render(
       <NoticeProvider>
@@ -245,11 +253,11 @@ describe("an order's page", () => {
     );
     const item = (name: RegExp) => screen.getByRole("link", { name });
     expect(item(/^In production/)).toHaveClass("active");
-    expect(item(/^Received & ready/)).not.toHaveClass("active");
-    expect(item(/^Received & ready/)).toHaveAttribute("aria-current", "false");
+    expect(item(/^New orders/)).not.toHaveClass("active");
+    expect(item(/^New orders/)).toHaveAttribute("aria-current", "false");
 
     await user.click(screen.getByRole("link", { name: "Back to New" }));
-    expect(item(/^Received & ready/)).toHaveClass("active");
+    expect(item(/^New orders/)).toHaveClass("active");
     expect(item(/^In production/)).not.toHaveClass("active");
   });
 });

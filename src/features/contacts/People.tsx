@@ -27,7 +27,7 @@ const KIND = {
     links: "factory_contacts",
     column: "factory_id",
     role: "factory",
-    signInFor: "To see the factory's orders, upload job sheets and update production.",
+    signInFor: "To see the factory's orders, upload job sheets and update their status.",
   },
   organization: {
     links: "organization_contacts",

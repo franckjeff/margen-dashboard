@@ -19,7 +19,7 @@ export const KIND_LABELS: Record<string, string> = {
   bug_note_from_admin: "Note from MARGEN on a bug report or suggestion (to the person who sent it)",
   bug_note_from_reporter: "Note on a bug report or suggestion from the person who sent it (to admins)",
   bug_closed: "Bug report or suggestion done or closed (to the person who sent it)",
-  job_sheet_added: "Job sheet added by the factory (to admins)",
+  job_sheet_added: "Job sheet, PI or artwork added by the factory (to admins)",
   project_owner: "Made a project's owner (to that admin or Marketing user)",
   project_delegate: "Made a project's Delegate Admin (to that Marketing user)",
   project_due_soon: "Project due in 3 days (to its owner and Delegate Admins)",

@@ -1,6 +1,6 @@
 import type { Factory, OrderMatch, Organization, ReportOrder } from "../../data/queries";
 import { orderOrganizationName } from "../../lib/format";
-import { ORDER_STATUSES, PRODUCTION_STATUSES, productionLabel } from "../../lib/constants";
+import { ORDER_STATUSES } from "../../lib/constants";
 import { byCustomName, bySize } from "../orders/lines";
 
 // What the filters offer to choose from.
@@ -55,7 +55,7 @@ const pickedOrNone = (value?: string) => (!value ? undefined : value === "none" 
 const orderReport: Report<ReportOrder> = {
   id: "orders",
   title: "Order report",
-  description: "Every order with its IDs, organization, factory, statuses, shipping details and date added.",
+  description: "Every order with its IDs, organization, factory, status, shipping details and date added.",
   noun: ["order", "orders"],
   fileName: "margen-order-report",
   filters: ({ organizations, factories }) => [
@@ -76,12 +76,6 @@ const orderReport: Report<ReportOrder> = {
       options: [["", "All factories"], ...factories.map((f): [string, string] => [f.id, f.name]), ["none", "Not assigned"]],
     },
     { name: "order_status", label: "Order status", type: "select", options: [["", "All order statuses"], ...Object.entries(ORDER_STATUSES)] },
-    {
-      name: "production_status",
-      label: "Production status",
-      type: "select",
-      options: [["", "All production statuses"], ["not_started", "Not started"], ...Object.entries(PRODUCTION_STATUSES)],
-    },
     { name: "from", label: "Added from", type: "date" },
     { name: "to", label: "Added to", type: "date" },
   ],
@@ -90,7 +84,6 @@ const orderReport: Report<ReportOrder> = {
     organization_id: pickedOrNone(f.organization_id),
     factory_id: pickedOrNone(f.factory_id),
     order_status: f.order_status || undefined,
-    production_status: !f.production_status ? undefined : f.production_status === "not_started" ? null : f.production_status,
     added_from: f.from ? dayStart(f.from) : undefined,
     added_before: f.to ? dayStart(f.to, 1) : undefined,
   }),
@@ -102,7 +95,6 @@ const orderReport: Report<ReportOrder> = {
     ["Organization", (o) => orderOrganizationName(o) ?? "", 30],
     ["Factory", (o) => o.factory?.name ?? "", 24],
     ["Order status", (o) => ORDER_STATUSES[o.order_status], 14],
-    ["Production status", (o) => productionLabel(o.production_status), 20],
     ...shippingColumns<ReportOrder>((o) => o),
     ["Pieces", (o) => o.pieces, 10],
     // In the order's currency (USD or HKD), as saved on the order; empty when it hasn't been priced, or the shipping
@@ -148,7 +140,6 @@ const orderDetailReport: Report<DetailRow> = {
     ["Organization", ({ order }) => orderOrganizationName(order) ?? "", 30],
     ["Factory", ({ order }) => order.factory?.name ?? "", 24],
     ["Order status", ({ order }) => ORDER_STATUSES[order.order_status], 14],
-    ["Production status", ({ order }) => productionLabel(order.production_status), 20],
     ...shippingColumns<DetailRow>(({ order }) => order),
     ["Added", ({ order }) => new Date(order.created_at), 14],
     ["Item ID", ({ line }) => line?.item.item_code ?? "", 18],

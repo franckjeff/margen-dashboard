@@ -31,12 +31,12 @@ describe("the job sheet email", () => {
         order_request_id: null,
         lead_id: null,
         sample: false,
-        details: { order_id: "o1", margen_order_id: "2026_4_LANAKILA", factory_name: "Red Knot", files: "Job sheet.pdf\nTemplate.xlsx", added_by: "Ana" },
+        details: { order_id: "o1", margen_order_id: "2026_4_LANAKILA", factory_name: "Red Knot", files: "Job sheet.pdf\nJob sheet 2.pdf", added: "job_sheet", added_by: "Ana" },
       },
       "https://app.example",
     );
     expect(email.subject).toBe("Red Knot added a job sheet to order 2026_4_LANAKILA");
-    expect(email.html).toContain("Job sheet.pdf<br>Template.xlsx");
+    expect(email.html).toContain("Job sheet.pdf<br>Job sheet 2.pdf");
     expect(email.text).toContain("https://app.example/#/customs/o1");
   });
 });

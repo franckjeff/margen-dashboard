@@ -3,13 +3,14 @@ import { useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { useNotice } from "../../components/Notice";
-import { expectRows, useDbAction } from "../../data/mutations";
 import type { Order } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
+import { type ApprovalStep, type Approvals, ApproveFiles, approvalStepOf, documentLabel, isApproved, useOrderApprovals } from "./OrderApprovals";
+import { type PartKey, addOrderFile, call, downloadOrderFile, filesKey } from "./orderFileUpload";
 
 // The order's files in the business OneDrive (see the onedrive edge function): artwork, MARGEN's own files and the
-// factory's job sheets, each to the people the function allows. Files added straight in OneDrive show up here too.
+// factory's (its job sheet or PI, its artwork and others), each to the people the function allows. Files added straight in OneDrive show up here too.
 
 export type OrderFile = {
   id: string;
@@ -20,25 +21,19 @@ export type OrderFile = {
   modified_by: string | null;
   web_url: string | null;
 };
-type Part = { key: "artwork" | "margen" | "factory"; title: string; can_add: boolean; can_delete: boolean; files: OrderFile[] };
+type Part = { key: PartKey; title: string; can_add: boolean; can_delete: boolean; files: OrderFile[] };
 // suggested_path: for an order with no folder, a client folder in OneDrive named after its organization.
 export type Listing = { set_up: boolean; path: string | null; suggested_path?: string | null; web_url?: string | null; parts: Part[] };
 
 const HINTS: Record<Part["key"], string> = {
   artwork: "Seen by the factory and the club.",
   margen: "MARGEN only: never shown to the factory or the club.",
-  factory: "Job sheets and templates from the factory. Never shown to the club.",
+  document: "From the factory, to approve before the artwork. Never shown to the club.",
+  factory_artwork: "From the factory, to approve before production. Never shown to the club.",
+  factory: "Anything else from the factory, such as templates. Never shown to the club.",
 };
 
-// The function's own explanation when it refuses, e.g. "Only admins can do that."
-export async function call<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke("onedrive", { body });
-  if (error) {
-    const reply = await (error.context as Response | undefined)?.json?.().catch(() => null);
-    throw new Error(reply?.error ?? error.message);
-  }
-  return data as T;
-}
+export { call, filesKey, sendFile } from "./orderFileUpload";
 
 // "USA\LANAKILA\" as typed or pasted from Explorer, as the database keeps it: "USA/LANAKILA".
 export const cleanFolderPath = (path: string) =>
@@ -50,36 +45,6 @@ export const cleanFolderPath = (path: string) =>
 
 export const fileSize = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-
-// Sends a file to the upload link the function gave, in pieces of 10 MB (OneDrive wants multiples of 320 KB), and
-// gives back OneDrive's id for it. progress gets the bytes sent so far as they go (fetch can't report that, hence XHR).
-const PIECE = 32 * 320 * 1024;
-function sendPiece(url: string, file: File, start: number, end: number, progress: (sent: number) => void) {
-  return new Promise<string>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("Content-Range", `bytes ${start}-${end - 1}/${file.size}`);
-    xhr.upload.onprogress = (e) => progress(start + e.loaded);
-    xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300 ? resolve(xhr.responseText) : reject(new Error(`OneDrive stopped the upload (${xhr.status}).`));
-    xhr.onerror = () => reject(new Error("The connection dropped during the upload."));
-    xhr.send(file.slice(start, end));
-  });
-}
-export async function sendFile(url: string, file: File, progress: (sent: number) => void): Promise<string | null> {
-  let answer = "";
-  for (let start = 0; start < file.size; start += PIECE) {
-    const end = Math.min(start + PIECE, file.size);
-    answer = await sendPiece(url, file, start, end, progress);
-    progress(end);
-  }
-  // The last piece's answer is the file itself.
-  try {
-    return (JSON.parse(answer) as { id?: string }).id ?? null;
-  } catch {
-    return null;
-  }
-}
 
 // One file being added: its bytes sent so far, and how it ended.
 type Upload = { key: string; name: string; size: number; sent: number; state: "waiting" | "sending" | "done" | "failed"; error?: string };
@@ -94,14 +59,13 @@ async function inParallel(jobs: (() => Promise<void>)[]) {
   }));
 }
 
-export const filesKey = (orderId: string) => ["orderFiles", orderId] as const;
-
 export function OrderFiles({ order }: { order: Order }) {
   const { role } = useSignedIn();
   const admin = role === "admin";
   const files = useQuery({ queryKey: filesKey(order.id), queryFn: () => call<Listing>({ action: "list", order_id: order.id }) });
   const [choosing, setChoosing] = useState(false);
   const data = files.data;
+  const approvals = useOrderApprovals(order, role === "admin" || role === "factory").data ?? null;
 
   return (
     <>
@@ -138,7 +102,7 @@ export function OrderFiles({ order }: { order: Order }) {
             </p>
           )}
           {data.parts.map((part) => (
-            <FilePart key={part.key} order={order} part={part} admin={admin} />
+            <FilePart key={part.key} order={order} part={part} admin={admin} approvals={approvals} />
           ))}
         </>
       )}
@@ -247,7 +211,12 @@ export function FolderForm({ order, current, suggested = null, close }: { order:
   );
 }
 
-function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boolean }) {
+// The parts whose files MARGEN approves, with the step each is for.
+const APPROVED_PARTS: Partial<Record<PartKey, ApprovalStep>> = { document: "document", factory_artwork: "artwork" };
+
+function FilePart({ order, part, admin, approvals }: { order: Order; part: Part; admin: boolean; approvals: Approvals | null }) {
+  const step = APPROVED_PARTS[part.key];
+  const toApprove = step ? (approvals?.[step] ?? null) : null;
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   const ask = useConfirm();
@@ -277,16 +246,7 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
         const key = batch[n].key;
         change(key, { state: "sending" });
         try {
-          const { upload_url } = await call<{ upload_url: string }>({
-            action: "upload",
-            order_id: order.id,
-            part: part.key,
-            name: file.name,
-            size: file.size,
-          });
-          const itemId = await sendFile(upload_url, file, (sent) => change(key, { sent }));
-          // Records who added it (OneDrive only knows the app). The file is there either way.
-          if (itemId) await call({ action: "uploaded", order_id: order.id, part: part.key, item_id: itemId }).catch(() => null);
+          await addOrderFile(order.id, part.key, file, (sent) => change(key, { sent }));
           change(key, { state: "done", sent: file.size });
         } catch (e) {
           failed += 1;
@@ -305,8 +265,7 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
   const download = async (file: OrderFile) => {
     setBusy(file.id);
     try {
-      const { url } = await call<{ url: string }>({ action: "download", order_id: order.id, item_id: file.id });
-      window.location.assign(url);
+      await downloadOrderFile(order.id, file.id);
     } catch (e) {
       notify("error", `Couldn't download ${file.name}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -348,7 +307,7 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
     >
       <div className="section-head">
         <h3>{part.title}</h3>
-        {part.key === "factory" && admin && part.files.length > 0 && <ApproveJobSheet order={order} />}
+        {step && admin && toApprove && toApprove.files.length > 0 && <ApproveHere order={order} step={step} approvals={approvals!} />}
         {part.can_add && (
           <label className="button small">
             Add files
@@ -385,6 +344,10 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
                   file.name
                 )}
               </span>
+              {isApproved(toApprove, file.id) && <span className="ok-text small">✓ Approved</span>}
+              {admin && toApprove && !isApproved(toApprove, file.id) && !toApprove.files.some((f) => f.item_id === file.id) && (
+                <span className="muted small">Can&apos;t be approved: add it here, not straight in OneDrive</span>
+              )}
               <span className="muted small">
                 {fileSize(file.size)}
                 {file.modified_at && ` · ${formatDate(file.modified_at)}`}
@@ -394,7 +357,7 @@ function FilePart({ order, part, admin }: { order: Order; part: Part; admin: boo
                 <button type="button" className="small" disabled={busy === file.id} onClick={() => void download(file)}>
                   Download
                 </button>
-                {part.can_delete && (
+                {part.can_delete && !isApproved(toApprove, file.id) && (
                   <button type="button" className="small danger" disabled={busy === file.id} onClick={() => void remove(file)}>
                     Delete
                   </button>
@@ -447,31 +410,16 @@ function UploadList({ uploads, sending }: { uploads: Upload[]; sending: boolean 
   );
 }
 
-// Once an admin has checked the factory's job sheet against the order, production moves from Received to Accepted.
-function ApproveJobSheet({ order }: { order: Order }) {
-  const ask = useConfirm();
-  const id = order.margen_order_id;
-  const approve = useDbAction({
-    tables: ["orders"],
-    run: async () =>
-      expectRows(
-        unwrap(await supabase.from("orders").update({ production_status: "accepted" }).eq("id", order.id).select("id")),
-        `Order ${id} wasn't changed. You may not have permission.`,
-      ),
-    success: () => `Approved the job sheet: production of order ${id} is now Accepted.`,
-    failure: () => `Couldn't approve the job sheet of order ${id}`,
-  });
-  if (order.production_status !== "received") return null;
+// Approving a file from its own part, as at the top of the order.
+function ApproveHere({ order, step, approvals }: { order: Order; step: ApprovalStep; approvals: Approvals }) {
+  const [approving, setApproving] = useState(false);
+  if (approvalStepOf(order) !== step) return null;
   return (
-    <button
-      type="button"
-      className="small primary"
-      disabled={approve.isPending}
-      onClick={async () => {
-        if (await ask(`Approve the job sheet of order ${id}? Production moves from Received to Accepted.`)) approve.mutate(undefined);
-      }}
-    >
-      Approve job sheet
-    </button>
+    <>
+      <button type="button" className="small primary" onClick={() => setApproving(true)}>
+        Approve {step === "document" ? documentLabel(approvals) : "artwork"}
+      </button>
+      {approving && <ApproveFiles order={order} step={step} approvals={approvals} onClose={() => setApproving(false)} />}
+    </>
   );
 }

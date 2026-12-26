@@ -52,8 +52,10 @@ export type Message = { subject: string; html: string; text: string; attachments
 
 // Must match src/lib/constants.ts.
 const ORDER_STATUSES: Record<string, string> = {
-  received: "Received",
-  accepted: "Ready for prod",
+  new: "New",
+  sent_to_factory: "Sent to factory",
+  factory_accepted: "Accepted",
+  artwork_approved: "Artwork approved",
   in_production: "In production",
   shipped: "Shipped",
   cancelled: "Cancelled",
@@ -226,8 +228,8 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
         return {
           subject: `New MARGEN order ${d.margen_order_id} for ${d.factory_name}`,
           ...page(
-            `Order ${d.margen_order_id} is assigned to ${d.factory_name}`,
-            [hello, "MARGEN has assigned a new order to your factory. Open it in the Dashboard to see its items and sizes."],
+            `Order ${d.margen_order_id} is sent to ${d.factory_name}`,
+            [hello, `MARGEN has sent a new order to your factory. Open it in the Dashboard to see its items and sizes, then add your ${d.order_document === "job_sheet" ? "job sheet" : "PI"} to agree to it.`],
             [
               ["Margen order ID", d.margen_order_id],
               ["Factory order ID", d.factory_order_id],
@@ -560,7 +562,6 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
         };
       }
       // To the admins: the person who reported it answered, or reopened it.
-      // To the admins: the factory added files to Factory Files (usually the job sheet), to check and approve.
       // To the admins: someone other than an admin added an event (a club on the order form, an athlete, a dealer or a
       // Marketing user). Admins check it's right, and fix or remove it on Events.
       case "event_added":
@@ -579,15 +580,19 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Check the event", url: open(`events/${d.event_id}`) },
           ),
         };
-      case "job_sheet_added":
+      // To the admins: the factory added its job sheet or PI, or its artwork, to check and approve, or other files.
+      case "job_sheet_added": {
+        const [what, next] =
+          d.added === "job_sheet" || d.added === "pi"
+            ? [d.added === "pi" ? "PI" : "job sheet", "Check it against the order, then approve it: the order is then Accepted."]
+            : d.added === "artwork"
+              ? ["artwork", "Check it, then approve it: the factory can then start production."]
+              : ["files", "They're under Files on the order."];
         return {
-          subject: `${d.factory_name} added a job sheet to order ${d.margen_order_id}`,
+          subject: `${d.factory_name} added ${d.added === "job_sheet" || d.added === "pi" ? "a " : ""}${what} to order ${d.margen_order_id}`,
           ...page(
-            `Job sheet for order ${d.margen_order_id}`,
-            [
-              hello,
-              `${d.factory_name} added files to Factory Files on order ${d.margen_order_id}. Check the job sheet against the order, then approve it on the order's Files card.`,
-            ],
+            `${what[0].toUpperCase()}${what.slice(1)} for order ${d.margen_order_id}`,
+            [hello, `${d.factory_name} added ${d.added === "job_sheet" || d.added === "pi" ? "its " : ""}${what} to order ${d.margen_order_id}. ${next}`],
             [
               ["Order", d.margen_order_id],
               ["Factory order ID", d.factory_order_id],
@@ -598,6 +603,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the order", url: open(`customs/${d.order_id}`) },
           ),
         };
+      }
       // Social calendar: to the admins, one email for all the options of a slot.
       case "social_submitted":
         return {
@@ -709,7 +715,7 @@ export function sampleDetails(today = new Date()): Details {
   return {
     margen_order_id: "SAMPLE-001",
     factory_order_id: "F-1001",
-    order_status: "accepted",
+    order_status: "sent_to_factory",
     pieces: 48,
     estimated_ship_date: isoDay(new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000)),
     actual_ship_date: isoDay(today),
@@ -761,7 +767,9 @@ export function sampleDetails(today = new Date()): Details {
     reporter_role: "club",
     resolution: "This is a sample email. Nothing was fixed.",
     fixed_in: "1.2.0",
-    files: "Job sheet SAMPLE-001.pdf\nTemplate SAMPLE-001.xlsx",
+    files: "Job sheet SAMPLE-001.pdf",
+    added: "job_sheet",
+    order_document: "job_sheet",
     added_by: "Alex Sample",
     event_id: null,
     event_name: "Sample Va'a Race",

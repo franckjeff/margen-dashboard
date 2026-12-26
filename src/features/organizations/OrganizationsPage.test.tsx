@@ -44,7 +44,7 @@ const ORGS = [
   },
   org("users", "Users Club", { account_count: 1 }),
 ];
-const OPEN_ORDERS = [{ id: "o1", margen_order_id: "o1", organization_id: "open", order_status: "received", archived_at: null } as Order];
+const OPEN_ORDERS = [{ id: "o1", margen_order_id: "o1", organization_id: "open", order_status: "new", archived_at: null } as Order];
 
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => ({ userId: "me", role: "admin", email: "me@example.com", firstName: "Me" }) }));
 vi.mock("../../data/queries", async (original) => ({

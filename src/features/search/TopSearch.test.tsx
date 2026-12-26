@@ -118,7 +118,9 @@ describe("Where a result opens", () => {
 
   it("says when a result with no due date was created", () => {
     expect(subOf({ kind: "task", detail: { status: "todo", assignee: "Ana Lopes", created: "2026-12-20T10:00:00Z" } })).toBe("To do · Ana Lopes · created Dec 20, 2026");
-    expect(subOf({ kind: "order", detail: { organization: "Hui Nalu", status: "received", created: "2026-12-20T10:00:00Z" } })).toBe("Hui Nalu · Received · created Dec 20, 2026");
+    expect(subOf({ kind: "order", detail: { organization: "Hui Nalu", status: "sent_to_factory", created: "2026-12-20T10:00:00Z" } })).toBe("Hui Nalu · Sent to factory · created Dec 20, 2026");
+    // A club sees fewer steps.
+    expect(subOf({ kind: "order", detail: { organization: "Hui Nalu", status: "sent_to_factory" } }, true)).toBe("Hui Nalu · In production");
   });
 
   it("marks finished results: done tasks, shipped, cancelled or archived orders, done projects", () => {

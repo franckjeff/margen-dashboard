@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Count, DateTime } from "../../components/ui";
 import { useOrderHistory, type OrderEvent } from "../../data/queries";
-import { ORDER_STATUSES, PRODUCTION_STATUSES } from "../../lib/constants";
+import { ORDER_STATUSES } from "../../lib/constants";
 import { formatDay } from "../../lib/format";
 import { formatMoney, asCurrency } from "../prices/pricing";
 
@@ -13,6 +13,9 @@ const AUDIT_FIELDS: Record<string, string> = {
   factory: "Factory",
   order_status: "Order status",
   production_status: "Production status",
+  job_sheet_approved: "Job sheet approved",
+  pi_approved: "PI approved",
+  artwork_approved: "Artwork approved",
   estimated_ship_date: "Estimated shipping date",
   actual_ship_date: "Actual shipping date",
   shipping_method: "Shipping method",
@@ -51,15 +54,24 @@ const AUDIT_ACTIONS: Record<string, string> = {
   file_added: "File added",
   file_deleted: "File deleted",
 };
-const FILE_PARTS: Record<string, string> = { artwork: "Artwork", margen: "MARGEN Files", factory: "Factory Files" };
+const FILE_PARTS: Record<string, string> = { artwork: "Artwork", margen: "MARGEN Files", document: "Job sheet or PI", factory_artwork: "Factory artwork", factory: "Factory Files" };
 
-// Statuses that no longer exist, which older changes still hold: Done was renamed Shipped, and On hold removed.
-const OLD_ORDER_STATUSES: Record<string, string> = { done: "Done", on_hold: "On hold" };
+// Statuses that no longer exist, which older changes still hold. Orders had a separate production status until 1.37.0.
+const OLD_ORDER_STATUSES: Record<string, string> = { received: "Received", accepted: "Ready for prod", done: "Done", on_hold: "On hold" };
+const OLD_PRODUCTION_STATUSES: Record<string, string> = {
+  received: "Received",
+  accepted: "Accepted",
+  artwork_in_progress: "Artwork in progress",
+  in_printing_queue: "In printing queue",
+  sewing: "Sewing",
+  trimming: "Trimming",
+  shipped: "Shipped",
+};
 
 // currency: what an amount is in (an order's price, shipping and design fee); USD for changes from before currencies.
 export function auditValue(field: string, value: unknown, currency: unknown = "USD"): string {
   if (field === "order_status") return ORDER_STATUSES[value as string] ?? OLD_ORDER_STATUSES[value as string] ?? String(value);
-  if (field === "production_status") return value ? (PRODUCTION_STATUSES[value as string] ?? String(value)) : "Not started";
+  if (field === "production_status") return value ? (OLD_PRODUCTION_STATUSES[value as string] ?? String(value)) : "Not started";
   if (field === "archived_at" || field === "hi_vis" || field === "heavyweight") return value ? "Yes" : "No";
   // The add-ons ticked, named with their style when the change was made.
   if (field === "add_ons") return Array.isArray(value) && value.length ? value.join(", ") : "None";
@@ -121,7 +133,7 @@ function fieldChanges(e: OrderEvent): ReactNode[] {
       return (
         <li key={field}>
           <span className="muted">{AUDIT_FIELDS[field]}:</span>{" "}
-          {e.action === "created" ? (
+          {e.action === "created" || field.endsWith("_approved") ? (
             auditValue(field, to, cur.to)
           ) : (
             <>

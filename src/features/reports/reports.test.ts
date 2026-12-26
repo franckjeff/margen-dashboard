@@ -6,8 +6,7 @@ const order = (id: string, margen: string, extra: Partial<ReportOrder> = {}): Re
   id,
   margen_order_id: margen,
   factory_order_id: null,
-  order_status: "received",
-  production_status: null,
+  order_status: "new",
   organization_id: null,
   organization_name: null,
   organization: null,
@@ -38,7 +37,6 @@ const lines: OrderLine[] = [
 const orders: ReportOrder[] = [
   order("1", "2026_1_OUTRIGGER", {
     factory_order_id: "RKU1",
-    production_status: "sewing",
     factory_id: "f1",
     factory: { id: "f1", name: "Rokau" },
     estimated_ship_date: "2026-12-01",
@@ -81,16 +79,14 @@ describe("reports", () => {
     expect(detailReport.match({ order: "  " })).toEqual({});
   });
 
-  it("asks for orders without a production status, organization or factory with not started and none", () => {
-    expect(orderReport.match({ production_status: "not_started", organization_id: "none", factory_id: "none" })).toEqual({
-      production_status: null,
+  it("asks for orders without an organization or factory with none", () => {
+    expect(orderReport.match({ organization_id: "none", factory_id: "none" })).toEqual({
       organization_id: null,
       factory_id: null,
     });
-    expect(orderReport.match({ production_status: "sewing", factory_id: "f1", order_status: "received" })).toEqual({
-      production_status: "sewing",
+    expect(orderReport.match({ factory_id: "f1", order_status: "sent_to_factory" })).toEqual({
       factory_id: "f1",
-      order_status: "received",
+      order_status: "sent_to_factory",
     });
   });
 
@@ -110,13 +106,13 @@ describe("reports", () => {
     expect(first.slice(0, 2)).toEqual(["2026_1_OUTRIGGER", "RKU1"]);
     expect(first[3]).toBe("Rokau");
     expect(second[3]).toBe("");
-    expect(first.slice(6, 10)).toEqual([new Date("2026-12-01T00:00:00"), "", "", "1Z999"]);
-    expect(first[10]).toBe(10);
+    expect(first.slice(5, 9)).toEqual([new Date("2026-12-01T00:00:00"), "", "", "1Z999"]);
+    expect(first[9]).toBe(10);
   });
 
   it("gives one detail row per line, by item then size, with its custom name, and one for an order without items", () => {
     const rows = reportCells(detailReport, orders);
-    expect(rows.map((r) => [r[0], r[12], r[13], r[14], r[15]])).toEqual([
+    expect(rows.map((r) => [r[0], r[11], r[12], r[13], r[14]])).toEqual([
       ["2026_1_OUTRIGGER", "Men's Tank", "M", 5, ""],
       ["2026_1_OUTRIGGER", "Women's Racerback", "S", 2, "KEALOHA"],
       ["2026_1_OUTRIGGER", "Women's Racerback", "XL", 3, ""],

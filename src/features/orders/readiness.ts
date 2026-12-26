@@ -1,13 +1,13 @@
 import { andList } from "../../lib/format";
+import { OPEN_ORDER_STATUSES } from "../../lib/constants";
 import type { Order } from "../../data/queries";
 import { failing, type Check } from "../../lib/checks";
 import { deliveryMissing } from "./OrderDelivery";
 
-// One thing checked before a Received order is marked Ready for prod.
+// One thing checked before a New order is sent to a factory.
 export type ReadinessCheck = Check;
 
-// Whether a Received order seems to have everything it needs to be Ready for prod. The factory isn't one of
-// them: it is assigned once the order is Ready for prod, which starts production.
+// Whether a New order has everything a factory needs. The factory isn't one of them: Send to factory asks for it.
 // The database counts the order's pieces and checks its organization's email (see the list_summaries migration).
 export function readinessOf(order: Order): ReadinessCheck[] {
   const checks: (ReadinessCheck | false)[] = [
@@ -41,7 +41,7 @@ export function readinessOf(order: Order): ReadinessCheck[] {
       missing: "No estimated shipping date yet - The factory adds it.",
     },
     // The email is only checked once there's an organization to email. Needed: without it the club gets no emails
-    // about its order (ready for prod, shipped).
+    // about its order.
     Boolean(order.organization_id) && {
       label: "Organization email",
       ok: order.has_contact_email,
@@ -55,7 +55,6 @@ export function readinessOf(order: Order): ReadinessCheck[] {
 export const isReady = (checks: ReadinessCheck[]) => checks.every((c) => c.ok || !c.needed);
 
 // The order lists' warning sign: the same checks as the order page, failing ones only, on orders still under way
-// (Received, Ready for prod or In production, not archived).
-const UNDER_WAY = ["received", "accepted", "in_production"];
+// (from New to In production, not archived).
 export const listWarnings = (order: Order): ReadinessCheck[] =>
-  UNDER_WAY.includes(order.order_status) && !order.archived_at ? failing(readinessOf(order)) : [];
+  OPEN_ORDER_STATUSES.includes(order.order_status) && !order.archived_at ? failing(readinessOf(order)) : [];

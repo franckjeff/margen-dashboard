@@ -1,79 +1,77 @@
-import type { CSSProperties, ReactNode } from "react";
-import { OrderBadge, ProductionBadge } from "../../components/ui";
-import { PRODUCTION_STATUSES } from "../../lib/constants";
+import { Fragment } from "react";
+import { OrderBadge } from "../../components/ui";
+import { ORDER_STEPS } from "../../lib/statusFlow";
 import type { Audience } from "./guideText";
 
-// How an order moves: the order status (set by MARGEN) on the left, the production status (set by the
-// factory) on the right, and the two places they're linked. Drawn with the real badges and colors, and
-// the production steps from PRODUCTION_STATUSES, so it follows any change to them.
+// How an order moves: each step with who sets it and what's added to the order there, drawn with the real badges and
+// colors. A club sees its own three steps.
 
-// Grid rows: the production steps sit on even rows from STEP_ROW, with an arrow between each pair.
-const STEP_ROW = 6;
-const productionSteps: (string | null)[] = [null, ...Object.keys(PRODUCTION_STATUSES)];
-const stepRow = (i: number) => STEP_ROW + 2 * i;
-const lastRow = stepRow(productionSteps.length - 1);
+type Who = "Club or MARGEN" | "MARGEN" | "Factory" | "Factory, then MARGEN";
+const STEPS: Record<string, { who: Who; does: string; adds: string }> = {
+  new: { who: "Club or MARGEN", does: "Places the order", adds: "Organization, items and sizes, add-ons, needed by and race, delivery details" },
+  sent_to_factory: { who: "MARGEN", does: "Sends the complete order", adds: "The factory, and the artwork files" },
+  factory_accepted: { who: "Factory, then MARGEN", does: "The factory adds its job sheet or PI, and MARGEN approves it", adds: "The job sheet or PI, the factory's order ID, the estimated shipping date" },
+  artwork_approved: { who: "Factory, then MARGEN", does: "The factory adds its artwork, and MARGEN approves it", adds: "The factory's artwork files" },
+  in_production: { who: "Factory", does: "Starts making it", adds: "Notes, and any new shipping date" },
+  shipped: { who: "Factory", does: "Ships it", adds: "Actual shipping date, shipping method and tracker" },
+};
+// The same steps told to a factory user.
+const FACTORY_WORDS: Record<string, { does?: string; adds?: string }> = {
+  factory_accepted: { does: "You add your job sheet or PI, and MARGEN approves it", adds: "Your job sheet or PI, your own order ID, the estimated shipping date" },
+  artwork_approved: { does: "You add your artwork, and MARGEN approves it", adds: "Your artwork files" },
+  in_production: { does: "Start making it" },
+  shipped: { does: "Ship it" },
+};
+const CLUB_STEPS: Record<string, { does: string }> = {
+  new: { does: "MARGEN has your order and checks it." },
+  in_production: { does: "The factory has your order and makes it. You see when it should ship." },
+  shipped: { does: "It's on its way. You get an email, with the tracker." },
+};
 
-const at = (row: number | string, column: number): CSSProperties => ({ gridRow: row, gridColumn: column });
-const Down = ({ row, column, children }: { row: number; column: number; children?: ReactNode }) => (
-  <div className="status-flow-down" style={at(row, column)} aria-hidden={children ? undefined : true}>
-    <span aria-hidden="true">↓</span>
-    {children && <span className="muted small">{children}</span>}
-  </div>
+const Arrow = () => (
+  <li className="status-flow-arrow" aria-hidden="true">
+    ↓
+  </li>
 );
 
 export function StatusFlow({ audience }: { audience: Audience }) {
-  const factory = audience === "factory";
+  const club = audience === "club";
+  const steps = club ? Object.keys(CLUB_STEPS) : ORDER_STEPS;
+  const name = (who: Who) => (audience === "factory" ? who.replace("Factory", "You") : who);
   return (
     <figure className="status-flow">
-      <div className="status-flow-grid">
-        <div className="status-flow-head" style={at(1, 1)}>
-          <strong>Order status</strong>
-          <span className="muted small">Set by MARGEN</span>
-        </div>
-        <div className="status-flow-head" style={at(1, 3)}>
-          <strong>Production status</strong>
-          <span className="muted small">{factory ? "Set by you" : "Set by the factory"}</span>
-        </div>
-
-        <div style={at(2, 1)}>
-          <OrderBadge status="received" />
-        </div>
-        <Down row={3} column={1} />
-        <div style={at(4, 1)}>
-          <OrderBadge status="accepted" />
-        </div>
-        <Down row={5} column={1}>MARGEN assigns {factory ? "your" : "a"} factory</Down>
-        <div style={at(STEP_ROW, 1)}>
-          <OrderBadge status="in_production" />
-        </div>
-        <div className="status-flow-link" style={at(STEP_ROW, 2)}>
-          <span className="muted small">starts</span> <span aria-hidden="true">→</span>
-        </div>
-        <div className="status-flow-line" style={at(`${STEP_ROW + 1} / ${lastRow}`, 1)} aria-hidden="true" />
-        <div style={at(lastRow, 1)}>
-          <OrderBadge status="shipped" />
-        </div>
-        <div className="status-flow-link" style={at(lastRow, 2)}>
-          <span aria-hidden="true">←</span> <span className="muted small">also sets</span>
-        </div>
-
-        {productionSteps.map((status, i) => (
-          <div key={status ?? "none"} style={at(stepRow(i), 3)}>
-            <ProductionBadge status={status} />
-          </div>
-        ))}
-        {productionSteps.slice(1).map((status, i) => (
-          <Down key={status} row={stepRow(i) + 1} column={3} />
-        ))}
-
-        <div className="status-flow-cancelled" style={at(lastRow + 1, 1)}>
-          <OrderBadge status="cancelled" />
-          <span className="muted small">at any step before Shipped</span>
-        </div>
-      </div>
+      <ol className="status-flow-steps">
+        {steps.map((status, i) => {
+          const step = { ...STEPS[status], ...(audience === "factory" ? FACTORY_WORDS[status] : {}) };
+          return (
+            <Fragment key={status}>
+              {i > 0 && <Arrow />}
+              <li className={`status-flow-step${club ? " plain" : step.who.startsWith("Factory") ? " by-factory" : ""}`}>
+                <span className="status-flow-badge">
+                  <OrderBadge status={status} club={club} />
+                </span>
+                {club ? (
+                  <span>{CLUB_STEPS[status].does}</span>
+                ) : (
+                  <>
+                    <span className="status-flow-who">
+                      <strong>{name(step.who)}</strong>
+                      <span className="small">{step.does}</span>
+                    </span>
+                    <span className="small">
+                      <span className="muted">Added: </span>
+                      {step.adds}
+                    </span>
+                  </>
+                )}
+              </li>
+            </Fragment>
+          );
+        })}
+      </ol>
       <figcaption className="muted small">
-        MARGEN sets the order status; {factory ? "you set" : "the factory sets"} the production status. Assigning a factory moves
-        the order to In production with production at Not started, and production Shipped marks the order Shipped too. Statuses move one step at a time; nobody can skip one.
+        <OrderBadge status="cancelled" club={club} /> MARGEN can cancel an order at any step before Shipped.
+        {!club && " MARGEN can also do the factory's steps, for a factory that doesn't use the Dashboard, but nobody can skip an approval."}
       </figcaption>
     </figure>
   );

@@ -792,6 +792,7 @@ export type Database = {
           description: string | null
           id: string
           name: string
+          order_document: string
           postal_code: string | null
           recipient_name: string | null
           recipient_phone: string | null
@@ -809,6 +810,7 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
+          order_document?: string
           postal_code?: string | null
           recipient_name?: string | null
           recipient_phone?: string | null
@@ -823,6 +825,7 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
+          order_document?: string
           postal_code?: string | null
           recipient_name?: string | null
           recipient_phone?: string | null
@@ -1440,6 +1443,59 @@ export type Database = {
           },
         ]
       }
+      order_approvals: {
+        Row: {
+          approved_at: string
+          approved_by: string | null
+          approved_by_name: string | null
+          file_name: string
+          item_id: string
+          order_id: string
+          step: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          approved_by?: string | null
+          approved_by_name?: string | null
+          file_name: string
+          item_id: string
+          order_id: string
+          step: string
+        }
+        Update: {
+          approved_at?: string
+          approved_by?: string | null
+          approved_by_name?: string | null
+          file_name?: string
+          item_id?: string
+          order_id?: string
+          step?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_approvals_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_approvals_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_approvals_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_events: {
         Row: {
           action: string
@@ -1810,9 +1866,9 @@ export type Database = {
           organization_id: string | null
           organization_name: string | null
           pieces: number
-          production_status: string | null
           race_date: string | null
           race_name: string | null
+          sent_to_factory_at: string | null
           shipping_method: string | null
           tracking_number: string | null
           order_has_contact_email: boolean | null
@@ -1846,9 +1902,9 @@ export type Database = {
           organization_id?: string | null
           organization_name?: string | null
           pieces?: number
-          production_status?: string | null
           race_date?: string | null
           race_name?: string | null
+          sent_to_factory_at?: string | null
           shipping_method?: string | null
           tracking_number?: string | null
         }
@@ -1880,9 +1936,9 @@ export type Database = {
           organization_id?: string | null
           organization_name?: string | null
           pieces?: number
-          production_status?: string | null
           race_date?: string | null
           race_name?: string | null
+          sent_to_factory_at?: string | null
           shipping_method?: string | null
           tracking_number?: string | null
         }
@@ -3177,6 +3233,11 @@ export type Database = {
           addon_ids: string[] | null
           archived_at: string | null
           created_at: string | null
+          delivery_address_line1: string | null
+          delivery_city: string | null
+          delivery_country: string | null
+          delivery_name: string | null
+          delivery_phone: string | null
           estimated_ship_date: string | null
           factory_id: string | null
           factory_order_id: string | null
@@ -3187,14 +3248,12 @@ export type Database = {
           organization_id: string | null
           organization_name: string | null
           pieces: number | null
-          production_status: string | null
           search_text: string | null
           shipping_method: string | null
           sort_factory: string | null
           sort_factory_order: string | null
           sort_id: string | null
           sort_organization: string | null
-          sort_production: number | null
           sort_status: number | null
           tracking_number: string | null
         }
@@ -3204,6 +3263,11 @@ export type Database = {
           addon_ids?: string[] | null
           archived_at?: string | null
           created_at?: string | null
+          delivery_address_line1?: string | null
+          delivery_city?: string | null
+          delivery_country?: string | null
+          delivery_name?: string | null
+          delivery_phone?: string | null
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
@@ -3214,14 +3278,12 @@ export type Database = {
           organization_id?: string | null
           organization_name?: string | null
           pieces?: number | null
-          production_status?: string | null
           search_text?: never
           shipping_method?: string | null
           sort_factory?: never
           sort_factory_order?: never
           sort_id?: never
           sort_organization?: never
-          sort_production?: never
           sort_status?: never
           tracking_number?: string | null
         }
@@ -3230,6 +3292,11 @@ export type Database = {
           addon_ids?: string[] | null
           archived_at?: string | null
           created_at?: string | null
+          delivery_address_line1?: string | null
+          delivery_city?: string | null
+          delivery_country?: string | null
+          delivery_name?: string | null
+          delivery_phone?: string | null
           estimated_ship_date?: string | null
           factory_id?: string | null
           factory_order_id?: string | null
@@ -3240,14 +3307,12 @@ export type Database = {
           organization_id?: string | null
           organization_name?: string | null
           pieces?: number | null
-          production_status?: string | null
           search_text?: never
           shipping_method?: string | null
           sort_factory?: never
           sort_factory_order?: never
           sort_id?: never
           sort_organization?: never
-          sort_production?: never
           sort_status?: never
           tracking_number?: string | null
         }
@@ -3335,6 +3400,10 @@ export type Database = {
       }
       answer_meeting: {
         Args: { answer: string; meeting_id: string }
+        Returns: undefined
+      }
+      approve_order_files: {
+        Args: { item_ids: string[]; order_id: string; step: string }
         Returns: undefined
       }
       call_link_owners: {
@@ -3531,6 +3600,7 @@ export type Database = {
       }
       my_order_counts: { Args: Record<PropertyKey, never>; Returns: Json }
       note_presence: { Args: Record<PropertyKey, never>; Returns: undefined }
+      order_approvals_state: { Args: { order_id: string }; Returns: Json }
       order_entry_items: {
         Args: Record<PropertyKey, never>
         Returns: {

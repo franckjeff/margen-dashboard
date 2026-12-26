@@ -502,7 +502,7 @@ function AdminOrderFields({
         <Needed>Margen order ID</Needed>
         <input name="margen_order_id" required autoFocus autoComplete="off" maxLength={100} placeholder="e.g. 2026_1_OUTRIGGER" />
       </label>
-      {/* Optional: an order can be added before its club is known, but it can't be marked Ready for prod without one. */}
+      {/* Optional: an order can be added before its club is known, but it can't be sent to a factory without one. */}
       <SearchSelect
         name="organization_id"
         label={<Optional>Organization</Optional>}
@@ -520,7 +520,7 @@ function AdminOrderFields({
         </button>
       </p>
       <p className="muted small">
-        The order starts as Received, with production Not started. Mark it Ready for prod, then assign a factory to start production.
+        The order starts as New. Once it&apos;s complete, send it to a factory.
       </p>
     </section>
   );

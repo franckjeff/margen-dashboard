@@ -128,9 +128,9 @@ insert into public.leads (id, first_name, last_name) values ('0000ace5-0000-4000
 insert into public.notes (id, organization_id, body) values ('0000ace5-0000-4000-8000-0000000b0005', '0000ace5-0000-4000-8000-0000000b0001', 'Access test note');
 insert into public.notes (lead_id, body) values ('0000ace5-0000-4000-8000-0000000b0004', 'Access test lead note');
 -- Order A is factory A's and the test organization's (with item X), order B is factory B's (with item Y).
-insert into public.orders (id, margen_order_id, factory_id, organization_id) values
-  ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS_TEST_A', '0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000b0001'),
-  ('0000ace5-0000-4000-8000-0000000d0002', 'ACCESS_TEST_B', '0000ace5-0000-4000-8000-0000000f0002', null);
+insert into public.orders (id, margen_order_id, factory_id, organization_id, order_status) values
+  ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS_TEST_A', '0000ace5-0000-4000-8000-0000000f0001', '0000ace5-0000-4000-8000-0000000b0001', 'sent_to_factory'),
+  ('0000ace5-0000-4000-8000-0000000d0002', 'ACCESS_TEST_B', '0000ace5-0000-4000-8000-0000000f0002', null, 'sent_to_factory');
 insert into public.order_items (id, order_id, item_id, size, quantity) values
   ('0000ace5-0000-4000-8000-0000000c0001', '0000ace5-0000-4000-8000-0000000d0001', '0000ace5-0000-4000-8000-0000000e0001', 'M', 1),
   ('0000ace5-0000-4000-8000-0000000c0002', '0000ace5-0000-4000-8000-0000000d0002', '0000ace5-0000-4000-8000-0000000e0002', 'M', 1);
@@ -145,46 +145,71 @@ insert into public.app_errors (kind, message) values ('background', 'Access test
 -- Order A ships, so its organization's default contact has an email waiting. Factory A's default contact
 -- has one for order A; order B's is skipped (factory B's contact has no email); the admin has one for
 -- the order request. All were queued above.
-update public.orders set production_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0001';
+update public.orders set order_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0001';
 
--- Steps an order's production, one status at a time, up to the target (statuses follow the flow). Going to Shipped,
--- it first gets a shipping method and a tracker, which shipping needs.
-create function pg_temp.walk_production(order_id uuid, target text) returns void language plpgsql as $f$
+-- Adds a file to an order's factory files, as the onedrive function records it, whoever is signed in.
+create function pg_temp.add_file(order_id uuid, part text, item text, what text default 'added') returns void
+language sql security definer as $f$
+  insert into public.order_file_events (order_id, item_id, part, name, action) values (order_id, item, part, item || '.pdf', what);
+$f$;
+-- Steps an order along, one status at a time, up to the target, as an admin, adding and approving its job sheet and
+-- its artwork on the way.
+create function pg_temp.walk_order(order_id uuid, target text) returns void language plpgsql as $f$
 declare
-  steps text[] := array['received', 'accepted', 'artwork_in_progress', 'in_printing_queue', 'sewing', 'trimming', 'shipped'];
-  current_step int := coalesce(array_position(steps, (select production_status from public.orders where id = order_id)), 0);
+  steps text[] := array['new', 'sent_to_factory', 'factory_accepted', 'artwork_approved', 'in_production', 'shipped'];
+  current_step int := array_position(steps, (select order_status from public.orders where id = order_id));
 begin
   if target = 'shipped' then
     update public.orders set shipping_method = coalesce(shipping_method, 'Air'), tracking_number = coalesce(tracking_number, 'T1') where id = order_id;
   end if;
   for i in current_step + 1 .. array_position(steps, target) loop
-    update public.orders set production_status = steps[i] where id = order_id;
+    if steps[i] = 'factory_accepted' then
+      perform pg_temp.add_file(order_id, 'document', 'WALK-SHEET');
+      perform public.approve_order_files(order_id, 'document', array['WALK-SHEET']);
+    elsif steps[i] = 'artwork_approved' then
+      perform pg_temp.add_file(order_id, 'factory_artwork', 'WALK-ART');
+      perform public.approve_order_files(order_id, 'artwork', array['WALK-ART']);
+    else
+      update public.orders set order_status = steps[i] where id = order_id;
+    end if;
   end loop;
 end $f$;
--- Adds an order as the signed-in user, accepts it and assigns it to factory A: 1 when it's then
--- In production at Not started.
-create function pg_temp.accept_and_assign() returns int language plpgsql as $f$
+-- Adds an order as the signed-in user with everything a factory needs, but for what's left out, then sends it to
+-- factory A: 1 when it's then Sent to factory.
+create function pg_temp.send_order(without text default '') returns int language plpgsql as $f$
 declare
   made uuid;
 begin
   insert into public.orders (margen_order_id, organization_id, delivery_name, delivery_phone, delivery_address_line1, delivery_city, delivery_country)
-    values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000b0001', 'Kai Test', '+1 808 555 0100', '1 Test Street', 'Honolulu', 'United States') returning id into made;
-  update public.orders set order_status = 'accepted' where id = made;
-  update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0001' where id = made;
-  return (select count(*) from public.orders where id = made and order_status = 'in_production' and production_status is null);
+    values ('ACCESS_TEST_C', case when without <> 'organization' then '0000ace5-0000-4000-8000-0000000b0001'::uuid end,
+      nullif('Kai Test', case without when 'recipient' then 'Kai Test' end), nullif('+1 808 555 0100', case without when 'phone' then '+1 808 555 0100' end),
+      nullif('1 Test Street', case without when 'address' then '1 Test Street' end), nullif('Honolulu', case without when 'city' then 'Honolulu' end),
+      nullif('United States', case without when 'country' then 'United States' end)) returning id into made;
+  if without <> 'items' then
+    insert into public.order_items (order_id, item_id, size, quantity) values (made, '0000ace5-0000-4000-8000-0000000e0001', 'M', 2);
+  end if;
+  if without = 'email' then
+    update public.contacts set email = null where id = '0000ace5-0000-4000-8000-0000000b0002';
+  end if;
+  if without = 'factory' then
+    update public.orders set order_status = 'sent_to_factory' where id = made;
+  else
+    update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0001' where id = made;
+  end if;
+  return (select count(*) from public.orders where id = made and order_status = 'sent_to_factory');
 end $f$;
 
 -- Changes that cancel or queue emails, run as the signed-in user, counting what the outbox then holds.
 create function pg_temp.undo_shipping() returns int language plpgsql as $f$
 begin
-  update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001';
+  update public.orders set order_status = 'in_production' where id = '0000ace5-0000-4000-8000-0000000d0001';
   return (select count(*) from public.email_outbox where order_id = '0000ace5-0000-4000-8000-0000000d0001'
           and kind = 'order_shipped' and status = 'cancelled');
 end $f$;
 create function pg_temp.reassign_order() returns int language plpgsql as $f$
 begin
-  -- Order A is shipped: step production back so it's In production again, then move it.
-  update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001';
+  -- Order A is shipped: step it back to In production, then move it.
+  update public.orders set order_status = 'in_production' where id = '0000ace5-0000-4000-8000-0000000d0001';
   update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = '0000ace5-0000-4000-8000-0000000d0001';
   return (select count(*) from public.email_outbox where order_id = '0000ace5-0000-4000-8000-0000000d0001' and kind = 'order_assigned'
           and ((contact_id = '0000ace5-0000-4000-8000-0000000f0011' and status = 'cancelled')
@@ -195,7 +220,7 @@ create function pg_temp.ship_to_org_without_contacts() returns int language plpg
 begin
   insert into public.organizations (id, name) values ('0000ace5-0000-4000-8000-0000000b0010', 'Access test organization without contacts');
   update public.orders set organization_id = '0000ace5-0000-4000-8000-0000000b0010' where id = '0000ace5-0000-4000-8000-0000000d0002';
-  perform pg_temp.walk_production('0000ace5-0000-4000-8000-0000000d0002', 'shipped');
+  perform pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'shipped');
   return (select count(*) from public.email_outbox where order_id = '0000ace5-0000-4000-8000-0000000d0002' and kind = 'order_shipped'
           and status = 'skipped' and last_error like '%has no default contact.');
 end $f$;
@@ -367,7 +392,7 @@ begin
   with x as (delete from public.notes where order_id is not null returning 1) select count(*) into others from x;
   return own + 10 * others;
 end $f$;
--- The signed-in user takes order A off Shipped in production, then ships it: 1 when the order then
+-- The signed-in user takes order A off Shipped, then ships it: 1 when the order then
 -- goes back to In production, 10 when it then becomes Shipped. With details, it first gets a shipping method and a
 -- tracker, which a factory needs to ship.
 create function pg_temp.unship_and_ship(with_details boolean default false) returns int language plpgsql as $f$
@@ -377,9 +402,9 @@ begin
   if with_details then
     update public.orders set shipping_method = 'Air', tracking_number = 'T1' where id = '0000ace5-0000-4000-8000-0000000d0001';
   end if;
-  update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001';
+  update public.orders set order_status = 'in_production' where id = '0000ace5-0000-4000-8000-0000000d0001';
   score := score + (select (order_status = 'in_production')::int from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001');
-  update public.orders set production_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0001';
+  update public.orders set order_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0001';
   score := score + 10 * (select (order_status = 'shipped')::int from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001');
   return score;
 end $f$;
@@ -392,18 +417,18 @@ declare
   score int := 0;
   shipped_on date;
 begin
-  update public.orders set production_status = 'trimming', actual_ship_date = null, shipping_method = null, tracking_number = null where id = a;
+  update public.orders set order_status = 'in_production', actual_ship_date = null, shipping_method = null, tracking_number = null where id = a;
   begin
-    update public.orders set production_status = 'shipped' where id = a;
+    update public.orders set order_status = 'shipped' where id = a;
   exception when check_violation then score := score + 1;
   end;
   update public.orders set shipping_method = 'Air', tracking_number = ' ' where id = a;
   begin
-    update public.orders set production_status = 'shipped' where id = a;
+    update public.orders set order_status = 'shipped' where id = a;
   exception when check_violation then score := score + 10;
   end;
   update public.orders set tracking_number = 'T1' where id = a;
-  update public.orders set production_status = 'shipped' where id = a returning actual_ship_date into shipped_on;
+  update public.orders set order_status = 'shipped' where id = a returning actual_ship_date into shipped_on;
   score := score + 100 * (shipped_on is not distinct from current_date)::int;
   begin
     update public.orders set tracking_number = null where id = a;
@@ -411,26 +436,28 @@ begin
   end;
   return score;
 end $f$;
--- Assigns order B around as the signed-in user, checking its order and production status after each step:
--- 1 when moving it to factory A from production Accepted leaves it In production at Not started, 10 when
--- taking the factory off puts it back to Accepted, 100 when assigning it again puts it In production, 1000
--- when a move after work started leaves production alone.
+-- Moves order B around as an admin: 1 when factory A gets it back at Sent to factory, 10 when taking the factory off
+-- makes it New, 100 when choosing a factory again sends it, 1000 when a move once it's In production goes back to Sent
+-- to factory with both files to approve again.
 create function pg_temp.assign_around() returns int language plpgsql as $f$
 declare
+  b constant uuid := '0000ace5-0000-4000-8000-0000000d0002';
   score int := 0;
   o text;
-  p text;
+  f uuid;
 begin
-  perform pg_temp.walk_production('0000ace5-0000-4000-8000-0000000d0002', 'accepted');
-  update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0001' where id = '0000ace5-0000-4000-8000-0000000d0002' returning order_status, production_status into o, p;
-  score := score + (o = 'in_production' and p is null)::int;
-  update public.orders set factory_id = null where id = '0000ace5-0000-4000-8000-0000000d0002' returning order_status, production_status into o, p;
-  score := score + 10 * (o = 'accepted' and p is null)::int;
-  update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = '0000ace5-0000-4000-8000-0000000d0002' returning order_status, production_status into o, p;
-  score := score + 100 * (o = 'in_production' and p is null)::int;
-  perform pg_temp.walk_production('0000ace5-0000-4000-8000-0000000d0002', 'sewing');
-  update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0001' where id = '0000ace5-0000-4000-8000-0000000d0002' returning order_status, production_status into o, p;
-  score := score + 1000 * (o = 'in_production' and p = 'sewing')::int;
+  perform pg_temp.walk_order(b, 'factory_accepted');
+  update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0001' where id = b returning order_status into o;
+  score := score + (o = 'sent_to_factory')::int;
+  update public.orders set factory_id = null where id = b returning order_status into o;
+  score := score + 10 * (o = 'new')::int;
+  update public.orders set organization_id = '0000ace5-0000-4000-8000-0000000b0001', delivery_name = 'Kai Test', delivery_phone = '+1 808 555 0100',
+    delivery_address_line1 = '1 Test Street', delivery_city = 'Honolulu', delivery_country = 'United States' where id = b;
+  update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = b returning order_status into o;
+  score := score + 100 * (o = 'sent_to_factory')::int;
+  perform pg_temp.walk_order(b, 'in_production');
+  update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0001' where id = b returning order_status, factory_id into o, f;
+  score := score + 1000 * (o = 'sent_to_factory' and f = '0000ace5-0000-4000-8000-0000000f0001' and not exists (select 1 from public.order_approvals where order_id = b))::int;
   return score;
 end $f$;
 -- Pauses sending as the signed-in user: 1 when the settings then say paused.
@@ -497,11 +524,11 @@ select pg_temp.check('orders: factory sees its order', 'factory', $q$select coun
 select pg_temp.check('orders: other factory doesn''t see it', 'factory_b', $q$select count(*) from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '0');
 select pg_temp.check('orders: unlinked club sees nothing', 'club_b', $q$select count(*) from public.orders$q$, '0');
 select pg_temp.check('orders: sees nothing', 'anon', $q$select count(*) from public.orders$q$, '0');
-select pg_temp.check('orders: factory updates production status', 'factory', $q$with x as (update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('orders: factory takes its order back from Shipped', 'factory', $q$with x as (update public.orders set order_status = 'in_production' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: factory updates shipping details', 'factory', $q$with x as (update public.orders set tracking_number = 'T1', shipping_method = 'Air', estimated_ship_date = current_date, actual_ship_date = current_date where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: factory sets the factory order ID', 'factory', $q$with x as (update public.orders set factory_order_id = 'ACCESS-TEST-F1' where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('orders: factory can''t update another factory''s order', 'factory', $q$with x as (update public.orders set production_status = 'sewing' where id = '0000ace5-0000-4000-8000-0000000d0002' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('orders: factory can''t change the order status', 'factory', $q$update public.orders set order_status = 'received' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
+select pg_temp.check('orders: factory can''t update another factory''s order', 'factory', $q$with x as (update public.orders set order_status = 'factory_accepted' where id = '0000ace5-0000-4000-8000-0000000d0002' returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('orders: factory can''t cancel its order', 'factory', $q$update public.orders set order_status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
 select pg_temp.check('orders: factory can''t change the Margen order ID', 'factory', $q$update public.orders set margen_order_id = 'X' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
 select pg_temp.check('orders: factory can''t change the organization', 'factory', $q$update public.orders set organization_id = null where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
 select pg_temp.check('orders: factory can''t hand the order to another factory', 'factory', $q$update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0002' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
@@ -526,44 +553,91 @@ select pg_temp.check('orders: can''t add', 'club', $q$insert into public.orders 
 select pg_temp.check('orders: can''t change', 'club', $q$with x as (update public.orders set order_status = 'shipped' returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('orders: admin can cancel an order in production', 'admin', $q$with x as (update public.orders set order_status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000d0002' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: Done is no longer an order status', 'admin', $q$update public.orders set order_status = 'done' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
-select pg_temp.check('orders: On hold is no longer an order status', 'admin', $q$update public.orders set order_status = 'on_hold' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
-select pg_temp.check('orders: shipping in production ships the order, and undoing it takes it back', 'factory', $q$select pg_temp.unship_and_ship(true)$q$, '11');
+select pg_temp.check('orders: the old Received is no longer an order status', 'admin', $q$update public.orders set order_status = 'received' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
+select pg_temp.check('orders: a factory ships its order, and undoing it takes it back', 'factory', $q$select pg_temp.unship_and_ship(true)$q$, '11');
 select pg_temp.check('orders: a factory ships only with a shipping method and a tracker, and today''s date if none', 'factory', $q$select pg_temp.factory_ships_with_details()$q$, '1111');
-select pg_temp.check('orders: shipping in production ships the order for admins too', 'admin', $q$select pg_temp.unship_and_ship(true)$q$, '11');
+select pg_temp.check('orders: an admin ships an order, and undoing it takes it back', 'admin', $q$select pg_temp.unship_and_ship(true)$q$, '11');
 select pg_temp.check('orders: an admin ships only with a shipping method and a tracker, and today''s date if none', 'admin', $q$select pg_temp.factory_ships_with_details()$q$, '1111');
-select pg_temp.check('orders: a shipped order''s status can''t change', 'admin', $q$update public.orders set order_status = 'received' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
+select pg_temp.check('orders: a shipped order can''t go back more than one step', 'admin', $q$update public.orders set order_status = 'factory_accepted' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 select pg_temp.check('orders: a shipped order can''t be cancelled', 'admin', $q$update public.orders set order_status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
-select pg_temp.check('orders: admin can''t mark an order Shipped by hand', 'admin', $q$update public.orders set order_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
-select pg_temp.check('orders: admin can''t move an order back from In production by hand', 'admin', $q$update public.orders set order_status = 'accepted' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
-select pg_temp.check('orders: a new order can''t start at another status', 'admin', $q$insert into public.orders (margen_order_id, order_status) values ('ACCESS_TEST_C', 'accepted')$q$, 'error');
-select pg_temp.check('orders: a new order can''t start with production', 'admin', $q$insert into public.orders (margen_order_id, production_status) values ('ACCESS_TEST_C', 'received')$q$, 'error');
+select pg_temp.check('orders: admin can''t jump an order to Shipped', 'admin', $q$update public.orders set order_status = 'shipped' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
+select pg_temp.check('orders: a new order can''t start at another status', 'admin', $q$insert into public.orders (margen_order_id, order_status) values ('ACCESS_TEST_C', 'factory_accepted')$q$, 'error');
 select pg_temp.check('orders: a new order can''t start with a factory', 'admin', $q$insert into public.orders (margen_order_id, factory_id) values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000f0001')$q$, 'error');
-select pg_temp.check('orders: an accepted order assigned to a factory goes In production, at Not started', 'admin', $q$select pg_temp.accept_and_assign()$q$, '1');
-select pg_temp.check('orders: a received order can''t be assigned to a factory', 'admin', $q$insert into public.orders (margen_order_id) values ('ACCESS_TEST_C'); update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0001' where margen_order_id = 'ACCESS_TEST_C'$q$, 'error');
-select pg_temp.check('orders: production can''t jump a step', 'factory', $q$update public.orders set production_status = 'sewing' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
-select pg_temp.check('orders: production can''t jump a step, for admins either', 'admin', $q$update public.orders set production_status = 'sewing' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
-select pg_temp.check('orders: production steps on from Not started', 'factory_b', $q$with x as (update public.orders set production_status = 'received' where id = '0000ace5-0000-4000-8000-0000000d0002' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('orders: production can''t change on a cancelled order', 'admin', $q$update public.orders set order_status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000d0002'; update public.orders set production_status = 'received' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
-select pg_temp.check('orders: the factory can''t be taken off once production has started', 'admin', $q$select pg_temp.walk_production('0000ace5-0000-4000-8000-0000000d0002', 'artwork_in_progress'); update public.orders set factory_id = null where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
-select pg_temp.check('orders: an order without a factory starts Received, at Not started', 'admin', $q$with x as (insert into public.orders (margen_order_id) values ('ACCESS_TEST_C') returning order_status, production_status) select count(*) from x where order_status = 'received' and production_status is null$q$, '1');
--- Ready for prod needs an organization and a delivery address (address line 1, city and country).
-select pg_temp.check('orders: can''t be Ready for prod without an organization', 'admin', $q$insert into public.orders (margen_order_id, delivery_name, delivery_phone, delivery_address_line1, delivery_city, delivery_country) values ('ACCESS_TEST_C', 'Kai Test', '+1 808 555 0100', '1 Test Street', 'Honolulu', 'United States'); update public.orders set order_status = 'accepted' where margen_order_id = 'ACCESS_TEST_C'$q$, 'error');
-select pg_temp.check('orders: can''t be Ready for prod without a delivery address', 'admin', $q$insert into public.orders (margen_order_id, organization_id) values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000b0001'); update public.orders set order_status = 'accepted' where margen_order_id = 'ACCESS_TEST_C'$q$, 'error');
-select pg_temp.check('orders: can''t be Ready for prod without a city', 'admin', $q$insert into public.orders (margen_order_id, organization_id, delivery_address_line1, delivery_country) values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000b0001', '1 Test Street', 'United States'); update public.orders set order_status = 'accepted' where margen_order_id = 'ACCESS_TEST_C'$q$, 'error');
-select pg_temp.check('orders: can''t be Ready for prod without a delivery phone', 'admin', $q$insert into public.orders (margen_order_id, organization_id, delivery_name, delivery_address_line1, delivery_city, delivery_country) values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000b0001', 'Kai Test', '1 Test Street', 'Honolulu', 'United States'); update public.orders set order_status = 'accepted' where margen_order_id = 'ACCESS_TEST_C'$q$, 'error');
-select pg_temp.check('orders: can''t be Ready for prod without a recipient', 'admin', $q$insert into public.orders (margen_order_id, organization_id, delivery_phone, delivery_address_line1, delivery_city, delivery_country) values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000b0001', '+1 808 555 0100', '1 Test Street', 'Honolulu', 'United States'); update public.orders set order_status = 'accepted' where margen_order_id = 'ACCESS_TEST_C'$q$, 'error');
-select pg_temp.check('orders: with an organization and a delivery address it can be Ready for prod', 'admin', $q$insert into public.orders (margen_order_id, organization_id, delivery_name, delivery_phone, delivery_address_line1, delivery_city, delivery_country) values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000b0001', 'Kai Test', '+1 808 555 0100', '1 Test Street', 'Honolulu', 'United States'); with x as (update public.orders set order_status = 'accepted' where margen_order_id = 'ACCESS_TEST_C' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('orders: a Ready for prod order''s delivery address can''t be taken away', 'admin', $q$insert into public.orders (margen_order_id, organization_id, delivery_name, delivery_phone, delivery_address_line1, delivery_city, delivery_country) values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000b0001', 'Kai Test', '+1 808 555 0100', '1 Test Street', 'Honolulu', 'United States'); update public.orders set order_status = 'accepted' where margen_order_id = 'ACCESS_TEST_C'; update public.orders set delivery_city = ' ' where margen_order_id = 'ACCESS_TEST_C'$q$, 'error');
-select pg_temp.check('orders: a Ready for prod order''s delivery address can be changed', 'admin', $q$insert into public.orders (margen_order_id, organization_id, delivery_name, delivery_phone, delivery_address_line1, delivery_city, delivery_country) values ('ACCESS_TEST_C', '0000ace5-0000-4000-8000-0000000b0001', 'Kai Test', '+1 808 555 0100', '1 Test Street', 'Honolulu', 'United States'); update public.orders set order_status = 'accepted' where margen_order_id = 'ACCESS_TEST_C'; with x as (update public.orders set delivery_city = 'Kailua' where margen_order_id = 'ACCESS_TEST_C' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('orders: an order starts New', 'admin', $q$with x as (insert into public.orders (margen_order_id) values ('ACCESS_TEST_C') returning order_status, factory_id) select count(*) from x where order_status = 'new' and factory_id is null$q$, '1');
+-- An order must be complete before a factory gets it.
+select pg_temp.check('orders: choosing a factory sends a complete order to it', 'admin', $q$select pg_temp.send_order()$q$, '1');
+select pg_temp.check('orders: can''t be sent to a factory without its ' || missing, 'admin', format($q$select pg_temp.send_order(%L)$q$, missing), 'error')
+from unnest(array['organization', 'email', 'items', 'recipient', 'phone', 'address', 'city', 'country', 'factory']) missing;
+select pg_temp.check('orders: once sent, its delivery address can''t be taken away', 'admin', $q$select pg_temp.send_order(); update public.orders set delivery_city = ' ' where margen_order_id = 'ACCESS_TEST_C'$q$, 'error');
+select pg_temp.check('orders: once sent, its delivery address can be changed', 'admin', $q$select pg_temp.send_order(); update public.orders set delivery_city = 'Kailua' where margen_order_id = 'ACCESS_TEST_C'$q$, 'ok');
+select pg_temp.check('orders: back to New takes the factory off', 'admin', $q$with x as (update public.orders set order_status = 'new' where id = '0000ace5-0000-4000-8000-0000000d0002' returning factory_id) select count(*) from x where factory_id is null$q$, '1');
+-- One step at a time, each by who it belongs to.
+select pg_temp.check('orders: a factory can''t accept it itself', 'factory_b', $q$update public.orders set order_status = 'factory_accepted' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'denied');
+select pg_temp.check('orders: nor can an admin, without an approved job sheet or PI', 'admin', $q$update public.orders set order_status = 'factory_accepted' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
+select pg_temp.check('orders: a factory can''t undo MARGEN sending it', 'factory_b', $q$update public.orders set order_status = 'new' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'denied');
+select pg_temp.check('orders: a factory can''t jump to In production', 'factory_b', $q$update public.orders set order_status = 'in_production' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'denied');
+select pg_temp.check('orders: admins can''t jump a step either', 'admin', $q$update public.orders set order_status = 'in_production' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
+select pg_temp.check('orders: a cancelled order can''t change', 'admin', $q$update public.orders set order_status = 'cancelled' where id = '0000ace5-0000-4000-8000-0000000d0002'; update public.orders set order_status = 'sent_to_factory' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
+select pg_temp.check('orders: the factory can''t be taken off once the artwork is approved', 'admin', $q$select pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'artwork_approved'); update public.orders set factory_id = null where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
+-- Approving the factory's job sheet or PI, then its artwork: each needs its own file, and nobody can skip one.
+select pg_temp.check('approve_order_files: no ' || step || ' without its file', 'admin', format($q$select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', %L, array['NOT-THERE'])$q$, step), 'error') from unnest(array['document', 'artwork', 'other']) step;
+select pg_temp.check('approve_order_files: a file elsewhere in Factory Files isn''t a job sheet', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
+select pg_temp.check('approve_order_files: nor is the artwork', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory_artwork', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
+select pg_temp.check('approve_order_files: a job sheet isn''t the artwork', 'admin', $q$select pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'factory_accepted'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['WALK-SHEET'])$q$, 'error');
+select pg_temp.check('approve_order_files: a deleted file doesn''t count', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F1'); select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F1', 'deleted'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
+select pg_temp.check('approve_order_files: another order''s file doesn''t count', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0001', 'document', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
+select pg_temp.check('approve_order_files: the artwork waits for the job sheet or PI', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory_artwork', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['F1'])$q$, 'error');
+select pg_temp.check('approve_order_files: not by setting the status alone', 'admin', $q$select pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'factory_accepted'); update public.orders set order_status = 'artwork_approved' where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
+select pg_temp.check('approve_order_files: keeps the file and who approved it, in the history too', 'admin', $q$do $d$ begin
+  perform pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F1');
+  perform pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F2');
+  perform public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1']);
+  if (select order_status from public.orders where id = '0000ace5-0000-4000-8000-0000000d0002') <> 'factory_accepted' then raise exception 'not accepted'; end if;
+  if not exists (select 1 from public.order_approvals where order_id = '0000ace5-0000-4000-8000-0000000d0002' and step = 'document' and item_id = 'F1' and approved_by = auth.uid()) then raise exception 'not kept'; end if;
+  if not exists (select 1 from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0002' and changes -> 'pi_approved' ->> 'to' = 'F1.pdf') then raise exception 'not in the history'; end if;
+  if jsonb_array_length(public.order_approvals_state('0000ace5-0000-4000-8000-0000000d0002') -> 'document' -> 'files') <> 2 then raise exception 'files not listed'; end if;
+  perform pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'artwork_approved');
+  if not exists (select 1 from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0002' and changes -> 'artwork_approved' ->> 'to' = 'WALK-ART.pdf') then raise exception 'artwork not in the history'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('approve_order_files: several artwork files together, each kept, and in the history', 'admin', $q$do $d$ begin
+  perform pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'factory_accepted');
+  perform pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory_artwork', 'A' || n) from generate_series(1, 3) n;
+  perform public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['A3', 'A1', 'A1']);
+  if (select array_agg(item_id order by item_id) from public.order_approvals where order_id = '0000ace5-0000-4000-8000-0000000d0002' and step = 'artwork') is distinct from array['A1', 'A3'] then raise exception 'not both kept'; end if;
+  if jsonb_array_length(public.order_approvals_state('0000ace5-0000-4000-8000-0000000d0002') -> 'artwork' -> 'approved' -> 'files') <> 2 then raise exception 'not both shown'; end if;
+  if not exists (select 1 from public.order_events where order_id = '0000ace5-0000-4000-8000-0000000d0002' and changes -> 'artwork_approved' ->> 'to' = 'A1.pdf, A3.pdf') then raise exception 'not in the history'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('approve_order_files: ' || what, 'admin', format($q$select pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'factory_accepted'); select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory_artwork', 'A1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', %s)$q$, ids), 'error')
+from (values ('not when one of the files isn''t there', $q$array['A1', 'NOT-THERE']$q$), ('not with none', $q$'{}'$q$), ('not with nothing said', 'null')) v(what, ids);
+select pg_temp.check('approve_order_files: only one job sheet or PI', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F1'); select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F2'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1', 'F2'])$q$, 'error');
+select pg_temp.check('approve_order_files: stepping back means approving again', 'admin', $q$do $d$ begin
+  perform pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'artwork_approved');
+  update public.orders set order_status = 'factory_accepted' where id = '0000ace5-0000-4000-8000-0000000d0002';
+  if (select array_agg(step) from public.order_approvals where order_id = '0000ace5-0000-4000-8000-0000000d0002') is distinct from array['document'] then raise exception 'one step back should keep the job sheet only'; end if;
+  update public.orders set order_status = 'sent_to_factory' where id = '0000ace5-0000-4000-8000-0000000d0002';
+  if exists (select 1 from public.order_approvals where order_id = '0000ace5-0000-4000-8000-0000000d0002') then raise exception 'still approved'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('approve_order_files: admins only', w, $q$select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['x'])$q$, 'denied') from unnest(array['anon', 'factory_b', 'club', 'dealer', 'marketing', 'designer', 'athlete']) w;
+select pg_temp.check('order_approvals_state: admins and the order''s factory only', w, $q$select public.order_approvals_state('0000ace5-0000-4000-8000-0000000d0002')$q$, 'denied') from unnest(array['anon', 'factory', 'club', 'dealer', 'marketing', 'designer', 'athlete']) w;
+-- Two approvals, kept for the checks below, then taken away.
+insert into public.order_approvals (order_id, step, item_id, file_name, approved_by_name) values ('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F1', 'PI.pdf', 'Access Admin');
+select pg_temp.check('order_approvals_state: the factory sees its PI is approved, but not by whom', 'factory_b', $q$select count(*) from (select public.order_approvals_state('0000ace5-0000-4000-8000-0000000d0002') s) x where s ->> 'document_name' = 'pi' and s -> 'document' -> 'approved' -> 'files' -> 0 ->> 'name' = 'PI.pdf' and s -> 'document' -> 'approved' ->> 'by' is null$q$, '1');
+select pg_temp.check('order_approvals: admin reads them', 'admin', $q$select count(*) from public.order_approvals where order_id = '0000ace5-0000-4000-8000-0000000d0002'$q$, '1');
+select pg_temp.check('order_approvals: ' || w || ' sees none', w, $q$select count(*) from public.order_approvals$q$, '0') from unnest(array['factory_b', 'club', 'dealer', 'marketing', 'designer']) w;
+select pg_temp.check('order_approvals: nobody adds one directly', 'admin', $q$insert into public.order_approvals (order_id, step, item_id, file_name) values ('0000ace5-0000-4000-8000-0000000d0001', 'document', 'x', 'x')$q$, 'denied');
+select pg_temp.check('order_approvals: nobody removes one directly', 'admin', $q$delete from public.order_approvals$q$, 'denied');
+delete from public.order_approvals where order_id = '0000ace5-0000-4000-8000-0000000d0002';
+select pg_temp.check('factories: a factory can''t change whether it sends a job sheet or a PI', 'factory_b', $q$update public.factories set order_document = 'job_sheet'$q$, 'denied');
+select pg_temp.check('factories: an admin can', 'admin', $q$with x as (update public.factories set order_document = 'job_sheet' where id = '0000ace5-0000-4000-8000-0000000f0002' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('organizations: admin can set an address with its recipient and phone', 'admin', $q$with x as (update public.organizations set recipient_name = 'Kai Test', recipient_phone = '+1 808 555 0100', address_line1 = '1 Test Street', city = 'Honolulu', postal_code = '96815' where id = '0000ace5-0000-4000-8000-0000000b0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('organizations: an address needs a recipient', 'admin', $q$update public.organizations set recipient_phone = '+1 808 555 0100', address_line1 = '1 Test Street' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'error');
 select pg_temp.check('organizations: an address needs a phone', 'admin', $q$update public.organizations set recipient_name = 'Kai Test', city = 'Honolulu' where id = '0000ace5-0000-4000-8000-0000000b0001'$q$, 'error');
 select pg_temp.check('organizations: a club changes only its own organization''s address', 'club', $q$with x as (update public.organizations set recipient_name = 'Kai', recipient_phone = '1', address_line1 = '1 Beach', city = 'Elsewhere', country = 'US' returning 1) select count(*) from x$q$, '1');
-select pg_temp.check('orders: moving, removing and adding the factory sets the order and production status', 'admin', $q$select pg_temp.assign_around()$q$, '1111');
+select pg_temp.check('orders: moving, removing and choosing the factory sets the order''s status', 'admin', $q$select pg_temp.assign_around()$q$, '1111');
 select pg_temp.check('orders: admin can archive a shipped order', 'admin', $q$with x as (update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('orders: only shipped orders can be archived', 'admin', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
-select pg_temp.check('orders: an archived order''s production can''t change', 'admin', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
-select pg_temp.check('orders: admin can unarchive, then change it', 'admin', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set archived_at = null where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set production_status = 'trimming' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'ok');
+select pg_temp.check('orders: an archived order''s status can''t change', 'admin', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set order_status = 'in_production' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
+select pg_temp.check('orders: admin can unarchive, then change it', 'admin', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set archived_at = null where id = '0000ace5-0000-4000-8000-0000000d0001'; update public.orders set order_status = 'in_production' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'ok');
 select pg_temp.check('orders: factory can''t archive', 'factory', $q$update public.orders set archived_at = now() where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'denied');
 select pg_temp.check('orders: club can''t archive', 'club', $q$with x as (update public.orders set archived_at = now() returning 1) select count(*) from x$q$, '0');
 
@@ -1101,7 +1175,7 @@ insert into public.status_colors (kind, status, background) values ('order', 'sh
 select pg_temp.check('status_colors: factory reads them', 'factory', $q$select (count(*) > 0)::int from public.status_colors$q$, '1');
 select pg_temp.check('status_colors: club reads them', 'club', $q$select (count(*) > 0)::int from public.status_colors$q$, '1');
 select pg_temp.check('status_colors: the public can''t read them', 'anon', $q$select count(*) from public.status_colors$q$, 'denied');
-select pg_temp.check('status_colors: admin can set one', 'admin', $q$insert into public.status_colors (kind, status, background) values ('order', 'received', '#123456') on conflict (kind, status) do update set background = excluded.background$q$, 'ok');
+select pg_temp.check('status_colors: admin can set one', 'admin', $q$insert into public.status_colors (kind, status, background) values ('order', 'new', '#123456') on conflict (kind, status) do update set background = excluded.background$q$, 'ok');
 select pg_temp.check('status_colors: admin can reset one', 'admin', $q$with x as (delete from public.status_colors where kind = 'order' and status = 'shipped' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('status_colors: only hex colours', 'admin', $q$update public.status_colors set background = 'red'$q$, 'error');
 select pg_temp.check('status_colors: only known statuses', 'admin', $q$insert into public.status_colors (kind, status, background) values ('order', 'closed', '#123456')$q$, 'error');
@@ -1111,7 +1185,7 @@ select pg_temp.check('status_colors: factory can''t reset them', 'factory', $q$w
 
 -- The admin Dashboard's Orders by status: my_order_counts counts every order for an admin. dashboard_counts is gone.
 select pg_temp.check('order counts: an admin counts every order', 'admin', $q$select ((public.my_order_counts()->>'orders')::int = (select count(*) from public.orders))::int$q$, '1');
-select pg_temp.check('order counts: production steps count the orders in production', 'admin', $q$select ((select coalesce(sum(v::int), 0) from jsonb_each_text(public.my_order_counts()->'production_statuses') t(k, v)) = (select count(*) from public.orders where archived_at is null and order_status = 'in_production'))::int$q$, '1');
+select pg_temp.check('order counts: each status counts the orders in it, archived ones aside', 'admin', $q$select ((select coalesce(sum(v::int), 0) from jsonb_each_text(public.my_order_counts()->'order_statuses') t(k, v)) = (select count(*) from public.orders where archived_at is null))::int$q$, '1');
 select pg_temp.check('dashboard_counts: removed', 'admin', $q$select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'dashboard_counts'$q$, '0');
 
 -- Disabled accounts (profiles.disabled_at, set only by the manage-user function with the secret key).
@@ -1165,9 +1239,11 @@ begin
     insert into public.orders (margen_order_id, organization_id, delivery_name, delivery_phone, delivery_address_line1, delivery_city, delivery_country) values ('ACCESS_TEST_DEL', org, 'Kai Test', '+1 808 555 0100', '1 Test Street', 'Honolulu', 'United States') returning id into made;
     update public.orders set order_status = 'cancelled', archived_at = null where id = made and delete_organization_with.order_status = 'cancelled';
     if delete_organization_with.order_status = 'shipped' then
-      update public.orders set order_status = 'accepted' where id = made;
+      -- Complete enough to be sent: a contact with an email, and items.
+      insert into public.organization_contacts (organization_id, contact_id, is_default) values (org, '0000ace5-0000-4000-8000-0000000b0002', true);
+      insert into public.order_items (order_id, item_id, size, quantity) values (made, '0000ace5-0000-4000-8000-0000000e0001', 'M', 1);
       update public.orders set factory_id = '0000ace5-0000-4000-8000-0000000f0001' where id = made;
-      perform pg_temp.walk_production(made, 'shipped');
+      perform pg_temp.walk_order(made, 'shipped');
       if archived then
         update public.orders set archived_at = now() where id = made;
       end if;
@@ -1179,7 +1255,7 @@ begin
   delete from public.organizations where id = org;
   return (select count(*) from public.orders where id = made and organization_id is null and organization_name = 'Access test organization to delete');
 end $f$;
-select pg_temp.check('organizations: can''t delete one with an order still going', 'admin', $q$select pg_temp.delete_organization_with('received', false, null)$q$, 'error');
+select pg_temp.check('organizations: can''t delete one with an order still going', 'admin', $q$select pg_temp.delete_organization_with('new', false, null)$q$, 'error');
 select pg_temp.check('organizations: can''t delete one with a shipped order not archived', 'admin', $q$select pg_temp.delete_organization_with('shipped', false, null)$q$, 'error');
 select pg_temp.check('organizations: can''t delete one with a club account linked', 'admin', $q$select pg_temp.delete_organization_with(null, false, 'club_b')$q$, 'error');
 select pg_temp.check('organizations: deleting keeps a cancelled order, with the name', 'admin', $q$select pg_temp.delete_organization_with('cancelled', false, null)$q$, '1');
@@ -1379,6 +1455,7 @@ select pg_temp.check('order lists: a factory can''t search or sort by the club''
 select pg_temp.check('order lists: numbers in IDs sort by value', 'factory', $q$select ('ACCESS_2' collate public.natural_sort < 'access_10' collate public.natural_sort)::int$q$, '1');
 select pg_temp.check('order lists: a factory lists only its own orders', 'factory', $q$select count(*) from public.order_list$q$, '1');
 select pg_temp.check('order lists: the lists have each order''s add-ons', 'factory', $q$select count(*) from public.order_list where addon_ids = '{}'$q$, '1');
+select pg_temp.check('order lists: the lists have the delivery details that say an order is ready to send', 'admin', $q$select count(*) from public.order_list l join public.orders o using (id) where (l.delivery_name, l.delivery_phone, l.delivery_address_line1, l.delivery_city, l.delivery_country) is not distinct from (o.delivery_name, o.delivery_phone, o.delivery_address_line1, o.delivery_city, o.delivery_country) and o.id = '0000ace5-0000-4000-8000-0000000d0001'$q$, '1');
 select pg_temp.check('order lists: a club of another organization lists none', 'club_b', $q$select count(*) from public.order_list$q$, '0');
 select pg_temp.check('order lists: visitors can''t', 'anon', $q$select count(*) from public.order_list$q$, 'denied');
 select pg_temp.check('order counts: a factory counts only its own orders', 'factory', $q$select public.my_order_counts()->>'orders'$q$, '1');
@@ -2196,7 +2273,7 @@ select pg_temp.check('onedrive: club can''t change its organization''s folder', 
 -- say more than factories and clubs should see). A factory user adding to Factory Files emails each admin once.
 insert into public.order_file_events (order_id, item_id, part, name, action, changed_by) values
   ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS-1', 'margen', 'Quote.pdf', 'added', pg_temp.user_id('admin')),
-  ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS-2', 'factory', 'Job sheet.pdf', 'added', pg_temp.user_id('factory')),
+  ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS-2', 'document', 'Job sheet.pdf', 'added', pg_temp.user_id('factory')),
   ('0000ace5-0000-4000-8000-0000000d0001', 'ACCESS-3', 'factory', 'Job sheet 2.pdf', 'added', pg_temp.user_id('factory'));
 select pg_temp.check('order_file_events: admin sees them', 'admin', $q$select count(*) from public.order_file_events where item_id like 'ACCESS-%'$q$, '3');
 select pg_temp.check('order_file_events: factory sees none', 'factory', $q$select count(*) from public.order_file_events$q$, '0');
@@ -2209,6 +2286,11 @@ select pg_temp.check('order_file_events: two job sheets, one email per admin', '
   $q$select ((select count(*) from public.email_outbox where kind = 'job_sheet_added' and order_id = '0000ace5-0000-4000-8000-0000000d0001' and status = 'pending')
           = (select count(*) from public.profiles where role = 'admin' and disabled_at is null and coalesce(btrim(email), '') <> ''
                and not automation and not ('job_sheet_added' = any (muted_email_kinds))))::int$q$, '1');
+do $$ begin
+  if private.job_sheet_email_details('0000ace5-0000-4000-8000-0000000d0001', pg_temp.user_id('admin')) ->> 'added' is distinct from 'pi' then
+    raise exception 'The email doesn''t say which file was added.';
+  end if;
+end $$;
 select pg_temp.check('onedrive: a folder outside CLIENTS is refused', 'admin', $q$update public.orders set onedrive_path = '../Finance' where id = '0000ace5-0000-4000-8000-0000000d0001'$q$, 'error');
 
 -- History of leads, tasks and bug reports: one row when each test record was added (as the test's owner, so no

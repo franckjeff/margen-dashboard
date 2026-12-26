@@ -1,71 +1,83 @@
-import { canArchive, canChangeFactory, canRemoveFactory, missingToShip, orderStatusChoices, productionChoices } from "./statusFlow";
+import { approvalStepOf, canArchive, canChangeFactory, canRemoveFactory, missingToShip, nextOrderStep, orderStatusChoices } from "./statusFlow";
 
-const order = (order_status: string, production_status: string | null = null, factory_id: string | null = null) => ({
-  order_status,
-  production_status,
-  factory_id,
-});
+const order = (order_status: string, archived_at: string | null = null) => ({ order_status, archived_at });
+const next = (status: string, admin: boolean) => nextOrderStep(order(status), admin)?.label ?? null;
 
 describe("orderStatusChoices", () => {
-  it("offers only the next steps by hand, the current status first", () => {
-    expect(orderStatusChoices(order("received"))).toEqual(["received", "accepted", "cancelled"]);
-    expect(orderStatusChoices(order("accepted"))).toEqual(["accepted", "received", "cancelled"]);
-    expect(orderStatusChoices(order("accepted", null, "f"))).toEqual(["accepted", "received", "in_production", "cancelled"]);
-    expect(orderStatusChoices(order("in_production", "sewing", "f"))).toEqual(["in_production", "cancelled"]);
+  it("gives admins one step either way, and Cancelled until it ships, the current status first", () => {
+    expect(orderStatusChoices(order("new"), true)).toEqual(["new", "sent_to_factory", "cancelled"]);
+    expect(orderStatusChoices(order("factory_accepted"), true)).toEqual(["factory_accepted", "sent_to_factory", "artwork_approved", "cancelled"]);
+    expect(orderStatusChoices(order("shipped"), true)).toEqual(["shipped", "in_production"]);
+    expect(orderStatusChoices(order("cancelled"), true)).toEqual(["cancelled"]);
   });
 
-  it("leaves Shipped and Cancelled orders as they are", () => {
-    expect(orderStatusChoices(order("shipped", "shipped", "f"))).toEqual(["shipped"]);
-    expect(orderStatusChoices(order("cancelled"))).toEqual(["cancelled"]);
+  it("gives a factory only its own steps", () => {
+    expect(orderStatusChoices(order("sent_to_factory"), false)).toEqual(["sent_to_factory"]);
+    expect(orderStatusChoices(order("factory_accepted"), false)).toEqual(["factory_accepted"]);
+    expect(orderStatusChoices(order("artwork_approved"), false)).toEqual(["artwork_approved", "in_production"]);
+    expect(orderStatusChoices(order("in_production"), false)).toEqual(["in_production", "artwork_approved", "shipped"]);
+    expect(orderStatusChoices(order("shipped"), false)).toEqual(["shipped", "in_production"]);
   });
 });
 
-describe("productionChoices", () => {
-  it("moves one step either way while the order is In production", () => {
-    expect(productionChoices(order("in_production", null, "f"))).toEqual([null, "received"]);
-    expect(productionChoices(order("in_production", "sewing", "f"))).toEqual(["sewing", "in_printing_queue", "trimming"]);
+describe("nextOrderStep", () => {
+  it("is every step for admins but the two that need a file approved", () => {
+    expect(["new", "sent_to_factory", "factory_accepted", "artwork_approved", "in_production", "shipped", "cancelled"].map((s) => next(s, true))).toEqual([
+      "Send to factory",
+      null,
+      null,
+      "Start production",
+      "Mark shipped",
+      null,
+      null,
+    ]);
   });
 
-  it("only steps back from Shipped once the order has shipped", () => {
-    expect(productionChoices(order("shipped", "shipped", "f"))).toEqual(["shipped", "trimming"]);
+  it("leaves a factory without one while MARGEN has the next step", () => {
+    expect(["new", "sent_to_factory", "factory_accepted", "artwork_approved", "in_production", "shipped"].map((s) => next(s, false))).toEqual([
+      null,
+      null,
+      null,
+      "Start production",
+      "Mark shipped",
+      null,
+    ]);
   });
 
-  it("doesn't change before the order is In production, or once it's cancelled", () => {
-    expect(productionChoices(order("accepted"))).toEqual([null]);
-    expect(productionChoices(order("cancelled", "sewing", "f"))).toEqual(["sewing"]);
+  it("is nothing once archived", () => {
+    expect(nextOrderStep(order("in_production", "2026-12-01"), true)).toBeNull();
+  });
+});
+
+describe("approvalStepOf", () => {
+  it("is the job sheet or PI, then the artwork", () => {
+    expect(["new", "sent_to_factory", "factory_accepted", "artwork_approved", "cancelled"].map((s) => approvalStepOf(order(s)))).toEqual([null, "document", "artwork", null, null]);
+    expect(approvalStepOf(order("sent_to_factory", "2026-12-01"))).toBeNull();
   });
 });
 
 describe("factory changes", () => {
-  it("are allowed once the order is Ready for prod, and until it ships", () => {
-    expect(canChangeFactory(order("received"))).toBe(false);
-    expect(canChangeFactory(order("accepted"))).toBe(true);
-    expect(canChangeFactory(order("in_production", "sewing", "f"))).toBe(true);
-    expect(canChangeFactory(order("shipped", "shipped", "f"))).toBe(false);
+  it("are allowed from when it's sent to a factory until it ships", () => {
+    expect(["new", "sent_to_factory", "in_production", "shipped", "cancelled"].map((s) => canChangeFactory(order(s)))).toEqual([false, true, true, false, false]);
   });
 
-  it("can't take the factory off once production has gone past Accepted", () => {
-    expect(canRemoveFactory(order("in_production", "accepted", "f"))).toBe(true);
-    expect(canRemoveFactory(order("in_production", "artwork_in_progress", "f"))).toBe(false);
+  it("can't take the factory off once the artwork is approved", () => {
+    expect(canRemoveFactory(order("factory_accepted"))).toBe(true);
+    expect(canRemoveFactory(order("artwork_approved"))).toBe(false);
   });
 });
 
 describe("archived orders", () => {
-  it("can only be archived once shipped", () => {
-    expect(canArchive(order("shipped", "shipped", "f"))).toBe(true);
-    expect(canArchive(order("in_production", "sewing", "f"))).toBe(false);
-    expect(canArchive(order("cancelled"))).toBe(false);
-  });
-
-  it("keep their statuses and factory until unarchived", () => {
-    const archived = { ...order("shipped", "shipped", "f"), archived_at: "2026-11-24T00:00:00Z" };
-    expect(orderStatusChoices(archived)).toEqual(["shipped"]);
-    expect(productionChoices(archived)).toEqual(["shipped"]);
+  it("can only be archived once shipped, and keep their status and factory until unarchived", () => {
+    expect(canArchive(order("shipped"))).toBe(true);
+    expect(canArchive(order("in_production"))).toBe(false);
+    const archived = order("shipped", "2026-11-24T00:00:00Z");
+    expect(orderStatusChoices(archived, true)).toEqual(["shipped"]);
     expect(canChangeFactory(archived)).toBe(false);
   });
 });
 
-describe("shipping as a factory", () => {
+describe("shipping", () => {
   it("needs the shipping method and the tracker, not blank", () => {
     expect(missingToShip({ shipping_method: null, tracking_number: null })).toEqual(["the shipping method", "the tracker"]);
     expect(missingToShip({ shipping_method: "DHL Express", tracking_number: "  " })).toEqual(["the tracker"]);

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
-import { OrderBadge, ProductionBadge } from "../../components/ui";
-import { ORDER_LISTS, ORDER_STATUSES, PAGES, PRODUCTION_STATUSES, orderListOf, type OrderList } from "../../lib/constants";
+import { OrderBadge } from "../../components/ui";
+import { ORDER_LISTS, PAGES, orderListOf, type OrderList } from "../../lib/constants";
 import { useUiState } from "../../lib/uiState";
 import { ROLES, type GuideFor } from "../../lib/roles";
 import { ORDER_STATUS_MEANINGS, type Audience } from "./guideText";
@@ -39,7 +39,7 @@ const AUDIENCE_LABELS: Record<GuideFor, string> = {
 };
 const SUBTITLES: Record<GuideFor, string> = {
   admin: "How to run MARGEN's side of the Dashboard: orders, factories, clubs, users and emails.",
-  factory: "How to follow your MARGEN orders and keep their production and shipping up to date.",
+  factory: "How to follow your MARGEN orders and keep their status and shipping up to date.",
   club: "How to follow your organization's MARGEN orders, from confirmation to delivery.",
   marketing: "How to keep MARGEN's athletes and their notes up to date.",
   athlete: "How to keep your athlete page and your events up to date.",
@@ -49,8 +49,8 @@ const SUBTITLES: Record<GuideFor, string> = {
 
 // What each order page holds, in plain words.
 const LIST_DESCRIPTIONS: Record<OrderList | "archived-orders", string> = {
-  customs: "Orders not assigned to a factory yet.",
-  "production-orders": "Orders assigned to a factory and being made.",
+  customs: "Orders MARGEN has received and is checking.",
+  "production-orders": "Orders with a factory, until they ship.",
   "shipped-orders": "Orders on their way or delivered.",
   "archived-orders": "Orders that won't go ahead, and shipped orders MARGEN has archived.",
 };
@@ -164,7 +164,7 @@ function AccountSection({ factory }: { factory: boolean }) {
       <p>
         {factory
           ? "The MARGEN Dashboard is where MARGEN shares custom orders with its factories. With a Factory account you see the orders assigned to your factory and tell MARGEN, and the club, how each one is progressing."
-          : "The MARGEN Dashboard is where you follow your organization's custom orders with MARGEN: their status, how production is going, when they ship and what's in them."}
+          : "The MARGEN Dashboard is where you follow your organization's custom orders with MARGEN: their status, when they ship and what's in them."}
       </p>
       <div className="guide-columns">
         <div>
@@ -177,7 +177,7 @@ function AccountSection({ factory }: { factory: boolean }) {
                   Set each order's <strong>factory order ID</strong>, your own reference for it.
                 </li>
                 <li>
-                  Update each order's <strong>production status</strong>.
+                  Move each order along: <strong>accept</strong> it, start production, then mark it shipped.
                 </li>
                 <li>
                   See where to ship it: the recipient, their phone, the delivery address and any shipping note.
@@ -190,7 +190,7 @@ function AccountSection({ factory }: { factory: boolean }) {
               </>
             ) : (
               <>
-                <li>Follow each order's status and production status.</li>
+                <li>Follow each order's status.</li>
                 <li>See when it's expected to ship, when it shipped, how, and its tracking link.</li>
               </>
             )}
@@ -206,7 +206,7 @@ function AccountSection({ factory }: { factory: boolean }) {
           <h3>What stays with MARGEN</h3>
           <ul>
             <li>Creating, changing{factory ? ", importing" : ""} and deleting orders, and their items.</li>
-            <li>The order status (Received, Ready for prod, In production…).</li>
+            <li>{factory ? "Sending you orders, approving your job sheet or PI and your artwork, and cancelling orders." : "Checking your order, sending it to a factory and cancelling it."}</li>
             <li>Archiving orders.</li>
             {factory ? (
               <>
@@ -215,7 +215,7 @@ function AccountSection({ factory }: { factory: boolean }) {
               </>
             ) : (
               <>
-                <li>The production status and shipping details, which the factory updates.</li>
+                <li>The shipping details, which the factory updates.</li>
                 <li>Orders of other organizations, which you don't see.</li>
               </>
             )}
@@ -226,7 +226,7 @@ function AccountSection({ factory }: { factory: boolean }) {
         {factory ? (
           <>
             <strong>Your updates are visible.</strong> MARGEN sees your changes straight away, and so does the club that placed
-            the order: clubs follow their orders' production status and shipping details in this Dashboard. Keep them accurate
+            the order: clubs follow when their orders are made and shipped in this Dashboard. Keep them accurate
             and current.
           </>
         ) : (
@@ -238,7 +238,7 @@ function AccountSection({ factory }: { factory: boolean }) {
       </p>
       <h3>The menu</h3>
       <p>
-        Your menu has <Ui>Dashboard</Ui>, your home page; <Ui>Received &amp; ready</Ui>, <Ui>In production</Ui>, <Ui>Shipped</Ui> and{" "}
+        Your menu has <Ui>Dashboard</Ui>, your home page; {!factory && <><Ui>New orders</Ui>, </>}<Ui>In production</Ui>, <Ui>Shipped</Ui> and{" "}
         <Ui>Archived</Ui>, under <em>Orders</em>;{factory && <> <Ui>Projects</Ui>, your factory&apos;s own projects and those your tasks are part of, and <Ui>My tasks</Ui>, what MARGEN asked you to do;</>}{" "}
         and <Ui>{factory ? "My factory" : "My organization"}</Ui>, its details and the people at it. Click <em>Orders</em> to open
         or close its group. At the foot of the menu, under <em>Help</em>, are this <Ui>User guide</Ui>,{" "}
@@ -309,8 +309,8 @@ function DashboardSection({ factory, yours }: { factory: boolean; yours: string 
             circle to mark it done, or click its title to open it.
           </p>
           <p>
-            <strong>Orders by status</strong> shows how many of {yours}&apos;s orders are <em>In production</em>, at each
-            production step, and <em>Shipped</em>. Click one to open those orders.
+            <strong>Orders by status</strong> shows how many of {yours}&apos;s orders are at each step, from{" "}
+            <em>Sent to factory</em> to <em>Shipped</em>. Click one to open those orders.
           </p>
           <p>
             <strong>Notes</strong> lists the newest notes MARGEN added to {yours}&apos;s orders, each with a link to its order.
@@ -333,8 +333,8 @@ function OrdersSection({ factory }: { factory: boolean }) {
   return (
     <>
       <p>
-        {factory ? "The orders assigned to your factory" : "Your organization's orders"} are on four pages under <em>Orders</em>,
-        newest first, one for each stage of an order, decided by its order status. Click one in the menu, or any count on the
+        {factory ? "The orders assigned to your factory" : "Your organization's orders"} are on {factory ? "three" : "four"} pages under <em>Orders</em>,
+        newest first, one for each stage of an order, decided by its status. Click one in the menu, or any count on the
         Dashboard. Each menu entry shows how many orders its page lists.
       </p>
       <div className="table-wrap">
@@ -342,18 +342,18 @@ function OrdersSection({ factory }: { factory: boolean }) {
           <thead>
             <tr>
               <th>Page</th>
-              <th>Order statuses on it</th>
+              <th>Statuses on it</th>
               <th>What it holds</th>
             </tr>
           </thead>
           <tbody>
-            {[...(Object.keys(ORDER_LISTS) as OrderList[]), "archived-orders" as const].map((list) => (
+            {[...(Object.keys(ORDER_LISTS) as OrderList[]).filter((l) => !(factory && l === "customs")), "archived-orders" as const].map((list) => (
               <tr key={list}>
                 <td className="strong">{pageLabel(list)}</td>
                 <td>
                   <span className="guide-badges">
-                    {(list === "archived-orders" ? ["cancelled"] : ORDER_LISTS[list]).map((s) => (
-                      <OrderBadge key={s} status={s} />
+                    {(list === "archived-orders" ? ["cancelled"] : ORDER_LISTS[list]).filter((s) => s in ORDER_STATUS_MEANINGS[factory ? "factory" : "club"]).map((s) => (
+                      <OrderBadge key={s} status={s} club={!factory} />
                     ))}
                     {list === "archived-orders" && <span className="muted small">or archived</span>}
                   </span>
@@ -370,14 +370,14 @@ function OrdersSection({ factory }: { factory: boolean }) {
           its count follows.
         </li>
         <li>
-          <strong>Columns</strong>: Margen order ID, {factory ? "factory order ID, " : ""}order status, production status,
+          <strong>Columns</strong>: Margen order ID, {factory ? "factory order ID, " : ""}status,
           estimated shipping date and pieces. On a phone each order shows as a card, with these as its lines.
         </li>
         {factory && (
           <>
             <li>
-              <strong>Production</strong>: pick the new status from the list in the order's row. It's saved as soon as you pick
-              it.
+              <strong>Status</strong>: pick the next step from the list in the order's row, or the one before to correct a
+              mistake. Accepting and shipping open a window for their details.
             </li>
             <li>
               <strong>Factory order ID</strong>: type your reference for the order in its row. It's saved when you press Enter
@@ -409,7 +409,7 @@ function OrdersSection({ factory }: { factory: boolean }) {
           <tbody>
             <tr>
               <td className="strong">Select one order</td>
-              <td>Click its row{factory ? ", anywhere but the Production list or the date" : ""}.</td>
+              <td>Click its row{factory ? ", anywhere but the Status list or the date" : ""}.</td>
             </tr>
             <tr>
               <td className="strong">Select several in a row</td>
@@ -458,11 +458,11 @@ function OrderPageSection({ factory }: { factory: boolean }) {
       <>
         <p>
           Click an order's ID to open its page. Everything on it is read only. The link at the top goes back to the page it's
-          listed on, such as <Ui>← Received &amp; ready</Ui>. An archived order also shows <em>Archived</em> and the date under its ID.
+          listed on, such as <Ui>← New orders</Ui>. An archived order also shows <em>Archived</em> and the date under its ID.
         </p>
         <ul>
           <li>
-            <strong>Order details</strong>: the order status, the production status, its add-ons (e.g. Racer Jerseys: Hi-Vis),{" "}
+            <strong>Order details</strong>: its add-ons (e.g. Racer Jerseys: Hi-Vis),{" "}
             <em>Needed by</em> (the day the club needs the order in hand), the <em>Race</em> it&apos;s for, and the shipping details below.
           </li>
           <li>
@@ -495,19 +495,21 @@ function OrderPageSection({ factory }: { factory: boolean }) {
       </p>
       <ul>
         <li>
-          <strong>Production</strong>, at the top right: the current status is highlighted, next to the ones the order can move to. Click one to save it straight away.
+          <strong>Status</strong>, at the top right: the main button does your next step (<Ui>Add job sheet</Ui> or <Ui>Add PI</Ui>,{" "}
+          <Ui>Add artwork</Ui>, <Ui>Start production</Ui>, <Ui>Mark shipped</Ui>), and the menu beside it goes back one to correct a mistake.
         </li>
         <li>
-          <strong>Order details</strong>: the IDs, the order status set by MARGEN and the production status.
+          <strong>Order details</strong>: the IDs, the add-ons, and when and for which race the club needs it.
         </li>
         <li>
           <strong>Order delivery</strong>: where to ship the order: the recipient, their phone, the delivery address and any shipping
           note. MARGEN fills them in; they're read only. If something is missing or looks wrong, contact MARGEN before shipping.
         </li>
         <li>
-          <strong>Files</strong>: the order&apos;s <em>Artwork</em> from MARGEN, to download, and <em>Factory Files</em>, where
-          you add the job sheet and any templates with <Ui>Add files</Ui>, or by dropping them on it (several at once is fine). MARGEN checks the job sheet against the order and
-          approves it, which moves production to <em>Accepted</em>. Files can be large; keep the page open until they&apos;re added.
+          <strong>Files</strong>: the artwork from MARGEN, to download, and yours: your job sheet or PI, your artwork, and any
+          others. Add them with <Ui>Add files</Ui>, or by dropping them on the right part (several at once is fine). MARGEN
+          approves your job sheet or PI first, then your artwork: only then can you start production. Files can be large; keep
+          the page open until they&apos;re added.
         </li>
         <li>
           <strong>Shipping</strong>: fill in or correct any of the four fields, then click <Ui>Save changes</Ui>. They're saved
@@ -570,42 +572,39 @@ function StatusesSection({ audience }: { audience: Audience }) {
   return (
     <>
       <h3>How an order moves</h3>
-      <p>Every order has two statuses. This is how they move, and where one changes the other.</p>
+      <p>
+        {factory
+          ? "MARGEN sends you the order, then approves your job sheet or PI, and your artwork; the other steps are yours. An order moves one step at a time, and nobody can skip one."
+          : "Your order goes through three steps. MARGEN and its factory move it along, and you see it here straight away."}
+      </p>
       <StatusFlow audience={audience} />
+      {factory && (
+        <>
+          <h3>Your steps</h3>
+          <ul>
+            <li>
+              <Ui>Add job sheet</Ui> or <Ui>Add PI</Ui>: once you&apos;ve checked the items and sizes. It says you agree to make
+              the order. Give your own order ID and the date you expect to ship, now or later. MARGEN approves it.
+            </li>
+            <li>
+              <Ui>Add artwork</Ui>: once the order says <em>Accepted</em>, with all your artwork files together. MARGEN approves them
+              too.
+            </li>
+            <li>
+              <Ui>Start production</Ui>: once the order says <em>Artwork approved</em>.
+            </li>
+            <li>
+              <Ui>Mark shipped</Ui>: with the shipping method and the tracker.
+            </li>
+          </ul>
+          <p>
+            There&apos;s nothing to update for printing or sewing: add a note on the order if MARGEN should know something, and
+            keep the estimated shipping date current.
+          </p>
+        </>
+      )}
 
-      <h3>{factory ? "Production status: yours to update" : "Production status: updated by the factory"}</h3>
-      <p>
-        {factory
-          ? "Move each order along as production progresses, one step at a time, with the main button at the top of the order (Move to Sewing, Mark shipped…). The Production status menu beside it goes back a step to correct a mistake."
-          : "The factory moves each order along these steps as the work progresses."}
-      </p>
-      <ol className="guide-flow" aria-label="Production steps">
-        <li>
-          <ProductionBadge status={null} />
-        </li>
-        {Object.keys(PRODUCTION_STATUSES).map((s) => (
-          <li key={s}>
-            <ProductionBadge status={s} />
-          </li>
-        ))}
-      </ol>
-      <p className="muted small">
-        When MARGEN assigns an order to {factory ? "your factory" : "a factory"}, production starts at <em>Not started</em>.{" "}
-        {factory
-          ? "Set it to Received when you get it, then Accepted once you've checked it and agreed to make it."
-          : "The factory sets it to Received when it gets the order, then Accepted once it has agreed to make it."}{" "}
-        Production moves one step at a time, in this order: the menu offers only the next step, or the one before to undo a mistake.
-      </p>
-
-      <h3>Order status: set by MARGEN</h3>
-      <p>
-        The order status tells you where the order stands for MARGEN, and decides which page it's listed on. Two changes
-        happen on their own: assigning the order to a factory moves it to <em>In production</em>, and setting production to{" "}
-        <em>Shipped</em> marks the order <em>Shipped</em> too (taking production back off Shipped puts it back to{" "}
-        <em>In production</em>). Statuses follow the flow one step at a time, for everyone: a new order starts as{" "}
-        <em>Received</em>, MARGEN marks it <em>Ready for prod</em>, then assigns a factory. An order can be cancelled until it ships; a shipped or
-        cancelled order's status doesn't change any more.
-      </p>
+      <h3>What each status means</h3>
       <div className="table-wrap">
         <table className="static">
           <thead>
@@ -616,10 +615,10 @@ function StatusesSection({ audience }: { audience: Audience }) {
             </tr>
           </thead>
           <tbody>
-            {Object.keys(ORDER_STATUSES).map((s) => (
+            {Object.keys(ORDER_STATUS_MEANINGS[audience]).map((s) => (
               <tr key={s}>
                 <td>
-                  <OrderBadge status={s} />
+                  <OrderBadge status={s} club={!factory} />
                 </td>
                 <td>{ORDER_STATUS_MEANINGS[audience][s]}</td>
                 <td className="guide-nowrap">{pageLabel(orderListOf({ order_status: s, archived_at: null }))}</td>
@@ -639,7 +638,7 @@ function ContactsSection({ factory, yours }: { factory: boolean; yours: string }
         Click {factory ? <Link to="/my-factory">My factory</Link> : <Link to="/my-organization">My organization</Link>} in the menu to see the
         people at {yours} that MARGEN keeps in touch with;
         they don't need a Dashboard account. One of them <strong>gets the emails</strong>: an email{" "}
-        {factory ? "when an order is assigned to your factory" : "when one of your orders ships"}.
+        {factory ? "when an order is sent to your factory" : "when one of your orders ships"}.
       </p>
       {factory && (
         <p>
@@ -731,8 +730,8 @@ function NewOrderSection() {
         </li>
       </ol>
       <p>
-        MARGEN confirms the order by email. Once they've turned your request into an order, it appears on <Ui>Received &amp; ready</Ui> as{" "}
-        <em>Received</em> or <em>Ready for prod</em>.
+        MARGEN confirms the order by email. Once they've turned your request into an order, it appears on <Ui>New orders</Ui> as{" "}
+        <em>Received</em>.
       </p>
     </>
   );
@@ -772,24 +771,25 @@ function HabitsSection() {
   return (
     <ol className="guide-steps">
       <li>
-        <strong>When an order arrives</strong>, set production to <em>Received</em>. Check its items and sizes, set production to{" "}
-        <em>Accepted</em>, and set an estimated shipping date as soon as you can.
+        <strong>When an order arrives</strong>, check its items and sizes, then click <Ui>Add job sheet</Ui> or{" "}
+        <Ui>Add PI</Ui>, with your order ID and an estimated shipping date.
       </li>
       <li>
-        <strong>As work moves on</strong>, update the production status at each stage, the same day if possible.
+        <strong>When MARGEN approves it</strong>, the order says <em>Accepted</em>: click <Ui>Add artwork</Ui>.
+      </li>
+      <li>
+        <strong>When MARGEN approves the artwork</strong>, click <Ui>Start production</Ui> the day you start.
       </li>
       <li>
         <strong>If the date slips</strong>, change the estimated shipping date straight away, so MARGEN and the club aren't
         surprised.
       </li>
       <li>
-        <strong>When the order ships</strong>, first enter the shipping method and the tracking link on the order's
-        page and click <Ui>Save changes</Ui>: production can't be set to <em>Shipped</em> without them. Then set
-        production to <em>Shipped</em>; the order moves to <Ui>Shipped</Ui> by itself, and the actual shipping date is
-        set to that day if you haven't entered it.
+        <strong>When the order ships</strong>, click <Ui>Mark shipped</Ui> and give the shipping method and the tracking link. The
+        club gets an email with them.
       </li>
       <li>
-        <strong>Once a week</strong>, go through <Ui>Received &amp; ready</Ui> and <Ui>In production</Ui> and make sure every open order is
+        <strong>Once a week</strong>, go through <Ui>In production</Ui> and make sure every open order is
         up to date.
       </li>
       <li>
@@ -815,17 +815,17 @@ function QuestionsSection({ factory, yours }: { factory: boolean; yours: string 
     [
       `I see “Your account isn't linked to ${factory ? "a factory" : "an organization"} yet”, or no orders at all.`,
       factory
-        ? "Your account must be linked to your factory, and orders must be assigned to it. Both are done by MARGEN. Contact them if you expect to see orders."
+        ? "Your account must be linked to your factory, and orders must be sent to it. Both are done by MARGEN. Contact them if you expect to see orders."
         : "Your account must be linked to your organization by MARGEN. Contact them if you expect to see orders.",
     ],
     [
       `An order disappeared from my list.`,
       <>
-        Look in <Ui>Archived</Ui>: MARGEN may have archived or cancelled it. MARGEN may also have changed its order status, which moves it
-        to another page. Also check that the search box is empty.{factory ? " Otherwise MARGEN may have assigned it to another factory; contact them if that's unexpected." : ""}
+        Look in <Ui>Archived</Ui>: MARGEN may have archived or cancelled it. Its status may also have changed, which moves it
+        to another page. Also check that the search box is empty.{factory ? " Otherwise MARGEN may have sent it to another factory; contact them if that's unexpected." : ""}
       </>,
     ],
-    ["An order moved to another page.", "MARGEN changed its order status, for example from Ready for prod to In production. Each status is listed on its own page."],
+    ["An order moved to another page.", "Its status changed, for example when it shipped. Each stage is listed on its own page."],
     [
       `Nobody at ${yours} gets MARGEN's emails.`,
       <>

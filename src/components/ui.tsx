@@ -1,7 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useEffect, type InputHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router";
-import { LEAD_STATUSES, ORDER_STATUSES, ORDER_TONES, PRODUCTION_STATUSES } from "../lib/constants";
+import { LEAD_STATUSES, ORDER_STATUSES, ORDER_TONES, CLUB_STATUSES, clubStatus } from "../lib/constants";
 import { statusColorKey, useStatusColors } from "../data/queries";
 import { textOn } from "../lib/colors";
 import { EMAIL_PATTERN, EMAIL_PROBLEM, MAX_EMAIL } from "../lib/email";
@@ -214,30 +214,15 @@ export const LeadBadge = ({ status }: { status: string }) => (
   <span className={`status status-${status}`}>{LEAD_STATUSES[status]}</span>
 );
 
-// The color an admin chose for a status on the Status colors page, as a style, or none to keep the built-in one.
-function useStatusStyle(kind: "order" | "production", status: string) {
-  const background = useStatusColors().data?.[statusColorKey(kind, status)];
-  return background ? { backgroundColor: background, color: textOn(background) } : undefined;
-}
-
-export function OrderBadge({ status }: { status: string }) {
-  const style = useStatusStyle("order", status);
+// An order's status, in the color an admin chose for it on the Status colors page, or the built-in one. `club`: as a
+// club sees it, with fewer steps.
+export function OrderBadge({ status, club = false }: { status: string; club?: boolean }) {
+  const shown = club ? clubStatus(status) : status;
+  const background = useStatusColors().data?.[statusColorKey(shown)];
   return (
-    <span className={`status tone-${ORDER_TONES[status]}`} style={style}>
-      {ORDER_STATUSES[status]}
+    <span className={`status tone-${ORDER_TONES[shown]}`} style={background ? { backgroundColor: background, color: textOn(background) } : undefined}>
+      {(club ? CLUB_STATUSES : ORDER_STATUSES)[shown]}
     </span>
-  );
-}
-
-// An empty production status means the factory hasn't started.
-export function ProductionBadge({ status }: { status: string | null }) {
-  const style = useStatusStyle("production", status ?? "");
-  return status ? (
-    <span className={`status tone-${status === "shipped" ? "success" : "accent"}`} style={style}>
-      {PRODUCTION_STATUSES[status]}
-    </span>
-  ) : (
-    <span className="muted small">Not started</span>
   );
 }
 

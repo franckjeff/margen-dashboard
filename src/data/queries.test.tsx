@@ -143,7 +143,7 @@ describe("the order lists ask the database for one page of their own orders", ()
 
   it("loads the first 100 orders on the list, newest first", async () => {
     await open(() => [useOrderList("customs", "", { column: "", descending: false })]);
-    expect(requests).toEqual([{ table: "order_list", filters: ["or and(archived_at.is.null,order_status.in.(received,accepted))", ...newestFirst] }]);
+    expect(requests).toEqual([{ table: "order_list", filters: ["or and(archived_at.is.null,order_status.in.(new))", ...newestFirst] }]);
   });
 
   it("searches and sorts in the database, matching what was typed as it is", async () => {
@@ -151,7 +151,7 @@ describe("the order lists ask the database for one page of their own orders", ()
     expect(requests).toEqual([
       {
         table: "order_list",
-        filters: ["or and(archived_at.is.null,order_status.in.(in_production))", "search_text ilike %50\\%\\_off%", "order sort_organization desc", ...newestFirst],
+        filters: ["or and(archived_at.is.null,order_status.in.(sent_to_factory,factory_accepted,artwork_approved,in_production))", "search_text ilike %50\\%\\_off%", "order sort_organization desc", ...newestFirst],
       },
     ]);
   });
@@ -171,7 +171,7 @@ describe("the order lists ask the database for one page of their own orders", ()
     await waitFor(() => expect(requests).toHaveLength(2));
     return requests[1].filters[0];
   }
-  const list = "or(and(archived_at.is.null,order_status.in.(in_production)))";
+  const list = "or(and(archived_at.is.null,order_status.in.(sent_to_factory,factory_accepted,artwork_approved,in_production)))";
   const later = 'or(created_at.lt."2026-11-29T12:00:00+00:00",and(created_at.eq."2026-11-29T12:00:00+00:00",id.gt.o99))';
 
   it("asks for the next page after the last order loaded, not by skipping", async () => {
@@ -193,17 +193,17 @@ describe("the order lists ask the database for one page of their own orders", ()
 describe("other pages ask only for the orders they need", () => {
   it("the task form loads only open orders", async () => {
     await open(() => [useOpenOrders()]);
-    expect(requests).toEqual([{ table: "orders", filters: ["archived_at is null", "order_status in received,accepted,in_production", "order created_at desc"] }]);
+    expect(requests).toEqual([{ table: "orders", filters: ["archived_at is null", "order_status in new,sent_to_factory,factory_accepted,artwork_approved,in_production", "order created_at desc"] }]);
   });
 });
 
 describe("reports ask the database for their orders", () => {
   it("counts the orders matching the filters, without loading them", async () => {
     await open(() => [
-      useReportCount({ organization_id: null, factory_id: "f1", production_status: null, added_from: "2026-11-01T00:00", added_before: "2026-12-01T00:00" }),
+      useReportCount({ organization_id: null, factory_id: "f1", added_from: "2026-11-01T00:00", added_before: "2026-12-01T00:00" }),
     ]);
     expect(requests).toEqual([
-      { table: "orders", filters: ["organization_id is null", "factory_id=f1", "production_status is null", "created_at >= 2026-11-01T00:00", "created_at < 2026-12-01T00:00"] },
+      { table: "orders", filters: ["organization_id is null", "factory_id=f1", "created_at >= 2026-11-01T00:00", "created_at < 2026-12-01T00:00"] },
     ]);
   });
 

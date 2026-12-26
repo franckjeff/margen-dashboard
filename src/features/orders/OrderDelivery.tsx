@@ -107,7 +107,7 @@ async function shipsToKeyOf(organizationId: string) {
   return data?.ship_to_contact_id ?? "club";
 }
 
-// What Ready for prod needs: a recipient, their phone, and address line 1, city and country (the database checks the
+// What an order needs before a factory gets it: a recipient, their phone, and address line 1, city and country (the database checks the
 // same). Lists what's missing, empty when nothing is.
 const NEEDED: [keyof Delivery, string][] = [
   ["delivery_name", "recipient"],
@@ -174,14 +174,14 @@ export function OrderDelivery({ order, canEdit }: { order: Order; canEdit: boole
           )}
         </p>
       )}
-      {filled && order.production_status === "shipped" ? (
+      {filled && order.order_status === "shipped" ? (
         <p className="muted small">Shipped here: these details stay as they were when it shipped.</p>
       ) : (
         filled &&
         order.delivery_from_organization && (
           <p className="muted small">
             From the organization&apos;s <em>Orders ship to</em>.{" "}
-            {order.order_status === "received" ? "It changes with it until the order is Ready for prod." : "Kept as it was when the order went Ready for prod."}
+            {order.order_status === "new" ? "It changes with it until the order is sent to a factory." : "Kept as it was when the order was sent to the factory."}
           </p>
         )
       )}
@@ -243,7 +243,7 @@ function DeliveryDialog({ order, editing, onClose }: { order: Order; editing: bo
           }
           const chosen = usable.find((source) => source.key === v.source);
           if (!chosen) return notify("error", "Choose an address from the list, or type one.");
-          // The club's own choice keeps the order following it until it's Ready for prod; any other stops that.
+          // The club's own choice keeps the order following it until it's sent to a factory; any other stops that.
           save.mutate({ ...row({ ...chosen.values, delivery_note: note }), delivery_from_organization: chosen.key === shipsTo.data }, { onSuccess: onClose });
         }}
       >

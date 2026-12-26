@@ -5,7 +5,7 @@ import { isReady, listWarnings, readinessOf } from "./readiness";
 const order = (changes: Partial<Order> = {}) =>
   ({
     id: "o1",
-    order_status: "received",
+    order_status: "new",
     organization_id: "org",
     factory_id: null,
     estimated_ship_date: "2026-12-01",

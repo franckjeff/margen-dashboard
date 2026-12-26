@@ -18,7 +18,7 @@ const ADMIN_KINDS: Record<string, string> = {
   task_note_added: "Tasks they gave: notes",
   bug_reported: "Bug reports",
   bug_note_from_reporter: "Bug report notes",
-  job_sheet_added: "Job sheets from factories",
+  job_sheet_added: "Job sheets, PIs and artwork from factories",
   event_added: "New events to check",
   social_submitted: "Social posts to approve",
 };

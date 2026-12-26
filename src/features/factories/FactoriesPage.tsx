@@ -52,6 +52,13 @@ function FactoryFields({ factory }: { factory?: Factory }) {
         <Optional>Description</Optional>
         <textarea name="description" rows={2} defaultValue={factory?.description ?? ""} placeholder="What they make, how they work…" />
       </label>
+      <label>
+        <Needed>What it sends to agree to an order</Needed>
+        <select name="order_document" defaultValue={factory?.order_document ?? "pi"}>
+          <option value="pi">PI (proforma invoice)</option>
+          <option value="job_sheet">Job sheet</option>
+        </select>
+      </label>
       {/* Where to send samples, artwork or paperwork. The database checks the same as the app. */}
       <AddressFields
         values={{
@@ -78,7 +85,7 @@ function FactoryForm({ factory }: { factory: Factory }) {
       className="stack"
       onSubmit={(event) => {
         const v = formValues(event);
-        const row = { name: v.name, country: orNull(v.country), description: orNull(v.description), ...addressFrom(v) };
+        const row = { name: v.name, country: orNull(v.country), description: orNull(v.description), order_document: v.order_document, ...addressFrom(v) };
         if (!row.name) return notify("error", "The factory needs a name.");
         const missing = addressMissing(v, { recipient: "recipient_name", phone: "recipient_phone" });
         if (missing.length) return notify("error", addressMessage(missing));
@@ -129,6 +136,9 @@ function AddFactory() {
                 person: { ...person, address: undefined },
               }),
             ) as { factory_id: string; contact_id: string };
+            // New factories send a PI unless told otherwise.
+            if (v.order_document !== "pi")
+              unwrap(await supabase.from("factories").update({ order_document: v.order_document }).eq("id", added.factory_id).select("id"));
             await savePersonAddress(added.contact_id, person);
             const name = `${person.first_name} ${person.last_name}`;
             // Who signs in: the person, or someone else, who's added as a person too.
@@ -359,6 +369,10 @@ function FactoryPage({ factory, editing, users }: { factory: Factory; editing: b
                       <OrDash>{factory.country}</OrDash>
                     )}
                   </dd>
+                </div>
+                <div>
+                  <dt>Agrees to orders with</dt>
+                  <dd>{factory.order_document === "job_sheet" ? "A job sheet" : "A PI"}</dd>
                 </div>
                 <div>
                   <dt>Description</dt>

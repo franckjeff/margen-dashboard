@@ -18,28 +18,18 @@ import {
   OrderBadge,
   Optional,
   Options,
-  ProductionBadge,
   QueryGate,
   StatusSelect,
   loadingState, Needed } from "../../components/ui";
 import { NotChanged, expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
+import { ApprovalButton, ApprovalDialog, ApprovalLines } from "./OrderApprovals";
 import { DatePicker, todayIso } from "../../components/DatePicker";
-import { keys, useAddonNames, useFactories, useMenuCount, useMyOrderCounts, useOrder, useOrderLines, useOrderList, useOrganizations, type Order } from "../../data/queries";
-import { ORDER_STATUSES, PAGES, orderListOf, productionLabel, type OrderList } from "../../lib/constants";
+import { keys, useAddonNames, useFactories, useMenuCount, useOrder, useOrderLines, useOrderList, useOrganizations, type Order } from "../../data/queries";
+import { ORDER_STATUSES, PAGES, orderListOf, type OrderList } from "../../lib/constants";
 import type { TablesUpdate } from "../../lib/database.types";
 import { formatDate, formatDay, plural } from "../../lib/format";
 import { deleteMessage, formValues, orNull } from "../../lib/forms";
-import {
-  PRODUCTION_STEPS,
-  canArchive,
-  canChangeFactory,
-  canRemoveFactory,
-  notStartedAllowed,
-  orderStatusChoices,
-  orderStatusLabels,
-  productionChoices,
-  productionLabels,
-} from "../../lib/statusFlow";
+import { canArchive, canChangeFactory, canRemoveFactory, nextOrderStep, orderStatusChoices, orderStatusLabels } from "../../lib/statusFlow";
 import { isDuplicate, supabase, unwrap } from "../../lib/supabase";
 import { OrderDelivery } from "./OrderDelivery";
 import { NeededByAndRaceFields, neededByAndRace, neededByAndRaceRow } from "./OrderRace";
@@ -175,11 +165,11 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
             addon_ids: new FormData(event.currentTarget).getAll("addon_ids").map(String),
             ...neededByAndRaceRow(v),
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
-            // Before production they aren't in the form at all (see showsFactoryOrderId), so they're left as they are.
+            // While it's New they aren't in the form at all (see showsFactoryOrderId), so they're left as they are.
             ...(order && showsFactoryOrderId(order) && { factory_order_id: orNull(v.factory_order_id) }),
             ...(order && shippingDetails(order) && shippingRow(v)),
-            // A new order starts Received, with production Not started and no factory: the database sets them.
-            // The statuses change from the buttons at the top of the order page, not here.
+            // A new order starts New, with no factory: the database sets them.
+            // The status changes from the buttons at the top of the order page, not here.
             ...(order && { factory_id: canChangeFactory(order) ? orNull(v.factory_id) : order.factory_id }),
           };
           if (!row.margen_order_id) return notify("error", "The order needs a Margen order ID.");
@@ -196,7 +186,7 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
             <input name="factory_order_id" autoComplete="off" defaultValue={order.factory_order_id ?? ""} placeholder="e.g. RKU12060-M" />
           </label>
         )}
-        {/* Optional: an order can be added before its club is known, but it can't be marked Ready for prod without one. */}
+        {/* Optional: an order can be added before its club is known, but it can't be sent to a factory without one. */}
         <SearchSelect
           name="organization_id"
           label={<Optional>Organization</Optional>}
@@ -225,26 +215,23 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
         <NeededByAndRaceFields order={order} />
         {order ? (
           <>
-            {/* A factory is picked once the order is Ready for prod, so a Received order doesn't offer it. */}
+            {/* A New order gets its factory from Send to factory, so the form doesn't offer it. */}
             {showsFactory(order) && (
               <label>
                 <Optional>Factory</Optional>
-                <select
-                  name="factory_id"
-                  key={factories.data ? "ready" : "loading"}
-                  defaultValue={order.factory_id ?? ""}
-                  disabled={!canChangeFactory(order)}
-                  title={canChangeFactory(order) ? undefined : "A factory is assigned once the order is Ready for prod."}
-                >
+                <select name="factory_id" key={factories.data ? "ready" : "loading"} defaultValue={order.factory_id ?? ""} disabled={!canChangeFactory(order)}>
                   <FactoryOptions allowNone={!order.factory_id || canRemoveFactory(order)} />
                 </select>
               </label>
             )}
-            <p className="muted small">Change the order and production status from the buttons at the top of the page.</p>
+            {showsFactory(order) && canChangeFactory(order) && (
+              <p className="muted small">Another factory gets the order as Sent to factory, and its artwork needs approving again.</p>
+            )}
+            <p className="muted small">Change the order&apos;s status from the buttons at the top of the page.</p>
           </>
         ) : (
           <p className="muted small">
-            The order starts as Received, with production Not started. Mark it Ready for prod, then assign a factory to start production.
+            The order starts as New. Once it&apos;s complete, send it to a factory.
           </p>
         )}
         {order && shippingDetails(order) && <ShippingFields order={order} />}
@@ -274,7 +261,7 @@ function OrderForm({ order, forOrganization }: { order?: Order; forOrganization?
 // "orders" table. `list` picks which orders are listed: New (#/customs, the default), In production,
 // Shipped, or Archived: cancelled orders, and the shipped ones an admin has archived (older
 // orders may have been archived at another status).
-// Factory users see the same pages without club details, and change only production and shipping;
+// Factory users see the same pages without club details, and change only its status and shipping;
 // club users see them read only, without factory details. The database only returns each one's own orders.
 // Orders are created on the order form (#/order). The old address for adding one (#/customs/new, with
 // ?organization=<id> from an organization's page) still works: it goes there.
@@ -298,7 +285,7 @@ function OrderRecord({ id, editing }: { id: string; editing: boolean }) {
   return (
     <QueryGate queries={[order]}>
       {() => {
-        if (!order.data) return <Missing back="/customs" backLabel="Received & ready" what="order" />;
+        if (!order.data) return <Missing back={role === "factory" ? "/production-orders" : "/customs"} backLabel={role === "factory" ? "In production" : "New orders"} what="order" />;
         if (role === "admin") return <OrderPage order={order.data} editing={editing} />;
         return role === "factory" ? <FactoryOrderPage order={order.data} /> : <ClubOrderPage order={order.data} />;
       }}
@@ -320,14 +307,11 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
   const orders = useOrderList(list, remote.search, remote.sort, factoryId);
   // The menu's count: every order on the list, whatever the search.
   const total = useMenuCount(list, role, userId);
-  // Received & ready lists two order statuses: the line under its heading counts each, as the Dashboard does.
-  const statusCounts = useMyOrderCounts();
-  const byStatus = statusCounts.data?.order_statuses;
   const intro =
     list === "customs"
-      ? byStatus && !factoryId
-        ? `Orders received or ready for production: ${byStatus.received ?? 0} Received, ${byStatus.accepted ?? 0} Ready for prod.`
-        : "Orders received or ready for production."
+      ? role === "admin"
+        ? "Orders not sent to a factory yet. A ✓ means the order is complete and ready to send."
+        : "Orders MARGEN has received and is checking."
       : archived
         ? "Cancelled orders, and orders that have been archived."
         : undefined;
@@ -391,7 +375,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
         head={
           <>
             <SortHeader column="id">Margen order ID</SortHeader>
-            {/* New lists only Received and Ready for prod orders, which have no factory order ID yet. */}
+            {/* New orders have no factory order ID yet. */}
             {role !== "club" && !isNew && (
               <SortHeader column="factory_order" className={factoryView ? undefined : "hide-sm"}>
                 Factory order ID
@@ -407,8 +391,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
                 Factory
               </SortHeader>
             )}
-            <SortHeader column="status">Order status</SortHeader>
-            <SortHeader column="production">Production</SortHeader>
+            <SortHeader column="status">Status</SortHeader>
             <SortHeader column="ship" className={adminView ? "hide-sm" : undefined}>
               Est. shipping
             </SortHeader>
@@ -428,7 +411,7 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
           cells: (
             <>
               <td>
-                {adminView && <OrderWarning order={o} />}
+                {adminView && (isNew && isReady(readinessOf(o)) ? <ReadyTick /> : <OrderWarning order={o} />)}
                 <Link to={`/customs/${o.id}`} className="strong mono">
                   {o.margen_order_id}
                 </Link>
@@ -453,16 +436,13 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
                   <OrderFactory order={o} />
                 </td>
               )}
-              <td>
-                <OrderBadge status={o.order_status} />
-              </td>
               {/* Factory users change these two right in the list. */}
               {factoryView ? (
                 <FactoryRowCells order={o} />
               ) : (
                 <>
                   <td>
-                    <ProductionBadge status={o.production_status} />
+                    <OrderBadge status={o.order_status} club={role === "club"} />
                   </td>
                   <td className={adminView ? "hide-sm" : undefined}>
                     <ShipDay day={o.estimated_ship_date} />
@@ -479,15 +459,13 @@ function OrdersList({ list, adding }: { list: OrderList | "archived-orders"; add
   );
 }
 
-// Fields changed in place: production and archiving from an order page's header, accepting from its readiness bar,
-// or in the factory's Orders list.
-// "archived" takes any value to archive the order now, or "" to bring it back.
-type QuickField = "start_production" | "order_status" | "production_status" | "factory_id" | "factory_order_id" | "estimated_ship_date" | "archived";
+// Fields changed in place: the status, factory and archiving from an order page's header, or in the factory's Orders list.
+// "archived" takes any value to archive the order now, or "" to bring it back. Choosing a factory for a New order sends
+// it there: the database sets the status.
+type QuickField = "order_status" | "factory_id" | "factory_order_id" | "estimated_ship_date" | "archived";
 const QUICK_CHANGES: Record<QuickField, (value: string) => TablesUpdate<"orders">> = {
-  start_production: (factoryId) => ({ factory_id: factoryId, order_status: "in_production" }),
   factory_order_id: (value) => ({ factory_order_id: value.trim() || null }),
   order_status: (value) => ({ order_status: value }),
-  production_status: (value) => ({ production_status: value || null }),
   factory_id: (value) => ({ factory_id: value || null }),
   estimated_ship_date: (value) => ({ estimated_ship_date: value || null }),
   archived: (value) => ({ archived_at: value ? new Date().toISOString() : null }),
@@ -526,95 +504,79 @@ function useSetOrderField(order: Order) {
       if (field === "factory_order_id")
         return value.trim() ? `Order ${id}'s factory order ID is now ${value.trim()}.` : `Removed the factory order ID of order ${id}.`;
       if (field === "order_status") return `Order ${id} is now ${ORDER_STATUSES[value]}.`;
-      if (field === "start_production") return `Order ${id} is now In production at ${factoryName(value)}.`;
-      if (field === "production_status") return `Order ${id} production: ${productionLabel(value || null)}.`;
       if (field === "archived") return value ? `Archived order ${id}.` : `Order ${id} is no longer archived.`;
       if (field === "estimated_ship_date")
         return value ? `Order ${id} is estimated to ship on ${formatDay(value)}.` : `Removed the estimated shipping date of order ${id}.`;
-      return value ? `Order ${id} is assigned to ${factoryName(value)}.` : `Order ${id} is no longer assigned to a factory.`;
+      return `Sent order ${id} to ${factoryName(value)}.`;
     },
     failure: () => `Couldn't change ${label}`,
   });
 }
 
-// What an order's next step is, as one main button at the top of its page: Mark ready for prod, Start production, then each
-// production step up to Mark shipped. Nothing for a shipped, cancelled or archived order. Factories only get the
-// production steps.
-export function nextOrderStep(order: Order, admin: boolean): { label: string; go: "accept" | "start" | string } | null {
-  if (order.archived_at) return null;
-  if (admin && order.order_status === "received") return { label: "Mark ready for prod", go: "accept" };
-  if (admin && order.order_status === "accepted") return { label: "Start production", go: "start" };
-  if (order.order_status !== "in_production") return null;
-  const next = PRODUCTION_STEPS[PRODUCTION_STEPS.indexOf(order.production_status) + 1];
-  if (next === undefined || next === null) return null;
-  return { label: next === "shipped" ? "Mark shipped" : `Move to ${productionLabel(next)}`, go: next };
+// The status controls at the top of an order page, the same as on every record: the next-step button, then a Status menu
+// for any other move. The job sheet or PI, and the artwork, are added and approved from the same button.
+export function OrderStatusActions({ order, admin }: { order: Order; admin: boolean }) {
+  const { change, openApproval, dialog, busy } = useStatusChange(order, admin);
+  const step = nextOrderStep(order, admin);
+  return (
+    <>
+      {step ? (
+        <button type="button" className="primary step-button" disabled={busy} onClick={() => change(step.to)}>
+          {step.label}
+        </button>
+      ) : (
+        <ApprovalButton order={order} admin={admin} onOpen={openApproval} />
+      )}
+      <StatusSelect
+        name="Order status"
+        value={order.order_status}
+        labels={orderStatusLabels(order, admin)}
+        disabled={busy || orderStatusChoices(order, admin).length < 2}
+        onChange={change}
+      />
+      {dialog}
+    </>
+  );
 }
 
-// The status controls at the top of an order page, the same as on every record: the next-step button, then a Status
-// menu for any other move (admins only) and a Production status menu while production can change.
-function OrderStatusActions({ order, admin }: { order: Order; admin: boolean }) {
+// Changing an order's status, from its page or the factory's list. Most steps ask for something first: the factory to
+// send it to, the file to approve, the shipping details.
+function useStatusChange(order: Order, admin: boolean) {
   const setField = useSetOrderField(order);
   const ask = useConfirm();
   const { notify } = useNotice();
-  const [starting, setStarting] = useState(false);
-  const [shipping, setShipping] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
   const id = order.margen_order_id;
-  const step = nextOrderStep(order, admin);
+  const now = order.order_status;
 
-  // An order that isn't ready doesn't go to Ready for prod: say what's missing, and show the "Ready for prod?" checklist.
-  const accept = () => {
+  // An incomplete order isn't sent: say what's missing, and show the checklist.
+  const send = () => {
     const missing = failing(readinessOf(order)).filter((c) => c.needed);
-    if (!missing.length) return setField.mutate({ field: "order_status", value: "accepted" });
-    notify("error", `Order ${id} can't be marked Ready for prod yet. Missing: ${missing.map((c) => c.label.toLowerCase()).join(", ")}.`);
-    document.querySelector("[aria-label='Ready for prod?']")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!missing.length) return setAsking("send");
+    notify("error", `Order ${id} can't be sent to a factory yet. Missing: ${missing.map((c) => c.label.toLowerCase()).join(", ")}.`);
+    document.querySelector("[aria-label='Ready to send?']")?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
-  // Starting production needs a factory: straight away if one is assigned, else pick it first.
-  const start = () => (order.factory_id ? setField.mutate({ field: "start_production", value: order.factory_id }) : setStarting(true));
-  const go = (to: string) => {
-    if (to === "accept" || to === "accepted") return accept();
-    if (to === "start" || to === "in_production") return start();
-    // Shipping asks for the shipping details first.
-    if (to === "shipped" && order.production_status !== "shipped") return setShipping(true);
-    return setField.mutate({ field: "production_status", value: to });
-  };
-  const changeStatus = async (to: string) => {
+  const change = async (to: string) => {
+    if (to === "sent_to_factory" && now === "new") return send();
+    if ((to === "factory_accepted" && now === "sent_to_factory") || (to === "artwork_approved" && now === "factory_accepted")) return setAsking("approval");
+    if (to === "shipped") return setAsking("ship");
     if (to === "cancelled" && !(await ask(`Cancel order ${id}?\n\nIt moves to Archived, and its status can't change after that.`))) return;
-    if (to === "accepted" || to === "in_production") return go(to);
+    if (to === "new" && !(await ask(`Take order ${id} back from ${order.factory?.name ?? "its factory"}?\n\nIt becomes New again, and the factory no longer sees it.`))) return;
+    if (to === "factory_accepted" && !(await ask(`Take order ${id} back to Accepted?\n\nIts artwork will need approving again.`))) return;
+    if (to === "sent_to_factory" && !(await ask(`Take order ${id} back to Sent to factory?\n\nIts job sheet or PI, and its artwork, will need approving again.`))) return;
     setField.mutate({ field: "order_status", value: to });
   };
-  const productionCanChange = !order.archived_at && (order.order_status === "in_production" || order.order_status === "shipped");
 
-  return (
-    <>
-      {step && (
-        <button type="button" className="primary step-button" disabled={setField.isPending} onClick={() => go(step.go)}>
-          {step.label}
-        </button>
-      )}
-      {admin && (
-        <StatusSelect
-          name="Order status"
-          value={order.order_status}
-          labels={orderStatusLabels(order)}
-          disabled={setField.isPending || orderStatusChoices(order).length < 2}
-          onChange={changeStatus}
-        />
-      )}
-      {productionCanChange && (
-        <StatusSelect
-          label="Production status"
-          name="Production status"
-          value={order.production_status ?? ""}
-          labels={productionLabels(order)}
-          emptyLabel={notStartedAllowed(order) ? "Not started" : undefined}
-          disabled={setField.isPending || productionChoices(order).length < 2}
-          onChange={go}
-        />
-      )}
-      {starting && <StartProduction order={order} onClose={() => setStarting(false)} setField={setField} />}
-      {shipping && <ShipOrder order={order} onClose={() => setShipping(false)} />}
-    </>
-  );
+  const close = () => setAsking(null);
+  const dialog =
+    asking === "send" ? (
+      <SendToFactory order={order} onClose={close} setField={setField} />
+    ) : asking === "approval" ? (
+      <ApprovalDialog order={order} admin={admin} onClose={close} />
+    ) : asking === "ship" ? (
+      <ShipOrder order={order} onClose={close} />
+    ) : null;
+  return { change, openApproval: () => setAsking("approval"), dialog, busy: setField.isPending };
 }
 
 // Marks an order Shipped with its shipping details, all needed: the actual shipping date (today to start with), the
@@ -639,7 +601,7 @@ function ShipOrder({ order, onClose }: { order: Order; onClose: () => void }) {
           const v = formValues(event);
           ship.mutate(
             {
-              production_status: "shipped",
+              order_status: "shipped",
               actual_ship_date: v.actual_ship_date,
               shipping_method: v.shipping_method.trim(),
               tracking_number: v.tracking_number.trim(),
@@ -667,19 +629,19 @@ function ShipOrder({ order, onClose }: { order: Order; onClose: () => void }) {
   );
 }
 
-// Picks the factory a Ready for prod order goes to, and starts its production.
-function StartProduction({ order, onClose, setField }: { order: Order; onClose: () => void; setField: ReturnType<typeof useSetOrderField> }) {
+// Picks the factory a complete New order goes to.
+function SendToFactory({ order, onClose, setField }: { order: Order; onClose: () => void; setField: ReturnType<typeof useSetOrderField> }) {
   const factories = useFactories();
   return (
-    <Dialog title="Start production" onClose={onClose}>
+    <Dialog title="Send to factory" onClose={onClose}>
       <form
         className="stack"
         onSubmit={(event) => {
           const v = formValues(event);
-          setField.mutate({ field: "start_production", value: v.factory_id }, { onSuccess: onClose });
+          setField.mutate({ field: "factory_id", value: v.factory_id }, { onSuccess: onClose });
         }}
       >
-        <p className="muted small">Order {order.margen_order_id} goes In production at this factory, which sees it from now on.</p>
+        <p className="muted small">The factory sees order {order.margen_order_id} from now on, and gets an email about it.</p>
         <label>
           <Needed>Factory</Needed>
           <select name="factory_id" required key={factories.data ? "ready" : "loading"} defaultValue="">
@@ -693,34 +655,30 @@ function StartProduction({ order, onClose, setField }: { order: Order; onClose: 
             ))}
           </select>
         </label>
-        <FormButtons label="Start production" cancel={onClose} busy={setField.isPending} />
+        <FormButtons label="Send to factory" cancel={onClose} busy={setField.isPending} />
       </form>
     </Dialog>
   );
 }
 
-// The factory's Production and Est. shipping cells in the Orders list, each saved as soon as it changes.
+// The factory's Status and Est. shipping cells in the Orders list, each saved as soon as it changes.
 function FactoryRowCells({ order }: { order: Order }) {
   const setField = useSetOrderField(order);
-  const [shipping, setShipping] = useState(false);
+  const { change, dialog, busy } = useStatusChange(order, false);
   const id = order.margen_order_id;
   return (
     <>
       <td>
         <select
           className="cell-input"
-          aria-label={`Production status of ${id}`}
-          value={order.production_status ?? ""}
-          disabled={setField.isPending}
-          onChange={(e) =>
-            e.target.value === "shipped" && order.production_status !== "shipped"
-              ? setShipping(true)
-              : setField.mutate({ field: "production_status", value: e.target.value })
-          }
+          aria-label={`Status of ${id}`}
+          value={order.order_status}
+          disabled={busy || orderStatusChoices(order, false).length < 2}
+          onChange={(e) => change(e.target.value)}
         >
-          <Options labels={productionLabels(order)} emptyLabel={notStartedAllowed(order) ? "Not started" : undefined} />
+          <Options labels={orderStatusLabels(order, false)} />
         </select>
-        {shipping && <ShipOrder order={order} onClose={() => setShipping(false)} />}
+        {dialog}
       </td>
       <td>
         <DatePicker
@@ -770,14 +728,10 @@ function FactoryOrderIdCell({ order }: { order: Order }) {
   );
 }
 
-// Both statuses, next to the order's name at the top of its page: the order status, then production's.
-const OrderStatuses = ({ order }: { order: Order }) => (
+// The status, next to the order's name at the top of its page.
+const OrderStatus = ({ order, club }: { order: Order; club?: boolean }) => (
   <span className="title-statuses">
-    <OrderBadge status={order.order_status} />
-    <span title="Production status">
-      {/* Not started has no colour of its own: an outlined, see-through badge the same size as the others. */}
-      {order.production_status ? <ProductionBadge status={order.production_status} /> : <span className="status status-outline">Not started</span>}
-    </span>
+    <OrderBadge status={order.order_status} club={club} />
   </span>
 );
 
@@ -788,15 +742,14 @@ const detail = (term: string, value: ReactNode, className?: string) => (
   </div>
 );
 
-// Received or Ready for prod: no factory has the order yet, so its factory order ID and shipping details are still empty.
-const beforeProduction = (order: Pick<Order, "order_status">) => order.order_status === "received" || order.order_status === "accepted";
-// Whether to show the factory order ID: from production on, or before if one was filled in anyway.
+// New: no factory has the order yet, so its factory order ID and shipping details are still empty.
+const beforeProduction = (order: Pick<Order, "order_status">) => order.order_status === "new";
+// Whether to show the factory order ID: once a factory has the order, or before if one was filled in anyway.
 const showsFactoryOrderId = (order: Pick<Order, "order_status" | "factory_order_id">) => !beforeProduction(order) || Boolean(order.factory_order_id);
-// Whether to show the factory: from Ready for prod on, when one can be picked, or before if one is set anyway.
-const showsFactory = (order: Pick<Order, "order_status" | "factory_id">) => order.order_status !== "received" || Boolean(order.factory_id);
+const showsFactory = (order: Pick<Order, "order_status" | "factory_id">) => !beforeProduction(order) || Boolean(order.factory_id);
 
-// The shipping details, once the order can have any: the factory fills them in after production starts, so a Received
-// or Ready for prod order leaves them out, unless one was filled in anyway.
+// The shipping details, once the order can have any: the factory fills them in, so a New order leaves
+// them out, unless one was filled in anyway.
 function shippingDetails(order: Order) {
   const anyFilled = order.estimated_ship_date || order.actual_ship_date || order.shipping_method || order.tracking_number;
   if (beforeProduction(order) && !anyFilled) return null;
@@ -811,31 +764,37 @@ function shippingDetails(order: Order) {
 }
 
 // The warning sign before an order in the admin's lists when it's missing something the order page warns about.
-// Red when the order can't be marked Ready for prod without it. Hovering it lists what's missing.
+// Red when the order can't be sent to a factory without it. Hovering it lists what's missing.
 function OrderWarning({ order }: { order: Order }) {
   return <WarningSign missing={listWarnings(order)} testId={`order-warning-${order.id}`} />;
 }
 
-// For a Received order: whether it seems to have everything it needs to be Ready for prod, and what's missing.
+const ReadyTick = () => (
+  <span className="ready-tick" role="img" aria-label="Ready to send" title="Ready to send to a factory">
+    ✓
+  </span>
+);
+
+// For a New order: whether it has everything a factory needs, and what's missing.
 export function ReadinessBar({ order }: { order: Order }) {
   const checks = readinessOf(order);
   const ready = isReady(checks);
   const needed = checks.filter((c) => !c.ok && c.needed);
   const worth = checks.filter((c) => !c.ok && !c.needed);
   return (
-    <section className={`card readiness ${ready ? "ready" : "not-ready"}`} aria-label="Ready for prod?">
+    <section className={`card readiness ${ready ? "ready" : "not-ready"}`} aria-label="Ready to send?">
       <div className="readiness-head">
         <span className="readiness-icon" aria-hidden="true">
           {ready ? "✓" : "!"}
         </span>
         <div className="readiness-title">
-          <strong>{ready ? "Can be marked Ready for prod" : "Not ready for prod yet"}</strong>
+          <strong>{ready ? "Ready to send to a factory" : "Not complete yet"}</strong>
           <span className="muted small">
             {ready
               ? worth.length
                 ? "Everything needed is there; a few details are still worth adding."
                 : "The order has everything it needs."
-              : `Missing ${plural(needed.length, "thing")} before it can be marked Ready for prod.`}
+              : `Missing ${plural(needed.length, "thing")} before it can be sent to a factory.`}
           </span>
         </div>
       </div>
@@ -864,7 +823,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
       <div className="page-head">
         <div className="title-block">
           <h1>
-            <span className="mono">{order.margen_order_id}</span> <OrderStatuses order={order} />
+            <span className="mono">{order.margen_order_id}</span> <OrderStatus order={order} />
           </h1>
           {(showsFactoryOrderId(order) || archivedNote(order)) && (
             <p className="muted">
@@ -890,7 +849,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
             </button>
         </>
       </div>
-      {order.order_status === "received" && !order.archived_at && <ReadinessBar order={order} />}
+      {order.order_status === "new" && !order.archived_at && <ReadinessBar order={order} />}
       {/* One full-width card per row: the details read across, the items and history below. */}
       <div className="detail-grid stacked titles-outside">
         <section className="card section half">
@@ -915,6 +874,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
                   ),
                 )}
                 {showsFactory(order) && detail("Factory", <OrderFactory order={order} />)}
+                {showsFactory(order) && <ApprovalLines order={order} />}
                 {detail("Add-ons", <OrderAddons order={order} />)}
                 {neededByAndRace(order, detail, true)}
                 {shippingDetails(order)}
@@ -923,7 +883,7 @@ function OrderPage({ order, editing }: { order: Order; editing: boolean }) {
           </>
         </section>
         <section className="card section half">
-          <OrderDelivery order={order} canEdit={order.production_status !== "shipped"} />
+          <OrderDelivery order={order} canEdit={order.order_status !== "shipped"} />
         </section>
         <section className="card section">
           <OrderLines order={order} canEdit />
@@ -984,13 +944,13 @@ function ShippingForm({ order }: { order: Order }) {
           save.mutate(shippingRow(v));
         }}
       >
-        {order.production_status !== "shipped" && (
+        {order.order_status !== "shipped" && (
           <p className="muted small">
             Marking the order Shipped asks for the actual shipping date, the shipping method and the tracker. You can fill
             them in here ahead of time.
           </p>
         )}
-        <ShippingFields order={order} shipped={order.production_status === "shipped"} />
+        <ShippingFields order={order} shipped={order.order_status === "shipped"} />
         <div className="form-actions">
           <button type="submit" className="primary" disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save changes"}
@@ -1002,7 +962,7 @@ function ShippingForm({ order }: { order: Order }) {
 }
 
 // What a factory user sees: the order's details and items, with no club details. They can change
-// the production status and the shipping details, and nothing else; the database enforces that too.
+// its own steps of the status and the shipping details, and nothing else; the database enforces that too.
 function FactoryOrderPage({ order }: { order: Order }) {
   return (
     <>
@@ -1010,7 +970,7 @@ function FactoryOrderPage({ order }: { order: Order }) {
       <div className="page-head">
         <div className="title-block">
           <h1>
-            <span className="mono">{order.margen_order_id}</span> <OrderStatuses order={order} />
+            <span className="mono">{order.margen_order_id}</span> <OrderStatus order={order} />
           </h1>
           {(showsFactoryOrderId(order) || archivedNote(order)) && (
             <p className="muted">
@@ -1028,6 +988,7 @@ function FactoryOrderPage({ order }: { order: Order }) {
           <dl className="details across">
             {detail("Margen order ID", order.margen_order_id, "mono")}
             {showsFactoryOrderId(order) && detail("Factory order ID", <OrDash>{order.factory_order_id}</OrDash>, "mono")}
+            <ApprovalLines order={order} />
             {detail("Add-ons", <OrderAddons order={order} />)}
             {neededByAndRace(order, detail)}
             {detail("Added", formatDate(order.created_at))}
@@ -1062,7 +1023,7 @@ function ClubOrderPage({ order }: { order: Order }) {
       <div className="page-head">
         <div className="title-block">
           <h1>
-            <span className="mono">{order.margen_order_id}</span> <OrderStatuses order={order} />
+            <span className="mono">{order.margen_order_id}</span> <OrderStatus order={order} club />
           </h1>
           <p className="muted">
             Added {formatDate(order.created_at)}

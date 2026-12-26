@@ -1,44 +1,58 @@
-import { ORDER_STATUSES, PRODUCTION_STATUSES } from "./constants";
+import { ORDER_STATUSES } from "./constants";
 
-// The status flow, as the database enforces it (supabase/migrations/20261124170000_order_status_flow.sql),
-// so menus offer only the changes it will accept. Nobody jumps a step, admins included.
+// The status flow, as the database enforces it (supabase/migrations/20261226100000_one_order_status.sql), so buttons
+// and menus offer only the changes it will accept. Nobody jumps a step, admins included.
 
-type FlowOrder = { order_status: string; production_status: string | null; factory_id: string | null; archived_at?: string | null };
+type FlowOrder = { order_status: string; factory_id?: string | null; archived_at?: string | null };
 
-// Production steps in order; null is Not started.
-export const PRODUCTION_STEPS: (string | null)[] = [null, ...Object.keys(PRODUCTION_STATUSES)];
+// The steps in order. Cancelled sits beside them: any step before Shipped can go there.
+export const ORDER_STEPS = ["new", "sent_to_factory", "factory_accepted", "artwork_approved", "in_production", "shipped"];
 
-const OPEN = ["received", "accepted", "in_production"];
+// The moves that are the factory's own; the others are MARGEN's (which can make these too, for a factory that doesn't
+// use the Dashboard).
+const FACTORY_MOVES = [
+  ["artwork_approved", "in_production"],
+  ["in_production", "shipped"],
+];
+const isFactoryMove = (from: string, to: string) => FACTORY_MOVES.some(([a, b]) => (a === from && b === to) || (a === to && b === from));
 
-// The order statuses an order can be given by hand, its current one first.
-// In production and Shipped otherwise come from the flow: assigning a factory, and production Shipped.
-export function orderStatusChoices(order: FlowOrder): string[] {
+// The statuses an order can be given now, its current one first: the next step, the one before to undo a mistake, and
+// Cancelled for admins.
+export function orderStatusChoices(order: FlowOrder, admin: boolean): string[] {
   const now = order.order_status;
-  if (order.archived_at) return [now];
-  const next: string[] = [];
-  if (now === "received") next.push("accepted");
-  if (now === "accepted") next.push("received");
-  if (now === "accepted" && order.factory_id) next.push("in_production");
-  if (OPEN.includes(now)) next.push("cancelled");
-  return [now, ...next];
+  const at = ORDER_STEPS.indexOf(now);
+  if (order.archived_at || at < 0) return [now];
+  const steps = [ORDER_STEPS[at - 1], ORDER_STEPS[at + 1]].filter((s) => s && (admin || isFactoryMove(now, s)));
+  return [now, ...steps, ...(admin && now !== "shipped" ? ["cancelled"] : [])];
 }
 
-// The production statuses an order can be given: one step either way while it's In production, and
-// one step back from Shipped once it has shipped. Its current one comes first.
-export function productionChoices(order: FlowOrder): (string | null)[] {
-  const now = order.production_status;
-  if (order.archived_at) return [now];
-  const at = PRODUCTION_STEPS.indexOf(now);
-  const back = at > 0 ? [PRODUCTION_STEPS[at - 1]] : [];
-  const on = at >= 0 && at < PRODUCTION_STEPS.length - 1 ? [PRODUCTION_STEPS[at + 1]] : [];
-  if (order.order_status === "in_production") return [now, ...back, ...on];
-  if (order.order_status === "shipped") return [now, ...back];
-  return [now];
+// Menu labels for the choices, in flow order.
+export const orderStatusLabels = (order: FlowOrder, admin: boolean) => {
+  const allowed = orderStatusChoices(order, admin);
+  return Object.fromEntries(Object.entries(ORDER_STATUSES).filter(([key]) => allowed.includes(key)));
+};
+
+// What an order's next step is, as the one main button at the top of its page. Nothing for a shipped, cancelled or
+// archived order, nor for a factory when the next step is MARGEN's, nor while a file must be approved (approvalStepOf).
+const STEP_LABELS: Record<string, [admin: string, factory: string]> = {
+  sent_to_factory: ["Send to factory", ""],
+  in_production: ["Start production", "Start production"],
+  shipped: ["Mark shipped", "Mark shipped"],
+};
+export function nextOrderStep(order: FlowOrder, admin: boolean): { label: string; to: string } | null {
+  const to = ORDER_STEPS[ORDER_STEPS.indexOf(order.order_status) + 1];
+  if (!to || !(to in STEP_LABELS) || !ORDER_STEPS.includes(order.order_status) || !orderStatusChoices(order, admin).includes(to)) return null;
+  return { label: STEP_LABELS[to][admin ? 0 : 1], to };
 }
 
-// What a factory must fill in before setting production to Shipped, as the database enforces it
-// (supabase/migrations/20261130120000_factory_ships_with_details.sql). The actual shipping date isn't needed:
-// it becomes today's date if it's empty.
+// The file MARGEN must approve for the order to move on: the factory's job sheet or PI, then its artwork. Nobody can skip
+// one, admins included.
+export type ApprovalStep = "document" | "artwork";
+export const approvalStepOf = (order: FlowOrder): ApprovalStep | null =>
+  order.archived_at ? null : order.order_status === "sent_to_factory" ? "document" : order.order_status === "factory_accepted" ? "artwork" : null;
+
+// What must be filled in before an order is marked Shipped. The actual shipping date isn't needed: it becomes today's
+// date if it's empty.
 type ShippingDetails = { shipping_method: string | null; tracking_number: string | null };
 export function missingToShip(order: ShippingDetails): string[] {
   const missing: string[] = [];
@@ -47,40 +61,13 @@ export function missingToShip(order: ShippingDetails): string[] {
   return missing;
 }
 
-// Whether the order can be assigned to a factory, moved or taken off one now.
-export const canChangeFactory = (order: FlowOrder) => !order.archived_at && (order.order_status === "accepted" || order.order_status === "in_production");
+// Whether the order can be moved to another factory now: it then goes back to Sent to factory there. A New order gets
+// its factory from Send to factory.
+export const canChangeFactory = (order: FlowOrder) =>
+  !order.archived_at && ["sent_to_factory", "factory_accepted", "artwork_approved", "in_production"].includes(order.order_status);
 
-// Only Shipped orders can be archived; an archived order's statuses and factory don't change until it is unarchived.
+// Whether the factory can be taken off, which makes the order New again: not once its artwork is approved.
+export const canRemoveFactory = (order: FlowOrder) => ["sent_to_factory", "factory_accepted"].includes(order.order_status);
+
+// Only Shipped orders can be archived; an archived order's status and factory don't change until it is unarchived.
 export const canArchive = (order: FlowOrder) => order.order_status === "shipped";
-
-// Whether the factory can be taken off: not once production has gone past its Accepted step.
-export const canRemoveFactory = (order: FlowOrder) => PRODUCTION_STEPS.indexOf(order.production_status) <= PRODUCTION_STEPS.indexOf("accepted");
-
-// Menu labels for the choices, in flow order.
-export const orderStatusLabels = (order: FlowOrder) => {
-  const allowed = orderStatusChoices(order);
-  return Object.fromEntries(Object.entries(ORDER_STATUSES).filter(([key]) => allowed.includes(key)));
-};
-export const productionLabels = (order: FlowOrder) => {
-  const allowed = productionChoices(order);
-  return Object.fromEntries(Object.entries(PRODUCTION_STATUSES).filter(([key]) => allowed.includes(key)));
-};
-// Whether Not started is one of the production choices.
-export const notStartedAllowed = (order: FlowOrder) => productionChoices(order).includes(null);
-
-// Why a change the flow doesn't allow is refused, or null when it's allowed. Used to check an import.
-export function orderStatusProblem(order: FlowOrder, to: string): string | null {
-  if (orderStatusChoices(order).includes(to)) return null;
-  if (order.archived_at) return "the order is archived: unarchive it first";
-  if (order.order_status === "shipped" || order.order_status === "cancelled") return `the order is ${ORDER_STATUSES[order.order_status]}, so its status can't change`;
-  if (to === "in_production") return "an order goes In production when it is assigned to a factory";
-  if (to === "shipped") return "an order is marked Shipped when its production is set to Shipped";
-  return `an order can't go from ${ORDER_STATUSES[order.order_status]} to ${ORDER_STATUSES[to]}`;
-}
-export function productionProblem(order: FlowOrder, to: string | null): string | null {
-  if (productionChoices(order).includes(to)) return null;
-  const label = (s: string | null) => (s ? PRODUCTION_STATUSES[s] : "Not started");
-  if (order.archived_at) return "the order is archived: unarchive it first";
-  if (order.order_status !== "in_production" && order.order_status !== "shipped") return "production can only change while the order is In production";
-  return `production can't go from ${label(order.production_status)} to ${label(to)}: one step at a time`;
-}

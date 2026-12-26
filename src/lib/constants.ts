@@ -58,39 +58,38 @@ export const MEETING_ANSWER_TONES: Record<string, string> = { invited: "yellow",
 export const MEETING_KINDS: Record<string, string> = { call: "Call", in_person: "In person" };
 export const FREE_KINDS: Record<string, string> = { call: "Call", in_person: "In person", either: "Either" };
 
-// Must match the check constraints on orders.order_status and orders.production_status.
-// The order status stored as "accepted" reads Ready for prod; production keeps its own Accepted step.
+// An order's one status, the same steps for every factory. Must match the check constraint on orders.order_status and
+// send-emails' templates.ts. "factory_accepted" reads Accepted: past changes hold an older "accepted" (Ready for prod).
 export const ORDER_STATUSES: Record<string, string> = {
-  received: "Received",
-  accepted: "Ready for prod",
+  new: "New",
+  sent_to_factory: "Sent to factory",
+  factory_accepted: "Accepted",
+  artwork_approved: "Artwork approved",
   in_production: "In production",
   shipped: "Shipped",
   cancelled: "Cancelled",
 };
-export const PRODUCTION_STATUSES: Record<string, string> = {
-  received: "Received",
-  accepted: "Accepted",
-  artwork_in_progress: "Artwork in progress",
-  in_printing_queue: "In printing queue",
-  sewing: "Sewing",
-  trimming: "Trimming",
-  shipped: "Shipped",
-};
 // Orders still being worked on, as opposed to shipped or cancelled.
-export const OPEN_ORDER_STATUSES = ["received", "accepted", "in_production"];
+export const OPEN_ORDER_STATUSES = ["new", "sent_to_factory", "factory_accepted", "artwork_approved", "in_production"];
 export const ORDER_TONES: Record<string, string> = {
-  received: "orange",
-  accepted: "yellow",
+  new: "orange",
+  sent_to_factory: "yellow",
+  factory_accepted: "yellow",
+  artwork_approved: "yellow",
   in_production: "yellow",
   shipped: "success",
   cancelled: "danger",
 };
+// What a club sees: Received, In production (from the moment a factory has the order) and Shipped, or Cancelled. The
+// steps in between are MARGEN's and the factory's.
+export const CLUB_STATUSES: Record<string, string> = { new: "Received", in_production: "In production", shipped: "Shipped", cancelled: "Cancelled" };
+export const clubStatus = (status: string) => (status in CLUB_STATUSES ? status : "in_production");
 // The order pages in the menu, and the order statuses each one lists. Cancelled orders and archived
 // ones (whatever their status) are on Archived instead.
 export type OrderList = "customs" | "production-orders" | "shipped-orders";
 export const ORDER_LISTS: Record<OrderList, string[]> = {
-  customs: ["received", "accepted"],
-  "production-orders": ["in_production"],
+  customs: ["new"],
+  "production-orders": ["sent_to_factory", "factory_accepted", "artwork_approved", "in_production"],
   "shipped-orders": ["shipped"],
 };
 // The page an order is listed on.
@@ -98,7 +97,6 @@ export const orderListOf = (o: { order_status: string; archived_at: string | nul
   o.archived_at || o.order_status === "cancelled"
     ? "archived-orders"
     : ((Object.keys(ORDER_LISTS) as OrderList[]).find((l) => ORDER_LISTS[l].includes(o.order_status)) ?? "customs");
-export const productionLabel = (status: string | null) => (status ? PRODUCTION_STATUSES[status] : "Not started");
 
 // Every size, in the order they're shown and sorted: kids, adult, waist, one size. Must match private.sizes() in the
 // database (see the style_sizes migration). Each style picks its own sizes from these.
@@ -157,7 +155,7 @@ export type PageName =
   | "label";
 
 // inMenu false: the page isn't in the menu, but the roles can still open it (from a button or a link).
-export type Page = { name: PageName; label: string; roles: Role[]; group?: string; inMenu?: false };
+export type Page = { name: PageName; label: string; roles: Role[]; group?: string; inMenu?: false; notInMenuFor?: Role[] };
 
 // Menu order, and which roles see each page. The first visible page is the home page.
 // Hiding a page here is only cosmetic: the database's access rules are what protect the data.
@@ -179,9 +177,9 @@ export const PAGES: Page[] = [
   // Orders sent from the Order Entry page (#/order), waiting to be turned into orders: the inbox, so first.
   { name: "order-requests", label: "Requests", roles: ["admin"], group: "Orders" },
   // Factory users see only the orders assigned to their factory; club users only their organization's.
-  // Orders are listed by order status: new ones (received or accepted), those in production, and shipped
-  // ones. Each order opens at #/customs/<id>.
-  { name: "customs", label: "Received & ready", roles: ["admin", "factory", "club"], group: "Orders" },
+  // Orders are listed by status: new ones, those a factory has, and shipped ones. Each order opens at #/customs/<id>.
+  // A factory only gets an order once it's sent to it, so its menu leaves New orders out.
+  { name: "customs", label: "New orders", roles: ["admin", "factory", "club"], group: "Orders", notInMenuFor: ["factory"] },
   { name: "production-orders", label: "In production", roles: ["admin", "factory", "club"], group: "Orders" },
   { name: "shipped-orders", label: "Shipped", roles: ["admin", "factory", "club"], group: "Orders" },
   // Cancelled orders, and orders an admin has archived whatever their status; they leave the other pages.

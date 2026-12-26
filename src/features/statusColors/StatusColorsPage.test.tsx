@@ -45,9 +45,9 @@ describe("Status colors page", () => {
     expect(save).toBeDisabled();
     expect(screen.getByTestId("badge-order:shipped")).toHaveStyle({ backgroundColor: "#006400", color: "#fdfdfd" });
 
-    // Pick a color for Received: the badge previews it with readable text.
-    fireEvent.change(screen.getByLabelText("Color for order status Received"), { target: { value: "#ffe066" } });
-    expect(screen.getByTestId("badge-order:received")).toHaveStyle({ backgroundColor: "#ffe066", color: "#282828" });
+    // Pick a color for New: the badge previews it with readable text.
+    fireEvent.change(screen.getByLabelText("Color for order status New"), { target: { value: "#ffe066" } });
+    expect(screen.getByTestId("badge-order:new")).toHaveStyle({ backgroundColor: "#ffe066", color: "#282828" });
     expect(screen.getByText("1 change not saved yet.")).toBeInTheDocument();
 
     // Set Shipped back to its built-in color.
@@ -57,7 +57,7 @@ describe("Status colors page", () => {
     await user.click(save);
     await waitFor(() => expect(screen.getByText("Saved the status colors. Everyone sees them now.")).toBeInTheDocument());
     expect(writes).toEqual([
-      { table: "status_colors", upsert: [expect.objectContaining({ kind: "order", status: "received", background: "#ffe066" })] },
+      { table: "status_colors", upsert: [expect.objectContaining({ kind: "order", status: "new", background: "#ffe066" })] },
       { table: "status_colors", delete: "order:shipped" },
     ]);
     expect(save).toBeDisabled();

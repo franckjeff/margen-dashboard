@@ -105,7 +105,7 @@ export function Layout() {
   }, [pathname, navigated]);
 
   // Gather consecutive pages of the same group under one heading. Help sits apart, beside the signed-in user.
-  const pages = visiblePages(role).filter((p) => p.inMenu !== false);
+  const pages = visiblePages(role).filter((p) => p.inMenu !== false && !p.notInMenuFor?.includes(role));
   const helpPages = pages.filter((p) => p.group === MENU_FOOTER_GROUP);
   const grouped: MenuEntry[] = [];
   for (const p of pages) {

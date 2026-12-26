@@ -3,17 +3,11 @@ import { useDbAction } from "../../data/mutations";
 import { statusColorKey, useStatusColors, type StatusColors } from "../../data/queries";
 import { QueryGate } from "../../components/ui";
 import { builtInColor, textOn } from "../../lib/colors";
-import { ORDER_STATUSES, ORDER_TONES, PRODUCTION_STATUSES } from "../../lib/constants";
+import { ORDER_STATUSES, ORDER_TONES } from "../../lib/constants";
 import { DbError, supabase } from "../../lib/supabase";
 
-type Kind = "order" | "production";
 // Unsaved changes: a color, or null to go back to the built-in color.
 type Draft = Record<string, string | null>;
-
-const SECTIONS: { kind: Kind; title: string; statuses: Record<string, string>; tone: (status: string) => string }[] = [
-  { kind: "order", title: "Order status", statuses: ORDER_STATUSES, tone: (s) => ORDER_TONES[s] },
-  { kind: "production", title: "Production status", statuses: PRODUCTION_STATUSES, tone: (s) => (s === "shipped" ? "success" : "accent") },
-];
 
 // Writes the changed colors, and removes the ones set back to built-in.
 async function saveColors(draft: Draft) {
@@ -80,9 +74,8 @@ function ColorsForm({ saved }: { saved: StatusColors }) {
         save.mutate(draft, { onSuccess: () => setDraft({}) });
       }}
     >
-      {SECTIONS.map(({ kind, title, statuses, tone }) => (
-        <section key={kind} className="card section">
-          <h2>{title}</h2>
+        <section className="card section">
+          <h2>Order status</h2>
           <div className="table-scroll">
             <table className="static">
               <thead>
@@ -94,15 +87,15 @@ function ColorsForm({ saved }: { saved: StatusColors }) {
                 </tr>
               </thead>
               <tbody>
-                {Object.entries(statuses).map(([status, label]) => {
-                  const key = statusColorKey(kind, status);
+                {Object.entries(ORDER_STATUSES).map(([status, label]) => {
+                  const key = statusColorKey(status);
                   const color = current(key);
                   return (
                     <tr key={key}>
                       <td className="strong">{label}</td>
                       <td>
                         <span
-                          className={`status tone-${tone(status)}`}
+                          className={`status tone-${ORDER_TONES[status]}`}
                           style={color ? { backgroundColor: color, color: textOn(color) } : undefined}
                           data-testid={`badge-${key}`}
                         >
@@ -116,7 +109,7 @@ function ColorsForm({ saved }: { saved: StatusColors }) {
                           className="color-input"
                           value={color ?? builtInColor(key)}
                           onChange={(e) => choose(key, e.target.value)}
-                          aria-label={`Color for ${title.toLowerCase()} ${label}`}
+                          aria-label={`Color for order status ${label}`}
                         />
                       </td>
                       <td className="num">
@@ -125,7 +118,7 @@ function ColorsForm({ saved }: { saved: StatusColors }) {
                             type="button"
                             className="ghost small"
                             onClick={() => choose(key, null)}
-                            aria-label={`Use the built-in color for ${title.toLowerCase()} ${label}`}
+                            aria-label={`Use the built-in color for order status ${label}`}
                           >
                             Use built-in color
                           </button>
@@ -140,7 +133,6 @@ function ColorsForm({ saved }: { saved: StatusColors }) {
             </table>
           </div>
         </section>
-      ))}
       <div className="form-actions">
         <button type="submit" className="primary" disabled={!changed || save.isPending}>
           {save.isPending ? "Saving…" : "Save changes"}

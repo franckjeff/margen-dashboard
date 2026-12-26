@@ -133,7 +133,7 @@ export type Lead = Tables<"leads">;
 type DeliveryField = Extract<keyof Tables<"orders">, `delivery_${string}`>;
 // Only an order's own page reads these and the delivery details.
 type PageField = DeliveryField | "delivery_from_organization" | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id";
-export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
+export type Order = Omit<Tables<"orders">, "created_at" | "sent_to_factory_at" | PageField> &
   Partial<Pick<Tables<"orders">, PageField>> & {
   created_at: string;
   // currency: what the organization's orders are priced in today (see the currencies migration).
@@ -422,10 +422,14 @@ export function useLeads() {
 // (has_contact_email on orders), so the orders queries type their rows themselves.
 // An order's columns without has_contact_email, which the database works out one order at a time: reports leave it out.
 const ORDER_REPORT_COLUMNS =
-  "id, margen_order_id, factory_order_id, order_status, production_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name, currency), factory:factories(id, name), pieces, addon_ids";
+  "id, margen_order_id, factory_order_id, order_status, organization_id, organization_name, factory_id, estimated_ship_date, actual_ship_date, shipping_method, tracking_number, archived_at, created_at, organization:organizations(id, name, currency), factory:factories(id, name), pieces, addon_ids";
 const ORDER_COLUMNS = `${ORDER_REPORT_COLUMNS}, has_contact_email:order_has_contact_email`;
 
-// Where an order goes. Only its page reads them: the order lists and reports don't.
+// What the lists show an order as: with the delivery details it needs before it can be sent to a factory, so they can say
+// whether it's ready (see readiness.ts).
+const ORDER_LIST_COLUMNS = `${ORDER_COLUMNS}, delivery_name, delivery_phone, delivery_address_line1, delivery_city, delivery_country`;
+
+// Where an order goes. Only its page reads them all: the lists read the ones above, reports none.
 const DELIVERY_COLUMNS =
   "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note, delivery_from_organization";
 
@@ -447,7 +451,7 @@ export function useOrdersOf(column: "organization_id" | "factory_id", id: string
     queryKey: keys.ordersOf(column, id),
     queryFn: async (): Promise<Order[]> =>
       unwrap(
-        await supabase.from("orders").select(ORDER_COLUMNS).eq(column, id).order("created_at", { ascending: false }).overrideTypes<Order[], { merge: false }>(),
+        await supabase.from("orders").select(ORDER_LIST_COLUMNS).eq(column, id).order("created_at", { ascending: false }).overrideTypes<Order[], { merge: false }>(),
       ),
   });
 }
@@ -465,7 +469,6 @@ const ORDER_SORTS = {
   organization: "sort_organization",
   factory: "sort_factory",
   status: "sort_status",
-  production: "sort_production",
   ship: "estimated_ship_date",
   pieces: "pieces",
   archived: "archived_at",
@@ -499,7 +502,7 @@ export function useOrderList(list: OrderList | "archived-orders", search: string
     initialPageParam: null as ListKey | null,
     placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }): Promise<{ orders: (Order & ListKey)[]; total: number }> => {
-      const columns = column ? `${ORDER_COLUMNS}, sort_value:${column}` : ORDER_COLUMNS;
+      const columns = column ? `${ORDER_LIST_COLUMNS}, sort_value:${column}` : ORDER_LIST_COLUMNS;
       let query = supabase.from("order_list").select(columns, pageParam ? undefined : { count: "exact" });
       // The database takes a single "or" filter, so the list's and the next page's are joined into one.
       query = pageParam ? query.or(`and(or(${orderListFilter(list)}),or(${listAfter(pageParam, column, sort.descending)}))`) : query.or(orderListFilter(list));
@@ -527,7 +530,6 @@ export type OrderMatch = {
   organization_id?: string | null;
   factory_id?: string | null;
   order_status?: string;
-  production_status?: string | null;
   added_from?: string; // added at or after this time
   added_before?: string; // added before this time
   order_id_contains?: string; // part of the Margen or factory order ID, in any case
@@ -561,7 +563,7 @@ const after = (last: OrderKey) =>
 // when both need one they're joined into one.
 function matching<Q extends OrderFilters<Q>>(query: Q, match: OrderMatch, afterOrder?: OrderKey): Q {
   let filtered = query;
-  for (const column of ["organization_id", "factory_id", "order_status", "production_status"] as const) {
+  for (const column of ["organization_id", "factory_id", "order_status"] as const) {
     const value = match[column];
     if (value === null) filtered = filtered.is(column, null);
     else if (value !== undefined) filtered = filtered.eq(column, value);
@@ -1044,7 +1046,7 @@ export function useFactories() {
       const rows = unwrap(
         await supabase
           .from("factories")
-          .select(`id, name, country, description, created_at, recipient_name, recipient_phone, address_line1, address_line2, city, state, postal_code, factory_contacts(is_default, contacts(${LINKED_CONTACT})), order_count:factory_order_count, open_order_count:factory_open_order_count`)
+          .select(`id, name, country, description, order_document, created_at, recipient_name, recipient_phone, address_line1, address_line2, city, state, postal_code, factory_contacts(is_default, contacts(${LINKED_CONTACT})), order_count:factory_order_count, open_order_count:factory_open_order_count`)
           .order("name")
           .overrideTypes<(Omit<Factory, "contacts"> & { factory_contacts: ContactLinks })[], { merge: false }>(),
       );
@@ -1246,8 +1248,6 @@ export function useEmailSettings() {
 export type OrderCounts = {
   orders: number;
   order_statuses: Record<string, number>;
-  // Orders in production at each production step; not_started when none is set.
-  production_statuses: Record<string, number>;
 };
 export function useMyOrderCounts() {
   return useQuery({
@@ -1265,17 +1265,17 @@ export function useFactoryOrderCounts(factoryId: string) {
 }
 
 // Badge colors admins chose on the Status colors page, read by everyone signed in.
-// "order:received" -> "#ffa94d"; a status that isn't listed keeps the app's built-in color.
+// "order:new" -> "#ffa94d"; a status that isn't listed keeps the app's built-in color.
 export type StatusColors = Record<string, string>;
-export const statusColorKey = (kind: "order" | "production", status: string) => `${kind}:${status}`;
+export const statusColorKey = (status: string) => `order:${status}`;
 
 export function useStatusColors() {
   return useQuery({
     queryKey: keys.statusColors,
     queryFn: async (): Promise<StatusColors> => {
-      const { data, error } = await supabase.from("status_colors").select("kind, status, background");
+      const { data, error } = await supabase.from("status_colors").select("status, background");
       if (error) throw new DbError(error);
-      return Object.fromEntries(data.map((c) => [statusColorKey(c.kind as "order" | "production", c.status), c.background]));
+      return Object.fromEntries(data.map((c) => [statusColorKey(c.status), c.background]));
     },
     // They rarely change; a badge doesn't need to refetch them on every page.
     staleTime: 5 * 60_000,

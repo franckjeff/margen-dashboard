@@ -6,6 +6,8 @@ describe("auditValue", () => {
     // Statuses that no longer exist keep their old names in older changes.
     expect(auditValue("order_status", "on_hold")).toBe("On hold");
     expect(auditValue("order_status", "done")).toBe("Done");
+    expect(auditValue("order_status", "factory_accepted")).toBe("Accepted");
+    expect(auditValue("order_status", "accepted")).toBe("Ready for prod");
     expect(auditValue("production_status", null)).toBe("Not started");
     expect(auditValue("production_status", "in_printing_queue")).toBe("In printing queue");
     expect(auditValue("factory_order_id", null)).toBe("None");
