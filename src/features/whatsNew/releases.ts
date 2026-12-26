@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.37.1",
+    date: "2026-12-27",
+    summary: "Adding items to an order is clearer, one step at a time.",
+    notes: {
+      admin: [{title: "Clearer order items", text: "When you edit an order's items, choose the style first: the item, then its gender, size and quantity, show as you go, each with its name above it. You're only asked for what that item needs."}, {title: "Add-ons with the items", text: "A style's add-ons show under the items as soon as you choose the style. They're no longer in the Edit window of Order details, which still shows the ones chosen."}],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.37.0",
     date: "2026-12-27",
     summary: "One simpler status for every order, with the job sheet or PI and the artwork approved before production.",
