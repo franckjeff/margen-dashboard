@@ -1,4 +1,4 @@
-import { arrange, arrangeTiles, change, isUsual, moveBy, moveTile, moveTo, setTiles } from "./layout";
+import { arrange, arrangeTiles, change, isUsual, moveTile, moveTo, setTiles } from "./layout";
 
 const sections = [
   { id: "welcome", label: "Welcome back", half: true },
@@ -39,13 +39,10 @@ describe("Dashboard layout", () => {
     expect(ids(arrange({ id: "notes" }, sections))).toEqual(["welcome", "quote", "tasks", "notes"]);
   });
 
-  it("moves a section by dragging it onto another, or one place with the arrows", () => {
+  it("moves a section by dragging it onto another", () => {
     const blocks = arrange(null, sections);
     expect(ids(moveTo(blocks, "notes", "welcome"))).toEqual(["notes", "welcome", "quote", "tasks"]);
     expect(ids(moveTo(blocks, "welcome", "notes"))).toEqual(["quote", "tasks", "notes", "welcome"]);
-    expect(ids(moveBy(blocks, "tasks", -1))).toEqual(["welcome", "tasks", "quote", "notes"]);
-    expect(moveBy(blocks, "welcome", -1)).toBe(blocks);
-    expect(moveBy(blocks, "notes", 1)).toBe(blocks);
   });
 
   it("hides sections and changes their width, either way", () => {

@@ -1,4 +1,4 @@
-import { approvalStepOf, canArchive, canChangeFactory, canRemoveFactory, missingToShip, nextOrderStep, orderStatusChoices } from "./statusFlow";
+import { approvalStepOf, canArchive, canChangeFactory, canRemoveFactory, nextOrderStep, orderStatusChoices } from "./statusFlow";
 
 const order = (order_status: string, archived_at: string | null = null) => ({ order_status, archived_at });
 const next = (status: string, admin: boolean) => nextOrderStep(order(status), admin)?.label ?? null;
@@ -74,13 +74,5 @@ describe("archived orders", () => {
     const archived = order("shipped", "2026-11-24T00:00:00Z");
     expect(orderStatusChoices(archived, true)).toEqual(["shipped"]);
     expect(canChangeFactory(archived)).toBe(false);
-  });
-});
-
-describe("shipping", () => {
-  it("needs the shipping method and the tracker, not blank", () => {
-    expect(missingToShip({ shipping_method: null, tracking_number: null })).toEqual(["the shipping method", "the tracker"]);
-    expect(missingToShip({ shipping_method: "DHL Express", tracking_number: "  " })).toEqual(["the tracker"]);
-    expect(missingToShip({ shipping_method: "DHL Express", tracking_number: "1Z999" })).toEqual([]);
   });
 });

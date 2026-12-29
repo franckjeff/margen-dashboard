@@ -1,13 +1,14 @@
 import { useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
-import type { RaceEvent } from "../../data/queries";
+import type { RaceEvent, SocialSlot } from "../../data/queries";
 import { plural } from "../../lib/format";
 import { isOn, weeksOf } from "../events/calendarLayout";
 import { PostStatus } from "./PostActions";
 import { SlideImage } from "./PostPreview";
-import { hongKongToday, leading, monthLater, POST_STATUSES, timeOf } from "./social";
-import { useSocialAccess, type SocialSlot } from "./socialData";
+import { hongKongToday, leading, monthLater, timeOf } from "./social";
+import { useSocialAccess } from "./socialActions";
+import { POST_STATUSES } from "../../lib/constants";
 
 const longMonth = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "long" });
 const longDay = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });

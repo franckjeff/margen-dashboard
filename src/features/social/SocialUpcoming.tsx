@@ -1,8 +1,9 @@
 import { Link } from "react-router";
 import { PostStatus } from "./PostActions";
 import { SlideImage } from "./PostPreview";
-import { CATEGORIES, hongKongToday, inDays, POST_TYPES, timeOf, weekdayDay } from "./social";
-import type { SocialSlot } from "./socialData";
+import { hongKongToday, inDays, timeOf, weekdayDay } from "./social";
+import { CATEGORIES, POST_TYPES } from "../../lib/constants";
+import type { SocialSlot } from "../../data/queries";
 
 // Posts from today on, by day, soonest first; Show past puts the older ones above them.
 export function SocialUpcoming({ slots, filtered, past, onPast }: { slots: SocialSlot[]; filtered: boolean; past: boolean; onPast: (on: boolean) => void }) {

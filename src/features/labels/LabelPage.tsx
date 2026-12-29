@@ -14,7 +14,7 @@ import { useUiState } from "../../lib/uiState";
 import { ProjectBadge } from "../projects/ProjectsPage";
 import { dueSoon, byDueDate, isOpenProject } from "../projects/projects";
 import { DueDate, TaskProject } from "../tasks/TaskTick";
-import { TaskBadge } from "../tasks/TasksPage";
+import { TaskBadge } from "../tasks/TaskBadge";
 import { personName, taskPath } from "../tasks/tasks";
 import { LabelTag, LabelTags } from "./labels";
 

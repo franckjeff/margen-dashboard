@@ -1,0 +1,84 @@
+/* ---------- status colors ---------- */
+
+.status-colors .form-actions { align-items: center; }
+.status-colors .form-actions .primary { flex: 0 0 auto; }
+.color-input { width: 48px; height: 32px; padding: 2px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+
+/* ---------- user guide ---------- */
+
+.guide { max-width: 880px; display: grid; gap: 18px; }
+/* What's new: one card per version. */
+.whats-new { max-width: 880px; display: grid; gap: 18px; }
+.whats-new .page-head { margin-bottom: 0; }
+.whats-new .notice { margin: 0; }
+.release-date { font-size: 0.85rem; font-weight: 400; margin-left: 8px; }
+.release-notes { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
+/* The version, the menu's last line: plain text, starting where the pages' icons do. */
+.tab.menu-version, .tab.menu-version:hover { min-height: 39px; background: none; color: #7cf74e; font-size: 0.7rem; cursor: default; }
+/* The logo's fluo green on the menu: the page icons and the role chip (Admin, Factory, Club). */
+.sidebar .menu-icon { color: #7cf74e; opacity: 1; }
+.sidebar .role { background: #7cf74e; }
+.sidebar.collapsed .tab.menu-version { display: none; }
+/* The phone menu's button (shown below 860px, beside the logo). */
+.phone-menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--on-olive-12);
+  border-radius: 0;
+  background: none;
+  color: var(--on-olive);
+  font: 400 0.78rem var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.phone-menu-toggle svg { width: 18px; height: 18px; color: #7cf74e; }
+.phone-menu-toggle:hover { background: var(--on-olive-12); border-color: var(--on-olive-12); }
+.guide .page-head { margin-bottom: 0; }
+.guide .notice { margin: 0; }
+.guide-section { scroll-margin-top: calc(var(--site-bar) + 16px); }
+.guide-section > h2 { display: flex; align-items: center; gap: 12px; }
+.guide-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.guide p { margin: 0 0 12px; }
+.guide ul, .guide ol { margin: 0 0 12px; padding-left: 22px; }
+.guide li { margin: 4px 0; }
+.guide .table-wrap { margin: 4px 0 12px; }
+.guide-toc ol { columns: 2 220px; margin: 0; }
+.guide-toc li { break-inside: avoid; margin: 0 0 6px; }
+.guide-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 28px; }
+.guide-columns h3 { margin-top: 4px; }
+/* A button, link or field named in the text, styled like a key on screen. */
+.ui-name { padding: 1px 6px; background: var(--surface-dim); font-weight: 600; white-space: nowrap; }
+.guide kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; font: 600 0.8rem var(--body); }
+.guide-tip { padding: 12px 16px; border-left: 3px solid var(--line); background: var(--accent-soft); }
+.guide-tip.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+.guide-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.guide-nowrap { white-space: nowrap; }
+/* The status flow in the User guide: a row per step, with who sets it and what's added there. The factory's steps are
+   marked on the left. */
+.status-flow { margin: 4px 0 16px; }
+.guide .status-flow-steps { list-style: none; margin: 0; padding: 0; }
+.status-flow-step { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 16px; align-items: center; margin: 0;
+  padding: 10px 14px; border: 1px solid var(--border); border-left: 4px solid var(--line); }
+.status-flow-step.by-factory { border-left-color: var(--accent); }
+.status-flow-step.plain { grid-template-columns: 150px minmax(0, 1fr); border-left-width: 1px; border-left-color: var(--border); }
+.status-flow-who { display: grid; }
+.guide .status-flow-arrow { margin: 0; padding: 2px 0 2px 60px; color: var(--muted); line-height: 1.2; }
+.status-flow figcaption { margin-top: 10px; }
+@media (max-width: 640px) { .status-flow-step, .status-flow-step.plain { grid-template-columns: minmax(0, 1fr); } .guide .status-flow-arrow { padding-left: 14px; } }
+.guide-faq { margin: 0 0 12px; display: grid; gap: 14px; }
+.guide-faq dt { font-weight: 600; }
+.guide-faq dd { margin: 2px 0 0; }
+

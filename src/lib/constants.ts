@@ -118,6 +118,37 @@ export const CONTACT_DETAIL_COLUMNS = ["phone", "whatsapp", ...ADDRESS_FIELDS].j
 // The lead form's optional text fields. Its Message (leads.notes) is what they wrote with a quote request, shown but not edited.
 export const LEAD_TEXT_FIELDS = ["organization_name", "email", "phone", "state", "country", "source"] as const;
 
+// The Social calendar's posts: their types, categories, statuses and picture shapes (Meta's own).
+export const POST_TYPES: Record<string, string> = { post: "Post", carousel: "Carousel", reel: "Reel", story: "Story" };
+export const CATEGORIES: Record<string, string> = {
+  product: "Product",
+  athlete: "Athlete",
+  story: "Story",
+  team: "Team",
+  event: "Event",
+  community: "Community",
+  eco: "Eco",
+};
+export const POST_STATUSES: Record<string, string> = {
+  draft: "Draft",
+  pending: "Pending approval",
+  changes_requested: "Changes requested",
+  approved: "Approved",
+  scheduled: "Scheduled",
+  posted: "Posted",
+  not_selected: "Not selected",
+};
+
+export type Ratio = { label: string; width: number; height: number };
+// "original" has no size of its own: it's the picture's (see frameOf).
+export const RATIOS: Record<string, Ratio> = {
+  "4:5": { label: "4:5", width: 1080, height: 1350 },
+  "1:1": { label: "1:1", width: 1080, height: 1080 },
+  "1.91:1": { label: "1.91:1", width: 1080, height: 566 },
+  "9:16": { label: "9:16", width: 1080, height: 1920 },
+  original: { label: "Original", width: 0, height: 0 },
+};
+
 export type PageName =
   | "dashboard"
   | "tasks"

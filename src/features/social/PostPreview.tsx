@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { pictureLink } from "../../lib/pictures";
 import { useUiState } from "../../lib/uiState";
-import { fit, fitText, frameOf, RATIOS } from "./social";
+import { fit, fitText, frameOf } from "./social";
+import { RATIOS } from "../../lib/constants";
 
 // A post exactly as Instagram crops it: the frame has the posted size's shape, and each picture fills it from the
 // centre. The height always follows from the width (aspect-ratio), so nothing is ever squashed; when the frame doesn't

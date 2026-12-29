@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { invalidate } from "./mutations";
-import { countNotes, loadReportOrders, useDashboardNotes, useOrderIdSuggestions, useOrganizations, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersOf } from "./queries";
+import { countNotes, loadReportOrders, useDashboardNotes, useOrderIdSuggestions, useOrganizations, useReportCount, useNotesAbout, useOpenOrders, useOrder, useOrderHistory, useOrderLines, useOrderList, useOrdersOf, useTasks } from "./queries";
 
 // Records each request's table and filters. Each request answers with the next of `pages`, or with no rows.
 const requests = vi.hoisted(() => [] as { table: string; filters: string[] }[]);
@@ -68,10 +68,7 @@ vi.mock("../lib/supabase", async (original) => {
     return query;
   };
   // A database function: answers with the next of `pages`, like a table.
-  const rpc = (name: string) => {
-    requests.push({ table: `rpc ${name}`, filters: [] });
-    return Promise.resolve({ data: pages.shift() ?? [], error: null });
-  };
+  const rpc = (name: string) => request(`rpc ${name}`);
   return { ...(await original<typeof import("../lib/supabase")>()), supabase: { from: request, rpc } };
 });
 
@@ -125,8 +122,8 @@ describe("record pages ask only for their own orders", () => {
   it("loads an organization's or factory's orders", async () => {
     await open(() => [useOrdersOf("organization_id", "org1"), useOrdersOf("factory_id", "f1")]);
     expect(requests).toEqual([
-      { table: "orders", filters: ["organization_id=org1", "order created_at desc"] },
-      { table: "orders", filters: ["factory_id=f1", "order created_at desc"] },
+      { table: "orders", filters: ["organization_id=org1", "order created_at desc", "order id", "rows 0-999"] },
+      { table: "orders", filters: ["factory_id=f1", "order created_at desc", "order id", "rows 0-999"] },
     ]);
   });
 
@@ -193,7 +190,7 @@ describe("the order lists ask the database for one page of their own orders", ()
 describe("other pages ask only for the orders they need", () => {
   it("the task form loads only open orders", async () => {
     await open(() => [useOpenOrders()]);
-    expect(requests).toEqual([{ table: "orders", filters: ["archived_at is null", "order_status in new,sent_to_factory,factory_accepted,artwork_approved,in_production", "order created_at desc"] }]);
+    expect(requests).toEqual([{ table: "orders", filters: ["archived_at is null", "order_status in new,sent_to_factory,factory_accepted,artwork_approved,in_production", "order created_at desc", "order id", "rows 0-999"] }]);
   });
 });
 
@@ -285,5 +282,32 @@ describe("the organizations", () => {
       ["Outrigger", 12, 3, 2],
       ["Sunset", 0, 0, 0],
     ]);
+  });
+});
+
+describe("a list longer than the database sends at once", () => {
+  const row = (i: number) => ({ id: `t${i}` });
+  it("is asked for 1,000 rows at a time until it's complete", async () => {
+    pages.push(Array.from({ length: 1000 }, (_, i) => row(i)), [row(1000), row(1001)]);
+    const { result } = renderHook(useTasks, { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toHaveLength(1002);
+    expect(result.current.data?.at(-1)?.id).toBe("t1001");
+    // The id comes last in the order, so no two rows tie between one page and the next.
+    expect(requests.map((r) => r.filters.slice(-2))).toEqual([
+      ["order id", "rows 0-999"],
+      ["order id", "rows 1000-1999"],
+    ]);
+  });
+
+  it("asks once more when it ends exactly on a full page, and once when it's short", async () => {
+    pages.push(Array.from({ length: 1000 }, (_, i) => row(i)));
+    await open(() => [useTasks()]);
+    expect(requests).toHaveLength(2);
+    requests.length = 0;
+    client = new QueryClient();
+    pages.push([row(1)]);
+    await open(() => [useTasks()]);
+    expect(requests).toHaveLength(1);
   });
 });

@@ -51,16 +51,6 @@ export type ApprovalStep = "document" | "artwork";
 export const approvalStepOf = (order: FlowOrder): ApprovalStep | null =>
   order.archived_at ? null : order.order_status === "sent_to_factory" ? "document" : order.order_status === "factory_accepted" ? "artwork" : null;
 
-// What must be filled in before an order is marked Shipped. The actual shipping date isn't needed: it becomes today's
-// date if it's empty.
-type ShippingDetails = { shipping_method: string | null; tracking_number: string | null };
-export function missingToShip(order: ShippingDetails): string[] {
-  const missing: string[] = [];
-  if (!order.shipping_method?.trim()) missing.push("the shipping method");
-  if (!order.tracking_number?.trim()) missing.push("the tracker");
-  return missing;
-}
-
 // Whether the order can be moved to another factory now: it then goes back to Sent to factory there. A New order gets
 // its factory from Send to factory.
 export const canChangeFactory = (order: FlowOrder) =>

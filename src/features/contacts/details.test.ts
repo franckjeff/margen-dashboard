@@ -12,11 +12,9 @@ describe("contactDetailsRow", () => {
     expect(row.city).toBe("Lyon");
   });
 
-  it("leaves the billing address alone: it isn't asked for any more", () => {
-    const row = contactDetailsRow({ phone: "", billing_city: "Paris", ...address });
+  it("saves an empty phone as none, not on WhatsApp", () => {
+    const row = contactDetailsRow({ phone: "", ...address });
     expect(row.phone).toBeNull();
     expect(row.whatsapp).toBe(false);
-    expect(row).not.toHaveProperty("billing_city");
-    expect(row).not.toHaveProperty("billing_same_as_delivery");
   });
 });

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ConfirmProvider } from "../../components/Confirm";
 import { NoticeBar, NoticeProvider } from "../../components/Notice";
 import type { Order } from "../../data/queries";
-import { OrderStatusActions } from "./OrdersPage";
+import { OrderStatusActions } from "./OrderStatusActions";
 
 const update = vi.fn();
 const approve = vi.fn();

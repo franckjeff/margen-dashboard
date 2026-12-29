@@ -1,0 +1,61 @@
+/* Item front images (see ItemImage.tsx): a small square in lists and order lines, larger on the item's page. */
+.item-thumb { display: inline-block; width: 56px; height: 56px; flex: none; object-fit: contain; border-radius: 6px; background: var(--surface-2, rgba(127,127,127,0.08)); border: 1px solid var(--border); vertical-align: middle; }
+.item-thumb.empty { border-style: dashed; background: transparent; padding: 0; margin: 0; }
+.item-thumb.loading, .item-image-large.loading { background: var(--surface-2, rgba(127,127,127,0.12)); }
+.with-thumb { display: inline-flex; align-items: center; gap: 0.6rem; }
+th.thumb-col, td.thumb-col { width: 72px; }
+/* On phones a row is a card with its labels in a left column: the picture cell takes the card's width, or the
+   label column leaves the picture no room. */
+@media (max-width: 600px) { td.thumb-col { width: auto; } }
+.item-image-large { display: block; max-width: min(100%, 360px); max-height: 360px; object-fit: contain; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2, rgba(127,127,127,0.06)); }
+span.item-image-large { width: 240px; height: 240px; }
+.item-image.drop-over { outline: 2px dashed var(--accent, #1e73be); outline-offset: -6px; }
+.line-form > .item-thumb { align-self: center; }
+.item-image label.button.disabled { opacity: 0.6; pointer-events: none; }
+
+/* Items: a gender's tick and its item ID side by side (see the styles_items_genders migration). */
+.gender-codes { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.gender-codes legend { padding: 0; margin-bottom: 4px; }
+.gender-codes p { margin: 0 0 4px; }
+.gender-code { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 10px; }
+.new-image { display: flex; align-items: center; gap: 6px; min-width: 110px; }
+.price-table th .group-items { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; color: var(--muted); white-space: normal; max-width: 180px; margin: 2px auto 0; }
+.style-groups { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; }
+/* A style's sizes, ticked in groups (Kids, Adult, Waist, One Size). */
+.style-sizes { display: grid; gap: 4px; min-width: 300px; }
+.style-size-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.style-size-group > .muted { width: 42px; }
+.size-tick { display: inline-flex; align-items: center; gap: 3px; font-weight: normal; white-space: nowrap; }
+.size-tick input { width: auto; margin: 0; }
+/* A one-size line's size, shown instead of a Size list. */
+.size-fixed { align-self: center; padding: 0 6px; white-space: nowrap; }
+.items-styles { margin-top: 24px; }
+.dialog-danger { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px; }
+.dialog-danger p { margin: 0; }
+/* Prices: one table per style, its name above; columns of the same width, centred. */
+.style-prices + .style-prices { margin-top: 20px; }
+.style-prices h3 { margin-top: 0; }
+/* A style's add-ons under its prices, and the add-ons to tick on an order, under each style (style_addons migration). */
+.style-addons { margin-top: 14px; }
+.style-addons h4 { margin: 0 0 8px; font-size: 0.95rem; }
+.addon-picker { gap: 10px; }
+.addon-style, .addon-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.addon-style legend, .addon-fieldset > legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.addon-style p { margin: 4px 0 0; }
+.style-addons .line-form input.custom-name { flex: 0 1 240px; }
+.style-addons .line-form select { width: auto; flex: none; }
+.style-addons .line-form input.qty { width: 90px; flex: none; }
+table.price-table { table-layout: fixed; }
+table.price-table th:first-child, table.price-table td:first-child { width: 150px; }
+table.price-table th:last-child, table.price-table td.tier-remove { width: 48px; }
+/* Prices: a group's USD price above its HKD price. */
+.price-pair { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.price-in { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+.price-in .muted.small { width: 28px; text-align: right; }
+/* Order amount: the discount form fits on one line where it can. */
+.discount-form { flex-wrap: wrap; }
+.discount-form input[maxlength] { min-width: 220px; flex: 1; }
+/* A list split into a table per section (Items, by style): spaced like the Prices page's style tables. */
+.card.list.sectioned { padding: 22px; }
+.list-section + .list-section { margin-top: 20px; }
+.list-section h3 { margin: 0 0 8px; }

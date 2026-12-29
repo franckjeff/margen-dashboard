@@ -1,14 +1,14 @@
 import { Link, useSearchParams } from "react-router";
 import { RecordHistory } from "../../components/RecordHistory";
 import { BackLink, DateTime, Missing, OrDash, QueryGate } from "../../components/ui";
-import { useEvents } from "../../data/queries";
+import { useEvents, useSocialSlots, type SocialPost } from "../../data/queries";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
 import { PostForm } from "./PostForm";
 import { PostMoves, PostingTools, PostStatus, PostTools, Reactions } from "./PostActions";
 import { PostPreview } from "./PostPreview";
-import { CATEGORIES, hongKongToday, POST_TYPES, timeOf, weekdayDay } from "./social";
-import { useSocialSlots, type SocialPost } from "./socialData";
+import { hongKongToday, timeOf, weekdayDay } from "./social";
+import { CATEGORIES, POST_TYPES } from "../../lib/constants";
 
 export const SOCIAL_VIEW = "socialView";
 

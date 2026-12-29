@@ -1,4 +1,4 @@
-import { coveredSlots, duration, groupTimes, kindBySlot, mergeSpans, overlap, slotStart, slotsToBlocks, slotsToSpans, timesThatWork, weekStart, withoutSpans, type FreeKind } from "./availability";
+import { coveredSlots, duration, groupTimes, kindBySlot, mergeSpans, slotStart, slotsToBlocks, slotsToSpans, weekStart, type FreeKind } from "./availability";
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).getTime();
 const span = (day: number, from: number, to: number) => ({ start: at(day, from), end: at(day, to) });
@@ -32,29 +32,11 @@ describe("Free times", () => {
   });
 });
 
-describe("Times that work for two people", () => {
-  it("are the times both are free", () => {
-    expect(overlap([span(30, 9, 12), span(30, 14, 18)], [span(30, 11, 15)])).toEqual([span(30, 11, 12), span(30, 14, 15)]);
-  });
-
-  it("start from now, and last at least half an hour", () => {
-    const mine = [span(30, 9, 12), span(30, 14, 18)];
-    const theirs = [span(30, 9, 12), { start: at(30, 14), end: at(30, 14, 20) }];
-    expect(timesThatWork(mine, theirs, at(30, 10))).toEqual([span(30, 10, 12)]);
-  });
-
-  it("show how long they last", () => {
+describe("How long a time is", () => {
+  it("is shown in hours and minutes", () => {
     expect(duration({ start: at(30, 9), end: at(30, 10, 30) })).toBe("1 h 30");
     expect(duration(span(30, 9, 11))).toBe("2 h");
     expect(duration({ start: at(30, 9), end: at(30, 9, 45) })).toBe("45 min");
-  });
-});
-
-describe("Meetings", () => {
-  it("take their time out of the times that work", () => {
-    const busy = [{ start: at(30, 10), end: at(30, 10, 30) }];
-    expect(withoutSpans([span(30, 9, 12)], busy)).toEqual([span(30, 9, 10), { start: at(30, 10, 30), end: at(30, 12) }]);
-    expect(timesThatWork([span(30, 9, 11)], [span(30, 10, 12)], at(30, 8), [span(30, 10, 11)])).toEqual([]);
   });
 });
 

@@ -422,13 +422,6 @@ export type Database = {
         Row: {
           address_line1: string | null
           address_line2: string | null
-          billing_address_line1: string | null
-          billing_address_line2: string | null
-          billing_city: string | null
-          billing_country: string | null
-          billing_postal_code: string | null
-          billing_same_as_delivery: boolean
-          billing_state: string | null
           city: string | null
           country: string | null
           created_at: string
@@ -445,13 +438,6 @@ export type Database = {
         Insert: {
           address_line1?: string | null
           address_line2?: string | null
-          billing_address_line1?: string | null
-          billing_address_line2?: string | null
-          billing_city?: string | null
-          billing_country?: string | null
-          billing_postal_code?: string | null
-          billing_same_as_delivery?: boolean
-          billing_state?: string | null
           city?: string | null
           country?: string | null
           created_at?: string
@@ -467,13 +453,6 @@ export type Database = {
         Update: {
           address_line1?: string | null
           address_line2?: string | null
-          billing_address_line1?: string | null
-          billing_address_line2?: string | null
-          billing_city?: string | null
-          billing_country?: string | null
-          billing_postal_code?: string | null
-          billing_same_as_delivery?: boolean
-          billing_state?: string | null
           city?: string | null
           country?: string | null
           created_at?: string
@@ -3131,13 +3110,6 @@ export type Database = {
         Row: {
           address_line1: string | null
           address_line2: string | null
-          billing_address_line1: string | null
-          billing_address_line2: string | null
-          billing_city: string | null
-          billing_country: string | null
-          billing_postal_code: string | null
-          billing_same_as_delivery: boolean | null
-          billing_state: string | null
           city: string | null
           country: string | null
           created_at: string | null
@@ -3164,13 +3136,6 @@ export type Database = {
         Insert: {
           address_line1?: string | null
           address_line2?: string | null
-          billing_address_line1?: string | null
-          billing_address_line2?: string | null
-          billing_city?: string | null
-          billing_country?: string | null
-          billing_postal_code?: string | null
-          billing_same_as_delivery?: boolean | null
-          billing_state?: string | null
           city?: string | null
           country?: string | null
           created_at?: string | null
@@ -3196,13 +3161,6 @@ export type Database = {
         Update: {
           address_line1?: string | null
           address_line2?: string | null
-          billing_address_line1?: string | null
-          billing_address_line2?: string | null
-          billing_city?: string | null
-          billing_country?: string | null
-          billing_postal_code?: string | null
-          billing_same_as_delivery?: boolean | null
-          billing_state?: string | null
           city?: string | null
           country?: string | null
           created_at?: string | null
@@ -3827,7 +3785,6 @@ export type Database = {
           key: string
         }[]
       }
-      take_removed_files: { Args: { how_many: number }; Returns: string[] }
       user_last_sign_ins: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -1,8 +1,7 @@
 # MARGEN Dashboard
 
-Internal web app for MARGEN: organizations, contacts, athletes, leads, orders with their items
-and sizes, the factories that make them, and user access levels,
-backed by the Supabase project **MARGEN PROD**.
+Internal web app for MARGEN: orders from first request to shipping, the factories that make them, clients, athletes and
+their events, projects and tasks, and the social media calendar, backed by the Supabase project **MARGEN PROD**.
 
 Built with React, TypeScript and Vite. TanStack Query caches the data, and React Router handles pages.
 
@@ -40,52 +39,69 @@ Open http://localhost:5173 and sign in with a Supabase account. Saved code chang
 | `index.html` | Page shell |
 | `src/main.tsx`, `src/App.tsx` | Start-up and the page routes (hash URLs such as `#/customs/<id>`) |
 | `src/auth/` | Sign-in, the signed-in user and their role |
-| `src/data/` | Every Supabase read (`queries.ts`) and write (`mutations.ts`), with what each write refreshes |
-| `src/features/<area>/` | One folder per page: dashboard, orders, order requests, order entry (public), items, factories, organizations, contacts, athletes, calls, leads, reports, users, emails, notes, status colors, the user guide |
+| `src/data/` | Every Supabase read (one file per area, gathered by `queries.ts`) and write (`mutations.ts`), with what each write refreshes |
+| `src/features/<area>/` | One folder per area: dashboard, orders, order entry (Submit an order), order requests, items, prices, factories, organizations, contacts, leads, quote (public), athletes, events, social (Social calendar), calls, projects, tasks, labels, availability, notes, search, reports, users, account, emails, bugs, status colors, the user guide, What's new |
 | `src/components/` | Shared pieces: layout and menu, list pages, notices, badges, icons |
 | `src/lib/` | Supabase client and database types, constants, formatting, theme, spreadsheets |
-| `src/styles.css` | Styles following the MARGEN branding guidelines (navy, storm blue, green; Exo 2 and Open Sans), including dark mode |
+| `src/styles.css`, `src/styles/` | One style file per part, loaded in order by `styles.css`. Styles following the MARGEN branding guidelines (navy, storm blue, green; Exo 2 and Open Sans), including dark mode |
 | `src/assets/`, `public/` | MARGEN logo and favicon, taken from the brand's logo files |
 | `src/config.ts` | Supabase project URL and publishable key (safe in the browser) |
 | `supabase/migrations/` | Every database change, in the order it was applied |
 | `supabase/rollbacks/` | Scripts that undo a migration completely, for a feature that's being tried out |
-| `supabase/functions/` | Server-side functions that need the project's secret key (creating accounts, sending emails) |
+| `supabase/functions/` | Server-side functions that need the project's secret key (accounts, emails, pictures, OneDrive files, View as) |
 
 ## Adding a page
 
 1. Add it to `PAGES` in `src/lib/constants.ts` with the roles that may see it.
 2. Create `src/features/<area>/<Name>Page.tsx`.
 3. Add a lazy import and a route in `src/App.tsx`.
-4. Put its database reads in `src/data/queries.ts`. For each table it writes, list what to refresh in `INVALIDATES` in `src/data/mutations.ts`.
+4. Put its database reads in the file for its area in `src/data/` (`orders.ts`, `work.ts`…); pages import them from `src/data/queries.ts`, which gathers them. Read a list that can pass 1,000 rows with `allRows`. For each table it writes, list what to refresh in `INVALIDATES` in `src/data/mutations.ts`.
 
 ## Access levels
 
-Each account has a role in `public.profiles`: **admin**, **factory** or **club**.
-New accounts start as club. The database's row level security enforces what each role can do,
-not just the app's menus.
+Each account has a role in `public.profiles`. New accounts start as club. The database's row level security enforces
+what each role can do, not just the app's menus. `src/lib/roles.ts` lists the roles, and `PAGES` in
+`src/lib/constants.ts` says which pages each one has.
 
 - **Admin:** sees and changes everything.
-- **Factory:** sees only the orders assigned to its factory, with their items, and can change only
-  their production status and shipping details. It never sees the club organizations.
-- **Club:** sees only its organization's orders, with their status, shipping details and items,
-  and can't change anything. It never sees factories or the order history.
+- **Marketing:** athletes, events, calls and the Social calendar, with projects and tasks, except Private projects
+  (`projects.admins_only`), which only admins see.
+- **Factory:** sees only the orders sent to its factory, with their items. It adds its job sheet or PI and its artwork,
+  gives its order ID and estimated shipping date, starts production and marks orders shipped. It never sees the clubs.
+- **Club:** sees only its organization's orders, as Received, In production or Shipped, and sends new ones. It never sees
+  factories, their files or the order history.
+- **Athlete:** its own athlete page, events (with who else is going) and its tasks.
+- **Dealer** and **Designer:** their own tasks and the projects those are in, and Availability; dealers also have Events.
 
-Admins change roles on the Users page, and link each factory account to its factory and each club account to its organization there.
+**Admin Automation** and **Marketing Automation** are the admin and Marketing roles with `profiles.automation` set, for
+accounts that automations sign in with. They get no emails, can't approve social posts, and can share the Scrapbook of
+the person they work for (`profiles.works_for`).
 
-Orders are listed by order status on pages under Custom Orders: **New** (Received and Accepted),
-**In Production** and **Shipped**. **Cancelled & Archived** lists cancelled orders, and
-archived ones: archiving is a flag on the order (`archived_at`), not a status, so an
-archived order keeps its status. Only Shipped orders can be archived, and an archived order's statuses and factory
-don't change until it is unarchived (`private.check_status_flow()`); unarchiving is always allowed. Assigning an order to a factory moves it to In production with production at Not started
-(`private.production_on_assignment()`); the factory then sets production to Received, Accepted and the production steps. Setting production to Shipped also marks the order Shipped, and taking
-production back off Shipped puts a Shipped order back to In production (a database trigger,
-`private.ship_order_with_production()`, so it applies to factory users and imports too). Statuses follow the
-flow one step at a time, for admins too (`private.check_status_flow()`): a new order starts Received at Not started with
-no factory; by hand an order goes Received ↔ Accepted, or to Cancelled until it ships; a factory is assigned, moved or taken
-off only while the order is Accepted or In production (not taken off once production is past Accepted); production moves one
-step either way while the order is In production, and only back from Shipped once it has shipped. Changes from outside the
-app (SQL editor, service key) aren't checked, so data can be repaired. `src/lib/statusFlow.ts` mirrors these rules so the
-menus offer only allowed steps. `ORDER_LISTS` in `src/lib/constants.ts` says which statuses each page lists.
+Admins change access levels on the Users page, and link each factory, club and athlete account to its factory,
+organization or athlete there. **View as** (the `view-as` function) shows them the app as someone else, read-only.
+
+### Order statuses
+
+An order has one status (`orders.order_status`), and moves one step at a time, for admins too:
+
+| Status | Who moves it there | What it needs first |
+|---|---|---|
+| **New** | A club or an admin | Nothing |
+| **Sent to factory** | MARGEN | A factory, an organization whose default contact has an email, items and delivery details |
+| **Accepted** | MARGEN, by approving the factory's job sheet or PI (`factories.order_document`) | That file |
+| **Artwork approved** | MARGEN, by approving the factory's artwork files | Those files |
+| **In production** | The factory | Nothing more |
+| **Shipped** | The factory | The shipping method and tracker |
+
+- `private.check_status_flow()` enforces this, and `src/lib/statusFlow.ts` mirrors it, so the menus offer only allowed
+  steps. MARGEN can also do the factory's steps, for factories that don't use the app.
+- Only `approve_order_files()` records an approval (`order_approvals`): nobody can skip one. Going back a step, or moving
+  the order to another factory, clears the approvals from there on.
+- An order can be **Cancelled** until it ships. Only Shipped orders can be archived (`archived_at`, a flag, not a
+  status), and an archived order's status and factory don't change until it's unarchived.
+- Changes from outside the app (SQL editor, service key) aren't checked, so data can be repaired.
+- `ORDER_LISTS` in `src/lib/constants.ts` says which statuses New orders, In production and Shipped list. Archived lists
+  cancelled and archived orders.
 
 Admins add accounts with **Add** on the Users page: email, access level, first name, and the factory
 or organization to link. That calls the `create-user` function (`supabase/functions/create-user`), which
@@ -104,7 +120,7 @@ with `npm run deploy:function -- create-user test`, try it, then `npm run deploy
 
 The Users page also disables, enables and deletes every account but admins' through the `manage-user`
 function (`supabase/functions/manage-user`), deployed the same way. Disabling bans the account in Supabase Auth,
-so it can't sign in, and sets `profiles.disabled_at`, which `private.my_factory()` and `private.my_organization()`
+so it can't sign in, and sets `profiles.disabled_at`, which `private.my_factory()` and `private.my_organizations()`
 check, so an open session loses its access straight away. Only the function sets `disabled_at`. Deleting removes
 the sign-in account and its profile; notes and order history stay, with the name saved when they were written
 (`notes.author_name`, `order_events.changed_by_name`). Admin accounts, and your own,
@@ -118,10 +134,14 @@ after an hour, only for pictures the user may see, and deletes from R2 the files
 taken out of its text goes when the text is saved, and a daily job removes pictures that never made it into one. Its R2 keys
 are project secrets, set with `node scripts/set-r2-secrets.mjs test` (or `prod`), which asks for them hidden.
 
+The same function keeps item images, bug report files, social post pictures and athletes' photos: a 1080 x 1080 JPEG and
+a small copy, always saved and removed together. Other athletes get only the small one, for athletes going to an event.
+
 ### Order files in OneDrive
 
 Artwork and factory job sheets live in the business OneDrive, under
-`MARGEN\SALES & MARKETING\CLIENTS\<country>\<organization>\<order id>\` (`MARGEN Files\Artwork` and `Factory Files`).
+`MARGEN\SALES & MARKETING\CLIENTS\<country>\<organization>\<order id>\` (`MARGEN Files\Artwork`, and
+`Factory Files` with the factory's `Job sheet` or `PI`, and its `Artwork`).
 MARGEN TEST uses its own folder, `MARGEN Dashboard TEST`, at the top of the same OneDrive. The app reaches it through a
 Microsoft Entra app that may open only that one OneDrive (the `Sites.Selected` permission). Setting it up, once, as a
 Microsoft 365 admin:
@@ -148,13 +168,17 @@ trigger refuses while an organization has orders that are neither cancelled nor 
 linked to it. Its cancelled and archived orders stay, unlinked, with its name saved in `orders.organization_name`,
 which the order pages show (marked deleted), search and report. Its contact links and notes go with it.
 
-Clubs send orders without signing in from the public **Order Entry** page, `#/order`: they pick
-items and sizes, or upload the order template the page offers. Requests land on the admins' Order requests page,
-where each one is turned into an order or rejected. The page can only read item names and send a request
-through the `submit_order_request` database function, which limits how many requests arrive per hour.
+Signed-in clubs send orders from **Submit an order** (`#/order`): they pick items and sizes, or upload the order template
+the page offers. Requests land on the admins' Requests page, where each one is turned into an order or rejected
+(`submit_order_request()`). Admins use the same form to create an order directly (`create_order()`).
+
+The **Social calendar** (`social_calendar` migration) plans Instagram posts for admins and Marketing. A slot (`social_slots`)
+is a day and time holding up to five options (`social_posts`). Admins approve them, never automation accounts, and an
+approved post that changes goes back for approval. Posting itself is still done by hand.
 
 Every role has a **Scrapbook** on its Dashboard: free text that saves itself as you type.
-Each person sees only their own; not even admins can read anyone else's.
+Each person sees only their own; not even admins can read anyone else's. An automation account shares the one of the
+person it works for.
 
 ## Versions and release notes
 
@@ -172,7 +196,7 @@ Claude Code also has `/ship-migration` (a database change from MARGEN TEST to li
 
 When a page crashes, the user sees "Something went wrong on this page" with a Reload button, and
 the menu keeps working. Crashes, failed database calls and other errors are logged to the
-`app_errors` table (by `src/lib/errorLog.ts`), and admins see them at the bottom of the Dashboard.
+`app_errors` table (by `src/lib/errorLog.ts`), and admins see them on the App errors page.
 Errors the user can fix themselves, like a duplicate Margen order ID, aren't logged. Repeats are
 counted rather than stored again, floods are capped, and entries are removed after 90 days.
 
@@ -180,9 +204,10 @@ counted rather than stored again, floods are capped, and entries are removed aft
 
 The app emails people when something happens:
 
-- **Order assigned to a factory:** that factory's default contact.
-- **Order shipped** (production set to Shipped): the default contact of the order's organization.
-- **New order request** from the Order Entry page: the admins (their user accounts).
+- **Order sent to a factory:** that factory's default contact.
+- **Job sheet, PI or artwork added** by a factory: the admins.
+- **Order shipped:** the default contact of the order's organization.
+- **New order request** from a club: the admins (their user accounts).
 - **New quote request** from the public Request a quote page: the admins.
 - **Athlete note added:** the admins, except the one who added it.
 - **Note on an order:** from the order's factory, the admins; from an admin, the factory's default contact. Order notes
@@ -191,13 +216,15 @@ The app emails people when something happens:
   go to the admins (except whoever did it); an admin's note, and the report being fixed or closed (with the admin's
   closing note, `resolution`), go to the person who reported it. Notes an admin marks "Admins only"
   (`notes.admins_only`) email nobody and are hidden from the person who reported it.
+- **Tasks, projects, meetings, events, @ mentions and social posts** send their own; `src/features/emails/kinds.ts` lists
+  every kind and who gets it. Automation accounts get none.
 
 Factories and organizations each link to contacts, one of them the default, and the default contact's email
 address gets their emails, so people at a factory or club don't need an account. Admins link contacts on the
 Factory, Organization and Contacts pages. Factory and club users manage their own on their Contacts page:
 they add contacts (`add_my_contact()`), edit them, choose the default and remove them, and see no one else's.
-Each contact has an optional phone number (marked when it's on WhatsApp, with a link to open a chat), a delivery
-address and a billing address, which is the delivery address unless `billing_same_as_delivery` is turned off.
+Each contact has an optional phone number (marked when it's on WhatsApp, with a link to open a chat) and an
+address.
 With no default contact, or one without an email address, the event is still logged, as "Nobody to email".
 
 The browser never sends email. Database triggers write each email into the `email_outbox` table, one row
@@ -359,6 +386,7 @@ Files on bug reports (`20261217170000_bug_report_files.sql`) is undone by revert
 Add-ons per style (`20261217180000_style_addons.sql`) is undone by reverting the commit, then running its rollback; Hi-Vis, Heavyweight and the name print become order-wide extras again, other styles' add-ons are removed, and orders keep Hi-Vis or Heavyweight only if Racer Jerseys' one was ticked.
 Countries and states in full (`20261218090000_place_names.sql`) is undone by running its rollback, before or after reverting the commit; names already written in full stay so.
 Feature suggestions (`20261218110000_feature_suggestions.sql`) is undone by reverting the commit, then running its rollback; suggestions already sent stay, as bug reports.
+Removing the unused functions and billing columns (`20261229100000_remove_unused.sql`) is undone by running its rollback, before or after reverting the commit; the columns come back empty, as they were.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

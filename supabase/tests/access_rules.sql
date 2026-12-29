@@ -1097,9 +1097,9 @@ select pg_temp.check('contacts: club changes its contact', 'club', $q$with x as 
 select pg_temp.check('contacts: factory can''t delete contacts', 'factory', $q$with x as (delete from public.contacts returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('contacts: factory can''t add directly', 'factory', $q$insert into public.contacts (first_name, last_name) values ('A', 'B')$q$, 'denied');
 select pg_temp.check('contacts: email must look like one', 'admin', $q$update public.contacts set email = 'not an email' where id = '0000ace5-0000-4000-8000-0000000b0002'$q$, 'error');
-select pg_temp.check('contacts: club sets its contact''s phone and billing address', 'club', $q$with x as (update public.contacts set phone = '+33 6 12 34 56 78', whatsapp = true, billing_same_as_delivery = false, billing_city = 'Paris' where id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('contacts: club sets its contact''s phone and city', 'club', $q$with x as (update public.contacts set phone = '+33 6 12 34 56 78', whatsapp = true, city = 'Paris' where id = '0000ace5-0000-4000-8000-0000000b0002' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('contacts: club can''t set other contacts'' phones', 'club', $q$with x as (update public.contacts set phone = '1' where id = '0000ace5-0000-4000-8000-0000000f0011' returning 1) select count(*) from x$q$, '0');
-select pg_temp.check('contacts: factory sets its contact''s billing address', 'factory', $q$with x as (update public.contacts set billing_same_as_delivery = false, billing_country = 'France' where id = '0000ace5-0000-4000-8000-0000000f0011' returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('contacts: factory sets its contact''s country', 'factory', $q$with x as (update public.contacts set country = 'France' where id = '0000ace5-0000-4000-8000-0000000f0011' returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('contacts: phone is at most 50 characters', 'admin', $q$update public.contacts set phone = repeat('1', 51) where id = '0000ace5-0000-4000-8000-0000000b0002'$q$, 'error');
 select pg_temp.check('add_my_contact: factory adds one to its factory', 'factory', $q$select pg_temp.add_contact()$q$, '1');
 select pg_temp.check('add_my_contact: club adds one to its organization', 'club', $q$select pg_temp.add_contact()$q$, '10');
@@ -2203,7 +2203,6 @@ select pg_temp.check('files: a picture added in the last hour waits for the dail
 select pg_temp.check('files: your own new picture goes as soon as you save without it; others'' wait', 'admin', 'select pg_temp.save_without_own_new_picture()', '01');
 select pg_temp.check('files: the daily cleanup removes pictures a day old not in their text', 'admin', 'select pg_temp.daily_picture_cleanup()', '121');
 select pg_temp.check('files: nobody runs the cleanup themselves', 'admin', 'select private.remove_abandoned_pictures()', 'denied');
-select pg_temp.check('files: only the files function takes the queue', 'admin', 'select count(*) from public.take_removed_files(10)', 'denied');
 select pg_temp.check('files: only the files function empties the queue', 'marketing', $q$select public.forget_removed_files(array['0000ace5-0000-4000-8000-0000000f0001']::uuid[])$q$, 'denied');
 
 -- Needed by and the race. Admins set them on an order, and link it to an event, whose name and date it then takes and

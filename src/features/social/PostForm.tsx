@@ -4,14 +4,15 @@ import { useConfirm } from "../../components/Confirm";
 import { useNotice } from "../../components/Notice";
 import { FormButtons, Needed, Optional, Options } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
-import type { RaceEvent } from "../../data/queries";
+import type { RaceEvent, SocialPost } from "../../data/queries";
 import { formatDays, plural } from "../../lib/format";
 import { SOCIAL_PICTURE_TYPES, uploadSocialPicture } from "../../lib/pictures";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { PostPreview, SlideImage, type Slide } from "./PostPreview";
-import { CATEGORIES, HASHTAG_LIMIT, MAX_PICTURES, POST_TYPES, ratiosFor, RATIOS, STARTERS, textCounts, textProblem, TEXT_LIMIT, TEXT_WARNING } from "./social";
-import { detailsOf, saveSocialPost, type PostDetails, type SocialPost } from "./socialData";
+import { HASHTAG_LIMIT, MAX_PICTURES, ratiosFor, STARTERS, textCounts, textProblem, TEXT_LIMIT, TEXT_WARNING } from "./social";
+import { detailsOf, saveSocialPost, type PostDetails } from "./socialActions";
 import { useUnsavedWarning } from "./useUnsavedWarning";
+import { CATEGORIES, POST_TYPES, RATIOS } from "../../lib/constants";
 
 type FormSlide = Slide & { file?: File };
 const EMPTY: Omit<PostDetails, "post_date"> = {

@@ -7,8 +7,10 @@ import { FormButtons, Needed, Optional } from "../../components/ui";
 import { plural } from "../../lib/format";
 import { downloadLink } from "../../lib/pictures";
 import { messageOf } from "../../lib/supabase";
-import { MAX_OPTIONS, notReady, pastedText, POST_STATUSES, undecided } from "./social";
-import { useSocialAccess, useSocialActions, type SocialPost } from "./socialData";
+import { MAX_OPTIONS, notReady, pastedText, undecided } from "./social";
+import { useSocialAccess, useSocialActions } from "./socialActions";
+import { POST_STATUSES } from "../../lib/constants";
+import type { SocialPost } from "../../data/queries";
 
 const TONES: Record<string, string> = {
   draft: "tone-muted",

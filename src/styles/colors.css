@@ -1,0 +1,90 @@
+/* ===== Colours: black, white and warm off-white (after dahui.com), with the reef photo's ocean blue =====
+   Black #111111, white, warm off-white #F8F7F3, and ocean blue (#0476A8, lighter #2BA3DB on black) in place of the
+   MARGEN lime. Status colours (orange, yellow, red) stay. These override the MARGEN olive variables above.
+   To go back to the olive: delete this block (to its end marker), and put back #454a40 in public/favicon.svg and
+   for "shipped" in src/lib/colors.ts. */
+:root {
+  --olive: #111111;
+  --olive-pressed: #000000;
+  --ink: #111111;
+  --on-olive: #ffffff;
+  --on-olive-soft: rgb(255 255 255 / 0.72);
+  --on-olive-12: rgb(255 255 255 / 0.12);
+  --scrim: rgb(17 17 17 / 0.6);
+  --bg: #f8f7f3;
+  --surface: #ffffff;
+  --surface-2: #f1efe8;
+  --surface-dim: #ebe8df;
+  --border: #e2ded3;
+  --text: #111111;
+  --muted: rgb(17 17 17 / 0.68);
+  --accent: #111111;
+  --accent-hover: #000000;
+  --accent-text: #ffffff;
+  --accent-soft: #ebe8df;
+  --line: #111111;
+  --topbar: #111111;
+  --danger: #a70100;
+  --danger-soft: #fbeaea;
+  --success: #111111;
+  --slot-mine: rgb(17 17 17 / 0.28);
+  --slot-both: #111111;
+  --slot-meeting: #0476a8;
+  --ocean: #0476a8;
+  --ocean-hover: #035f88;
+  --on-ocean: #ffffff;
+}
+:root[data-theme="dark"] {
+  --bg: #111111;
+  --surface: #1b1b1b;
+  --surface-2: #262626;
+  --surface-dim: #262626;
+  --border: rgb(255 255 255 / 0.14);
+  --text: #f8f7f3;
+  --muted: rgb(248 247 243 / 0.68);
+  --accent: #f8f7f3;
+  --accent-hover: #ffffff;
+  --accent-text: #111111;
+  --accent-soft: #262626;
+  --line: rgb(248 247 243 / 0.55);
+  --topbar: #000000;
+  --danger: #ff6b61;
+  --danger-soft: #3a1513;
+  --success: #f8f7f3;
+  --slot-meeting: #2ba3db;
+  --ocean: #2ba3db;
+  --ocean-hover: #55b8e6;
+  --on-ocean: #111111;
+}
+/* The lime touches become the reef photo's blue. */
+.site-bar a { color: #2ba3db; }
+.tab.menu-version, .tab.menu-version:hover { color: #2ba3db; }
+.sidebar .menu-icon { color: #2ba3db; }
+.sidebar .role { background: #0476a8; color: #ffffff; }
+.phone-menu-toggle svg { color: #2ba3db; }
+/* Active badges keep the logo's fluro green (set above). */
+/* The Customs logo, and its three strokes when the menu is folded, in the ocean blue: the lighter blue on the black
+   menu, the login page and over the home photo, the deeper one on light pages. */
+:root { --logo: #0476a8; }
+.sidebar, .login-brand, .home-head, .home-foot-logos { --logo: #2ba3db; }
+/* MARGEN itself in white: a white copy of the logo over just the letters inside the left box (its outline, and the
+   CUSTOMS box, stay blue). The box spans x 3% to 39% and y 10% to 92% of the image; the letters sit well inside. */
+.logo { position: relative; }
+.logo::after {
+  content: ""; position: absolute; inset: 0; background-color: #ffffff;
+  -webkit-mask-image: inherit; mask-image: inherit;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-position: center; mask-position: center;
+  clip-path: inset(14% 62% 12% 5%);
+}
+/* The folded menu's three strokes are MARGEN's E: white too. */
+.logo-mark { --logo: #ffffff; }
+/* The MARGEN Eco reef photo (marinegeneration.com), flipped so the deep blue sits behind the words.
+   Only a soft dark shade along the top edge, so the menu reads over the bright reef; the rest of the photo is untouched. */
+.home-hero {
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.2) calc(var(--home-head, 80px) * 0.8), transparent calc(var(--home-head, 80px) + 60px)),
+    url("../assets/home-hero-reef.jpg") center / cover no-repeat #111111;
+}
+/* ===== end of colours ===== */

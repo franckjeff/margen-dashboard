@@ -1,0 +1,136 @@
+/* ---------- login ---------- */
+
+.login {
+  min-height: calc(100vh - var(--site-bar));
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 28px;
+  padding: 16px;
+  background: var(--olive);
+}
+.login-brand { display: grid; justify-items: center; gap: 14px; }
+.login-brand .logo { height: 80px; max-width: 80vw; }
+.tagline {
+  margin: 0;
+  font: 400 0.75rem var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--on-olive-soft);
+}
+/* Who runs MARGEN Customs, beside the footer's tagline, in normal letters. */
+.tagline-by { text-transform: none; letter-spacing: 0.02em; }
+.login-card { width: 100%; max-width: 360px; width: min(360px, calc(100vw - 32px)); padding: 28px; display: grid; gap: 14px; }
+.login-card .notice { margin: 0; padding: 8px 12px; }
+.login-card p { margin: 0; }
+.login-link { justify-self: center; font-size: 0.85rem; }
+
+/* ---------- public home: what people see before signing in ---------- */
+
+.home { min-height: 100vh; background: var(--bg); }
+/* The menu floats over the hero, see-through; once the page scrolls it gets the olive background back.
+   It is fixed, not in the page flow, so the hero photo always starts right under the site bar, with no gap. */
+.home-head {
+  position: fixed; top: var(--site-bar); left: 0; right: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
+  padding: 20px max(16px, calc((100vw - 1100px) / 2));
+  background: transparent; border-bottom: 1px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.home-head.scrolled { background: var(--olive); border-bottom-color: var(--on-olive-12); }
+.home-head .logo { height: 40px; }
+.home-nav { display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; }
+.home-nav .link-button { color: var(--on-olive-soft); text-decoration: none; font: 400 0.8rem var(--heading); text-transform: uppercase; letter-spacing: 0.025em; }
+.home-nav .link-button:hover { color: var(--on-olive); }
+.home-ghost { background: transparent; border-color: var(--on-olive); color: var(--on-olive); }
+.home-ghost:hover { background: var(--on-olive-12); border-color: var(--on-olive); }
+.home .home-cta { background: var(--olive); border-color: var(--olive); color: var(--on-olive); }
+.home .home-cta:hover { background: var(--olive-pressed); border-color: var(--olive-pressed); }
+/* Over the olive hero the main button turns off-white. */
+.home-hero .home-cta { background: var(--on-olive); border-color: var(--on-olive); color: var(--ink); }
+.home-hero .home-cta:hover { background: var(--surface-dim); border-color: var(--surface-dim); }
+
+.home-hero {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: center;
+  padding: calc(var(--home-head, 80px) + 64px) max(16px, calc((100vw - 1100px) / 2)) 72px;
+  background: var(--olive); color: var(--on-olive);
+}
+.home-hero-text { display: grid; gap: 18px; justify-items: start; max-width: 560px; }
+.home-hero h1 { font-size: clamp(1.4rem, 3.4vw, 38px); letter-spacing: 0.025em; line-height: 1.35; }
+.home-intro { margin: 0; font-size: 1.05rem; line-height: 1.7; color: var(--on-olive); }
+.home-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.home-signin-card { scroll-margin-top: calc(var(--site-bar) + 90px); }
+.home-signin-card .login-card { color: var(--text); }
+
+.home-section { max-width: 1100px; margin: 0 auto; padding: 64px 16px 8px; scroll-margin-top: calc(var(--site-bar) + 60px); }
+.home-section h2 { font-size: 22px; margin-bottom: 18px; }
+.home-section h3 { margin: 0 0 6px; color: var(--text); }
+.home-lead { max-width: 760px; margin: 0 0 12px; font-size: 1rem; line-height: 1.7; }
+.home-steps, .home-reasons { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.home-steps .card, .home-reasons .card { padding: 20px; }
+.home-steps p, .home-reasons p { margin: 0; color: var(--muted); line-height: 1.6; }
+.home-reasons .card { border-top: 3px solid var(--line); }
+.home-step-n {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; margin-bottom: 12px; border-radius: 0;
+  background: var(--olive); color: var(--on-olive); font: 500 0.85rem var(--heading);
+}
+.home-quote { padding-bottom: 64px; }
+.home-quote .card { padding: 32px; display: grid; gap: 4px; justify-items: start; border-top: 3px solid var(--line); }
+.home-quote .home-cta { margin-top: 10px; }
+.home-orders-note { justify-self: stretch; margin: 18px 0 6px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); }
+.home-foot { display: grid; justify-items: center; gap: 10px; padding: 32px 16px; background: var(--olive); }
+/* Side by side at every width: on a phone both shrink, MARGEN staying narrower than MARGEN Customs. */
+.home-foot-logos { display: flex; align-items: center; justify-content: center; gap: clamp(16px, 5vw, 40px); }
+.home-foot-logos .logo { width: min(180px, 44vw); height: auto; }
+.home-foot .margen-logo { display: block; width: min(160px, 38vw); height: auto; }
+.home-foot .tagline { text-align: center; }
+/* On a phone, the company line goes under the tagline, without the "/". */
+@media (max-width: 600px) {
+  .home-foot .tagline-sep { display: none; }
+  .home-foot .tagline-by { display: block; margin-top: 6px; font-size: 0.62rem; letter-spacing: 0; }
+}
+
+@media (max-width: 860px) {
+  .home-hero { grid-template-columns: minmax(0, 1fr); padding-top: calc(var(--home-head, 150px) + 40px); padding-bottom: 48px; }
+  .home-signin-card { justify-self: center; }
+  .home-section { padding-top: 48px; }
+}
+
+/* ---------- public pages (#/quote) and the order entry page (#/order) ---------- */
+
+.public-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 18px max(16px, calc((100vw - 760px) / 2));
+  background: var(--olive);
+}
+.public-back { margin-left: auto; color: var(--on-olive-soft); font-size: 0.85rem; }
+.public-back:hover { color: var(--on-olive); }
+.public-main { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
+.public-main h1, .order-entry h1 { margin-bottom: 6px; }
+.public-main .section h2, .order-entry .section h2 { margin-bottom: 4px; }
+.public-upload { display: grid; gap: 10px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.public-upload p { margin: 0; }
+.public-upload .notice { display: block; margin: 0; padding: 10px 14px; }
+.public-upload .notice p { margin: 0 0 4px; }
+.public-upload .notice ul { margin: 0; padding-left: 18px; }
+.public-send { justify-self: start; padding: 12px 32px; }
+.public-done { display: grid; gap: 14px; justify-items: start; }
+/* Reads as a link inside a sentence. */
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ocean);
+  text-decoration: underline;
+  white-space: normal;
+}
+.link-button:hover { background: none; }
+/* The bot trap: off screen, so people never see or fill it in. */
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+

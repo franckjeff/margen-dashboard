@@ -1,6 +1,5 @@
 import { useRecordHistory, type HistorySubject } from "../data/queries";
-import { BUG_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, TASK_STATUSES } from "../lib/constants";
-import { CATEGORIES, POST_STATUSES, POST_TYPES, RATIOS } from "../features/social/social";
+import { BUG_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, TASK_STATUSES, CATEGORIES, POST_STATUSES, POST_TYPES, RATIOS } from "../lib/constants";
 import { formatDay } from "../lib/format";
 import { Count, DateTime } from "./ui";
 

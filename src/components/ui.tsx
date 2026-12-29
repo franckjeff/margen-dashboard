@@ -80,17 +80,6 @@ export function Missing({ back, backLabel, what }: { back: string; backLabel: st
   );
 }
 
-export function PanelHead({ title, close }: { title: string; close: string }) {
-  return (
-    <div className="panel-head">
-      <h2>{title}</h2>
-      <Link to={close} className="icon-btn" aria-label="Close">
-        ×
-      </Link>
-    </div>
-  );
-}
-
 // What a form's main button says while it works: "Adding…" for Add, "Sending…" for Send, else "Saving…".
 export const busyLabel = (label: string) => (/^Add\b/.test(label) ? "Adding…" : /^Send\b/.test(label) ? "Sending…" : "Saving…");
 

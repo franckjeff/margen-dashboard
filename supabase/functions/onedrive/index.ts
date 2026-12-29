@@ -75,6 +75,7 @@ class Problem extends Error {
 
 // A name OneDrive accepts: none of \ / : * ? " < > |, no spaces or dots at the end.
 const safeName = (name: string) =>
+  // eslint-disable-next-line no-control-regex -- the control characters are what it takes out
   name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").trim().replace(/[. ]+$/, "").slice(0, 200) || "file";
 
 // "USA\LANAKILA\" or "/USA/LANAKILA" both become "USA/LANAKILA"; anything that could leave the root is refused.
@@ -412,7 +413,7 @@ Deno.serve(async (req) => {
 
     if (body.action === "list") {
       // The folder and its files at the same time; the files only count if the folder is still there.
-      let [folder, found, addedBy] = await Promise.all([
+      const [existingFolder, existingFiles, addedBy] = await Promise.all([
         orderFolder(),
         order.onedrive_folder_id ? visibleFiles(order.onedrive_folder_id).catch(() => new Map()) : new Map(),
         // Who added each file through the app (admins only: see the order_file_events migration).
@@ -426,6 +427,8 @@ Deno.serve(async (req) => {
               .then(({ data }) => new Map((data ?? []).map((e) => [e.item_id as string, e.changed_by_name as string | null])))
           : new Map<string, string | null>(),
       ]);
+      let folder = existingFolder;
+      let found = existingFiles;
       if (!folder) {
         if (role !== "admin") return reply(200, { set_up: false, path: order.onedrive_path, parts: [] });
         const existing = await findExisting().catch(() => ({ folder: null, suggested: null }));

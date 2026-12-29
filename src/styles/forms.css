@@ -1,0 +1,49 @@
+/* A drop-down you can type in (organizations on orders). */
+.search-select-field { display: grid; gap: 4px; }
+.search-select { position: relative; }
+.search-select input[role="combobox"] { padding-right: 32px; cursor: pointer; }
+.search-select input[role="combobox"]:focus { cursor: text; }
+.search-select input[role="combobox"]::placeholder { color: var(--muted); }
+.search-select-arrow { position: absolute; right: 12px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border: solid var(--text); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.search-select-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 2px); max-height: 280px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--surface); border: 1px solid var(--text); border-radius: var(--radius); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); font-weight: 400; }
+.search-select-list li[role="option"] { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; cursor: pointer; }
+.search-select-list li.active { background: var(--surface-dim); }
+/* In a window, the list opens in place and pushes what's below it down, so it stays inside the window and scrolls with it. */
+.dialog .search-select-list { position: static; margin-top: 2px; max-height: 240px; box-shadow: none; }
+.dialog .search-select-arrow { top: 20px; }
+.search-select-list li[aria-selected="true"] > span:first-child { font-weight: 600; }
+.search-select-none { padding: 7px 10px; }
+
+/* Organizations already named like the one being typed. */
+.name-check { padding: 10px 12px; border: 1px solid var(--border); background: var(--surface-dim); font-size: 0.875rem; }
+.name-check.duplicate { border-color: var(--danger); background: var(--danger-soft, #fbebeb); }
+.name-check ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.name-check li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* A record's status-change buttons (Send to factory, Start production, Complete…): blue, like the links. */
+.primary.step-button { background: var(--ocean); border-color: var(--ocean); color: var(--on-ocean); }
+.primary.step-button:hover { background: var(--ocean-hover); border-color: var(--ocean-hover); }
+
+/* A list of choices to pick one from, each a bordered row with its details (e.g. where an order ships). */
+.choice-list { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
+.choice-list legend { margin-bottom: 6px; }
+.choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); font-weight: 400; cursor: pointer; }
+.choice input { width: auto; margin: 3px 0 0; }
+.choice > span { display: grid; gap: 2px; }
+.choice-line { font-size: 0.9rem; }
+.choice:has(input:checked) { border-color: var(--ocean); box-shadow: inset 0 0 0 1px var(--ocean); }
+.choice.unavailable { cursor: default; opacity: 0.6; }
+/* Several buttons at the right of a section's title, e.g. Upload items and Edit on Order items. */
+.section-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* A section with nothing in it yet (e.g. a contact with no calls): its line without the box. */
+.titles-outside > .card.section.quiet { background: transparent; border-color: transparent; padding-bottom: 0; }
+.card.section.quiet .empty { padding: 0; }
+.contact-summary { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin-top: 4px; }
+
+/* A row a filter or search hides stays hidden on phones too, where table rows are shown as cards. */
+tr[hidden], .list-section[hidden] { display: none !important; }
+
+/* The report window opened from the menu: bug or suggestion, and the way to the list. */
+.report-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+.report-top a { text-decoration: underline; text-underline-offset: 3px; }

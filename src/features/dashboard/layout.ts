@@ -34,7 +34,7 @@ export function arrange(saved: unknown, sections: Section[]): Block[] {
   return blocks;
 }
 
-// Moves a section to where another one is (dragging), or one place either way (the arrows).
+// Moves a section to where another one is.
 export function moveTo(blocks: Block[], id: string, overId: string): Block[] {
   const from = blocks.findIndex((b) => b.id === id);
   const to = blocks.findIndex((b) => b.id === overId);
@@ -42,11 +42,6 @@ export function moveTo(blocks: Block[], id: string, overId: string): Block[] {
   const next = blocks.filter((_, i) => i !== from);
   next.splice(to, 0, blocks[from]);
   return next;
-}
-export function moveBy(blocks: Block[], id: string, by: -1 | 1): Block[] {
-  const at = blocks.findIndex((b) => b.id === id);
-  const other = blocks[at + by];
-  return at < 0 || other === undefined ? blocks : moveTo(blocks, id, other.id);
 }
 
 export const change = (blocks: Block[], id: string, setting: "hidden" | "half", on: boolean): Block[] =>

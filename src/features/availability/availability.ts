@@ -38,39 +38,6 @@ export function mergeSpans(spans: Span[]) {
   return merged;
 }
 
-// The times both lists of spans cover.
-export function overlap(a: Span[], b: Span[]) {
-  const both: Span[] = [];
-  const x = mergeSpans(a);
-  const y = mergeSpans(b);
-  let i = 0;
-  let j = 0;
-  while (i < x.length && j < y.length) {
-    const start = Math.max(x[i].start, y[j].start);
-    const end = Math.min(x[i].end, y[j].end);
-    if (start < end) both.push({ start, end });
-    if (x[i].end < y[j].end) i++;
-    else j++;
-  }
-  return both;
-}
-
-// The parts of spans that busy times don't cover.
-export function withoutSpans(spans: Span[], busy: Span[]) {
-  const taken = mergeSpans(busy);
-  return mergeSpans(spans).flatMap((span) => {
-    const left: Span[] = [];
-    let start = span.start;
-    for (const b of taken) {
-      if (b.end <= start || b.start >= span.end) continue;
-      if (b.start > start) left.push({ start, end: b.start });
-      start = Math.max(start, b.end);
-    }
-    if (start < span.end) left.push({ start, end: span.end });
-    return left;
-  });
-}
-
 // The slot starts that spans cover completely.
 export function coveredSlots(spans: Span[], slots: number[]) {
   const merged = mergeSpans(spans);
@@ -79,13 +46,6 @@ export function coveredSlots(spans: Span[], slots: number[]) {
 
 // Chosen slots as spans, consecutive slots joined into one.
 export const slotsToSpans = (slots: Iterable<number>) => mergeSpans([...slots].map((s) => ({ start: s, end: s + SLOT_MS })));
-
-// The times that work for both, from `now` on, at least one slot long, leaving out busy times (meetings).
-export function timesThatWork(a: Span[], b: Span[], now = Date.now(), busy: Span[] = []) {
-  return withoutSpans(overlap(a, b), busy)
-    .map((s) => ({ start: Math.max(s.start, now), end: s.end }))
-    .filter((s) => s.end - s.start >= SLOT_MS);
-}
 
 // "1 h 30", "45 min", "2 h".
 export function duration(span: Span) {

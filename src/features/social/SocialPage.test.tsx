@@ -48,7 +48,7 @@ const calls: { fn: string; args: Row }[] = [];
 vi.mock("../../lib/supabase", async (original) => ({
   ...(await original<typeof import("../../lib/supabase")>()),
   supabase: {
-    from: () => ({ select: () => ({ order: () => Promise.resolve({ data: structuredClone(slots), error: null }) }) }),
+    from: () => ({ select: () => ({ order: () => ({ order: () => ({ range: () => Promise.resolve({ data: structuredClone(slots), error: null }) }) }) }) }),
     rpc: (fn: string, args: Row) => (calls.push({ fn, args }), fn === "delete_social_post" && (slots = []), Promise.resolve({ data: fn === "save_social_post" ? (args.post_id ?? "made") : null, error: null })),
   },
 }));

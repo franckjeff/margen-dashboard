@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { loadingState, Options } from "../../components/ui";
-import { useEvents } from "../../data/queries";
+import { useEvents, useSocialSlots, type SocialPost, type SocialSlot } from "../../data/queries";
 import { setUiValue, useUiState } from "../../lib/uiState";
 import { SOCIAL_VIEW } from "./PostPage";
 import { SocialCalendar } from "./SocialCalendar";
 import { SocialReview } from "./SocialReview";
 import { SocialUpcoming } from "./SocialUpcoming";
-import { CATEGORIES, POST_STATUSES } from "./social";
-import { useSocialAccess, useSocialSlots, type SocialPost, type SocialSlot } from "./socialData";
+import { useSocialAccess } from "./socialActions";
+import { CATEGORIES, POST_STATUSES } from "../../lib/constants";
 
 const VIEWS: Record<string, string> = { calendar: "Calendar", upcoming: "Upcoming", review: "Review" };
 const LAST = "socialFilters";

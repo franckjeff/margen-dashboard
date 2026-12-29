@@ -28,7 +28,7 @@ import { useUiState } from "../../lib/uiState";
 import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels } from "../labels/labels";
 import { NotesSection } from "../notes/NotesSection";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
-import { TaskBadge } from "../tasks/TasksPage";
+import { TaskBadge } from "../tasks/TaskBadge";
 import { choosesDelegates, dueSoon, isOpenProject, managesProject, projectPersonName, startsProjects, byDueDate } from "./projects";
 import { taskPath } from "../tasks/tasks";
 

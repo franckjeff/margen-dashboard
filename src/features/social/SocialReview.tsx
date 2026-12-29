@@ -4,8 +4,10 @@ import { NotesSection } from "../notes/NotesSection";
 import { optionTitle, PostText, slidesOf } from "./PostPage";
 import { AskForChanges, PostMoves, PostStatus, Reactions, useChoose } from "./PostActions";
 import { PostPreview } from "./PostPreview";
-import { CATEGORIES, hongKongToday, inDays, notReady, POST_TYPES, timeOf, undecided, weekdayDay } from "./social";
-import { useSocialAccess, type SocialPost, type SocialSlot } from "./socialData";
+import { hongKongToday, inDays, notReady, timeOf, undecided, weekdayDay } from "./social";
+import { useSocialAccess } from "./socialActions";
+import { CATEGORIES, POST_TYPES } from "../../lib/constants";
+import type { SocialPost, SocialSlot } from "../../data/queries";
 
 // The posts waiting for approval, soonest first. Options for the same slot sit side by side.
 export function SocialReview({ slots }: { slots: SocialSlot[] }) {

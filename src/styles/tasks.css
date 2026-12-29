@@ -1,0 +1,203 @@
+/* ---------- tasks (features/tasks) ---------- */
+/* My tasks / All tasks. */
+.view-switch { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.view-switch button { border: 0; border-radius: 0; padding: 6px 14px; background: var(--surface); }
+.view-switch button + button { border-left: 1px solid var(--border); }
+.view-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+/* On phones a row of buttons (e.g. the order's Production steps) wraps under its label instead of running off. */
+@media (max-width: 600px) {
+  .inline-select { flex-wrap: wrap; }
+  .inline-select .view-switch { flex-wrap: wrap; max-width: 100%; }
+}
+.my-tasks .task-group + .task-group { margin-top: 18px; }
+.my-tasks .task-group h2 { margin-bottom: 6px; }
+.task-group-overdue h2 { color: var(--danger); }
+.task-group-done h2 .link-button { color: inherit; text-decoration: none; font-weight: inherit; }
+.task-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.task-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+.task-row:hover { background: var(--surface-2); }
+.task-title { flex: 1; min-width: 0; color: var(--text); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-row.done .task-title, .task-done-title { color: var(--muted); text-decoration: line-through; font-weight: 400; }
+.task-counts { font-size: 0.75rem; letter-spacing: 0.04em; color: var(--muted); margin-left: 6px; }
+.task-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; font-size: 0.85rem; }
+.due.overdue { color: var(--danger); font-weight: 600; }
+/* A project's Delegate Admins, calls and orders: one per line, its details, then the button that takes it out. */
+.link-list { list-style: none; margin: 0 0 12px; padding: 0; border-top: 1px solid var(--border); }
+.link-list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+.link-list li > :first-child { flex: 1; min-width: 0; }
+.link-list .icon-btn { margin-left: auto; }
+.upcoming-sub { margin: 16px 0 6px; font-size: 0.9rem; }
+/* The round tick: an empty circle, filled with a tick when done. */
+.task-tick { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 1.5px solid var(--muted); border-radius: 50%; background: transparent; display: inline-grid; place-items: center; }
+.task-tick svg { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.task-tick:hover { background: transparent; border-color: var(--success); }
+.task-tick:hover svg { opacity: 1; stroke: var(--success); }
+.task-tick.done { background: var(--accent); border-color: var(--accent); }
+.task-tick.done svg { opacity: 1; stroke: var(--accent-text); }
+.tick-cell { width: 1%; padding-right: 0; }
+@media (max-width: 600px) {
+  .task-row { flex-wrap: wrap; }
+  .task-meta { flex-basis: 100%; justify-content: flex-start; padding-left: 32px; }
+}
+
+/* ---------- availability (features/availability) ---------- */
+/* The week grid: a time column, then one column per day; each row is half an hour. */
+.availability { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+.availability-help { margin: 0 0 10px; }
+.availability-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0 0 14px; padding: 0; font-size: 0.85rem; }
+.availability-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 14px; height: 14px; border: 1px solid var(--border); }
+.availability-scroll { overflow-x: auto; }
+.availability-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(58px, 1fr)); min-width: 460px; user-select: none; }
+.availability-grid .slot-row { display: contents; }
+.availability-grid .day-head { padding: 0 2px 6px; font-size: 0.78rem; font-weight: 600; text-align: center; line-height: 1.3; }
+.availability-grid .day-head span { display: block; font-weight: 400; color: var(--muted); }
+/* The hours stay in view when the grid scrolls sideways on a phone. */
+.availability-grid .hour, .availability-grid .corner { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.availability-grid .hour { font-size: 0.72rem; color: var(--muted); text-align: right; padding-right: 6px; line-height: 1; }
+.slot { height: 18px; padding: 0; border: 0; border-radius: 0; border-left: 1px solid var(--border); border-top: 1px solid var(--border); background: var(--surface); touch-action: none; cursor: pointer; }
+.slot.half { border-top-style: dotted; }
+.slot:hover { background: var(--surface-2); }
+.slot.past { cursor: default; background: var(--surface-2); opacity: 0.55; }
+.slot.mine, .swatch.mine { background: var(--slot-mine); }
+/* Free times by kind: blue for a call, green for in person, purple for either. Readable in light and dark. */
+:root { --slot-call: rgb(55 138 221 / 0.45); --slot-person: rgb(29 158 117 / 0.45); --slot-either: rgb(127 119 221 / 0.45); }
+.slot.free-call, .swatch.free-call, .kind-dot.call { background: var(--slot-call); }
+.slot.free-in_person, .swatch.free-in_person, .kind-dot.in_person { background: var(--slot-person); }
+.slot.free-either, .swatch.free-either, .kind-dot.either { background: var(--slot-either); }
+.slot.all, .swatch.all { box-shadow: inset 0 0 0 2px var(--success, #3b6d11); }
+.slot { position: relative; }
+/* Who else is free in a half hour: their initials, each on the colour of how they can meet. */
+.who-free { display: inline-flex; gap: 2px; align-items: center; }
+.slot .who-free { position: absolute; inset: 1px 2px; justify-content: flex-end; pointer-events: none; overflow: hidden; }
+.who-free > span { font-size: 0.58rem; font-weight: 600; line-height: 1; padding: 2px 3px; color: var(--text); border-radius: 2px; }
+.who-free .free-call { background: rgb(55 138 221 / 0.75); }
+.who-free .free-in_person { background: rgb(29 158 117 / 0.75); }
+.who-free .free-either { background: rgb(127 119 221 / 0.75); }
+.who-free .more { background: var(--surface-2); color: var(--muted); }
+.kind-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
+.availability-tools { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0 0 12px; }
+.availability-tools .tool-label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+.person-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.person-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.85rem; }
+.person-chip .icon-btn { padding: 0 6px; line-height: 1.2; }
+.match-list .match-ways { grid-column: 1 / -1; font-size: 0.82rem; color: var(--muted); }
+.match-ways .kind-dot + .kind-dot { margin-left: 2px; }
+.meeting-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; }
+.meeting-where { font-size: 0.85rem; overflow-wrap: anywhere; }
+.meeting-people { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.82rem; }
+.kind-choice { border: 0; margin: 0; padding: 0; min-width: 0; }
+.kind-choice legend { padding: 0; margin-bottom: 6px; font-weight: 600; text-transform: none; letter-spacing: normal; font-size: 0.875rem; color: inherit; }
+.slot.theirs, .swatch.theirs { background: repeating-linear-gradient(135deg, var(--surface-2) 0 4px, var(--border) 4px 6px); }
+.slot.both, .swatch.both { background: var(--slot-both); box-shadow: none; }
+/* Meetings sit on top: confirmed ones solid, proposed ones outlined. */
+.slot.meeting, .swatch.meeting { background: var(--slot-meeting); }
+.slot.pending, .swatch.pending { box-shadow: inset 0 0 0 2px var(--text); }
+.slot:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.match-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.availability-side { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.match-list li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 2px 10px; padding: 8px 2px; border-bottom: 1px solid var(--border); }
+.match-list li strong { grid-column: 1 / -1; }
+.match-list button.small, .meeting-actions button { padding: 4px 10px; font-size: 0.85rem; }
+.availability-meetings h3 { font-size: 0.85rem; margin: 0 0 6px; color: var(--muted); }
+.availability-meetings h3 + .meeting-list { margin-bottom: 14px; }
+.meeting-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.meeting-item { display: grid; gap: 2px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+.meeting-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.meeting-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.meeting-actions:empty { display: none; }
+@media (max-width: 1200px) {
+  .availability { grid-template-columns: minmax(0, 1fr); }
+}
+/* On phones the week grid shrinks to the screen instead of scrolling sideways. */
+@media (max-width: 600px) {
+  .availability-scroll { overflow-x: visible; }
+  .availability-grid { min-width: 0; grid-template-columns: 34px repeat(7, minmax(0, 1fr)); }
+  .availability-grid .day-head { padding: 0 0 6px; font-size: 0.66rem; overflow-wrap: anywhere; }
+  .availability-grid .hour { font-size: 0.62rem; padding-right: 3px; }
+}
+.pre-line { white-space: pre-line; overflow-wrap: anywhere; }
+.home-flag { display: inline-flex; align-items: center; width: 24px; margin-right: 8px; vertical-align: -1px; }
+/* A list's section headings (the Athletes list's Hawaiians, Tahitians, Americans). */
+tr.group-row th { padding: 14px 10px 6px; background: var(--surface-2); color: var(--text); font-family: var(--heading); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; cursor: default; }
+tbody + tbody tr.group-row th { border-top: 12px solid var(--surface); }
+tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--surface); }
+/* Events on an athlete's page and athletes on an event's page: one line each, with Remove at the end. */
+.race-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 2px; }
+.race-list li { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.race-list li > button { margin-left: auto; }
+.race-date { min-width: 110px; font-variant-numeric: tabular-nums; }
+.inline-add { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.inline-add select, .inline-add .search-select-field { flex: 1 1 220px; max-width: 360px; }
+.nowrap { white-space: nowrap; }
+.going { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+/* ---------- task groups (features/tasks/TaskGroups) ---------- */
+/* A section's heading with a button beside it, e.g. an order's Delivery. */
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.section-head h2 { margin: 0; }
+/* Screenshots on bug reports (features/bugs/BugPictures). */
+.picture-add { display: grid; gap: 4px; }
+.picture-thumbs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.picture-thumbs li { position: relative; }
+.picture-thumbs img { display: block; width: 120px; height: 90px; object-fit: cover; border: 1px solid var(--border); }
+.picture-thumbs .icon-btn { position: absolute; top: 2px; right: 2px; background: var(--surface); padding: 0 6px; }
+.picture-thumbs .file-chip { display: flex; align-items: center; width: 120px; height: 90px; padding: 8px 22px 8px 8px; border: 1px solid var(--border); overflow-wrap: anywhere; font-size: 0.8rem; }
+/* A bug report's documents: one per line, downloaded under their own name. */
+.file-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.file-list .file-chip { display: inline-flex; gap: 8px; align-items: baseline; padding: 6px 10px; border: 1px solid var(--border); overflow-wrap: anywhere; }
+.picture-loading { display: block; width: 120px; height: 90px; background: var(--surface-2); }
+.section-head label.button { cursor: pointer; }
+/* On an order's page each section's title sits above its card, on the page background: the title row covers the card's
+   top padding and border, and draws the card's top edge under itself. */
+.titles-outside { gap: 28px; }
+/* On wide screens the short sections (details, delivery, files, amount, shipping) sit two by two, and the long ones
+   (items, notes, history) take the full width; dense packing fills a gap left before a full-width section. */
+@media (min-width: 1100px) {
+  .detail-grid.titles-outside { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; }
+  .titles-outside > .card.section { grid-column: 1 / -1; }
+  .titles-outside > .card.section.half { grid-column: auto; align-self: stretch; }
+}
+.titles-outside > .card.section > h2:first-child,
+.titles-outside > .card.section > .stack:first-child > h2:first-child,
+.titles-outside > .card.section > .section-head:first-child,
+.titles-outside > .card.section > .section-title:first-child {
+  margin: -23px -23px 20px;
+  padding: 0 0 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.task-group-mine > .muted.small { margin: 0 0 4px; padding: 6px 4px; }
+.task-title-link { color: var(--text); }
+
+/* ---------- formatted text (task descriptions) ---------- */
+
+.field-label { font-weight: 600; font-size: 0.875rem; }
+.rich-field { display: grid; gap: 4px; }
+.rich-box { border: 1px solid var(--border); background: var(--surface); }
+.rich-box:focus-within { border-color: var(--text); }
+.rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.rich-toolbar button.rich-tool { padding: 4px 9px; min-width: 32px; font: 400 0.85rem/1.4 var(--body); text-transform: none; letter-spacing: 0; border-color: transparent; background: transparent; }
+.rich-toolbar button.rich-tool:hover { background: var(--surface-dim); }
+.rich-toolbar button.rich-tool.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.rich-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
+.rich-link { display: flex; gap: 4px; align-items: center; flex: 1 1 220px; }
+.rich-link input { padding: 4px 8px; }
+.rich-input { min-height: 96px; padding: 8px 10px; font-weight: 400; outline: none; overflow-wrap: anywhere; }
+.rich-input p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted); }
+.rich-input > :first-child, .rich-text > :first-child { margin-top: 0; }
+.rich-input > :last-child, .rich-text > :last-child { margin-bottom: 0; }
+/* Pictures in formatted text: full width at most, on a line of their own. */
+.rich-picture, .rich-picture-box img { display: block; max-width: 100%; height: auto; margin: 10px 0; border: 1px solid var(--border); }
+.rich-picture-box { margin: 10px 0; }
+.rich-picture-box img { margin: 0; }
+.rich-picture-box.ProseMirror-selectednode img { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rich-picture.loading, .rich-picture.missing { min-width: 160px; min-height: 90px; background: var(--surface-2); }
+.rich-picture.missing { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.85rem; }
+.rich-adding { margin-left: 8px; }
+.rich-input p, .rich-text p { margin: 0 0 0.5em; }
+.rich-input ul, .rich-input ol, .rich-text ul, .rich-text ol { margin: 0 0 0.5em; padding-left: 1.5em; }
+.rich-input li > p, .rich-text li > p { margin: 0; }
+.rich-text { font-weight: 400; overflow-wrap: anywhere; }
+.rich-text a, .rich-input a { text-decoration: underline; }
+

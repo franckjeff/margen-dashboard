@@ -1,0 +1,145 @@
+/* ---------- small screens ---------- */
+
+@media (max-width: 860px) {
+  .detail-grid { grid-template-columns: 1fr; }
+
+  /* The sidebar becomes a top bar: just the logo and the Menu button. The menu opens below it, with Help and Account
+     at its foot as on a computer. */
+  .app-shell { display: block; }
+  .sidebar {
+    position: static;
+    height: auto;
+    overflow: visible;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0 16px;
+    border-right: 0;
+  }
+  .sidebar .brand { padding: 16px 0; }
+  .sidebar .logo { height: 38px; width: auto; }
+  /* The menu opens from the Menu button beside the logo, as the same list as on a computer, full width. */
+  .phone-menu-toggle { display: inline-flex; }
+  .tabs {
+    display: none;
+    order: 3;
+    flex-basis: 100%;
+    margin: 0 -16px;
+    padding: 4px 0 8px;
+    border-top: 1px solid var(--on-olive-12);
+  }
+  .sidebar.phone-menu-open .tabs { display: flex; }
+  /* Help opens with the menu, under it. */
+  .help-links { display: none; order: 4; flex-basis: 100%; margin: 0 -16px; padding: 12px 16px 16px; }
+  .sidebar.phone-menu-open .help-links { display: flex; }
+  .user { display: none; order: 5; flex-basis: 100%; margin: 0 -16px; padding: 14px 16px 20px; }
+  .sidebar.phone-menu-open .user { display: grid; }
+}
+
+/* Cells that wrap instead of widening the table (a task's title, its project), so Status and Due date stay in view.
+   A task's title stops at two lines with "…"; the whole title shows on hover. */
+td.wrap-cell { white-space: normal; overflow-wrap: anywhere; max-width: 260px; }
+td.task-cell { min-width: 220px; max-width: 520px; }
+.task-cell .task-title-link { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* Secondary columns (a task's Created) leave first as the screen narrows; phones show them again in the card. */
+@media (max-width: 1280px) {
+  .hide-lg { display: none; }
+}
+@media (max-width: 600px) {
+  td.hide-lg { display: block; }
+  td.wrap-cell { max-width: none; }
+  h1 { font-size: 20px; }
+  .sidebar .logo { height: 34px; width: auto; }
+  .page { padding: 16px; }
+  .search { width: 100%; order: 3; }
+  .filter { order: 4; flex: 1 1 140px; min-width: 0; }
+  th, td { padding: 10px 12px; }
+  .hide-sm { display: none; }
+  .role-cell select { min-width: 0; }
+
+  /* Tables on phones: nothing scrolls sideways. Each row becomes a card, each cell a line with its column's name
+     in front (data-label, set by lib/tableLabels.ts). */
+  .list, .table-wrap, .table-scroll { overflow-x: visible; }
+  table, tbody, tfoot, tr, td { display: block; width: auto; }
+  thead { display: none; }
+  tbody tr { position: relative; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  /* Columns hidden on narrow tables have room in a card. */
+  td.hide-sm { display: block; }
+  tbody tr:last-child { border-bottom: 0; }
+  td, .table-wrap td, .users-table td {
+    position: relative;
+    min-width: 0;
+    max-width: none;
+    padding: 4px 12px;
+    border-bottom: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  /* The column name in a left column, the value beside it. */
+  td[data-label]:not([data-label=""]), .users-table td[data-label]:not([data-label=""]) { padding-left: calc(38% + 12px); }
+  td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    position: absolute;
+    top: 7px;
+    left: 12px;
+    width: calc(38% - 12px);
+    font: 500 0.62rem var(--heading);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  td:empty { display: none; }
+  td > * { min-width: 0; max-width: 100%; }
+  td select, td input:not([type="checkbox"]), .users-table td .name-input, .users-table td.link-cell select { width: 100%; max-width: 100%; }
+  .num, .row-actions { text-align: left; }
+  .users-table td.email-cell { max-width: none; overflow: visible; text-overflow: clip; }
+  /* A row's tick box sits in the card's top-right corner. */
+  tbody td.check-cell { position: absolute; top: 12px; right: 0; width: auto; padding: 0 12px; }
+  tbody td.check-cell input { width: 18px; height: 18px; max-width: none; }
+  tr:has(> td.check-cell) > td:not(.check-cell) { padding-right: 44px; }
+}
+
+/* Users page: a Status column, checkboxes, and Disable/Enable/Delete for the ticked users beside Add. */
+.user-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.check-cell { width: 1%; padding-right: 0; }
+.check-cell input { margin: 0; }
+/* Active and Disabled in every list: the logo's fluo green, and red. Solid fills, the same in light and dark mode. */
+.active-badge { background: #7cf74e; color: #1b2a10; }
+/* The Users page's description of the access levels. */
+.access-levels { margin-bottom: 18px; }
+.access-levels p { margin: 0 0 12px; max-width: 80ch; }
+.access-levels table { width: 100%; }
+.access-levels td { white-space: normal; }
+.access-levels td:first-child, .access-levels td:nth-child(2) { white-space: nowrap; }
+.disabled-badge { background: #e5484d; color: #ffffff; }
+tr.disabled-user td { opacity: 0.6; }
+tr.disabled-user td.check-cell, tr.disabled-user td:nth-child(7) { opacity: 1; }
+/* The Users table fits a laptop screen without scrolling: tighter cells, shorter name boxes and menus,
+   long emails and organization names cut short (the whole text shows on hover or in the menu). */
+.users-table th, .users-table td { padding: 8px 8px; }
+.users-table .name-input { width: 104px; }
+.users-table .email-cell { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+.users-table .role-cell select { min-width: 0; }
+.users-table .link-cell select { max-width: 160px; padding: 4px 8px; }
+/* Column names that sort a table when clicked (Users page). They look like the other column names. */
+.sort-button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+.sort-button:hover, th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button { color: var(--text, inherit); }
+.sort-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sort-arrow { font-size: 0.6rem; opacity: 0.5; letter-spacing: 0; }
+th[aria-sort="ascending"] .sort-arrow, th[aria-sort="descending"] .sort-arrow { opacity: 1; }
+
+/* A window over the page (components/Dialog.tsx), e.g. Add a user. */
+.dialog { padding: 0; border: 1px solid var(--border); border-radius: 0; background: var(--surface); color: inherit; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); }
+.dialog::backdrop { background: var(--scrim); }
+.dialog-body { padding: 22px 24px 24px; display: grid; gap: 14px; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dialog-head h2 { margin: 0; }
+.dialog-close { font-size: 1.4rem; line-height: 1; padding: 2px 10px; }
+.dialog-body > .notice { margin: 0; }
+.notice.upload-problems { display: block; }
+.notice.upload-problems p, .notice.upload-problems ul { margin: 0 0 6px; }
+/* The "Are you sure?" window (components/Confirm.tsx): names listed one per line. */
+.confirm-text p { margin: 0 0 8px; white-space: pre-wrap; line-height: 1.5; }
+.confirm-text:empty { display: none; }
+

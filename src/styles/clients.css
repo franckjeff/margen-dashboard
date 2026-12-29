@@ -1,0 +1,16 @@
+/* Labels beside a person (People, a contact's organizations and factories): soft tints, quieter than the names. */
+.people-badges .badge { background: rgb(4 118 168 / 0.12); color: var(--ocean); }
+.people-badges .status.tone-success { background: rgb(124 247 78 / 0.3); color: #1b4a0c; }
+:root[data-theme="dark"] .people-badges .status.tone-success { background: rgb(124 247 78 / 0.16); color: #7cf74e; }
+
+/* Where an organization's orders ship (src/features/organizations/ShipsTo.tsx). */
+.ships-to { display: grid; gap: 2px; }
+.ships-to p { margin-top: 8px; }
+
+/* My organization, for a club user with several: each organization's name over its sections. */
+.my-organization + .my-organization { margin-top: 40px; }
+.my-organization-name { grid-column: 1 / -1; margin: 0; }
+
+/* The Contacts list before a filter or search is chosen. */
+.contacts-start { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.contacts-start p { margin: 0; }

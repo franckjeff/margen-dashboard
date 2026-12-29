@@ -34,7 +34,6 @@ export const MAX_QUANTITY = 99999;
 // A sheet's columns: the item, then a column for each size (a style's own sizes, or every size).
 export const columnsFor = (sizes: string[] = SIZES): [string, number][] => [["Item", 28], ...sizes.map((s): [string, number] => [s, s.length > 4 ? 10 : 6])];
 export const TEMPLATE_COLUMNS = columnsFor();
-export const templateRows = (items: EntryItem[]) => items.map((i) => [i.name, ...SIZES.map(() => null)]);
 export const NAMES_COLUMNS: [string, number][] = [["Item", 28], ["Size", 8], ["Quantity", 10], ["Custom name", 24]];
 
 // What the template needs to know about the styles and their add-ons (see the style_addons migration).

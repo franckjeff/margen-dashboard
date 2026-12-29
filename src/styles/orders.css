@@ -1,0 +1,46 @@
+/* An order's files (OrderFiles): one part per folder, each file on its own line. */
+.file-part + .file-part { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.file-part .section-head { margin-bottom: 4px; }
+.file-part h3 { margin: 0; font-size: 0.95rem; }
+.file-part label.button { cursor: pointer; }
+.file-part label.button.disabled { opacity: 0.6; pointer-events: none; }
+.file-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.file-list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.file-list li:last-child { border-bottom: 0; }
+.file-list .file-name { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.approve-files { border: 0; margin: 0; padding: 0; min-width: 0; }
+.approve-files legend { padding: 0; margin-bottom: 6px; }
+.approve-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.approve-file label { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.approve-file input { width: auto; flex: none; }
+.file-list .file-actions { display: flex; gap: 6px; margin-left: auto; }
+
+/* Adding files: a part takes dropped files, and each file going up has its own bar. */
+.file-part.can-drop { border-radius: 6px; transition: background 0.15s, outline-color 0.15s; outline: 2px dashed transparent; outline-offset: 4px; }
+.file-part.drop-over { background: var(--surface-dim); outline-color: var(--ocean); }
+.file-part .drop-hint { margin: 4px 0 0; }
+/* Upload items: drop the spreadsheet on the box, or choose it. */
+.drop-zone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 16px; border: 2px dashed var(--border); border-radius: 8px; text-align: center; transition: background 0.15s, border-color 0.15s; }
+.drop-zone.drop-over { background: var(--surface-dim); border-color: var(--ocean); }
+.drop-zone .drop-hint { margin: 0; }
+.drop-zone label.button { cursor: pointer; }
+.dialog-body.upload-folder { border-bottom: 1px solid var(--border); padding-bottom: 18px; }
+.dialog-body.upload-folder p { margin: 0; }
+.upload-list { margin-top: 10px; }
+.upload-list ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.upload-line { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.upload progress { display: block; width: 100%; height: 6px; margin-top: 4px; appearance: none; border: 0; border-radius: 3px; background: var(--border); overflow: hidden; }
+.upload progress::-webkit-progress-bar { background: var(--border); border-radius: 3px; }
+.upload progress::-webkit-progress-value { background: var(--ocean); border-radius: 3px; transition: width 0.2s; }
+.upload progress::-moz-progress-bar { background: var(--ocean); border-radius: 3px; }
+.upload.done progress::-webkit-progress-value { background: #2e7d32; }
+.upload.done progress::-moz-progress-bar { background: #2e7d32; }
+.upload.failed .small { color: var(--danger); }
+.upload.failed progress::-webkit-progress-value { background: var(--danger); }
+.upload.failed progress::-moz-progress-bar { background: var(--danger); }
+
+/* An order's two statuses next to its name. */
+.title-block h1:has(.title-statuses) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.title-statuses { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.title-statuses > span { display: inline-flex; }
+.title-block h1 .title-statuses .status { margin-left: 0; line-height: 1.5; }

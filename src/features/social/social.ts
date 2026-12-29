@@ -1,36 +1,9 @@
+import { RATIOS } from "../../lib/constants";
+
 // What the Social calendar knows about Instagram and posts, apart from the screens. Limits and ratios are Meta's own
 // (developers.facebook.com, Instagram publishing), and the database checks the ones that matter again
 // (see the social_calendar migration).
 
-export const POST_TYPES: Record<string, string> = { post: "Post", carousel: "Carousel", reel: "Reel", story: "Story" };
-export const CATEGORIES: Record<string, string> = {
-  product: "Product",
-  athlete: "Athlete",
-  story: "Story",
-  team: "Team",
-  event: "Event",
-  community: "Community",
-  eco: "Eco",
-};
-export const POST_STATUSES: Record<string, string> = {
-  draft: "Draft",
-  pending: "Pending approval",
-  changes_requested: "Changes requested",
-  approved: "Approved",
-  scheduled: "Scheduled",
-  posted: "Posted",
-  not_selected: "Not selected",
-};
-
-export type Ratio = { label: string; width: number; height: number };
-// "original" has no size of its own: it's the picture's (see frameOf).
-export const RATIOS: Record<string, Ratio> = {
-  "4:5": { label: "4:5", width: 1080, height: 1350 },
-  "1:1": { label: "1:1", width: 1080, height: 1080 },
-  "1.91:1": { label: "1.91:1", width: 1080, height: 566 },
-  "9:16": { label: "9:16", width: 1080, height: 1920 },
-  original: { label: "Original", width: 0, height: 0 },
-};
 // Reels and Stories are always the full phone screen; Instagram's feed doesn't take one that tall.
 export const ratiosFor = (type: string) => (type === "reel" || type === "story" ? ["9:16"] : ["4:5", "1:1", "1.91:1", "original"]);
 

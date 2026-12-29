@@ -312,6 +312,15 @@ describe("A task's page", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
+  it("offers no status change to a Marketing user who can't change the task", () => {
+    signedIn.role = "marketing";
+    signedIn.userId = "mk";
+    renderPage("/tasks/4", "4");
+    expect(screen.getByRole("heading", { name: /Someone else's/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Task status" })).not.toBeInTheDocument();
+  });
+
   it("lets a factory user change the status but not edit or delete", () => {
     signedIn.role = "factory";
     renderPage("/tasks/1", "1");

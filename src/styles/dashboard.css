@@ -1,0 +1,9 @@
+/* The admin Dashboard's Counts. */
+.stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.stat { display: grid; gap: 6px; padding: 20px 22px; color: var(--text); border-top: 3px solid var(--line); }
+.stat:hover { border-color: var(--text); text-decoration: none; }
+.stat-label { font: 500 0.7rem var(--heading); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.stat-value { font: 400 2.2rem/1.1 var(--heading); font-variant-numeric: tabular-nums; }
+
+/* A Dashboard section with nothing to show (no app errors, say) takes no room. */
+.dash-block:has(> .dash-block-body:empty) { display: none; }

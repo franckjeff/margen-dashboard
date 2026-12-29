@@ -1,46 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useDbAction } from "../../data/mutations";
-import { keys, useProfile } from "../../data/queries";
-import type { Json, Tables } from "../../lib/database.types";
+import { useProfile, type SocialPost } from "../../data/queries";
+import type { Json } from "../../lib/database.types";
 import { copySocialPictures } from "../../lib/pictures";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { readViewAs } from "../../lib/viewAs";
 
-export type SocialFile = Pick<Tables<"files">, "id" | "name" | "sort_order">;
-export type Reaction = Pick<Tables<"social_reactions">, "user_id" | "user_name" | "reaction">;
-export type SocialPost = Tables<"social_posts"> & { files: SocialFile[]; reactions: Reaction[]; slot: SocialSlot };
-export type SocialSlot = Pick<Tables<"social_slots">, "id" | "post_date" | "post_time" | "event_id"> & { posts: SocialPost[] };
-
-// Every slot with its options, in date and time order; slots with no time come first in their day.
-export function useSocialSlots() {
-  return useQuery({
-    queryKey: keys.social,
-    // A post holds its slot, which holds its posts: comparing old and new data in depth would never end.
-    structuralSharing: false,
-    queryFn: async (): Promise<SocialSlot[]> => {
-      const rows = unwrap(
-        await supabase
-          .from("social_slots")
-          .select(
-            "id, post_date, post_time, event_id, posts:social_posts(*, files(id, name, sort_order), reactions:social_reactions(user_id, user_name, reaction))",
-          )
-          // Newest first, so that the oldest are the ones left out if there are ever more than one request brings.
-          .order("post_date", { ascending: false }),
-      );
-      return rows
-        .map(({ posts, ...rest }) => {
-          const slot: SocialSlot = { ...rest, posts: [] };
-          slot.posts = posts
-            .map((p) => ({ ...p, slot, files: [...p.files].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) }))
-            .sort((a, b) => a.option.localeCompare(b.option));
-          return slot;
-        })
-        .filter((s) => s.posts.length)
-        .sort((a, b) => a.post_date.localeCompare(b.post_date) || (a.post_time ?? "").localeCompare(b.post_time ?? "") || a.id.localeCompare(b.id));
-    },
-  });
-}
+// What people do with a post: save, submit, approve, choose, react, copy and delete. Reading them is in src/data/social.ts.
 
 // What this user may do. The database decides; this only hides buttons that would be refused.
 export function useSocialAccess() {
