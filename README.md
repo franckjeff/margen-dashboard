@@ -143,7 +143,8 @@ Tasks with the Design label (`labels.purpose = 'design'`) keep their files in On
 `design-files`, so order files can't be affected. It uses the `onedrive` function's secrets and needs none of its own: admins
 approve folders for Designers under the first folder of `ONEDRIVE_ROOT` (`MARGEN` on PROD, the test folder on TEST), or
 under `ONEDRIVE_DESIGN_ROOT` when that secret is set. The database says what each person may do (`design_access`); the
-function checks by OneDrive's own ids that a folder or file is inside the approved one.
+function checks by OneDrive's own ids that a folder or file is inside the approved one. The task's Designer, admins and
+Marketing can delete folders inside the task's own, to OneDrive's recycle bin, but not what's in review or approved.
 
 ### Order files in OneDrive
 

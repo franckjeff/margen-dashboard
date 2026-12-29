@@ -9,6 +9,15 @@ export function versionNumber(name: string): number | null {
 // The next version's folder: one more than the highest there, whatever is missing in between.
 export const nextVersion = (names: string[]) => `V${Math.max(0, ...names.map((n) => versionNumber(n) ?? 0)) + 1}`;
 
+// Why a folder can't be deleted, or null when it can. statuses: of the reviews whose version is in it, or holds it.
+export function folderKept(name: string, holds: { statuses: string[]; anotherTasks: boolean; approvedFolder: boolean }): string | null {
+  if (holds.statuses.includes("approved")) return `${name} is or holds part of an approved design, so it can't be deleted here.`;
+  if (holds.statuses.includes("in_review")) return `${name} is or holds part of a design in review: decide on it, or withdraw it, first.`;
+  if (holds.anotherTasks) return `${name} holds another task's design, so it can't be deleted here.`;
+  if (holds.approvedFolder) return `${name} holds a folder approved for a Designer, so it can't be deleted here.`;
+  return null;
+}
+
 // Why OneDrive wouldn't take a name for a folder, or null when it would.
 export function nameProblem(name: string): string | null {
   const n = name.trim();

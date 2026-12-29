@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useDesignLocations } from "../../data/queries";
+import { nameProblem, versionNumber } from "../../../supabase/functions/design-files/names";
 import { type FolderRef, type Picking, callDesigns, folderNameFrom, showPath } from "./designApi";
 import { DesignLocationsDialog } from "./DesignLocations";
 
@@ -56,6 +57,15 @@ export const FolderIcon = () => (
 export type FolderChoice = { location_id: string; folder_id: string | null; new_folder: string | null };
 export const chooseFolder = (taskId: string, choice: FolderChoice) => callDesigns<{ path: string }>({ action: "choose", task_id: taskId, ...choice });
 
+// Why the new folder's name wouldn't be taken, so a form can say so before anything is saved.
+export function folderProblem(choice: FolderChoice | null): string | null {
+  if (!choice || choice.new_folder === null) return null;
+  const name = choice.new_folder.trim();
+  if (/[/\\]/.test(name)) return "One folder at a time: a name can't have / or \\ in it. To put it inside another folder, open that folder first.";
+  if (versionNumber(name) !== null) return `Name it after the design, not ${name}: the versions, V1, V2…, go inside it.`;
+  return nameProblem(name);
+}
+
 // Choosing where a design task's files go, among the folders approved for its Designer.
 export function FolderPick({
   designer,
@@ -89,6 +99,8 @@ export function FolderPick({
   // Tells the form whenever the choice becomes another one: as text, so the same choice isn't told again.
   const choice: FolderChoice | null = location ? { location_id: location.id, folder_id: folderId, new_folder: making ? name.trim() : null } : null;
   const said = JSON.stringify(choice);
+  // An empty name is only a problem once it's saved: the title may still be on its way.
+  const problem = name.trim() ? folderProblem(choice) : null;
   useEffect(() => onChange(JSON.parse(said) as FolderChoice | null), [said, onChange]);
 
   let body: ReactNode;
@@ -145,7 +157,21 @@ export function FolderPick({
                 <input type="checkbox" checked={making} onChange={(e) => setMaking(e.target.checked)} /> Make a new folder for this task in {here ?? "it"}
               </label>
               {making ? (
-                <input aria-label="New folder's name" value={name} maxLength={120} placeholder="e.g. Lanakila jersey 2027" onChange={(e) => setTyped(e.target.value)} />
+                <>
+                  <input
+                    aria-label="New folder's name"
+                    aria-invalid={Boolean(problem)}
+                    value={name}
+                    maxLength={120}
+                    placeholder="e.g. Lanakila jersey 2027"
+                    onChange={(e) => setTyped(e.target.value)}
+                  />
+                  {problem && (
+                    <p className="error-text small" role="alert">
+                      {problem}
+                    </p>
+                  )}
+                </>
               ) : (
                 <p className="muted small">The versions, V1, V2…, go straight in {here ?? "this folder"}.</p>
               )}

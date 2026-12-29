@@ -1,4 +1,4 @@
-import { nameProblem, nextVersion, versionNumber } from "../../../supabase/functions/design-files/names";
+import { folderKept, nameProblem, nextVersion, versionNumber } from "../../../supabase/functions/design-files/names";
 import { write } from "../../../supabase/functions/send-emails/templates";
 import { folderNameFrom } from "./designApi";
 
@@ -24,6 +24,16 @@ describe("design folders' names", () => {
     [["V9", "V8"], "V10"],
     [["V10", "V9"], "V11"],
   ])("after %j comes %s", (names, next) => expect(nextVersion(names)).toBe(next));
+
+  it.each([
+    ["an approved version", { statuses: ["changes_requested", "approved"] }, /approved design/],
+    ["a version in review", { statuses: ["in_review"] }, /in review/],
+    ["another task's folder", { anotherTasks: true }, /another task/],
+    ["an approved folder", { approvedFolder: true }, /approved for a Designer/],
+  ])("keeps a folder holding %s", (_, holds, why) =>
+    expect(folderKept("V2", { statuses: [], anotherTasks: false, approvedFolder: false, ...holds })).toMatch(why));
+  it("lets other folders be deleted, also a version that needed changes", () =>
+    expect(folderKept("V2", { statuses: ["changes_requested"], anotherTasks: false, approvedFolder: false })).toBeNull());
 
   it("refuses what OneDrive refuses", () => {
     for (const bad of ["", "  ", "..", ".hidden", "a/b", "a\\b", "what?", "CON", "lpt1", "a_vti_b", "x".repeat(121)]) expect(nameProblem(bad)).toBeTruthy();

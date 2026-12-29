@@ -20,14 +20,15 @@
 //   upload      { task_id, folder_id, name, size }   a one-off link; the browser sends the file straight to Microsoft.
 //   uploaded    { task_id, item_id }                 records who added it.
 //   download    { task_id, item_id }                 a short-lived link.
-//   delete      { task_id, item_id }                 admins: to OneDrive's recycle bin.
+//   delete      { task_id, item_id }                 admins: a file, to OneDrive's recycle bin.
+//   delete_folder { task_id, folder_id }             a folder inside the task's, with all it holds, to the recycle bin.
 //   send        { task_id, message?, reviewer_id? }  the Designer: sends the latest version for review.
 //
 // It needs the onedrive function's secrets. MARGEN's folder is the first part of ONEDRIVE_ROOT ("MARGEN" on PROD, the
 // test folder on TEST), or ONEDRIVE_DESIGN_ROOT when that's set.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { childrenOf, cleanId, drive, env, filesUnder, graph, type Item, itemAtTop, itemById, makeFolder, Problem, said, trailTo } from "./graph.ts";
-import { nameProblem, nextVersion, versionNumber } from "./names.ts";
+import { allUnder, childrenOf, cleanId, drive, env, filesUnder, graph, type Item, itemAtTop, itemById, makeFolder, Problem, said, trailTo } from "./graph.ts";
+import { folderKept, nameProblem, nextVersion, versionNumber } from "./names.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB
@@ -244,6 +245,12 @@ Deno.serve(async (req) => {
       const [closed] = await reviewsOf(trail.map((i) => i.id));
       if (closed) throw new Problem(409, `${closed.version_name} was sent for review, so it's closed. Make a new version for your changes.`);
     };
+    // Folders inside the task's own can be deleted by the people who see its design; by its Designer until it's finished.
+    const mayDeleteFolders = !view && (profile.role !== "designer" || access.can_add);
+    const belowTaskFolder = (trail: Item[]) => {
+      const from = trail.findIndex((i) => i.id === access.folder_id);
+      return from >= 0 && trail.length > from + 1;
+    };
     // "V2", or "V2 / Fonts", as the history names a folder.
     const placeName = (trail: Item[]) => {
       const from = trail.findIndex((i) => i.id === access.folder_id);
@@ -307,12 +314,16 @@ Deno.serve(async (req) => {
       }
       const closed = await reviewsOf(trail.map((i) => i.id));
       const kept = new Set((await reviewsOf([...trail.map((i) => i.id), "none"])).filter((r) => r.status !== "changes_requested").flatMap((r) => r.files.map((f) => f.id)));
+      const inFolders = foldersIn(items);
+      const keeps = (r: Review) => r.status !== "changes_requested";
+      const canDelete = mayDeleteFolders && trail.some((i) => i.id === access.folder_id) && !closed.some(keeps);
+      const reviewed = canDelete && inFolders.length ? new Set((await reviewsOf(inFolders.map((i) => i.id))).filter(keeps).map((r) => r.version_folder_id)) : new Set();
       return reply(200, {
         id: item.id,
         name: item.name,
         web_url: item.webUrl ?? null,
         can_add: access.can_add && !closed.length,
-        folders: foldersIn(items).map((i) => ({ ...brief(i), items: i.folder?.childCount ?? 0 })),
+        folders: inFolders.map((i) => ({ ...brief(i), items: i.folder?.childCount ?? 0, can_delete: canDelete && !reviewed.has(i.id) })),
         files: items
           .filter((i) => i.file)
           .sort(byName)
@@ -345,7 +356,9 @@ Deno.serve(async (req) => {
       if (access.state === "in_review") throw new Problem(409, "This design is in review. Withdraw it, or wait for the decision, before starting a new version.");
       const found = await taskFolder();
       if (!found) throw new Problem(409, "The task's folder isn't there any more. Choose another first.");
-      let taken: string[] = [];
+      // Nor the number of a reviewed version whose folder was deleted since: the history would name two alike.
+      const { data: past } = await admin.from("design_reviews").select("version_name").eq("task_id", task);
+      let taken: string[] = (past ?? []).map((r) => r.version_name);
       for (let tries = 0; tries < 6; tries++) {
         // Read again each time: someone else may have just made one.
         const names = (await childrenOf(found.item.id)).filter((i) => i.folder).map((i) => i.name);
@@ -399,6 +412,38 @@ Deno.serve(async (req) => {
       const gone = await graph(`${drive()}/items/${item.id}`, { method: "DELETE" });
       if (!gone.ok && gone.status !== 404) throw said(gone.status);
       await log(task, `${item.name} deleted from ${placeName(trail.slice(0, -1))}`);
+      return reply(200, { deleted: true });
+    }
+
+    if (body.action === "delete_folder") {
+      if (!mayDeleteFolders) throw new Problem(403, "This design is finished, so its folders can't be deleted.");
+      const { item, trail } = await inside(body.folder_id, "folder");
+      if (!belowTaskFolder(trail)) throw new Problem(403, "Only folders inside this task's own folder can be deleted.");
+      const under = await allUnder(item.id);
+      const folders = [item.id, ...under.filter((i) => i.folder).map((i) => i.id)];
+      const files = new Set(under.filter((i) => i.file).map((i) => i.id));
+      const inBatches = async <T>(ids: string[], read: (some: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>) => {
+        const rows: T[] = [];
+        for (let n = 0; n < ids.length; n += 50) {
+          const { data, error } = await read(ids.slice(n, n + 50));
+          if (error) throw error;
+          rows.push(...(data ?? []));
+        }
+        return rows;
+      };
+      const [versions, mine, tasks, places] = await Promise.all([
+        inBatches([...trail.map((i) => i.id), ...folders.slice(1)], (ids) => admin.from("design_reviews").select("status").in("version_folder_id", ids).in("status", ["in_review", "approved"])),
+        // And this task's reviewed files that were moved since.
+        inBatches([task], (ids) => admin.from("design_reviews").select("status, files").in("task_id", ids).in("status", ["in_review", "approved"])),
+        inBatches(folders, (ids) => admin.from("task_designs").select("task_id").in("folder_id", ids)),
+        inBatches(folders, (ids) => admin.from("design_locations").select("id").in("folder_id", ids).is("removed_at", null)),
+      ]);
+      const moved = mine.filter((r) => (r.files as SentFile[]).some((f) => files.has(f.id)));
+      const kept = folderKept(item.name, { statuses: [...versions, ...moved].map((r) => r.status), anotherTasks: tasks.length > 0, approvedFolder: places.length > 0 });
+      if (kept) throw new Problem(409, kept);
+      const gone = await graph(`${drive()}/items/${item.id}`, { method: "DELETE" });
+      if (!gone.ok && gone.status !== 404) throw said(gone.status);
+      await log(task, `Folder ${placeName(trail)} deleted${files.size ? `, with ${files.size} ${files.size === 1 ? "file" : "files"}` : ""}`);
       return reply(200, { deleted: true });
     }
 

@@ -55,6 +55,10 @@ export function AdminTasksSection() {
           decide; automation accounts can&apos;t.
         </li>
         <li>
+          <strong>Tidy up.</strong> <Ui>Delete</Ui> beside a folder on the task removes it with everything in it. You, Marketing and the
+          Designer can, but never a version that&apos;s approved or in review. OneDrive&apos;s recycle bin keeps it for a while.
+        </li>
+        <li>
           <strong>No design needed after all?</strong> Click <Ui>Close without approval</Ui> and say why. An approved task can be reopened: its
           next version then needs its own review.
         </li>

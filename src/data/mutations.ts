@@ -166,15 +166,17 @@ export function useSaveRecord(name: RecordTable, write?: (row: object, id?: stri
   const navigate = useNavigate();
   const { notify } = useNotice();
   return useMutation({
-    // after: anything else to save once the row is (e.g. a new task's group), given its id.
-    mutationFn: async ({ row, id, after }: { row: object; id?: string; label: string; after?: (savedId: string) => Promise<unknown> }) => {
+    // after: anything else to save once the row is (e.g. a new task's labels), given its id. When part of that fails but
+    // the row is still saved, it returns what went wrong, which is shown in place of the usual "Added …".
+    mutationFn: async ({ row, id, after }: { row: object; id?: string; label: string; after?: (savedId: string) => Promise<string | void> }) => {
       const savedId = await (write ? write(row, id) : saveRow(name, row, id));
-      await after?.(savedId);
-      return savedId;
+      const problem = await after?.(savedId);
+      return { savedId, problem };
     },
-    onSuccess: async (savedId, { id, label }) => {
+    onSuccess: async ({ savedId, problem }, { id, label }) => {
       await invalidate(queryClient, name);
-      notify("success", id ? `Saved ${label}.` : `Added ${label}.`, { keep: true });
+      const done = id ? `Saved ${label}.` : `Added ${label}.`;
+      notify(problem ? "error" : "success", problem ? `${done} ${problem}` : done, { keep: true });
       navigate(goTo ? goTo(savedId) : `${routeFor(name)}/${savedId}`);
     },
     onError: (error, { label }) =>

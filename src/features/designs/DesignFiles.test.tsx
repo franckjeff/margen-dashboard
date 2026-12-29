@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { NoticeBar, NoticeProvider } from "../../components/Notice";
 import type { Task } from "../../data/queries";
 import { DesignFiles } from "./DesignFiles";
-import { FolderPick } from "./FolderPick";
+import { FolderPick, folderProblem } from "./FolderPick";
 
 const signedIn = vi.hoisted(() => ({ userId: "dan", role: "designer" }));
 const server = vi.hoisted(() => ({ call: vi.fn(), rpc: vi.fn(), rows: {} as Record<string, unknown[]>, send: vi.fn() }));
@@ -38,7 +38,7 @@ vi.mock("../../lib/supabase", async (original) => ({
 const access = { designer_id: "dan", designer_name: "Dan", state: null, location_id: "l1", folder_id: "f", root_id: "root", path: "DESIGN/Dan/Kit", can_add: true, can_choose: false, can_delete: false, can_send: true, reviewer_id: "sam", reviewer_name: "Sam" };
 const version = (n: number, status: string | null = null) => ({ id: `v${n}`, name: `V${n}`, items: 1, status });
 const overview = (extra: object = {}) => ({ access, needs_folder: false, web_url: null, trail: [{ id: "root", name: "Dan" }, { id: "f", name: "Kit" }], versions: [version(2), version(1)], review: null, latest_files: ["logo.ai"], ...extra });
-const folder = (id: string) => ({ id, name: id, web_url: null, can_add: true, folders: id === "f" ? [{ id: "v1", name: "V1", items: 1 }, { id: "v2", name: "V2", items: 1 }] : [], files: [] });
+const folder = (id: string) => ({ id, name: id, web_url: null, can_add: true, folders: id === "f" ? [{ id: "v1", name: "V1", items: 1, can_delete: true }, { id: "v2", name: "V2", items: 1, can_delete: false }] : [], files: [] });
 const review = (extra: object = {}) => ({ id: "r1", task_id: "t", version_folder_id: "v2", version_name: "V2", files: [{ id: "x", name: "logo.ai", size: 5 }], message: "Have a look", status: "in_review", sent_by_name: "Dan", sent_at: "2026-12-29T10:00:00Z", reviewer_id: "sam", reviewer_name: "Sam", decided_by_name: null, decided_at: null, note: null, ...extra });
 const task = (state: string | null = null, reviewer: string | null = null) => ({ id: "t", title: "Kit", number: 1, status: "todo", design: { designer_id: "dan", designer_name: "Dan", location_id: "l1", folder_id: "f", path: "DESIGN/Dan/Kit", state, reviewer_id: reviewer, reviewer_name: "Sam" } }) as unknown as Task;
 
@@ -141,6 +141,30 @@ describe("adding design files", () => {
   });
 });
 
+describe("deleting a folder", () => {
+  const deleted = () => server.call.mock.calls.map(([b]) => b).filter((b) => b.action === "delete_folder");
+  it("asks first, saying what goes with it, and only where the service allows it", async () => {
+    serve({ overview: overview() });
+    show(<DesignFiles task={task()} />);
+    const button = await screen.findByRole("button", { name: "Delete folder V1" });
+    expect(screen.queryByRole("button", { name: "Delete folder V2" })).toBeNull();
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    await userEvent.click(button);
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Everything in it (1 item) is deleted too."));
+    expect(deleted()).toEqual([]);
+    await userEvent.click(button);
+    expect(await screen.findByText(/Deleted V1\. It can be restored/)).toBeInTheDocument();
+    expect(deleted()).toEqual([{ action: "delete_folder", task_id: "t", folder_id: "v1" }]);
+  });
+
+  it("says why when it's refused", async () => {
+    serve({ overview: overview(), delete_folder: new Error("V1 holds another task's design, so it can't be deleted here.") });
+    show(<DesignFiles task={task()} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete folder V1" }));
+    expect(await screen.findByText(/holds another task's design/)).toBeInTheDocument();
+  });
+});
+
 describe("the task's folder", () => {
   it("says when a task needs one, and when it was deleted", async () => {
     serve({ overview: { access: { ...access, can_choose: true }, needs_folder: true, problem: "The task's folder was deleted, or moved out of the approved one." } });
@@ -148,6 +172,27 @@ describe("the task's folder", () => {
     expect(await screen.findByText("Needs a folder.")).toBeInTheDocument();
     expect(screen.getByText(/was deleted/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose a folder" })).toBeInTheDocument();
+  });
+
+  it("says at once when a new folder's name wouldn't be taken", async () => {
+    server.rows.design_locations = [{ id: "l1", designer_id: "dan", path: "DESIGN/Dan", removed_at: null }];
+    serve({ pick: { id: "root", trail: [{ id: "root", name: "Dan" }], folders: [] } });
+    show(<FolderPick designer={{ id: "dan", name: "Dan" }} title="Kit" onChange={() => {}} />);
+    const name = await screen.findByLabelText("New folder's name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "OUTRIGGER/2027");
+    expect(screen.getByRole("alert")).toHaveTextContent("One folder at a time");
+    await userEvent.clear(name);
+    await userEvent.type(name, "OUTRIGGER 2027");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("knows which folder choices would be refused", () => {
+    const choice = (new_folder: string | null) => folderProblem({ location_id: "l1", folder_id: null, new_folder });
+    expect(choice("V1")).toMatch(/versions/);
+    expect(choice("What?")).toMatch(/can't have/);
+    expect(choice("")).toMatch(/name/);
+    expect([choice("Kit"), choice(null), folderProblem(null)]).toEqual([null, null, null]);
   });
 
   it("offers Try again when OneDrive doesn't answer", async () => {

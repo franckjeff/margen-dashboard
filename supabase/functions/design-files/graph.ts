@@ -98,6 +98,14 @@ export async function filesUnder(id: string, pictures = false, before = "", dept
   return [...files, ...inside.flat()];
 }
 
+// Everything in a folder and its subfolders. Unlike filesUnder, it stops with a message rather than leave anything out.
+export async function allUnder(id: string, depth = 0): Promise<Item[]> {
+  if (depth > 8) throw new Problem(409, "That folder has too many folders inside each other to check. Delete the inner ones first.");
+  const items = await childrenOf(id);
+  const inside = await Promise.all(items.filter((i) => i.folder).map((i) => allUnder(i.id, depth + 1)));
+  return [...items, ...inside.flat()];
+}
+
 // The folders from `rootId` down to an item, both included, by OneDrive's own ids: null when the item isn't inside it.
 export async function trailTo(item: Item, rootId: string): Promise<Item[] | null> {
   const trail = [item];

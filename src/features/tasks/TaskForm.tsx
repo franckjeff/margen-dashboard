@@ -12,7 +12,7 @@ import { messageOf } from "../../lib/supabase";
 import { storeHeldPictures } from "../../lib/pictures";
 import { ACCESS_LEVEL_LABELS, type Role, accessLevelOf } from "../../lib/roles";
 import { showPath } from "../designs/designApi";
-import { type FolderChoice, FolderPick, chooseFolder } from "../designs/FolderPick";
+import { type FolderChoice, FolderPick, chooseFolder, folderProblem } from "../designs/FolderPick";
 import { LabelPicker, labelIdsFrom, saveLabels } from "../labels/labels";
 import { projectPersonName } from "../projects/projects";
 import { OPEN_STATUSES, finishedByApproval, useTaskProjects } from "./taskRights";
@@ -84,6 +84,9 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
           const v = formValues(event);
           if (!v.title) return notify("error", "The task needs a title.");
           if (needsProject && !v.project_id) return notify("error", "Choose the project the task is for.");
+          const setsFolder = Boolean(isDesign && designer && folder && (!keepsFolder || changingFolder));
+          const badFolder = setsFolder && folderProblem(folder);
+          if (badFolder) return notify("error", `Design folder: ${badFolder}`);
           const row = {
             title: v.title,
             description: orNull(v.description),
@@ -100,12 +103,14 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
             // Pictures added before the task existed are stored now that it does.
             after: async (savedId) => {
               await saveLabels("task", savedId, labelIdsFrom(v.label_ids));
-              if (isDesign && designer && folder && (!keepsFolder || changingFolder))
-                await chooseFolder(savedId, folder).catch((e) => notify("error", `The task is saved, but its folder isn't set: ${messageOf(e)}`));
+              const problems: string[] = [];
+              if (setsFolder) await chooseFolder(savedId, folder!).catch((e) => problems.push(`But its design folder isn't set: ${messageOf(e)}`));
               const stored = await storeHeldPictures(row.description, { task_id: savedId });
-              if (!stored) return;
-              await saveRow("tasks", { description: stored.html }, savedId);
-              if (stored.failed) notify("error", `${stored.failed === 1 ? "A picture" : `${stored.failed} pictures`} couldn't be stored. Add it again with Edit.`);
+              if (stored) {
+                await saveRow("tasks", { description: stored.html }, savedId);
+                if (stored.failed) problems.push(`${stored.failed === 1 ? "A picture" : `${stored.failed} pictures`} couldn't be stored. Add it again with Edit.`);
+              }
+              return problems.join(" ");
             },
           });
         }}

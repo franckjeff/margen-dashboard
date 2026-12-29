@@ -9,10 +9,10 @@ import { formatDate, plural } from "../../lib/format";
 import { messageOf } from "../../lib/supabase";
 import { fileSize } from "../orders/OrderFiles";
 import { inParallel } from "../orders/orderFileUpload";
-import { type DesignFile, type Folder, type FolderRef, type Overview, type Version, addDesignFile, callDesigns, openDesignFile, showPath } from "./designApi";
+import { type DesignFile, type Folder, type FolderRef, type Overview, type SubFolder, type Version, addDesignFile, callDesigns, openDesignFile, showPath } from "./designApi";
 import { ReviewPanel, SendForReview, useDesignOverview } from "./DesignReview";
 import { FilePreview } from "./FilePreview";
-import { FolderIcon, type FolderChoice, FolderPick, Trail, chooseFolder } from "./FolderPick";
+import { FolderIcon, type FolderChoice, FolderPick, folderProblem, Trail, chooseFolder } from "./FolderPick";
 
 // A design task's files in OneDrive: its folder, a folder for each version of the design (V1, V2…), and the review.
 // Files dropped on the section go to the latest version; dropped on an open folder, to that folder.
@@ -263,7 +263,7 @@ function ChooseFolderDialog({ task, onClose }: { task: Task; onClose: () => void
         {design?.folder_id && <p className="muted small">The files already in {showPath(design.path)} stay where they are.</p>}
         {design?.designer_id && <FolderPick designer={{ id: design.designer_id, name: design.designer_name ?? "The Designer" }} title={task.title} onChange={setChoice} />}
         <div className="form-actions">
-          <button type="button" className="primary" disabled={!choice || choice.new_folder === "" || save.isPending} onClick={() => save.mutate(undefined, { onSuccess: onClose })}>
+          <button type="button" className="primary" disabled={!choice || Boolean(folderProblem(choice)) || save.isPending} onClick={() => save.mutate(undefined, { onSuccess: onClose })}>
             {save.isPending ? "Saving…" : "Use this folder"}
           </button>
           <button type="button" onClick={onClose}>
@@ -375,27 +375,48 @@ function FolderView({ folder, version, home = false }: { folder: FolderRef; vers
   );
 }
 
-function FolderNode({ folder, version, own, open: startsOpen }: { folder: FolderRef & { items: number }; version: Version | null; own: boolean; open: boolean }) {
+function FolderNode({ folder, version, own, open: startsOpen }: { folder: SubFolder; version: Version | null; own: boolean; open: boolean }) {
   const { task, latest } = useContext(SectionContext)!;
+  const ask = useConfirm();
   const reviews = useDesignReviews(task.id);
   // Opened or closed by hand; until then, the latest version is the open one.
   const [toggled, setToggled] = useState<boolean | null>(null);
   const open = toggled ?? startsOpen;
   const review = own ? reviews.data?.find((r) => r.version_folder_id === folder.id && r.status !== "withdrawn") : undefined;
   const state = own && version?.status ? STATES[version.status] : undefined;
+  const remove = useDbAction({
+    tables: ["design_files"],
+    run: () => callDesigns({ action: "delete_folder", task_id: task.id, folder_id: folder.id }),
+    success: () => `Deleted ${folder.name}. It can be restored from OneDrive's recycle bin.`,
+    failure: () => `Couldn't delete ${folder.name}`,
+  });
+  const holds = folder.items === 0 ? "It's empty." : `Everything in it (${plural(folder.items, "item")}) is deleted too.`;
   return (
     <div className={own ? "folder-node version" : "folder-node"}>
-      <button type="button" className="folder-toggle" aria-expanded={open} onClick={() => setToggled(!open)}>
-        <span className="folder-caret" aria-hidden="true">
-          {open ? "▾" : "▸"}
-        </span>
-        <FolderIcon /> <span className="file-name">{folder.name}</span>
-        {own && latest?.id === folder.id && <span className="status tone-accent">Latest</span>}
-        {state && <span className={`status tone-${state.tone}`}>{state.text}</span>}
-        <span className="muted small">
-          {review ? `${review.decided_by_name ?? review.reviewer_name ?? ""}, ${formatDate(review.decided_at ?? review.sent_at)}` : folder.items === 0 ? "Empty" : plural(folder.items, "item")}
-        </span>
-      </button>
+      <div className="folder-line">
+        <button type="button" className="folder-toggle" aria-expanded={open} onClick={() => setToggled(!open)}>
+          <span className="folder-caret" aria-hidden="true">
+            {open ? "▾" : "▸"}
+          </span>
+          <FolderIcon /> <span className="file-name">{folder.name}</span>
+          {own && latest?.id === folder.id && <span className="status tone-accent">Latest</span>}
+          {state && <span className={`status tone-${state.tone}`}>{state.text}</span>}
+          <span className="muted small">
+            {review ? `${review.decided_by_name ?? review.reviewer_name ?? ""}, ${formatDate(review.decided_at ?? review.sent_at)}` : folder.items === 0 ? "Empty" : plural(folder.items, "item")}
+          </span>
+        </button>
+        {folder.can_delete && (
+          <button
+            type="button"
+            className="small danger"
+            aria-label={`Delete folder ${folder.name}`}
+            disabled={remove.isPending}
+            onClick={async () => (await ask(`Delete ${folder.name}?\n\n${holds} It goes to the OneDrive recycle bin, where MARGEN can restore it.`)) && remove.mutate()}
+          >
+            {remove.isPending ? "Deleting…" : "Delete"}
+          </button>
+        )}
+      </div>
       {open && <FolderView folder={folder} version={version} />}
     </div>
   );

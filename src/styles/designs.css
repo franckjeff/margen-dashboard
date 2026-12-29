@@ -13,10 +13,11 @@
 .folder-icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .folder-node { border-top: 1px solid var(--border); }
 .folder-node > .folder-view { padding: 0 0 12px 26px; }
-.folder-toggle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; padding: 10px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-transform: none; letter-spacing: normal; cursor: pointer; }
+.folder-line { display: flex; align-items: center; gap: 8px; }
+.folder-toggle { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; padding: 10px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-transform: none; letter-spacing: normal; cursor: pointer; }
 .folder-toggle:hover { background: var(--surface-dim); }
 .folder-toggle .file-name { overflow-wrap: anywhere; }
-.folder-node.version > .folder-toggle .file-name { font-weight: 700; }
+.folder-node.version > .folder-line .file-name { font-weight: 700; }
 .folder-caret { width: 12px; flex: none; }
 .folder-view.drop-over { background: var(--surface-dim); outline: 2px dashed var(--ocean); outline-offset: -2px; border-radius: 6px; }
 .folder-tools { margin-top: 10px; }

@@ -73,7 +73,7 @@ function CallForm({ call }: { call?: Call }) {
               const stored = await storeHeldPictures(row.transcript, { call_id: savedId });
               if (!stored) return;
               await saveRow("calls", { transcript: stored.html }, savedId);
-              if (stored.failed) notify("error", `${stored.failed === 1 ? "A picture" : `${stored.failed} pictures`} couldn't be stored. Add it again with Edit.`);
+              if (stored.failed) return `${stored.failed === 1 ? "A picture" : `${stored.failed} pictures`} couldn't be stored. Add it again with Edit.`;
             },
           });
         }}

@@ -33,7 +33,8 @@ export type Overview = {
   latest_files?: string[];
 };
 export type DesignFile = { id: string; name: string; size: number; modified_at: string | null; added_by: string | null; preview: string | null; can_delete: boolean };
-export type Folder = FolderRef & { web_url: string | null; can_add: boolean; folders: (FolderRef & { items: number })[]; files: DesignFile[] };
+export type SubFolder = FolderRef & { items: number; can_delete: boolean };
+export type Folder = FolderRef & { web_url: string | null; can_add: boolean; folders: SubFolder[]; files: DesignFile[] };
 export type Picking = { id: string; path?: string; trail: FolderRef[]; folders: FolderRef[]; refused?: string | null; prices?: boolean };
 
 // The function's own explanation when it refuses, e.g. "That folder isn't inside the approved one."
