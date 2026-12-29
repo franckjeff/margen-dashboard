@@ -21,7 +21,7 @@
 //   upload      { task_id, folder_id, name, size }   a one-off link; the browser sends the file straight to Microsoft.
 //   uploaded    { task_id, item_id }                 records who added it.
 //   download    { task_id, item_id }                 a short-lived link.
-//   delete      { task_id, item_id }                 admins: a file, to OneDrive's recycle bin.
+//   delete      { task_id, item_id }                 a file inside the task's folder, to OneDrive's recycle bin.
 //   delete_folder { task_id, folder_id }             a folder inside the task's, with all it holds, to the recycle bin.
 //   send        { task_id, message?, reviewer_id? }  the Designer: sends the latest version for review.
 //
@@ -252,8 +252,9 @@ Deno.serve(async (req) => {
       const [closed] = await reviewsOf(trail.map((i) => i.id));
       if (closed) throw new Problem(409, `${closed.version_name} was sent for review, so it's closed. Make a new version for your changes.`);
     };
-    // Folders inside the task's own can be deleted by the people who see its design; by its Designer until it's finished.
-    const mayDeleteFolders = !view && (profile.role !== "designer" || access.can_add);
+    // What's inside the task's own folder can be deleted by the people who see its design; by its Designer until it's
+    // finished. Admins can also delete files elsewhere in the approved folder.
+    const mayDelete = !view && (profile.role !== "designer" || access.can_add);
     const belowTaskFolder = (trail: Item[]) => {
       const from = trail.findIndex((i) => i.id === access.folder_id);
       return from >= 0 && trail.length > from + 1;
@@ -323,7 +324,7 @@ Deno.serve(async (req) => {
       const kept = new Set((await reviewsOf([...trail.map((i) => i.id), "none"])).filter((r) => r.status !== "changes_requested").flatMap((r) => r.files.map((f) => f.id)));
       const inFolders = foldersIn(items);
       const keeps = (r: Review) => r.status !== "changes_requested";
-      const canDelete = mayDeleteFolders && trail.some((i) => i.id === access.folder_id) && !closed.some(keeps);
+      const canDelete = mayDelete && trail.some((i) => i.id === access.folder_id) && !closed.some(keeps);
       const reviewed = canDelete && inFolders.length ? new Set((await reviewsOf(inFolders.map((i) => i.id))).filter(keeps).map((r) => r.version_folder_id)) : new Set();
       return reply(200, {
         id: item.id,
@@ -341,7 +342,7 @@ Deno.serve(async (req) => {
             modified_at: i.lastModifiedDateTime ?? null,
             added_by: added.get(i.id) ?? null,
             preview: picture(i),
-            can_delete: access.can_delete && !kept.has(i.id),
+            can_delete: (access.can_delete || canDelete) && !kept.has(i.id),
           })),
       });
     }
@@ -412,7 +413,13 @@ Deno.serve(async (req) => {
         if (!link) throw new Problem(502, "OneDrive didn't give a link. Try again in a moment.");
         return reply(200, { url: link, name: item.name });
       }
-      if (!access.can_delete) throw new Problem(403, "Only admins can delete design files.");
+      if (!access.can_delete) {
+        if (!mayDelete) throw new Problem(403, "This design is finished, so its files can't be deleted.");
+        if (!belowTaskFolder(trail)) throw new Problem(403, "Only files inside this task's own folder can be deleted.");
+        // Nor one added to a version since it was sent: only an admin tidies those.
+        const closed = (await reviewsOf(trail.map((i) => i.id))).find((r) => r.status !== "changes_requested");
+        if (closed) throw new Problem(409, `${closed.version_name} is ${closed.status === "approved" ? "approved" : "in review"}, so its files can't be deleted.`);
+      }
       const { data: used, error } = await admin.from("design_reviews").select("status").in("status", ["in_review", "approved"]).contains("files", JSON.stringify([{ id: item.id }])).limit(1);
       if (error) throw error;
       if (used.length) throw new Problem(409, used[0].status === "approved" ? "That file is part of an approved design, so it can't be deleted here." : "That file is in review: decide on it first.");
@@ -423,7 +430,7 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === "delete_folder") {
-      if (!mayDeleteFolders) throw new Problem(403, "This design is finished, so its folders can't be deleted.");
+      if (!mayDelete) throw new Problem(403, "This design is finished, so its folders can't be deleted.");
       const { item, trail } = await inside(body.folder_id, "folder");
       if (!belowTaskFolder(trail)) throw new Problem(403, "Only folders inside this task's own folder can be deleted.");
       const under = await allUnder(item.id);

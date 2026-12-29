@@ -428,8 +428,8 @@ function DesignWorkSection() {
         <li>
           Click <Ui>New version</Ui>, or just drop your files on <em>Design files</em>: they go to the latest version, and the first
           drop makes V1. Nothing is overwritten: a file with the same name is kept beside the first. <Ui>New folder</Ui> adds a
-          folder inside a version, for example for fonts. <Ui>Delete</Ui> removes a folder and everything in it, except a version
-          that&apos;s approved or in review. Ask MARGEN if you need it back.
+          folder inside a version, for example for fonts. <Ui>Delete</Ui> removes a file, or a folder and everything in it,
+          unless its version is approved or in review. Ask MARGEN if you need it back.
         </li>
         <li>
           Click <Ui>Send for review</Ui> once your files are in the latest version. The task goes to the person who gave it to you,

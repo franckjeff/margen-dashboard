@@ -141,6 +141,21 @@ describe("adding design files", () => {
   });
 });
 
+describe("deleting a file", () => {
+  it("offers it only where the service allows it, and asks first", async () => {
+    const f = (id: string, can_delete: boolean) => ({ id, name: `${id}.ai`, size: 5, modified_at: null, added_by: "Dan", preview: null, can_delete });
+    serve({ overview: overview({ versions: [], latest_files: [] }), folder: { ...folder("f"), folders: [], files: [f("wrong", true), f("sent", false)] } });
+    show(<DesignFiles task={task()} />);
+    await screen.findByText("sent.ai");
+    const buttons = screen.getAllByRole("button", { name: "Delete" });
+    expect(buttons).toHaveLength(1);
+    await userEvent.click(buttons[0]);
+    expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining("Delete wrong.ai?"));
+    expect(await screen.findByText(/Deleted wrong\.ai/)).toBeInTheDocument();
+    expect(server.call).toHaveBeenCalledWith({ action: "delete", task_id: "t", item_id: "wrong" });
+  });
+});
+
 describe("deleting a folder", () => {
   const deleted = () => server.call.mock.calls.map(([b]) => b).filter((b) => b.action === "delete_folder");
   it("asks first, saying what goes with it, and only where the service allows it", async () => {
