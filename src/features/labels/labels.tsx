@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNotice } from "../../components/Notice";
@@ -94,11 +94,23 @@ export const labelIdsFrom = (value: string | undefined) => (value ?? "").split("
 // and New label to make one with its colour. The chosen ids go in the form as label_ids.
 // automation: the task is given to an automation account, so the Automation label is added; it's taken off again when
 // the task is given to a person instead (the database does the same when the task is saved).
-export function LabelPicker({ initial, role, automation }: { initial: { label_id: string }[] | undefined; role: Role | null; automation?: boolean }) {
+// onChosen: told which labels are chosen, each time that changes.
+export function LabelPicker({
+  initial,
+  role,
+  automation,
+  onChosen,
+}: {
+  initial: { label_id: string }[] | undefined;
+  role: Role | null;
+  automation?: boolean;
+  onChosen?: (labelIds: string[]) => void;
+}) {
   const labels = useLabels();
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   const [chosen, setChosen] = useState<string[]>(() => (initial ?? []).map((l) => l.label_id));
+  useEffect(() => onChosen?.(chosen), [chosen, onChosen]);
   const [making, setMaking] = useState(false);
   const [name, setName] = useState("");
   const [color, setColor] = useState<LabelColor>("blue");

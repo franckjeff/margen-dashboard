@@ -7,7 +7,7 @@ import type { Order } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
 import { type ApprovalStep, type Approvals, ApproveFiles, approvalStepOf, documentLabel, isApproved, useOrderApprovals } from "./OrderApprovals";
-import { type PartKey, addOrderFile, call, downloadOrderFile, filesKey } from "./orderFileUpload";
+import { type PartKey, addOrderFile, call, downloadOrderFile, filesKey, inParallel } from "./orderFileUpload";
 
 // The order's files in the business OneDrive (see the onedrive edge function): artwork, MARGEN's own files and the
 // factory's (its job sheet or PI, its artwork and others), each to the people the function allows. Files added straight in OneDrive show up here too.
@@ -48,17 +48,6 @@ export const fileSize = (bytes: number) =>
 
 // One file being added: its bytes sent so far, and how it ended.
 type Upload = { key: string; name: string; size: number; sent: number; state: "waiting" | "sending" | "done" | "failed"; error?: string };
-// How many files go up at the same time: more doesn't make a home or office connection faster.
-const AT_ONCE = 3;
-
-// Runs each job, AT_ONCE at a time, until all are done.
-async function inParallel(jobs: (() => Promise<void>)[]) {
-  const queue = [...jobs];
-  await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
-    for (let job = queue.shift(); job; job = queue.shift()) await job();
-  }));
-}
-
 export function OrderFiles({ order }: { order: Order }) {
   const { role } = useSignedIn();
   const admin = role === "admin";

@@ -13,7 +13,10 @@ export type Task = Tables<"tasks"> & {
   assignee: { first_name: string | null; last_name: string | null; email: string | null } | null;
   order: { margen_order_id: string } | null;
   project: { name: string } | null;
+  // Only on tasks with the Design label, for those who see its design: its Designer, folder and where its review stands.
+  design?: TaskDesign | null;
 };
+export type TaskDesign = Pick<Tables<"task_designs">, "designer_id" | "designer_name" | "location_id" | "folder_id" | "path" | "state" | "reviewer_id" | "reviewer_name">;
 
 // Every task this user can see, those due soonest first.
 export function useTasks() {
@@ -23,7 +26,7 @@ export function useTasks() {
       allRows((from, to) =>
         supabase
           .from("tasks")
-          .select("*, assignee:profiles!tasks_assignee_id_fkey(first_name, last_name, email), order:orders(margen_order_id), project:projects(name), labels:task_labels(label_id)")
+          .select("*, assignee:profiles!tasks_assignee_id_fkey(first_name, last_name, email), order:orders(margen_order_id), project:projects(name), labels:task_labels(label_id), design:task_designs(designer_id, designer_name, location_id, folder_id, path, state, reviewer_id, reviewer_name)")
           .order("due_date", { ascending: true, nullsFirst: false })
           .order("created_at", { ascending: false })
           .order("id")

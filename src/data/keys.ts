@@ -70,6 +70,12 @@ export const keys = {
   statusColors: ["statusColors"] as const,
   tasks: ["tasks"] as const,
   labels: ["labels"] as const,
+  designLocations: ["designLocations"] as const,
+  designs: ["designs"] as const,
+  // A design task's folder, versions and reviews, and what's in each of its folders.
+  design: (taskId: string) => ["designs", taskId] as const,
+  designReviews: (taskId: string) => ["designs", taskId, "reviews"] as const,
+  designFolder: (taskId: string, folderId: string) => ["designs", taskId, "folder", folderId] as const,
   // Under the projects key: a project's orders refresh with it.
   projects: ["projects"] as const,
   projectPeople: ["projects", "people"] as const,

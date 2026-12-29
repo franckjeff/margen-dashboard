@@ -1,6 +1,6 @@
 import { useSignedIn } from "../../auth/AuthProvider";
 import { type Task, useProjects } from "../../data/queries";
-import { TASK_CREATORS, visiblePages } from "../../lib/constants";
+import { TASK_CREATORS, TASK_STATUSES, visiblePages } from "../../lib/constants";
 import { isOpenProject, managesProject } from "../projects/projects";
 
 // What the signed-in user may do with tasks. The database enforces it; these only decide what's shown.
@@ -24,6 +24,13 @@ export function useChangesTask() {
   const manages = useManagesTask();
   return (task: Pick<Task, "project_id" | "assignee_id"> & { created_by?: string | null }) => task.assignee_id === userId || manages(task);
 }
+
+// A design task is done once its design is approved, so nobody just ticks it off; a Designer doesn't reopen one either.
+export const finishedByApproval = (task: Pick<Task, "design" | "status">, role: string | null) =>
+  Boolean(task.design) && (task.status !== "done" || role === "designer");
+
+// Every status but Done, for those tasks.
+export const OPEN_STATUSES = Object.fromEntries(Object.entries(TASK_STATUSES).filter(([status]) => status !== "done"));
 
 // The projects this user can put a task in: every active one for admins, those they manage for Marketing users.
 export function useTaskProjects() {

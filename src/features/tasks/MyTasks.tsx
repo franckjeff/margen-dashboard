@@ -5,7 +5,7 @@ import { Count, loadingState } from "../../components/ui";
 import { type Task, useTasks } from "../../data/queries";
 import { useUiState } from "../../lib/uiState";
 import { LabelTags } from "../labels/labels";
-import { TaskBadge } from "./TaskBadge";
+import { DesignBadge, TaskBadge } from "./TaskBadge";
 import { DoneTick, DueDate, TaskProject, useToggleDone } from "./TaskTick";
 import { useTaskFilters } from "./taskFilters";
 import { useAddsTasks, useOpensProjects } from "./taskRights";
@@ -27,6 +27,7 @@ function TaskRow({ task: t }: { task: Task }) {
         <TaskProject task={t} />
         <LabelTags links={t.labels} />
         {t.status === "in_progress" && <TaskBadge status={t.status} />}
+        <DesignBadge task={t} />
         {t.order && <span className="muted">{t.order.margen_order_id}</span>}
         {t.created_by !== userId && t.created_by_name && <span className="muted">from {t.created_by_name}</span>}
         {t.due_date && <DueDate task={t} />}

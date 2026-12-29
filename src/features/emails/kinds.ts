@@ -30,4 +30,7 @@ export const KIND_LABELS: Record<string, string> = {
   social_decided: "Social post approved or not selected (to the person who made it)",
   social_changes_requested: "Changes requested on a social post (to the person who made it)",
   social_note_added: "Comment on a social post (to the person who made it)",
+  design_review: "Design sent for review (to its reviewer)",
+  design_approved: "Design approved (to its Designer)",
+  design_changes_requested: "Changes requested on a design (to its Designer)",
 };

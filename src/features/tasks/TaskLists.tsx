@@ -12,7 +12,7 @@ import { deleteManyMessage } from "../../lib/forms";
 import { useUiState } from "../../lib/uiState";
 import { LabelTags } from "../labels/labels";
 import { CompletedHeading, MyTasks } from "./MyTasks";
-import { TaskBadge } from "./TaskBadge";
+import { DesignBadge, TaskBadge } from "./TaskBadge";
 import { DoneTick, DueDate, TaskProject, useToggleDone } from "./TaskTick";
 import { useTaskFilters } from "./taskFilters";
 import { useAddsTasks, useChangesTask } from "./taskRights";
@@ -68,6 +68,7 @@ function GivenTasks({ switcher }: { switcher: ReactNode }) {
         <TaskProject task={t} />
         <LabelTags links={t.labels} />
         {t.status !== "todo" && <TaskBadge status={t.status} />}
+        <DesignBadge task={t} />
         {t.order && <span className="muted">{t.order.margen_order_id}</span>}
         {t.status === "done" && <span className="muted">{ownerName(t) ?? "Nobody yet"}</span>}
         {t.due_date && <DueDate task={t} />}
@@ -202,7 +203,7 @@ function AllTasks({ switcher }: { switcher: ReactNode }) {
             <td className="hide-sm wrap-cell">{t.project ? t.project.name : <Dash />}</td>
             <td>{ownerName(t) ?? <Dash />}</td>
             <td>
-              <TaskBadge status={t.status} />
+              <TaskBadge status={t.status} /> <DesignBadge task={t} />
             </td>
             <td>
               <DueDate task={t} />

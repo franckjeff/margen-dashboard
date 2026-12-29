@@ -1,8 +1,10 @@
+import { useSignedIn } from "../../auth/AuthProvider";
 import { Dash } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import type { Task } from "../../data/queries";
 import { formatDay } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
+import { finishedByApproval } from "./taskRights";
 import { isOverdue } from "./tasks";
 
 // The pieces of a task row shared by the Tasks page and the Dashboard.
@@ -33,10 +35,12 @@ export function useToggleDone() {
 // The round tick in front of a task. Someone who can't change the task (a Marketing user looking at another's
 // project) sees it without being able to click it.
 export function DoneTick({ task, toggle, canChange = true }: { task: Task; toggle: ReturnType<typeof useToggleDone>; canChange?: boolean }) {
+  const { role } = useSignedIn();
   const done = task.status === "done";
-  if (!canChange)
+  const byApproval = finishedByApproval(task, role);
+  if (!canChange || byApproval)
     return (
-      <span className={done ? "task-tick done" : "task-tick"} role="img" aria-label={done ? "Done" : "Not done"}>
+      <span className={done ? "task-tick done" : "task-tick"} role="img" aria-label={done ? "Done" : "Not done"} title={byApproval && !done ? "Done once its design is approved" : undefined}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 12.5l3.2 3.2L17 9" />
         </svg>

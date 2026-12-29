@@ -467,6 +467,195 @@ export type Database = {
         }
         Relationships: []
       }
+      design_files: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          added_by_name: string | null
+          item_id: string
+          task_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          added_by_name?: string | null
+          item_id: string
+          task_id?: string | null
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          added_by_name?: string | null
+          item_id?: string
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_files_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_files_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      design_locations: {
+        Row: {
+          approved_at: string
+          approved_by: string | null
+          approved_by_name: string | null
+          designer_id: string
+          folder_id: string
+          id: string
+          path: string
+          removed_at: string | null
+          removed_by: string | null
+          removed_by_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          approved_by?: string | null
+          approved_by_name?: string | null
+          designer_id: string
+          folder_id: string
+          id?: string
+          path: string
+          removed_at?: string | null
+          removed_by?: string | null
+          removed_by_name?: string | null
+        }
+        Update: {
+          approved_at?: string
+          approved_by?: string | null
+          approved_by_name?: string | null
+          designer_id?: string
+          folder_id?: string
+          id?: string
+          path?: string
+          removed_at?: string | null
+          removed_by?: string | null
+          removed_by_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_locations_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_locations_designer_id_fkey"
+            columns: ["designer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_locations_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      design_reviews: {
+        Row: {
+          decided_at: string | null
+          decided_by: string | null
+          decided_by_name: string | null
+          files: NonNullable<Json>
+          id: string
+          message: string | null
+          note: string | null
+          reviewer_id: string | null
+          reviewer_name: string | null
+          sent_at: string
+          sent_by: string | null
+          sent_by_name: string | null
+          status: string
+          task_id: string
+          version_folder_id: string
+          version_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          decided_at?: string | null
+          decided_by?: string | null
+          decided_by_name?: string | null
+          files: NonNullable<Json>
+          id?: string
+          message?: string | null
+          note?: string | null
+          reviewer_id?: string | null
+          reviewer_name?: string | null
+          sent_at?: string
+          sent_by?: string | null
+          sent_by_name?: string | null
+          status?: string
+          task_id: string
+          version_folder_id: string
+          version_name: string
+        }
+        Update: {
+          decided_at?: string | null
+          decided_by?: string | null
+          decided_by_name?: string | null
+          files?: NonNullable<Json>
+          id?: string
+          message?: string | null
+          note?: string | null
+          reviewer_id?: string | null
+          reviewer_name?: string | null
+          sent_at?: string
+          sent_by?: string | null
+          sent_by_name?: string | null
+          status?: string
+          task_id?: string
+          version_folder_id?: string
+          version_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_reviews_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_reviews_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_reviews_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_reviews_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_outbox: {
         Row: {
           attempts: number
@@ -1019,6 +1208,7 @@ export type Database = {
           created_by: string | null
           id: string
           name: string
+          purpose: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1027,6 +1217,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           name: string
+          purpose?: string | null
         }
         Update: {
           color?: string
@@ -1034,6 +1225,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           name?: string
+          purpose?: string | null
         }
         Relationships: [
           {
@@ -2857,6 +3049,75 @@ export type Database = {
         }
         Relationships: []
       }
+      task_designs: {
+        Row: {
+          designer_id: string | null
+          designer_name: string | null
+          folder_id: string | null
+          location_id: string | null
+          path: string | null
+          reviewer_id: string | null
+          reviewer_name: string | null
+          state: string | null
+          task_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          designer_id?: string | null
+          designer_name?: string | null
+          folder_id?: string | null
+          location_id?: string | null
+          path?: string | null
+          reviewer_id?: string | null
+          reviewer_name?: string | null
+          state?: string | null
+          task_id: string
+          updated_at?: string
+        }
+        Update: {
+          designer_id?: string | null
+          designer_name?: string | null
+          folder_id?: string | null
+          location_id?: string | null
+          path?: string | null
+          reviewer_id?: string | null
+          reviewer_name?: string | null
+          state?: string | null
+          task_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_designs_designer_id_fkey"
+            columns: ["designer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_designs_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "design_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_designs_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_designs_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: true
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_labels: {
         Row: {
           label_id: string
@@ -3404,6 +3665,10 @@ export type Database = {
         Args: { batch?: number; secret: string }
         Returns: Json
       }
+      close_design_task: {
+        Args: { p_reason: string; p_task: string }
+        Returns: undefined
+      }
       contact_directory: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3443,7 +3708,12 @@ export type Database = {
         }
         Returns: string
       }
+      decide_design_review: {
+        Args: { p_decision: string; p_note?: string; p_review: string }
+        Returns: undefined
+      }
       delete_social_post: { Args: { post_id: string }; Returns: undefined }
+      design_access: { Args: { p_task: string }; Returns: Json }
       event_going: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3659,6 +3929,10 @@ export type Database = {
       }
       read_my_message: { Args: Record<PropertyKey, never>; Returns: undefined }
       remove_athlete_photo: { Args: { athlete: string }; Returns: undefined }
+      remove_design_location: {
+        Args: { p_location: string }
+        Returns: undefined
+      }
       save_athlete: {
         Args: {
           athlete_id: string
@@ -3705,6 +3979,18 @@ export type Database = {
           snippet: string
           title: string
         }[]
+      }
+      send_design_review: {
+        Args: {
+          p_files: Json
+          p_folder: string
+          p_message: string
+          p_reviewer: string
+          p_task: string
+          p_user: string
+          p_version: string
+        }
+        Returns: string
       }
       send_sample_email: { Args: { kind: string }; Returns: string }
       set_admin_email: {

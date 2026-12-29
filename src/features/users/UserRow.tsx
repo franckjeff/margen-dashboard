@@ -8,6 +8,7 @@ import { formatDate, formatDateTime, fullName } from "../../lib/format";
 import { isOnline, timeAgo } from "../../lib/presence";
 import { ACCESS_LEVEL_LABELS, ALL_ACCESS_LEVELS, type AccessLevel, accessLevelOf, roleLink } from "../../lib/roles";
 import { openViewAs } from "../../lib/viewAs";
+import { DesignFoldersButton } from "../designs/DesignLocations";
 import { MessageStatus, type UserMessage } from "./userMessages";
 import { userName } from "./userSort";
 import { NAME_LABELS, type UserChanges } from "./userChanges";
@@ -151,6 +152,8 @@ export function UserRow({
               </option>
             ))}
           </select>
+        ) : u.role === "designer" ? (
+          <DesignFoldersButton designer={{ id: u.id, name: userName(u) }} />
         ) : u.automation ? (
           // An automation account works for a real, active account, and shares its Scrapbook.
           <select

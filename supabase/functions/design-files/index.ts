@@ -1,0 +1,434 @@
+// Design files in the business OneDrive, for tasks with the Design label (see "Design files" in the README).
+//
+// Admins approve folders for each Designer (design_locations). A design task works in a folder inside one of them
+// (task_designs), which holds a folder for each version: V1, V2… Order files are another function's (onedrive); this
+// one only shares its Microsoft connection.
+//
+// What someone may do with a task's design comes from the database's design_access(), asked as them. Whether a folder or
+// file is inside the approved folder is worked out here for every request, from OneDrive's own ids: never from a path
+// or a parent the browser sent.
+//
+// JSON { action, ... }, from a signed-in user:
+//   browse      { folder_id? }                       admins: the folders in MARGEN's OneDrive folder, to approve one.
+//   approve     { designer_id, folder_id, confirmed } admins: approves a folder for a Designer.
+//   pick        { location_id, folder_id? }          the folders inside an approved one, to choose a task's.
+//   choose      { task_id, location_id, folder_id?, new_folder? }  sets the task's folder, making new_folder in it.
+//   overview    { task_id }                          where the task's folder is, its versions, and the one in review.
+//   folder      { task_id, folder_id }               what's in a folder.
+//   new_folder  { task_id, folder_id, name }
+//   new_version { task_id }                          the next V folder in the task's folder.
+//   upload      { task_id, folder_id, name, size }   a one-off link; the browser sends the file straight to Microsoft.
+//   uploaded    { task_id, item_id }                 records who added it.
+//   download    { task_id, item_id }                 a short-lived link.
+//   delete      { task_id, item_id }                 admins: to OneDrive's recycle bin.
+//   send        { task_id, message?, reviewer_id? }  the Designer: sends the latest version for review.
+//
+// It needs the onedrive function's secrets. MARGEN's folder is the first part of ONEDRIVE_ROOT ("MARGEN" on PROD, the
+// test folder on TEST), or ONEDRIVE_DESIGN_ROOT when that's set.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { childrenOf, cleanId, drive, env, filesUnder, graph, type Item, itemAtTop, itemById, makeFolder, Problem, said, trailTo } from "./graph.ts";
+import { nameProblem, nextVersion, versionNumber } from "./names.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB
+const PRICE_FOLDERS = ["margen files", "factory files"];
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const safeName = (name: string) =>
+  // eslint-disable-next-line no-control-regex -- the control characters are what it takes out
+  name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").trim().replace(/[. ]+$/, "").slice(0, 200) || "file";
+const uuid = (value: unknown, what: string) => {
+  const id = String(value ?? "");
+  if (!UUID.test(id)) throw new Problem(400, `Say which ${what}.`);
+  return id;
+};
+
+type Access = {
+  designer_id: string | null;
+  state: string | null;
+  location_id: string | null;
+  location_folder_id: string | null;
+  folder_id: string | null;
+  root_id: string | null;
+  path: string | null;
+  can_add: boolean;
+  can_choose: boolean;
+  can_delete: boolean;
+  can_send: boolean;
+};
+type SentFile = { id: string; name: string; size: number; tag: string };
+type Review = { id: string; task_id: string; version_folder_id: string; version_name: string; status: string; files: SentFile[] };
+
+// The sign-in session a token belongs to (Supabase puts it in every access token).
+function sessionOf(token: string): string | null {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(part + "=".repeat((4 - (part.length % 4)) % 4)));
+    return typeof claims.session_id === "string" ? claims.session_id : null;
+  } catch {
+    return null;
+  }
+}
+
+const topParts = () => (env("ONEDRIVE_DESIGN_ROOT") || env("ONEDRIVE_ROOT").split("/").filter(Boolean)[0]).split("/").filter(Boolean);
+// Folders that hardly ever move, remembered for a few minutes: each look at OneDrive takes a moment.
+const remembered = new Map<string, { item: Item; until: number }>();
+async function fixedFolder(parts: string[]): Promise<Item | null> {
+  const key = parts.join("/");
+  const known = remembered.get(key);
+  if (known && known.until > Date.now()) return known.item;
+  const item = await itemAtTop(parts);
+  if (item) remembered.set(key, { item, until: Date.now() + 5 * 60_000 });
+  return item;
+}
+async function topFolder(): Promise<Item> {
+  const top = await fixedFolder(topParts());
+  if (!top?.folder) throw new Problem(503, "MARGEN's OneDrive folder isn't there any more.");
+  return top;
+}
+// Where a folder is under MARGEN's own: "DESIGN/Workspace".
+const pathOf = (trail: Item[]) => trail.slice(1).map((i) => i.name).join("/");
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+const foldersIn = (items: Item[]) => items.filter((i) => i.folder).sort(byName);
+const brief = (i: Item) => ({ id: i.id, name: i.name });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method !== "POST") return reply(405, { error: "Use POST." });
+  if (!["ONEDRIVE_TENANT_ID", "ONEDRIVE_CLIENT_ID", "ONEDRIVE_CLIENT_SECRET", "ONEDRIVE_DRIVE_ID", "ONEDRIVE_ROOT"].every(env))
+    return reply(503, { error: "OneDrive isn't set up yet." });
+
+  const url = env("SUPABASE_URL");
+  const options = { auth: { autoRefreshToken: false, persistSession: false } };
+  const admin = createClient(url, env("SUPABASE_SERVICE_ROLE_KEY"), options);
+  const jwt = req.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? "";
+  const { data: caller } = await admin.auth.getUser(jwt);
+  if (!caller.user) return reply(401, { error: "Sign in again, then try once more." });
+  const me = caller.user.id;
+  const asUser = createClient(url, env("SUPABASE_ANON_KEY"), { ...options, global: { headers: { Authorization: `Bearer ${jwt}` } } });
+  const sid = sessionOf(jwt);
+  const [{ data: profile }, { data: view }] = await Promise.all([
+    admin.from("profiles").select("role, automation, disabled_at, first_name, last_name, email").eq("id", me).maybeSingle(),
+    sid ? admin.from("view_as_sessions").select("expires_at, stopped_at").eq("session_id", sid).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  if (!profile || profile.disabled_at || !["admin", "marketing", "designer"].includes(profile.role))
+    return reply(403, { error: "Design files aren't open to your account." });
+  const myName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim() || profile.email;
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return reply(400, { error: "The request wasn't readable." });
+  }
+
+  // An admin's View as (see the view-as function) only looks, and only while it lasts.
+  if (view && (view.stopped_at || new Date(view.expires_at) <= new Date())) return reply(403, { error: "This View as has ended. Close this tab." });
+  if (view && !["overview", "folder", "pick"].includes(String(body.action)))
+    return reply(403, { error: "You're viewing as someone else, which is read only: files can't be opened or changed." });
+
+  const log = (task: string, what: string) =>
+    admin.from("record_events").insert({ task_id: task, action: "updated", changes: { design: { to: what } }, changed_by: me });
+  const rememberAdded = (task: string, item: string) =>
+    admin.from("design_files").upsert({ item_id: item, task_id: task, added_by: me, added_by_name: myName }, { onConflict: "item_id", ignoreDuplicates: true });
+
+  try {
+    // Approving folders: admins, in person.
+    if (body.action === "browse" || body.action === "approve") {
+      if (profile.role !== "admin" || profile.automation) throw new Problem(403, "Only admins can approve a Designer's folders.");
+      const top = await topFolder();
+      const item = body.folder_id ? await itemById(cleanId(body.folder_id)) : top;
+      const trail = item?.folder ? await trailTo(item, top.id) : null;
+      if (!item || !trail) throw new Problem(404, "That folder isn't in MARGEN's OneDrive folder.");
+      const [items, clients] = await Promise.all([childrenOf(item.id), fixedFolder(env("ONEDRIVE_ROOT").split("/").filter(Boolean))]);
+      const clientsTrail = clients ? await trailTo(clients, top.id) : null;
+      const inClients = clients && clients.id !== top.id && trail.some((i) => i.id === clients.id);
+      const refused =
+        trail.length === 1
+          ? "This is MARGEN's whole folder: open one inside it."
+          : clientsTrail?.some((i) => i.id === item.id)
+            ? "This folder holds every client's files: open one inside it."
+            : null;
+      const prices = Boolean(inClients) || [...trail, ...items.filter((i) => i.folder)].some((i) => PRICE_FOLDERS.includes(i.name.trim().toLowerCase()));
+      const path = pathOf(trail);
+      if (body.action === "browse") return reply(200, { id: item.id, path, trail: trail.map(brief), folders: foldersIn(items).map(brief), refused, prices });
+
+      if (refused) throw new Problem(400, refused);
+      if (prices && body.confirmed !== true) throw new Problem(409, "This folder may hold prices. Confirm that the Designer may see them.");
+      const designer = uuid(body.designer_id, "Designer");
+      const { data: person } = await admin.from("profiles").select("role, disabled_at").eq("id", designer).maybeSingle();
+      if (person?.role !== "designer" || person.disabled_at) throw new Problem(400, "That isn't an active Designer's account.");
+      const { data: made, error } = await admin
+        .from("design_locations")
+        .insert({ designer_id: designer, folder_id: item.id, path, approved_by: me, approved_by_name: myName })
+        .select("id")
+        .single();
+      if (error?.code === "23505") throw new Problem(409, "This folder is already approved for them.");
+      if (error) throw error;
+      return reply(200, { id: made.id, path });
+    }
+
+    // An approved folder the user may choose from: the database's rules decide which they see.
+    const locationOf = async (value: unknown) => {
+      const { data } = await asUser.from("design_locations").select("id, designer_id, folder_id, path").eq("id", uuid(value, "folder")).is("removed_at", null).maybeSingle();
+      if (!data) throw new Problem(404, "That folder isn't approved any more, or isn't yours to use.");
+      return data;
+    };
+    if (body.action === "pick") {
+      const place = await locationOf(body.location_id);
+      const item = await itemById(body.folder_id ? cleanId(body.folder_id) : place.folder_id);
+      const trail = item?.folder ? await trailTo(item, place.folder_id) : null;
+      if (!item || !trail) throw new Problem(404, "That folder isn't inside the approved one.");
+      return reply(200, { id: item.id, trail: trail.map(brief), folders: foldersIn(await childrenOf(item.id)).map(brief) });
+    }
+
+    // Everything else is about one design task the user can see.
+    const task = uuid(body.task_id, "task");
+    const { data: allowed, error: unknown } = await asUser.rpc("design_access", { p_task: task });
+    if (unknown) throw unknown;
+    const access = allowed as Access | null;
+    if (!access) throw new Problem(404, "That design isn't there, or isn't yours to see.");
+
+    if (body.action === "choose") {
+      if (!access.can_choose) throw new Problem(403, "You can't choose this task's folder. If it's in review, decide on that first.");
+      const place = await locationOf(body.location_id);
+      if (place.designer_id !== access.designer_id) throw new Problem(400, "That folder is approved for another Designer.");
+      const top = await topFolder();
+      let item = await itemById(body.folder_id ? cleanId(body.folder_id) : place.folder_id);
+      let trail = item?.folder ? await trailTo(item, top.id) : null;
+      if (!item || !trail?.some((i) => i.id === place.folder_id)) throw new Problem(404, "That folder isn't inside the approved one.");
+      if (body.new_folder) {
+        const name = String(body.new_folder).trim();
+        const problem = nameProblem(name);
+        if (problem) throw new Problem(400, problem);
+        const made = await makeFolder(item.id, name);
+        if (!made) throw new Problem(409, `"${name}" is already in ${item.name}. Open it and choose it, or use another name.`);
+        await rememberAdded(task, made.id);
+        item = made;
+        trail = [...trail, made];
+      }
+      if (versionNumber(item.name) !== null) throw new Problem(400, `Choose the folder that holds the versions, not ${item.name} itself.`);
+      const path = pathOf(trail);
+      const { error } = await admin.from("task_designs").update({ location_id: place.id, folder_id: item.id, path, updated_at: new Date().toISOString() }).eq("task_id", task);
+      if (error) throw error;
+      if (path !== access.path) await log(task, `Folder set to ${path.split("/").join(" / ")}`);
+      return reply(200, { path });
+    }
+
+    if (!access.root_id || !access.folder_id) {
+      if (body.action === "overview") return reply(200, { access, needs_folder: true });
+      throw new Problem(409, "This task needs a folder first.");
+    }
+    const rootId = access.root_id;
+    // The folder or file with this id, with the folders down to it, when it's inside what this user may see.
+    const inside = async (value: unknown, what: "folder" | "file") => {
+      const item = await itemById(cleanId(value, what));
+      const trail = item && (what === "folder" ? item.folder : item.file) ? await trailTo(item, rootId) : null;
+      if (!item || !trail) throw new Problem(404, `That ${what} isn't there any more, or isn't yours to see.`);
+      return { item, trail };
+    };
+    const reviewsOf = async (folders: string[]): Promise<Review[]> => {
+      const { data, error } = await admin.from("design_reviews").select("id, task_id, version_folder_id, version_name, status, files").in("version_folder_id", folders).neq("status", "withdrawn").order("sent_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Review[];
+    };
+    const mayAdd = async (trail: Item[]) => {
+      if (!access.can_add) throw new Problem(403, "You can't add to this design's folders.");
+      const [closed] = await reviewsOf(trail.map((i) => i.id));
+      if (closed) throw new Problem(409, `${closed.version_name} was sent for review, so it's closed. Make a new version for your changes.`);
+    };
+    // "V2", or "V2 / Fonts", as the history names a folder.
+    const placeName = (trail: Item[]) => {
+      const from = trail.findIndex((i) => i.id === access.folder_id);
+      return (from >= 0 && trail.length > from + 1 ? trail.slice(from + 1) : trail.slice(-1)).map((i) => i.name).join(" / ");
+    };
+    const taskFolder = async () => {
+      const item = await itemById(cleanId(access.folder_id));
+      const trail = item?.folder ? await trailTo(item, rootId) : null;
+      return item && trail ? { item, trail } : null;
+    };
+    const versionsIn = (items: Item[]) =>
+      items
+        .filter((i) => i.folder && versionNumber(i.name) !== null)
+        .sort((a, b) => versionNumber(b.name)! - versionNumber(a.name)! || (b.lastModifiedDateTime ?? "").localeCompare(a.lastModifiedDateTime ?? ""));
+    const picture = (i: Item, size: "medium" | "large" = "medium") => i.thumbnails?.[0]?.[size]?.url ?? null;
+
+    if (body.action === "overview") {
+      const found = await taskFolder();
+      if (!found) return reply(200, { access, needs_folder: true, problem: "The task's folder was deleted, or moved out of the approved one." });
+      const versions = versionsIn(await childrenOf(found.item.id));
+      const reviews = await reviewsOf([...versions.map((v) => v.id), "none"]);
+      // The version in review, or the approved one: its files as they are now, and what changed since they were sent.
+      const { data: last } = await admin.from("design_reviews").select("id, task_id, version_folder_id, version_name, status, files").eq("task_id", task).in("status", ["in_review", "approved"]).order("sent_at", { ascending: false }).limit(1).maybeSingle();
+      let review = null;
+      if (last) {
+        const sent = (last as Review).files;
+        const now = await filesUnder(last.version_folder_id, true).catch((e) => {
+          if (e instanceof Problem && e.status === 404) return [] as Item[];
+          throw e;
+        });
+        review = {
+          id: last.id,
+          files: now.map((f) => ({ id: f.id, name: f.name, size: f.size ?? 0, preview: picture(f), large: picture(f, "large"), sent: sent.some((s) => s.id === f.id) })),
+          changed: [
+            ...sent.filter((s) => !now.some((f) => f.id === s.id)).map((s) => `${s.name} was deleted`),
+            ...now.filter((f) => !sent.some((s) => s.id === f.id)).map((f) => `${f.name} was added`),
+            ...now.filter((f) => sent.some((s) => s.id === f.id && s.tag !== f.cTag)).map((f) => `${f.name} was changed`),
+          ],
+        };
+      }
+      return reply(200, {
+        access,
+        needs_folder: false,
+        web_url: found.item.webUrl ?? null,
+        trail: found.trail.map(brief),
+        versions: versions.map((v) => ({ id: v.id, name: v.name, items: v.folder?.childCount ?? 0, status: reviews.find((r) => r.version_folder_id === v.id)?.status ?? null })),
+        review,
+        // What Send for review would send, for the task's Designer.
+        latest_files: access.can_send && versions[0] && !reviews.some((r) => r.version_folder_id === versions[0].id) ? (await filesUnder(versions[0].id)).map((f) => f.name) : [],
+      });
+    }
+
+    if (body.action === "folder") {
+      const { item, trail } = await inside(body.folder_id, "folder");
+      const items = await childrenOf(item.id, true);
+      const ids = items.map((i) => i.id);
+      const added = new Map<string, string | null>();
+      for (let n = 0; n < ids.length; n += 100) {
+        const { data } = await admin.from("design_files").select("item_id, added_by_name").in("item_id", ids.slice(n, n + 100));
+        for (const row of data ?? []) added.set(row.item_id, row.added_by_name);
+      }
+      const closed = await reviewsOf(trail.map((i) => i.id));
+      const kept = new Set((await reviewsOf([...trail.map((i) => i.id), "none"])).filter((r) => r.status !== "changes_requested").flatMap((r) => r.files.map((f) => f.id)));
+      return reply(200, {
+        id: item.id,
+        name: item.name,
+        web_url: item.webUrl ?? null,
+        can_add: access.can_add && !closed.length,
+        folders: foldersIn(items).map((i) => ({ ...brief(i), items: i.folder?.childCount ?? 0 })),
+        files: items
+          .filter((i) => i.file)
+          .sort(byName)
+          .map((i) => ({
+            id: i.id,
+            name: i.name,
+            size: i.size ?? 0,
+            modified_at: i.lastModifiedDateTime ?? null,
+            added_by: added.get(i.id) ?? null,
+            preview: picture(i),
+            can_delete: access.can_delete && !kept.has(i.id),
+          })),
+      });
+    }
+
+    if (body.action === "new_folder") {
+      const { item, trail } = await inside(body.folder_id, "folder");
+      await mayAdd(trail);
+      const name = String(body.name ?? "").trim();
+      const problem = nameProblem(name);
+      if (problem) throw new Problem(400, problem);
+      const made = await makeFolder(item.id, name);
+      if (!made) throw new Problem(409, `"${name}" is already in ${item.name}.`);
+      await Promise.all([rememberAdded(task, made.id), log(task, `Folder ${placeName([...trail, made])} added`)]);
+      return reply(200, brief(made));
+    }
+
+    if (body.action === "new_version") {
+      if (!access.can_add) throw new Problem(403, "You can't add to this design's folders.");
+      if (access.state === "in_review") throw new Problem(409, "This design is in review. Withdraw it, or wait for the decision, before starting a new version.");
+      const found = await taskFolder();
+      if (!found) throw new Problem(409, "The task's folder isn't there any more. Choose another first.");
+      let taken: string[] = [];
+      for (let tries = 0; tries < 6; tries++) {
+        // Read again each time: someone else may have just made one.
+        const names = (await childrenOf(found.item.id)).filter((i) => i.folder).map((i) => i.name);
+        const name = nextVersion([...names, ...taken]);
+        const made = await makeFolder(found.item.id, name);
+        if (made) {
+          await Promise.all([rememberAdded(task, made.id), log(task, `${name} started`)]);
+          return reply(200, brief(made));
+        }
+        taken = [...taken, name];
+      }
+      throw new Problem(409, "Couldn't make the next version. Try again in a moment.");
+    }
+
+    if (body.action === "upload") {
+      const { item, trail } = await inside(body.folder_id, "folder");
+      await mayAdd(trail);
+      const size = Number(body.size);
+      if (!Number.isFinite(size) || size <= 0) throw new Problem(400, "The file is empty.");
+      if (size > MAX_UPLOAD) throw new Problem(400, "The file is too large: 2 GB at most.");
+      const name = safeName(String(body.name ?? ""));
+      const res = await graph(`${drive()}/items/${item.id}:/${encodeURIComponent(name)}:/createUploadSession`, {
+        method: "POST",
+        body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "rename" } }),
+      });
+      if (!res.ok) throw said(res.status);
+      return reply(200, { upload_url: (await res.json()).uploadUrl });
+    }
+
+    if (body.action === "uploaded") {
+      if (!access.can_add) throw new Problem(403, "You can't add to this design's folders.");
+      const { item, trail } = await inside(body.item_id, "file");
+      if (Date.now() - Date.parse(item.lastModifiedDateTime ?? "") > 60 * 60 * 1000) throw new Problem(409, "That file was added a while ago.");
+      const { data: known } = await admin.from("design_files").select("item_id").eq("item_id", item.id).maybeSingle();
+      if (!known) await Promise.all([rememberAdded(task, item.id), log(task, `${item.name} added to ${placeName(trail.slice(0, -1))}`)]);
+      return reply(200, { name: item.name });
+    }
+
+    if (body.action === "download" || body.action === "delete") {
+      const { item, trail } = await inside(body.item_id, "file");
+      if (body.action === "download") {
+        const res = await graph(`${drive()}/items/${item.id}`);
+        const link = res.ok ? ((await res.json()) as Item)["@microsoft.graph.downloadUrl"] : null;
+        if (!link) throw new Problem(502, "OneDrive didn't give a link. Try again in a moment.");
+        return reply(200, { url: link, name: item.name });
+      }
+      if (!access.can_delete) throw new Problem(403, "Only admins can delete design files.");
+      const { data: used, error } = await admin.from("design_reviews").select("status").in("status", ["in_review", "approved"]).contains("files", JSON.stringify([{ id: item.id }])).limit(1);
+      if (error) throw error;
+      if (used.length) throw new Problem(409, used[0].status === "approved" ? "That file is part of an approved design, so it can't be deleted here." : "That file is in review: decide on it first.");
+      const gone = await graph(`${drive()}/items/${item.id}`, { method: "DELETE" });
+      if (!gone.ok && gone.status !== 404) throw said(gone.status);
+      await log(task, `${item.name} deleted from ${placeName(trail.slice(0, -1))}`);
+      return reply(200, { deleted: true });
+    }
+
+    if (body.action === "send") {
+      if (!access.can_send) throw new Problem(403, "This design can't be sent for review now. Look at the task again.");
+      const found = await taskFolder();
+      if (!found) throw new Problem(409, "The task's folder isn't there any more. Ask an admin to choose another.");
+      const [latest] = versionsIn(await childrenOf(found.item.id));
+      if (!latest) throw new Problem(409, "Start a version and add your design to it first.");
+      const files = (await filesUnder(latest.id)).map((f): SentFile => ({ id: f.id, name: f.name, size: f.size ?? 0, tag: f.cTag ?? "" }));
+      if (!files.length) throw new Problem(409, `Add your design to ${latest.name} first.`);
+      const { error } = await admin.rpc("send_design_review", {
+        p_user: me,
+        p_task: task,
+        p_folder: latest.id,
+        p_version: latest.name,
+        p_files: files,
+        p_message: String(body.message ?? "").slice(0, 2000),
+        p_reviewer: body.reviewer_id ? uuid(body.reviewer_id, "reviewer") : null,
+      });
+      // The database's own sentences ("Choose an admin to review it."), and nothing else of its errors.
+      if (error && (error.code === "P0001" || error.code === "42501")) throw new Problem(409, error.message);
+      if (error) throw error;
+      return reply(200, { sent: latest.name });
+    }
+
+    throw new Problem(400, "Unknown action.");
+  } catch (e) {
+    if (e instanceof Problem) return reply(e.status, { error: e.message });
+    console.error(e);
+    return reply(500, { error: "Something went wrong with OneDrive. Try again in a moment." });
+  }
+});

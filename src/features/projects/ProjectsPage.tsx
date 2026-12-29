@@ -28,7 +28,7 @@ import { useUiState } from "../../lib/uiState";
 import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels } from "../labels/labels";
 import { NotesSection } from "../notes/NotesSection";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
-import { TaskBadge } from "../tasks/TaskBadge";
+import { DesignBadge, TaskBadge } from "../tasks/TaskBadge";
 import { choosesDelegates, dueSoon, isOpenProject, managesProject, projectPersonName, startsProjects, byDueDate } from "./projects";
 import { taskPath } from "../tasks/tasks";
 
@@ -435,6 +435,7 @@ function ProjectTasks({ project, tasks, manages, seesAll }: { project: Project; 
       <span className="task-meta">
         <LabelTags links={t.labels} />
         {t.status === "in_progress" && <TaskBadge status={t.status} />}
+        <DesignBadge task={t} />
         <span className="muted">{t.assignee_id === userId ? "You" : (t.assignee_name ?? "Nobody yet")}</span>
         {t.status === "done" ? t.completed_at && <span className="muted">Done {formatDay(t.completed_at.slice(0, 10))}</span> : t.due_date && <DueDate task={t} />}
       </span>

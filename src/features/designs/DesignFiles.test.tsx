@@ -1,0 +1,280 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { MemoryRouter } from "react-router";
+import { NoticeBar, NoticeProvider } from "../../components/Notice";
+import type { Task } from "../../data/queries";
+import { DesignFiles } from "./DesignFiles";
+import { FolderPick } from "./FolderPick";
+
+const signedIn = vi.hoisted(() => ({ userId: "dan", role: "designer" }));
+const server = vi.hoisted(() => ({ call: vi.fn(), rpc: vi.fn(), rows: {} as Record<string, unknown[]>, send: vi.fn() }));
+
+vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => signedIn }));
+vi.mock("../orders/orderFileUpload", async (original) => ({ ...(await original<object>()), sendFile: server.send }));
+vi.mock("../../lib/supabase", async (original) => ({
+  ...(await original<object>()),
+  supabase: {
+    functions: { invoke: async (_: string, { body }: { body: Record<string, unknown> }) => {
+      try {
+        return { data: await server.call(body), error: null };
+      } catch (e) {
+        return { data: null, error: { message: (e as Error).message, context: { json: async () => ({ error: (e as Error).message }) } } };
+      }
+    } },
+    rpc: async (name: string, args: object) => {
+      if (name === "project_people") return { data: server.rows.people ?? [], error: null };
+      server.rpc(name, args);
+      return { data: null, error: null };
+    },
+    from: (table: string) => {
+      const query = { select: () => query, eq: () => query, order: async () => ({ data: server.rows[table] ?? [], error: null }) };
+      return query;
+    },
+  },
+}));
+
+const access = { designer_id: "dan", designer_name: "Dan", state: null, location_id: "l1", folder_id: "f", root_id: "root", path: "DESIGN/Dan/Kit", can_add: true, can_choose: false, can_delete: false, can_send: true, reviewer_id: "sam", reviewer_name: "Sam" };
+const version = (n: number, status: string | null = null) => ({ id: `v${n}`, name: `V${n}`, items: 1, status });
+const overview = (extra: object = {}) => ({ access, needs_folder: false, web_url: null, trail: [{ id: "root", name: "Dan" }, { id: "f", name: "Kit" }], versions: [version(2), version(1)], review: null, latest_files: ["logo.ai"], ...extra });
+const folder = (id: string) => ({ id, name: id, web_url: null, can_add: true, folders: id === "f" ? [{ id: "v1", name: "V1", items: 1 }, { id: "v2", name: "V2", items: 1 }] : [], files: [] });
+const review = (extra: object = {}) => ({ id: "r1", task_id: "t", version_folder_id: "v2", version_name: "V2", files: [{ id: "x", name: "logo.ai", size: 5 }], message: "Have a look", status: "in_review", sent_by_name: "Dan", sent_at: "2026-12-29T10:00:00Z", reviewer_id: "sam", reviewer_name: "Sam", decided_by_name: null, decided_at: null, note: null, ...extra });
+const task = (state: string | null = null, reviewer: string | null = null) => ({ id: "t", title: "Kit", number: 1, status: "todo", design: { designer_id: "dan", designer_name: "Dan", location_id: "l1", folder_id: "f", path: "DESIGN/Dan/Kit", state, reviewer_id: reviewer, reviewer_name: "Sam" } }) as unknown as Task;
+
+function show(what: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <NoticeProvider>
+        <NoticeBar />
+        <MemoryRouter>{what}</MemoryRouter>
+      </NoticeProvider>
+    </QueryClientProvider>,
+  );
+}
+// The function's answers, by action; uploads give each file its own id.
+function serve(answers: Record<string, unknown>) {
+  server.call.mockImplementation(async (body: { action: string; folder_id?: string; name?: string }) => {
+    if (body.action in answers) {
+      const a = answers[body.action];
+      if (a instanceof Error) throw a;
+      return a;
+    }
+    if (body.action === "folder") return folder(body.folder_id!);
+    if (body.action === "upload") return { upload_url: `https://up/${body.name}` };
+    if (body.action === "uploaded") return { name: "logo.ai" };
+    if (body.action === "new_version") return { id: "v9", name: "V9" };
+    return {};
+  });
+}
+const file = (name = "logo.ai") => new File(["12345"], name);
+const drop = (el: Element, files: File[]) => fireEvent.drop(el, { dataTransfer: { files, types: ["Files"] } });
+const uploadsTo = () => server.call.mock.calls.map(([b]) => b).filter((b) => b.action === "upload").map((b) => b.folder_id);
+const section = () => screen.getByRole("heading", { name: "Design files" }).closest("section")!;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(signedIn, { userId: "dan", role: "designer" });
+  server.rows = {};
+  server.send.mockResolvedValue("item");
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+});
+
+describe("adding design files", () => {
+  it("sends files dropped on the section to the latest version, which it names first", async () => {
+    serve({ overview: overview() });
+    show(<DesignFiles task={task()} />);
+    expect(await screen.findByText("Or drop your design here to add it to V2.")).toBeInTheDocument();
+    drop(section(), [file(), file("b.ai")]);
+    await waitFor(() => expect(uploadsTo()).toEqual(["v2", "v2"]));
+    expect(await screen.findByText(/Added 2 files to V2/)).toBeInTheDocument();
+  });
+
+  it("starts V1 when there's no version yet", async () => {
+    serve({ overview: overview({ versions: [], latest_files: [] }), new_version: { id: "v1", name: "V1" } });
+    show(<DesignFiles task={task()} />);
+    await screen.findByText(/to add it to V1/);
+    drop(section(), [file()]);
+    await waitFor(() => expect(uploadsTo()).toEqual(["v1"]));
+  });
+
+  it("asks before adding to an older version, and adds nothing on Cancel", async () => {
+    serve({ overview: overview() });
+    show(<DesignFiles task={task()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /^V1/ }));
+    const input = await screen.findByLabelText("Add files to V1");
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    await userEvent.upload(input as HTMLInputElement, file());
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("V2 is the latest version"));
+    expect(uploadsTo()).toEqual([]);
+    await userEvent.upload(input as HTMLInputElement, file());
+    await waitFor(() => expect(uploadsTo()).toEqual(["v1"]));
+  });
+
+  it("puts files in a new version when the latest has been reviewed", async () => {
+    serve({ overview: overview({ versions: [version(2, "changes_requested"), version(1)], latest_files: [] }) });
+    show(<DesignFiles task={task("changes_requested")} />);
+    await screen.findByText(/to add it to a new version/);
+    drop(section(), [file()]);
+    await waitFor(() => expect(uploadsTo()).toEqual(["v9"]));
+  });
+
+  it("keeps a failed file, with Try again", async () => {
+    serve({ overview: overview() });
+    server.send.mockRejectedValueOnce(new Error("The connection dropped during the upload."));
+    show(<DesignFiles task={task()} />);
+    await screen.findByText(/to add it to V2/);
+    drop(section(), [file()]);
+    expect(await screen.findByText("The connection dropped during the upload.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Added 1 file to V2/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("says when a file was kept under another name", async () => {
+    serve({ overview: overview(), uploaded: { name: "logo 1.ai" } });
+    show(<DesignFiles task={task()} />);
+    await screen.findByText(/to add it to V2/);
+    drop(section(), [file()]);
+    expect(await screen.findByText(/logo\.ai was already there, so yours is logo 1\.ai/)).toBeInTheDocument();
+  });
+});
+
+describe("the task's folder", () => {
+  it("says when a task needs one, and when it was deleted", async () => {
+    serve({ overview: { access: { ...access, can_choose: true }, needs_folder: true, problem: "The task's folder was deleted, or moved out of the approved one." } });
+    show(<DesignFiles task={task()} />);
+    expect(await screen.findByText("Needs a folder.")).toBeInTheDocument();
+    expect(screen.getByText(/was deleted/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose a folder" })).toBeInTheDocument();
+  });
+
+  it("offers Try again when OneDrive doesn't answer", async () => {
+    serve({ overview: new Error("OneDrive said no (503). Try again in a moment.") });
+    show(<DesignFiles task={task()} />);
+    expect(await screen.findByText(/OneDrive said no/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("offers only the folders approved for that Designer, and a new one named after the task", async () => {
+    server.rows.design_locations = [
+      { id: "l1", designer_id: "dan", path: "DESIGN/Dan", removed_at: null },
+      { id: "l2", designer_id: "eve", path: "DESIGN/Eve", removed_at: null },
+      { id: "l3", designer_id: "dan", path: "DESIGN/Old", removed_at: "2026-12-01" },
+    ];
+    serve({ pick: { id: "root", trail: [{ id: "root", name: "Dan" }], folders: [{ id: "k", name: "Kits" }] } });
+    const chosen = vi.fn();
+    show(<FolderPick designer={{ id: "dan", name: "Dan" }} title="Kit: 2027" onChange={chosen} />);
+    const select = await screen.findByLabelText("Approved folder");
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose a folder", "DESIGN / Dan"]);
+    await waitFor(() => expect(chosen).toHaveBeenLastCalledWith({ location_id: "l1", folder_id: null, new_folder: "Kit- 2027" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Kits" }));
+    await waitFor(() => expect(chosen).toHaveBeenLastCalledWith({ location_id: "l1", folder_id: "k", new_folder: "Kit- 2027" }));
+  });
+});
+
+describe("the review", () => {
+  it.each([
+    ["no version", { versions: [], latest_files: [] }, "Start a version and add your design to it first."],
+    ["an empty version", { latest_files: [] }, "Add your design to V2 first."],
+    ["a version already reviewed", { versions: [version(2, "changes_requested")], latest_files: [] }, "V2 has been reviewed: start a new version for your changes."],
+  ])("can't be asked for with %s", async (_, extra, why) => {
+    serve({ overview: overview(extra) });
+    show(<DesignFiles task={task()} />);
+    expect(await screen.findByText(why)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send for review" })).toBeDisabled();
+  });
+
+  it("sends the latest version, with its files and a message", async () => {
+    serve({ overview: overview(), send: { sent: "V2" } });
+    show(<DesignFiles task={task()} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Send for review" }));
+    const box = screen.getByRole("dialog");
+    expect(within(box).getByText("logo.ai")).toBeInTheDocument();
+    expect(within(box).getByText("Sam")).toBeInTheDocument();
+    await userEvent.type(within(box).getByRole("textbox"), "Bigger logo");
+    await userEvent.click(within(box).getByRole("button", { name: "Send for review" }));
+    await waitFor(() => expect(server.call).toHaveBeenCalledWith({ action: "send", task_id: "t", message: "Bigger logo" }));
+  });
+
+  it("asks which admin when the creator can't review, leaving out automation accounts", async () => {
+    server.rows.people = [
+      { id: "sam", first_name: "Sam", last_name: "T", role: "admin", automation: false },
+      { id: "bot", first_name: "Bot", last_name: "B", role: "admin", automation: true },
+      { id: "mia", first_name: "Mia", last_name: "M", role: "marketing", automation: false },
+    ];
+    serve({ overview: overview({ access: { ...access, reviewer_id: null, reviewer_name: null } }), send: {} });
+    show(<DesignFiles task={task()} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Send for review" }));
+    const select = await screen.findByLabelText("Who should review it?");
+    await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(2));
+    await userEvent.selectOptions(select, "sam");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Send for review" }));
+    await waitFor(() => expect(server.call).toHaveBeenCalledWith(expect.objectContaining({ action: "send", reviewer_id: "sam" })));
+  });
+
+  const inReview = (changed: string[] = []) => overview({ access: { ...access, can_send: false }, versions: [version(2, "in_review")], review: { id: "r1", files: [{ id: "x", name: "logo.ai", size: 5, preview: null, large: null, sent: true }], changed } });
+
+  it("lets its Designer withdraw, not decide", async () => {
+    server.rows.design_reviews = [review()];
+    serve({ overview: inReview() });
+    show(<DesignFiles task={task("in_review", "sam")} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+    expect(server.rpc).toHaveBeenCalledWith("decide_design_review", { p_review: "r1", p_decision: "withdrawn", p_note: "" });
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("needs a note to ask for changes", async () => {
+    Object.assign(signedIn, { userId: "sam", role: "admin" });
+    server.rows.design_reviews = [review()];
+    serve({ overview: inReview() });
+    show(<DesignFiles task={task("in_review", "sam")} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Ask for changes" }));
+    const box = screen.getByRole("dialog");
+    expect(within(box).getByRole("button", { name: "Ask for changes" })).toBeDisabled();
+    await userEvent.type(within(box).getByLabelText("What should change?"), "Wider stripes");
+    await userEvent.click(within(box).getByRole("button", { name: "Ask for changes" }));
+    expect(server.rpc).toHaveBeenCalledWith("decide_design_review", { p_review: "r1", p_decision: "changes_requested", p_note: "Wider stripes" });
+  });
+
+  it("warns before approving files changed since they were sent", async () => {
+    Object.assign(signedIn, { userId: "mia", role: "marketing" });
+    server.rows.design_reviews = [review()];
+    serve({ overview: inReview(["logo.ai was changed"]) });
+    show(<DesignFiles task={task("in_review", "mia")} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(await within(screen.getByRole("dialog")).findByText(/logo\.ai was changed/)).toBeInTheDocument();
+  });
+
+  it("closes the decision's window once it's saved, though the task changes before its reviews do", async () => {
+    Object.assign(signedIn, { userId: "sam", role: "admin" });
+    server.rows.design_reviews = [review()];
+    serve({ overview: inReview() });
+    let decided = () => {};
+    function Page() {
+      const [state, setState] = useState("in_review");
+      decided = () => setState("changes_requested");
+      return <DesignFiles task={task(state, "sam")} />;
+    }
+    server.rpc.mockImplementationOnce(() => {
+      decided();
+      server.rows.design_reviews = [review({ status: "changes_requested", note: "Wider stripes", decided_by_name: "Sam" })];
+    });
+    show(<Page />);
+    await userEvent.click(await screen.findByRole("button", { name: "Ask for changes" }));
+    await userEvent.type(screen.getByLabelText("What should change?"), "Wider stripes");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Ask for changes" }));
+    expect(await screen.findByText("V2 needs changes")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("isn't for Marketing users who aren't its reviewer", async () => {
+    Object.assign(signedIn, { userId: "mia", role: "marketing" });
+    server.rows.design_reviews = [review()];
+    serve({ overview: inReview() });
+    show(<DesignFiles task={task("in_review", "sam")} />);
+    expect(await screen.findByText("V2 is in review")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+});

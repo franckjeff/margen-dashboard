@@ -62,7 +62,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   factories: [keys.factories, keys.orders, keys.notes],
   // A note on a bug report can move the report on (waiting for an answer, back in progress).
   notes: [keys.notes, keys.emails, keys.bugReports, keys.recordEvents],
-  tasks: [keys.tasks, keys.notes, keys.emails, keys.projects, keys.recordEvents],
+  tasks: [keys.tasks, keys.notes, keys.emails, keys.projects, keys.recordEvents, keys.designs],
   record_events: [keys.recordEvents],
   projects: [keys.projects, keys.tasks, keys.orders, keys.calls, keys.recordEvents, keys.emails],
   project_delegates: [keys.projects, keys.recordEvents, keys.emails],
@@ -80,8 +80,12 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   email_settings: [keys.emailSettings],
   status_colors: [keys.statusColors],
   labels: [keys.labels, keys.projects, keys.tasks],
+  design_locations: [keys.designLocations, keys.tasks, keys.designs],
+  task_designs: [keys.tasks, keys.designs, keys.recordEvents],
+  design_reviews: [keys.designs, keys.tasks, keys.notes, keys.recordEvents, keys.emails],
+  design_files: [keys.designs, keys.recordEvents],
   project_labels: [keys.projects],
-  task_labels: [keys.tasks],
+  task_labels: [keys.tasks, keys.designs],
   view_as_sessions: [["view_as_sessions"]],
   // Written by the app every minute, read only by the Users list.
   user_presence: [keys.users],

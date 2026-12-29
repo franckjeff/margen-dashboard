@@ -21,6 +21,7 @@ const ADMIN_KINDS: Record<string, string> = {
   job_sheet_added: "Job sheets, PIs and artwork from factories",
   event_added: "New events to check",
   social_submitted: "Social posts to approve",
+  design_review: "Designs to review",
 };
 
 const adminName = (u: User) => (u.first_name && u.last_name ? fullName({ first_name: u.first_name, last_name: u.last_name }) : (u.first_name ?? u.email));

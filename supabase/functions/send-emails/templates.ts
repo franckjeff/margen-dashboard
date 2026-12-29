@@ -32,7 +32,10 @@ export type Kind =
   | "social_submitted"
   | "social_decided"
   | "social_changes_requested"
-  | "social_note_added";
+  | "social_note_added"
+  | "design_review"
+  | "design_approved"
+  | "design_changes_requested";
 export type Details = Record<string, string | number | boolean | null | { name?: unknown; email?: unknown }[]>;
 
 // What a template needs to know about the email it writes.
@@ -441,6 +444,49 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
             { label: "Open the task", url: open(`tasks/${d.task_number ?? d.task_id}`) },
           ),
         };
+      // To whoever reviews a design: its Designer sent a version.
+      case "design_review":
+        return {
+          subject: `Review ${d.design_version}: ${d.task_title}`,
+          ...page(
+            `${d.design_version} is ready for your review`,
+            [hello, `${d.sent_by || "The Designer"} sent ${d.design_version} of "${d.task_title}" for your review. Look at the files on the task, then approve them or ask for changes.`],
+            [
+              ["Task", d.task_title],
+              ["Project", d.project_name],
+              ["Files", d.design_files],
+              ["Message", d.design_message],
+            ],
+            { label: "Review the design", url: open(`tasks/${d.task_number ?? d.task_id}`) },
+          ),
+        };
+      // To its Designer, once it's decided.
+      case "design_approved":
+        return {
+          subject: `Approved: ${d.design_version} of ${d.task_title}`,
+          ...page(
+            `${d.design_version} is approved`,
+            [hello, `${d.decided_by || "MARGEN"} approved ${d.design_version} of "${d.task_title}". The task is done.`],
+            [
+              ["Task", d.task_title],
+              ["Note", d.design_note],
+            ],
+            { label: "Open the task", url: open(`tasks/${d.task_number ?? d.task_id}`) },
+          ),
+        };
+      case "design_changes_requested":
+        return {
+          subject: `Changes requested: ${d.design_version} of ${d.task_title}`,
+          ...page(
+            `${d.design_version} needs changes`,
+            [hello, `${d.decided_by || "MARGEN"} asked for changes to ${d.design_version} of "${d.task_title}". Put them in a new version, then send that one for review.`],
+            [
+              ["Task", d.task_title],
+              ["What to change", d.design_note],
+            ],
+            { label: "Open the task", url: open(`tasks/${d.task_number ?? d.task_id}`) },
+          ),
+        };
       // To the admin who created a task: someone else added a note to it.
       case "task_note_added":
         return {
@@ -736,6 +782,12 @@ export function sampleDetails(today = new Date()): Details {
     task_id: null,
     task_number: null,
     task_title: "Send the size chart for SAMPLE-001",
+    design_version: "V2",
+    design_files: "Jersey front.pdf\nJersey back.pdf",
+    design_message: "The logo is bigger, as you asked.",
+    design_note: "Could the stripes be a little wider?",
+    sent_by: "Dan Designer",
+    decided_by: "Sam Taylor",
     assignee_name: "Sam Sample",
     due_date: isoDay(new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000)),
     meeting_id: null,

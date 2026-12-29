@@ -12,6 +12,7 @@ export type { AthletePerson } from "./shared";
 export * from "./accounts";
 export * from "./athletes";
 export * from "./clients";
+export * from "./designs";
 export * from "./items";
 export * from "./menuCounts";
 export * from "./notes";

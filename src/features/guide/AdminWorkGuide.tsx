@@ -34,6 +34,31 @@ export function AdminTasksSection() {
         A factory, Marketing or Designer user sees only the tasks given to them. They can change the status and add notes, but not change or delete
         the task, unless they manage its project.
       </p>
+      <h3>Design tasks</h3>
+      <p>
+        A task with the <em>Design</em> label keeps its files in OneDrive, in a folder for each version (V1, V2…), and is done only once a
+        version is approved.
+      </p>
+      <ul>
+        <li>
+          <strong>Approve folders first.</strong> On <Ui>Users</Ui>, click <Ui>Design folders</Ui> on a Designer&apos;s row and choose the
+          OneDrive folders they may use. They see everything inside, so avoid folders with prices. This doesn&apos;t share the folder in
+          OneDrive itself, and removing it here doesn&apos;t unshare it.
+        </li>
+        <li>
+          <strong>Give the task its folder.</strong> Adding the Design label asks for one: an approved folder, one inside it, or a new one for
+          this task. A design task without one says <em>Needs a folder</em>, and can&apos;t be sent for review.
+        </li>
+        <li>
+          <strong>Review.</strong> When the Designer sends a version, the task comes to whoever created it (for an automation account, the person
+          it works for), with an email. <Ui>Approve</Ui> marks it done; <Ui>Ask for changes</Ui> sends it back with your note. Any admin can
+          decide; automation accounts can&apos;t.
+        </li>
+        <li>
+          <strong>No design needed after all?</strong> Click <Ui>Close without approval</Ui> and say why. An approved task can be reopened: its
+          next version then needs its own review.
+        </li>
+      </ul>
       <h3>Projects</h3>
       <p>
         A <Link to="/projects">project</Link> gathers the tasks, notes and calls of one piece of work, with an owner, a

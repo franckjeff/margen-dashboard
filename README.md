@@ -137,6 +137,14 @@ are project secrets, set with `node scripts/set-r2-secrets.mjs test` (or `prod`)
 The same function keeps item images, bug report files, social post pictures and athletes' photos: a 1080 x 1080 JPEG and
 a small copy, always saved and removed together. Other athletes get only the small one, for athletes going to an event.
 
+### Design files in OneDrive
+
+Tasks with the Design label (`labels.purpose = 'design'`) keep their files in OneDrive too, through a function of their own,
+`design-files`, so order files can't be affected. It uses the `onedrive` function's secrets and needs none of its own: admins
+approve folders for Designers under the first folder of `ONEDRIVE_ROOT` (`MARGEN` on PROD, the test folder on TEST), or
+under `ONEDRIVE_DESIGN_ROOT` when that secret is set. The database says what each person may do (`design_access`); the
+function checks by OneDrive's own ids that a folder or file is inside the approved one.
+
 ### Order files in OneDrive
 
 Artwork and factory job sheets live in the business OneDrive, under
@@ -387,6 +395,7 @@ Add-ons per style (`20261217180000_style_addons.sql`) is undone by reverting the
 Countries and states in full (`20261218090000_place_names.sql`) is undone by running its rollback, before or after reverting the commit; names already written in full stay so.
 Feature suggestions (`20261218110000_feature_suggestions.sql`) is undone by reverting the commit, then running its rollback; suggestions already sent stay, as bug reports.
 Removing the unused functions and billing columns (`20261229100000_remove_unused.sql`) is undone by running its rollback, before or after reverting the commit; the columns come back empty, as they were.
+Design files and reviews (`20261229150000_design_files.sql`) is undone by reverting the commit and redeploying `send-emails` from the commit before it, then running its rollback; the files stay in OneDrive, but the approved folders and reviews are lost.
 
 `src/lib/database.types.ts` is generated: never edit it by hand. It's how TypeScript checks every
 database call, so a hand edit with a mistake would hide real errors until someone opens the page.

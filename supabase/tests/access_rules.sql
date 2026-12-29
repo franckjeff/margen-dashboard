@@ -31,6 +31,7 @@ create function pg_temp.user_id(who text) returns uuid language sql immutable as
     when 'marketing' then '0000ace5-0000-4000-8000-00000000000a'
     when 'designer' then '0000ace5-0000-4000-8000-00000000000b'
     when 'marketing_b' then '0000ace5-0000-4000-8000-00000000000c'
+    when 'designer_b' then '0000ace5-0000-4000-8000-00000000000d'
   end::uuid
 $$;
 
@@ -3192,6 +3193,142 @@ select pg_temp.check('social: Marketing deletes a post and its empty slot', 'mar
   if exists (select 1 from public.social_slots where id = '0000ace5-0000-4000-8000-0000005c0001') or exists (select 1 from public.files where social_post_id = '0000ace5-0000-4000-8000-0000005b0010') then raise exception 'something is left'; end if;
 end $d$$q$, 'ok');
 select pg_temp.check('social: ' || w || ' can''t delete a post', w, $q$select public.delete_social_post('0000ace5-0000-4000-8000-0000005b0010')$q$, 'denied') from unnest(array['designer', 'club']) w;
+
+-- Design files and reviews. Task 1: the admin's, for the designer, with a folder. Task 2: the marketing user's, for the
+-- designer. Task 3: another designer's. Task 4: the admin's, a plain task for the designer (no Design label).
+insert into auth.users (id, email, aud, role) values (pg_temp.user_id('designer_b'), 'designer_b@access-test.invalid', 'authenticated', 'authenticated');
+update public.profiles set role = 'designer' where id = pg_temp.user_id('designer_b');
+create function pg_temp.design_task(n int) returns uuid language sql immutable as $$ select ('0000ace5-0000-4000-8000-0000000de50' || n)::uuid $$;
+insert into public.tasks (id, title, assignee_id, created_by) values
+  (pg_temp.design_task(1), 'Design 1', pg_temp.user_id('designer'), pg_temp.user_id('admin')),
+  (pg_temp.design_task(2), 'Design 2', pg_temp.user_id('designer'), pg_temp.user_id('marketing')),
+  (pg_temp.design_task(3), 'Design 3', pg_temp.user_id('designer_b'), pg_temp.user_id('admin')),
+  (pg_temp.design_task(4), 'Not a design', pg_temp.user_id('designer'), pg_temp.user_id('admin'));
+insert into public.task_labels (task_id, label_id) select pg_temp.design_task(n), l.id from generate_series(1, 3) n, public.labels l where l.purpose = 'design';
+insert into public.design_locations (id, designer_id, folder_id, path) values
+  ('0000ace5-0000-4000-8000-0000000de5a1', pg_temp.user_id('designer'), 'LOC-A', 'DESIGN/A'),
+  ('0000ace5-0000-4000-8000-0000000de5b1', pg_temp.user_id('designer_b'), 'LOC-B', 'DESIGN/B');
+update public.task_designs set location_id = '0000ace5-0000-4000-8000-0000000de5a1', folder_id = 'F-1', path = 'DESIGN/A/One' where task_id in (pg_temp.design_task(1), pg_temp.design_task(2));
+update public.task_designs set location_id = '0000ace5-0000-4000-8000-0000000de5b1', folder_id = 'F-3', path = 'DESIGN/B/Three' where task_id = pg_temp.design_task(3);
+-- Sends a version for review as the task's designer, then goes back to whoever the check is about.
+create function pg_temp.send(n int, version text default 'V1', files jsonb default '[{"id":"x","name":"logo.ai"}]', reviewer uuid default null, who text default 'designer') returns uuid
+language plpgsql security definer as $$
+declare claims text := current_setting('request.jwt.claims', true); r uuid;
+begin
+  r := public.send_design_review(pg_temp.user_id(who), pg_temp.design_task(n), 'F-' || n || version, version, files, 'Have a look', reviewer);
+  perform set_config('request.jwt.claims', claims, true);
+  return r;
+end $$;
+-- Runs a query as someone else inside a check, for steps done by two people.
+create function pg_temp.act(who text) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id(who), 'role', 'authenticated')::text, true) $$;
+
+select pg_temp.check('design: ' || w || ' sees ' || n || ' tasks'' designs', w, $q$select count(*) from public.task_designs where task_id::text like '0000ace5-%'$q$, n)
+from (values ('admin', '3'), ('marketing', '1'), ('designer', '2'), ('designer_b', '1'), ('factory', '0'), ('club', '0'), ('dealer', '0'), ('athlete', '0')) x(w, n);
+select pg_temp.check('design: ' || w || ' sees ' || n || ' approved folders', w, $q$select count(*) from public.design_locations where id::text like '0000ace5-%'$q$, n)
+from (values ('admin', '2'), ('marketing', '2'), ('designer', '1'), ('designer_b', '1'), ('factory', '0'), ('club', '0'), ('dealer', '0'), ('athlete', '0')) x(w, n);
+select pg_temp.check('design: ' || w || ' can''t approve a folder without the function', w,
+  format($q$insert into public.design_locations (designer_id, folder_id, path) values (%L, 'X', 'X')$q$, pg_temp.user_id('designer')), 'denied') from unnest(array['admin', 'marketing', 'designer', 'anon']) w;
+select pg_temp.check('design: ' || w || ' can''t change a task''s folder without the function', w, $q$update public.task_designs set folder_id = 'X'$q$, 'denied') from unnest(array['admin', 'marketing', 'designer']) w;
+select pg_temp.check('design: ' || w || ' can''t write a review', w, $q$update public.design_reviews set status = 'approved'$q$, 'denied') from unnest(array['admin', 'marketing', 'designer']) w;
+select pg_temp.check('design: ' || w || ' can''t read who added files', w, $q$select 1 from public.design_files$q$, 'denied') from unnest(array['admin', 'designer', 'anon']) w;
+select pg_temp.check('design: ' || w || ' can''t call the review step the function uses', w,
+  format($q$select public.send_design_review(%L, pg_temp.design_task(1), 'F', 'V1', '[{"id":"x"}]', '', null)$q$, pg_temp.user_id('designer')), 'denied') from unnest(array['admin', 'marketing', 'designer', 'anon']) w;
+select pg_temp.check('design: ' || w || ' removes a folder', w, $q$select public.remove_design_location('0000ace5-0000-4000-8000-0000000de5a1')$q$, x)
+from (values ('admin', 'ok'), ('marketing', 'denied'), ('designer', 'denied'), ('factory', 'denied')) v(w, x);
+
+-- design_access: what each may do with task 1 (the admin's), 2 (Marketing's) and 3 (another designer's).
+select pg_temp.check('design access: ' || w || ' on task ' || n, w,
+  format($q$do $d$ declare a jsonb := public.design_access(pg_temp.design_task(%s)); begin
+    if coalesce(a ->> 'root_id', '-') || ' ' || coalesce(a ->> 'can_add', '-') || ' ' || coalesce(a ->> 'can_choose', '-') || ' ' || coalesce(a ->> 'can_delete', '-') || ' ' || coalesce(a ->> 'can_send', '-') <> %L
+    then raise exception 'got %%', a; end if; end $d$$q$, n, x), 'ok')
+from (values ('admin', 1, 'LOC-A true true true false'), ('designer', 1, 'LOC-A true false false true'), ('marketing', 1, '- - - - -'),
+             ('designer_b', 1, '- - - - -'), ('designer', 3, '- - - - -'),
+             ('designer', 4, '- - - - -'), ('admin', 4, '- - - - -'), ('factory', 1, '- - - - -'), ('club', 1, '- - - - -'), ('dealer', 1, '- - - - -'), ('athlete', 1, '- - - - -')) v(w, n, x);
+select pg_temp.check('design access: Marketing sees only the task''s folder on their own task, and adds nothing', 'marketing', $q$do $d$ declare a jsonb := public.design_access(pg_temp.design_task(2)); begin
+  if a ->> 'root_id' <> 'F-1' or (a ->> 'can_add')::boolean or not (a ->> 'can_choose')::boolean then raise exception 'got %', a; end if; end $d$$q$, 'ok');
+select pg_temp.check('design access: none in a removed folder', 'designer', $q$do $d$ begin
+  perform pg_temp.act('admin'); perform public.remove_design_location('0000ace5-0000-4000-8000-0000000de5a1'); perform pg_temp.act('designer');
+  if public.design_access(pg_temp.design_task(1)) ->> 'root_id' is not null or (public.design_access(pg_temp.design_task(1)) ->> 'can_add')::boolean then raise exception 'still open'; end if;
+end $d$$q$, 'ok');
+create function pg_temp.disabled_designer_access() returns text language plpgsql security definer as $$ begin
+  update public.profiles set disabled_at = now() where id = pg_temp.user_id('designer');
+  return coalesce(public.design_access(pg_temp.design_task(1))::text, 'none'); end $$;
+select pg_temp.check('design access: none for a disabled designer', 'designer', $q$do $d$ begin if pg_temp.disabled_designer_access() <> 'none' then raise exception 'open'; end if; end $d$$q$, 'ok');
+
+-- Done, labels and who has the task.
+select pg_temp.check('design: ' || w || ' can''t just mark a design task done', w, $q$update public.tasks set status = 'done' where id = pg_temp.design_task(2)$q$, 'denied') from unnest(array['admin', 'marketing', 'designer']) w;
+select pg_temp.check('design: a task without the label is marked done as before', 'designer', $q$with x as (update public.tasks set status = 'done' where id = pg_temp.design_task(4) returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('design: the designer sets it in progress', 'designer', $q$with x as (update public.tasks set status = 'in_progress' where id = pg_temp.design_task(1) returning 1) select count(*) from x$q$, '1');
+select pg_temp.check('design: an admin closes one with a reason', 'admin', $q$do $d$ begin perform public.close_design_task(pg_temp.design_task(1), 'Not needed');
+  if (select status from public.tasks where id = pg_temp.design_task(1)) <> 'done' then raise exception 'open'; end if; end $d$$q$, 'ok');
+select pg_temp.check('design: closing one needs a reason', 'admin', $q$select public.close_design_task(pg_temp.design_task(1), ' ')$q$, 'error');
+select pg_temp.check('design: ' || w || ' can''t close one', w, $q$select public.close_design_task(pg_temp.design_task(2), 'x')$q$, 'denied') from unnest(array['marketing', 'designer', 'factory']) w;
+select pg_temp.check('design: the designer can''t take the label off', 'designer', $q$with x as (delete from public.task_labels where task_id = pg_temp.design_task(1) returning 1) select count(*) from x$q$, '0');
+select pg_temp.check('design: the label can''t be deleted', 'admin', $q$delete from public.labels where purpose = 'design'$q$, 'denied');
+select pg_temp.check('design: the label can be renamed', 'admin', $q$with x as (update public.labels set name = 'Artwork', purpose = null where purpose = 'design' returning purpose) select count(*) from x where purpose = 'design'$q$, '1');
+select pg_temp.check('design: another designer keeps the folder only inside their own', 'admin', $q$do $d$ declare d public.task_designs; begin
+  update public.tasks set assignee_id = pg_temp.user_id('designer_b') where id = pg_temp.design_task(1);
+  select * into d from public.task_designs where task_id = pg_temp.design_task(1);
+  if d.designer_id <> pg_temp.user_id('designer_b') or d.folder_id is not null then raise exception 'got %', d; end if; end $d$$q$, 'ok');
+select pg_temp.check('design: given to an admin, it keeps its designer and folder', 'admin', $q$do $d$ declare d public.task_designs; begin
+  update public.tasks set assignee_id = auth.uid() where id = pg_temp.design_task(1);
+  select * into d from public.task_designs where task_id = pg_temp.design_task(1);
+  if d.designer_id <> pg_temp.user_id('designer') or d.folder_id <> 'F-1' then raise exception 'got %', d; end if; end $d$$q$, 'ok');
+
+-- Sending for review.
+select pg_temp.check('review: goes to the creator, with a note, a tag and one email, and the designer still sees it', 'designer', $q$do $d$ declare t public.tasks; begin
+  perform pg_temp.send(1);
+  select * into t from public.tasks where id = pg_temp.design_task(1);
+  if t.assignee_id is distinct from pg_temp.user_id('admin') or t.status <> 'todo' then raise exception 'task %', t; end if;
+  if (select state from public.task_designs where task_id = t.id) <> 'in_review' then raise exception 'state'; end if;
+  if not exists (select 1 from public.notes where task_id = t.id and created_by = auth.uid() and body like '%logo.ai%Have a look') then raise exception 'note'; end if;
+  perform pg_temp.act('admin');
+  if not exists (select 1 from public.note_mentions m join public.notes n on n.id = m.note_id where n.task_id = t.id and m.user_id = auth.uid()) then raise exception 'tag'; end if;
+  if (select string_agg(kind, ',') from public.email_outbox where task_id = t.id and recipient_id = auth.uid()) <> 'design_review' then raise exception 'emails'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('review: needs files', 'designer', $q$select pg_temp.send(1, 'V1', '[]')$q$, 'error');
+select pg_temp.check('review: only the task''s designer sends it', 'designer', $q$select pg_temp.send(1, who => 'designer_b')$q$, 'denied');
+select pg_temp.check('review: not a task without the label', 'designer', $q$select pg_temp.send(4)$q$, 'denied');
+select pg_temp.check('review: not twice at once', 'designer', $q$do $d$ begin perform pg_temp.send(1); perform pg_temp.send(1, 'V2'); end $d$$q$, 'error');
+select pg_temp.check('review: needs a folder that''s still approved', 'designer', $q$do $d$ begin perform pg_temp.act('admin'); perform public.remove_design_location('0000ace5-0000-4000-8000-0000000de5a1'); perform pg_temp.send(1); end $d$$q$, 'error');
+create function pg_temp.creator_is(how text) returns void language plpgsql security definer as $$ begin
+  if how = 'disabled' then update public.profiles set disabled_at = now() where id = pg_temp.user_id('marketing');
+  else update public.profiles set automation = true, works_for = case when how = 'works for admin' then pg_temp.user_id('admin') end where id = pg_temp.user_id('marketing'); end if; end $$;
+select pg_temp.check('review: from an automation''s task, goes to who it works for', 'designer', $q$do $d$ begin perform pg_temp.creator_is('works for admin'); perform pg_temp.send(2);
+  if (select assignee_id from public.tasks where id = pg_temp.design_task(2)) <> pg_temp.user_id('admin') then raise exception 'wrong'; end if; end $d$$q$, 'ok');
+select pg_temp.check('review: with a ' || how || ' creator, the designer chooses an admin', 'designer', format($q$do $d$ begin perform pg_temp.creator_is(%L); perform pg_temp.send(2, reviewer => pg_temp.user_id('admin')); end $d$$q$, how), 'ok') from unnest(array['disabled', 'loose automation']) how;
+select pg_temp.check('review: with a disabled creator, and nobody chosen, it isn''t sent', 'designer', $q$do $d$ begin perform pg_temp.creator_is('disabled'); perform pg_temp.send(2); end $d$$q$, 'error');
+
+-- Deciding.
+create function pg_temp.decide(w text, n int, decision text, note text default null) returns void language plpgsql as $$ declare r uuid; begin
+  r := pg_temp.send(n); perform pg_temp.act(w); perform public.decide_design_review(r, decision, note); end $$;
+select pg_temp.check('review: ' || w || ' on task ' || n || ' says ' || dec, w, format($q$select pg_temp.decide(%L, %s, %L, 'Bigger logo')$q$, w, n, dec), x)
+from (values ('admin', 1, 'approved', 'ok'), ('admin', 1, 'changes_requested', 'ok'), ('admin', 2, 'approved', 'ok'), ('marketing', 2, 'approved', 'ok'), ('marketing', 2, 'changes_requested', 'ok'),
+             ('marketing', 1, 'approved', 'denied'), ('designer', 1, 'approved', 'denied'), ('designer', 1, 'changes_requested', 'denied'), ('designer', 1, 'withdrawn', 'ok'),
+             ('admin', 1, 'withdrawn', 'denied'), ('designer_b', 1, 'withdrawn', 'denied'), ('factory', 1, 'approved', 'denied'), ('club', 1, 'approved', 'denied'), ('dealer', 1, 'approved', 'denied'), ('athlete', 1, 'approved', 'denied')) v(w, n, dec, x);
+select pg_temp.check('review: asking for changes needs a note', 'admin', $q$select pg_temp.decide('admin', 1, 'changes_requested', ' ')$q$, 'error');
+select pg_temp.check('review: an automation can''t approve', 'marketing', $q$do $d$ declare r uuid := pg_temp.send(2); begin perform pg_temp.creator_is('automation'); perform public.decide_design_review(r, 'approved'); end $d$$q$, 'denied');
+select pg_temp.check('review: approved finishes the task, back with its designer, who gets one email', 'admin', $q$do $d$ declare t public.tasks; begin
+  perform pg_temp.decide('admin', 1, 'approved', 'Great');
+  select * into t from public.tasks where id = pg_temp.design_task(1);
+  if t.status <> 'done' or t.assignee_id <> pg_temp.user_id('designer') then raise exception 'task %', t; end if;
+  if (select string_agg(kind, ',') from public.email_outbox where task_id = t.id and recipient_id = pg_temp.user_id('designer') and kind <> 'task_assigned') <> 'design_approved' then raise exception 'emails'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('review: the designer can''t reopen an approved one', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'approved'); perform pg_temp.act('designer'); update public.tasks set status = 'todo' where id = pg_temp.design_task(1); end $d$$q$, 'denied');
+select pg_temp.check('review: an admin reopens it, and the approval stays in its reviews', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'approved'); update public.tasks set status = 'todo' where id = pg_temp.design_task(1);
+  if (select state from public.task_designs where task_id = pg_temp.design_task(1)) is not null or (select status from public.design_reviews where task_id = pg_temp.design_task(1)) <> 'approved' then raise exception 'wrong'; end if; end $d$$q$, 'ok');
+select pg_temp.check('review: a version sent back is closed, a new one can be sent', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'changes_requested', 'x'); perform pg_temp.send(1, 'V2'); end $d$$q$, 'ok');
+select pg_temp.check('review: the same version can''t be sent again', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'changes_requested', 'x'); perform pg_temp.send(1); end $d$$q$, 'error');
+select pg_temp.check('review: a version taken back can be sent again', 'designer', $q$do $d$ begin perform pg_temp.decide('designer', 1, 'withdrawn'); perform pg_temp.send(1); end $d$$q$, 'ok');
+select pg_temp.check('review: only one decision', 'admin', $q$do $d$ declare r uuid := pg_temp.send(1); begin perform public.decide_design_review(r, 'approved'); perform public.decide_design_review(r, 'approved'); end $d$$q$, 'error');
+select pg_temp.check('review: the label stays on while in review', 'admin', $q$do $d$ begin perform pg_temp.send(1); delete from public.task_labels where task_id = pg_temp.design_task(1); end $d$$q$, 'denied');
+select pg_temp.check('review: a task in review can still be deleted', 'admin', $q$do $d$ begin perform pg_temp.send(1); delete from public.tasks where id = pg_temp.design_task(1); end $d$$q$, 'ok');
+select pg_temp.check('review: given to Marketing by hand, they review it', 'admin', $q$do $d$ begin perform pg_temp.send(1); update public.tasks set assignee_id = pg_temp.user_id('marketing') where id = pg_temp.design_task(1);
+  if (select reviewer_id from public.task_designs where task_id = pg_temp.design_task(1)) <> pg_temp.user_id('marketing') then raise exception 'wrong'; end if; end $d$$q$, 'ok');
+select pg_temp.check('review: not given back to the designer by hand', 'admin', $q$do $d$ begin perform pg_temp.send(1); update public.tasks set assignee_id = pg_temp.user_id('designer') where id = pg_temp.design_task(1); end $d$$q$, 'denied');
+select pg_temp.check('review: a reviewer''s note emails the designer', 'admin', $q$do $d$ begin perform pg_temp.send(1); insert into public.notes (task_id, body) values (pg_temp.design_task(1), 'Which font?');
+  if not exists (select 1 from public.email_outbox where kind = 'task_note_added' and task_id = pg_temp.design_task(1) and recipient_id = pg_temp.user_id('designer')) then raise exception 'none'; end if; end $d$$q$, 'ok');
 
 -- Report, and undo everything above.
 do $$

@@ -6,7 +6,7 @@ import { Count, DateTime } from "./ui";
 // What the record_events trigger records for each kind of record, in the order they're listed, and how each status reads.
 const RECORDS: Record<HistorySubject, { fields: Record<string, string>; statuses: Record<string, string> }> = {
   task_id: {
-    fields: { title: "Title", status: "Status", due_date: "Due", assignee: "Assigned to", order: "Order", project: "Project", description: "Description" },
+    fields: { title: "Title", status: "Status", due_date: "Due", assignee: "Assigned to", order: "Order", project: "Project", description: "Description", design: "Design" },
     statuses: TASK_STATUSES,
   },
   // A task, call or Delegate Admin joining the project shows as "None → it", leaving as "it → None".
@@ -92,6 +92,8 @@ const Arrow = () => <span className="muted">→</span>;
 // What joins or leaves a project (a task, call or Delegate Admin) reads "Task added: X" or "Task removed: X".
 const JOINS = ["task", "call", "delegate"];
 function joinChange(column: HistorySubject, field: string, change: { from?: unknown; to?: unknown }, label: string) {
+  // What happened to a design is a sentence of its own: "V2 sent for review to Franck".
+  if (column === "task_id" && field === "design") return <>{String(change.to ?? "")}</>;
   if (column !== "project_id" || !JOINS.includes(field)) return null;
   const [verb, value] = change.to != null && change.to !== "" ? ["added", change.to] : ["removed", change.from];
   return (

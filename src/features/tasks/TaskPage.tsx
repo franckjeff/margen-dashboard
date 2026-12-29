@@ -14,11 +14,13 @@ import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format"
 import { deleteMessage } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { LabelTags } from "../labels/labels";
+import { DesignFiles } from "../designs/DesignFiles";
+import { CloseWithoutApproval } from "../designs/DesignReview";
 import { NotesSection } from "../notes/NotesSection";
-import { TaskBadge } from "./TaskBadge";
+import { DesignBadge, TaskBadge } from "./TaskBadge";
 import { TaskForm } from "./TaskForm";
 import { DueDate, useToggleDone } from "./TaskTick";
-import { useChangesTask, useManagesTask, useOpensProjects } from "./taskRights";
+import { OPEN_STATUSES, finishedByApproval, useChangesTask, useManagesTask, useOpensProjects } from "./taskRights";
 import { ownerName, taskPath } from "./tasks";
 
 // Copies the task's short link (…/#/tasks/42), to paste in a message. Only people who can see the task open it.
@@ -44,7 +46,7 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   const opensProjects = useOpensProjects();
   const navigate = useNavigate();
   const ask = useConfirm();
-  const { userId } = useSignedIn();
+  const { role, userId } = useSignedIn();
   const isAdmin = useManagesTask()(task);
   const canChange = useChangesTask()(task);
   const remove = useDeleteRecord("tasks");
@@ -52,6 +54,7 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   const notes = useNotesAbout("task_id", task.id);
   const noteCount = notes.data?.length ?? 0;
   const label = `"${task.title}"`;
+  const byApproval = finishedByApproval(task, role);
   const setStatus = useDbAction({
     tables: ["tasks"],
     run: async (status: string) =>
@@ -82,7 +85,7 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
       <div className="page-head">
         <div className="title-block">
           <h1>
-            <span className="muted">#{task.number}</span> {task.title} <TaskBadge status={task.status} />
+            <span className="muted">#{task.number}</span> {task.title} <TaskBadge status={task.status} /> <DesignBadge task={task} />
           </h1>
           <LabelTags links={task.labels} />
           <p className="muted">
@@ -92,10 +95,16 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
         <CopyTaskLink task={task} />
         {canChange && (
           <>
-            <button type="button" className="primary step-button" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
-              {task.status === "done" ? "Reopen" : "Mark done"}
-            </button>
-            <StatusSelect name="Task status" value={task.status} labels={TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
+            {/* A design task is done once its design is approved, in Design files below. */}
+            {!byApproval && (
+              <button type="button" className="primary step-button" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
+                {task.status === "done" ? "Reopen" : "Mark done"}
+              </button>
+            )}
+            {byApproval && task.status !== "done" && role === "admin" && task.design?.state !== "in_review" && <CloseWithoutApproval task={task} />}
+            {!(byApproval && task.status === "done") && (
+              <StatusSelect name="Task status" value={task.status} labels={byApproval ? OPEN_STATUSES : TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
+            )}
           </>
         )}
         {isAdmin && (
@@ -153,6 +162,7 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           </div>
           {task.description ? <RichText value={task.description} /> : <Dash />}
         </section>
+        {task.design && !(task.status === "done" && !task.design.folder_id) && <DesignFiles task={task} />}
         <section className="card section">
           <NotesSection subject={{ task_id: task.id }} placeholder="Add a note: an update, a question, what's left to do…" />
         </section>

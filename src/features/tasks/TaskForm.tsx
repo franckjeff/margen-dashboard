@@ -5,14 +5,17 @@ import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
 import { FormButtons, Needed, Optional, Options } from "../../components/ui";
 import { saveRow, useSaveRecord } from "../../data/mutations";
-import { type OrderChoice, type Project, type Task, useOpenOrders, useProjectPeople, useProjects } from "../../data/queries";
+import { type OrderChoice, type Project, type Task, useDesignLocations, useLabels, useOpenOrders, useProjectPeople, useProjects } from "../../data/queries";
 import { TASK_ROLES, TASK_ROLE_HEADINGS, TASK_STATUSES } from "../../lib/constants";
 import { formValues, orNull } from "../../lib/forms";
+import { messageOf } from "../../lib/supabase";
 import { storeHeldPictures } from "../../lib/pictures";
 import { ACCESS_LEVEL_LABELS, type Role, accessLevelOf } from "../../lib/roles";
+import { showPath } from "../designs/designApi";
+import { type FolderChoice, FolderPick, chooseFolder } from "../designs/FolderPick";
 import { LabelPicker, labelIdsFrom, saveLabels } from "../labels/labels";
 import { projectPersonName } from "../projects/projects";
-import { useTaskProjects } from "./taskRights";
+import { OPEN_STATUSES, finishedByApproval, useTaskProjects } from "./taskRights";
 import { taskPath } from "./tasks";
 
 // The description's formatting toolbar, loaded when the form opens.
@@ -31,6 +34,14 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
   const [chosenProject, setChosenProject] = useState(task ? (task.project_id ?? "") : (projectId ?? ""));
   // Who it's given to: an automation account adds the Automation label.
   const [assignee, setAssignee] = useState(task ? (task.assignee_id ?? "") : userId);
+  // A design task (one with the Design label) works in a OneDrive folder approved for its Designer.
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [chosenLabels, setChosenLabels] = useState<string[]>([]);
+  const [folder, setFolder] = useState<FolderChoice | null>(null);
+  const [changingFolder, setChangingFolder] = useState(false);
+  const designLabel = useLabels().data?.find((l) => l.purpose === "design")?.id;
+  const isDesign = Boolean(designLabel && chosenLabels.includes(designLabel));
+  const locations = useDesignLocations(isDesign);
   const adminsOnly = Boolean(allProjects.data?.find((p) => p.id === chosenProject)?.admins_only);
   // A task added from a project's page has no Order field: the project already holds its orders.
   const asksOrder = isAdmin && !(projectId && !task);
@@ -46,6 +57,12 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
 
   // Admins, factory, Marketing and Designer users with an active account (the database lists them).
   const people = (users.data ?? []).filter((u) => (adminsOnly ? u.role === "admin" : (TASK_ROLES as readonly string[]).includes(u.role)));
+  // Whoever it's given to when they're a Designer; otherwise the Designer it already has.
+  const given = people.find((u) => u.id === assignee && u.role === "designer");
+  const designer = given ? { id: given.id, name: projectPersonName(given) } : task?.design?.designer_id ? { id: task.design.designer_id, name: task.design.designer_name ?? "The Designer" } : null;
+  // The folder it has is kept while it's inside one approved for that Designer.
+  const path = task?.design?.folder_id ? task.design.path : null;
+  const keepsFolder = Boolean(path && designer && locations.data?.some((l) => l.designer_id === designer.id && !l.removed_at && `${path}/`.startsWith(`${l.path}/`)));
   const label = (u: (typeof people)[number]) =>
     `${projectPersonName(u)}${u.id === userId ? " (you)" : ""} · ${u.role === "factory" ? (u.factory_name ?? "Factory") : ACCESS_LEVEL_LABELS[accessLevelOf({ role: u.role as Role, automation: u.automation })]}`;
   // Whoever has it now stays in the list, even if their account was disabled since.
@@ -83,6 +100,8 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
             // Pictures added before the task existed are stored now that it does.
             after: async (savedId) => {
               await saveLabels("task", savedId, labelIdsFrom(v.label_ids));
+              if (isDesign && designer && folder && (!keepsFolder || changingFolder))
+                await chooseFolder(savedId, folder).catch((e) => notify("error", `The task is saved, but its folder isn't set: ${messageOf(e)}`));
               const stored = await storeHeldPictures(row.description, { task_id: savedId });
               if (!stored) return;
               await saveRow("tasks", { description: stored.html }, savedId);
@@ -93,7 +112,7 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
       >
         <label>
           <Needed>Task</Needed>
-          <input name="title" required autoFocus autoComplete="off" defaultValue={task?.title} placeholder="What needs doing?" />
+          <input name="title" required autoFocus autoComplete="off" defaultValue={task?.title} onChange={(e) => setTitle(e.target.value)} placeholder="What needs doing?" />
         </label>
         <div className="field-row">
           <label>
@@ -175,12 +194,25 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
             <label>
               Status
               <select name="status" defaultValue={task.status}>
-                <Options labels={TASK_STATUSES} />
+                <Options labels={finishedByApproval(task, role) ? OPEN_STATUSES : TASK_STATUSES} />
               </select>
             </label>
           )}
         </div>
-        <LabelPicker initial={task?.labels} role={role} automation={users.isPending ? undefined : Boolean((users.data ?? []).find((u) => u.id === assignee)?.automation)} />
+        <LabelPicker initial={task?.labels} role={role} automation={users.isPending ? undefined : Boolean((users.data ?? []).find((u) => u.id === assignee)?.automation)} onChosen={setChosenLabels} />
+        {isDesign &&
+          (!designer ? (
+            <p className="muted small">Its OneDrive folder is chosen once the task is given to a Designer.</p>
+          ) : task?.design?.state === "in_review" ? null : keepsFolder && !changingFolder ? (
+            <p className="small">
+              <span className="field-label">Design folder</span> {showPath(path)}{" "}
+              <button type="button" className="link-button" onClick={() => setChangingFolder(true)}>
+                Change
+              </button>
+            </p>
+          ) : (
+            <FolderPick key={designer.id} designer={designer} title={title} onChange={setFolder} />
+          ))}
         <Suspense fallback={<p className="muted small">Loading the description…</p>}>
           <RichTextEditor
             name="description"

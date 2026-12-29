@@ -271,6 +271,8 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
           {marketing
             ? "You can give it to anyone who has tasks, and put it in one of the projects you manage, or in none."
             : "It can be for you, or for an admin or Marketing user at MARGEN, who gets an email."}{" "}
+          {marketing &&
+            "Give a Designer's task the Design label to choose its OneDrive folder, among those an admin approved for them. When they send a version for review, the task comes back to you: approve it, which marks the task done, or ask for changes with a note. "}
           You can change or reassign the tasks you created; <em>Given by me</em> on <Ui>My tasks</Ui> lists the ones you gave to
           someone else.
         </p>
@@ -419,10 +421,28 @@ function DesignWorkSection() {
         person who gave it to you reads it, and the conversation stays with the task.
       </p>
       <p>
-        Set the task to <em>In progress</em> while you work on it, and <em>Done</em> once you&apos;ve handed the design over.
-        Notes are text only, so to hand over a file, put a link to it in a note (for example a OneDrive or Dropbox link), unless
-        MARGEN has asked you to send it another way. If changes are needed, MARGEN sets the task back to <em>To do</em> or gives
-        you a new one.
+        Set the task to <em>In progress</em> while you work on it. A task with the <em>Design</em> label also has <em>Design files</em>: its
+        folder in MARGEN&apos;s OneDrive, with a folder for each version of your design (V1, V2, V3…).
+      </p>
+      <ol>
+        <li>
+          Click <Ui>New version</Ui>, or just drop your files on <em>Design files</em>: they go to the latest version, and the first
+          drop makes V1. Nothing is overwritten: a file with the same name is kept beside the first. <Ui>New folder</Ui> adds a
+          folder inside a version, for example for fonts.
+        </li>
+        <li>
+          Click <Ui>Send for review</Ui> once your files are in the latest version. The task goes to the person who gave it to you,
+          with your message and the files. That version is then closed. You still see the task, and can add notes, or{" "}
+          <Ui>Withdraw</Ui> it until they&apos;ve decided.
+        </li>
+        <li>
+          You get an email with the answer. If it&apos;s approved, the task is done. If changes are needed, the task comes back to
+          you with what to change: make a new version and send that one.
+        </li>
+      </ol>
+      <p>
+        If the task says <em>Needs a folder</em>, the person who gave it to you, or an admin, still has to choose it. Tasks without the{" "}
+        <em>Design</em> label have no files or review: mark those done yourself.
       </p>
     </>
   );
