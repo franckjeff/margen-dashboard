@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.38.3",
+    date: "2026-12-30",
+    summary: "Designers and Marketing can delete a single design file.",
+    notes: {
+      admin: [{title: "Deleting design files", text: "Marketing and a task's Designer can now delete a single design file, not only a whole folder. Files in a version that's approved or in review are protected."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Delete a design file", text: "On design tasks you can see, Delete beside a file removes just that file. It goes to OneDrive's recycle bin. Files in a version that's approved or in review can't be deleted."}],
+      athlete: [],
+      designer: [{title: "Delete a file", text: "Added the wrong file? Delete beside it removes just that file. It goes to OneDrive's recycle bin. Files in a version that's approved or in review can't be deleted."}],
+    },
+  },
+  {
     version: "1.38.2",
     date: "2026-12-30",
     summary: "Type a folder path for a design, and see what happened after saving a task.",
