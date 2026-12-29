@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.38.0",
+    date: "2026-12-29",
+    summary: "Design tasks now hold their files, versions and approval.",
+    notes: {
+      admin: [{title: "Design files on tasks", text: "A task with the Design label now shows its OneDrive folder on its page, with a folder for each version of the design: V1, V2, V3."}, {title: "Approve a Designer's folders", text: "In Users, Design folders on a Designer's row sets which OneDrive folders they can use in the Dashboard. They see everything inside those folders, and nothing else."}, {title: "Review designs", text: "A Designer sends a version for review, and the task comes to whoever created it. Approve it, which marks the task Done, or Ask for changes, which gives it back with your note."}, {title: "Design tasks need approval", text: "A design task is only Done once a version is approved. An admin can also use Close without approval, with a reason."}, {title: "Emails for reviews", text: "There are new emails for a design sent for review, approved or needing changes. You can switch each one off in Email settings."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Design files on tasks", text: "Tasks with the Design label that you created or manage now show the design's OneDrive files, version by version."}, {title: "Review designs", text: "When a Designer sends you a version, the task comes to you: Approve it, or Ask for changes with a note."}, {title: "A folder for each design task", text: "When you add the Design label to a new task for a Designer, choose one of their approved folders for it."}],
+      athlete: [],
+      designer: [{title: "Your design files, on the task", text: "Design tasks now show your OneDrive folder. Drop your files on the page and they go into the latest version."}, {title: "Versions", text: "New version makes the next folder: V1, V2, V3. If a file's name is already there, both are kept."}, {title: "Send for review", text: "When a version is ready, press Send for review. You get an email when it's approved or needs changes, and changes go in a new version."}, {title: "Done means approved", text: "A design task becomes Done when its design is approved, so you no longer mark it Done yourself."}],
+    },
+  },
+  {
     version: "1.37.4",
     date: "2026-12-29",
     summary: "Long lists always load in full, and tasks only show buttons you can use.",
