@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.38.2",
+    date: "2026-12-30",
+    summary: "Type a folder path for a design, and see what happened after saving a task.",
+    notes: {
+      admin: [{title: "Folders inside folders", text: "When you make a design task's folder, type a path such as LANAKILA/2027_1_LANAKILA. The first folder is used if it's already there, and you see the full path before you save."}, {title: "Messages stay after saving a task", text: "After you save a task, the message saying it was saved, or what went wrong, now stays on its page. Before, it disappeared straight away."}],
+      factory: [{title: "Messages stay after saving a task", text: "After you save a task, the message saying it was saved, or what went wrong, now stays on its page. Before, it disappeared straight away."}],
+      club: [],
+      marketing: [{title: "Folders inside folders", text: "When you make a design task's folder, type a path such as LANAKILA/2027_1_LANAKILA. The first folder is used if it's already there, and you see the full path before you save."}, {title: "Messages stay after saving a task", text: "After you save a task, the message saying it was saved, or what went wrong, now stays on its page. Before, it disappeared straight away."}],
+      athlete: [],
+      designer: [{title: "Folders inside folders", text: "When you make a design task's folder, type a path such as LANAKILA/2027_1_LANAKILA. The first folder is used if it's already there, and you see the full path before you save."}, {title: "Messages stay after saving a task", text: "After you save a task, the message saying it was saved, or what went wrong, now stays on its page. Before, it disappeared straight away."}],
+    },
+  },
+  {
     version: "1.38.1",
     date: "2026-12-29",
     summary: "Design folders can be deleted, and a problem setting one is no longer hidden.",
