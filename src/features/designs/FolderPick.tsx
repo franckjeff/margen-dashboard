@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useDesignLocations } from "../../data/queries";
-import { nameProblem, versionNumber } from "../../../supabase/functions/design-files/names";
+import { foldersInPath, pathProblem } from "../../../supabase/functions/design-files/names";
 import { type FolderRef, type Picking, callDesigns, folderNameFrom, showPath } from "./designApi";
 import { DesignLocationsDialog } from "./DesignLocations";
 
@@ -58,13 +58,7 @@ export type FolderChoice = { location_id: string; folder_id: string | null; new_
 export const chooseFolder = (taskId: string, choice: FolderChoice) => callDesigns<{ path: string }>({ action: "choose", task_id: taskId, ...choice });
 
 // Why the new folder's name wouldn't be taken, so a form can say so before anything is saved.
-export function folderProblem(choice: FolderChoice | null): string | null {
-  if (!choice || choice.new_folder === null) return null;
-  const name = choice.new_folder.trim();
-  if (/[/\\]/.test(name)) return "One folder at a time: a name can't have / or \\ in it. To put it inside another folder, open that folder first.";
-  if (versionNumber(name) !== null) return `Name it after the design, not ${name}: the versions, V1, V2…, go inside it.`;
-  return nameProblem(name);
-}
+export const folderProblem = (choice: FolderChoice | null) => (!choice || choice.new_folder === null ? null : pathProblem(choice.new_folder));
 
 // Choosing where a design task's files go, among the folders approved for its Designer.
 export function FolderPick({
@@ -101,6 +95,7 @@ export function FolderPick({
   const said = JSON.stringify(choice);
   // An empty name is only a problem once it's saved: the title may still be on its way.
   const problem = name.trim() ? folderProblem(choice) : null;
+  const parts = foldersInPath(name);
   useEffect(() => onChange(JSON.parse(said) as FolderChoice | null), [said, onChange]);
 
   let body: ReactNode;
@@ -162,14 +157,26 @@ export function FolderPick({
                     aria-label="New folder's name"
                     aria-invalid={Boolean(problem)}
                     value={name}
-                    maxLength={120}
-                    placeholder="e.g. Lanakila jersey 2027"
+                    maxLength={300}
+                    placeholder="e.g. LANAKILA/2027_1_LANAKILA"
                     onChange={(e) => setTyped(e.target.value)}
                   />
-                  {problem && (
+                  {problem ? (
                     <p className="error-text small" role="alert">
                       {problem}
                     </p>
+                  ) : (
+                    inside.data &&
+                    parts.length > 0 && (
+                      <p className="muted small">
+                        The design goes in <strong>{showPath([location.path, ...inside.data.trail.slice(1).map((f) => f.name), ...parts].join("/"))}</strong>.{" "}
+                        {parts.length === 1
+                          ? "For a folder inside a folder, put / between their names."
+                          : inside.data.folders.some((f) => f.name.toLowerCase() === parts[0].toLowerCase())
+                            ? `${parts[0]} is already there, so it's used.`
+                            : `${parts[0]} is new.`}
+                      </p>
+                    )
                   )}
                 </>
               ) : (

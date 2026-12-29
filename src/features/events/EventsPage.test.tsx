@@ -122,7 +122,7 @@ describe("Events", () => {
       event("long", "Channel Week", "2999-01-30", { end_date: "2999-02-02" }),
       event("one", "Sprint Day", "2999-03-05"),
       // Started long ago and still on: upcoming until its last day.
-      event("on", "Endless Race", "2020-05-01", { end_date: "2999-12-31" }),
+      event("on", "Endless Race", "2020-05-01", { end_date: `${new Date().getFullYear() + 1}-12-31` }),
     ];
     const user = userEvent.setup();
     show();

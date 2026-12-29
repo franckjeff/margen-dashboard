@@ -29,3 +29,20 @@ export function nameProblem(name: string): string | null {
   if (/^(con|prn|aux|nul|com\d|lpt\d|desktop\.ini|\.lock|forms)$/i.test(n)) return `OneDrive doesn't allow a folder called "${n}".`;
   return null;
 }
+
+// The folders in what someone typed for a new one: "OUTRIGGER/2027_1_OUTRIGGER" is a folder in a folder.
+export const foldersInPath = (typed: string) =>
+  typed
+    .split(/[/\\]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+// Why a task's new folder, or folders, can't be made from what was typed, or null when they can.
+export function pathProblem(typed: string): string | null {
+  const parts = foldersInPath(typed);
+  if (!parts.length) return nameProblem("");
+  if (parts.length > 5) return "That's too many folders inside each other: 5 at most.";
+  const version = parts.find((part) => versionNumber(part) !== null);
+  if (version) return `Name it after the design, not ${version}: the versions, V1, V2…, go inside it.`;
+  return parts.map(nameProblem).find(Boolean) ?? null;
+}

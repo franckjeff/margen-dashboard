@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocation, useNavigationType } from "react-router";
 
 export type Notice = { type: "error" | "success"; text: string };
 
@@ -38,6 +39,17 @@ export function useNotice() {
   const api = useContext(NoticeContext);
   if (!api) throw new Error("useNotice must be used inside NoticeProvider");
   return api;
+}
+
+// Drops a notice on navigation, except the one that announced the navigation itself. A redirect isn't one: a saved
+// task's page moves from its id to its number, which used to take "Added …", or what went wrong, away unseen.
+export function useNoticeNavigation() {
+  const { navigated } = useNotice();
+  const { pathname } = useLocation();
+  const redirected = useNavigationType() === "REPLACE";
+  useEffect(() => {
+    if (!redirected) navigated();
+  }, [pathname, redirected, navigated]);
 }
 
 export function NoticeBar() {

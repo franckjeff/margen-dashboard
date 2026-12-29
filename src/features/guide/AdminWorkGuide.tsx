@@ -47,7 +47,7 @@ export function AdminTasksSection() {
         </li>
         <li>
           <strong>Give the task its folder.</strong> Adding the Design label asks for one: an approved folder, one inside it, or a new one for
-          this task. A design task without one says <em>Needs a folder</em>, and can&apos;t be sent for review.
+          this task. For a folder inside a folder, put / between their names, e.g. <em>LANAKILA/2027_1_LANAKILA</em>. A design task without one says <em>Needs a folder</em>, and can&apos;t be sent for review.
         </li>
         <li>
           <strong>Review.</strong> When the Designer sends a version, the task comes to whoever created it (for an automation account, the person

@@ -1,4 +1,4 @@
-import { folderKept, nameProblem, nextVersion, versionNumber } from "../../../supabase/functions/design-files/names";
+import { folderKept, foldersInPath, nameProblem, nextVersion, pathProblem, versionNumber } from "../../../supabase/functions/design-files/names";
 import { write } from "../../../supabase/functions/send-emails/templates";
 import { folderNameFrom } from "./designApi";
 
@@ -34,6 +34,18 @@ describe("design folders' names", () => {
     expect(folderKept("V2", { statuses: [], anotherTasks: false, approvedFolder: false, ...holds })).toMatch(why));
   it("lets other folders be deleted, also a version that needed changes", () =>
     expect(folderKept("V2", { statuses: ["changes_requested"], anotherTasks: false, approvedFolder: false })).toBeNull());
+
+  it.each([
+    ["OUTRIGGER/2027_1_OUTRIGGER", ["OUTRIGGER", "2027_1_OUTRIGGER"]],
+    [" /OUTRIGGER // 2027_1/ ", ["OUTRIGGER", "2027_1"]],
+    ["A\\B", ["A", "B"]],
+    ["Kit", ["Kit"]],
+    [" / ", []],
+  ])("reads the folders in %j", (typed, parts) => expect(foldersInPath(typed)).toEqual(parts));
+  it("refuses a path with a folder that can't be made", () => {
+    for (const bad of ["", "/", "A/../B", "OUTRIGGER/What?", "OUTRIGGER/V1", "V1/Kit", "a/b/c/d/e/f"]) expect(pathProblem(bad), bad).toBeTruthy();
+    for (const good of ["Kit", "OUTRIGGER/2027_1_OUTRIGGER", "a/b/c/d/e"]) expect(pathProblem(good), good).toBeNull();
+  });
 
   it("refuses what OneDrive refuses", () => {
     for (const bad of ["", "  ", "..", ".hidden", "a/b", "a\\b", "what?", "CON", "lpt1", "a_vti_b", "x".repeat(121)]) expect(nameProblem(bad)).toBeTruthy();

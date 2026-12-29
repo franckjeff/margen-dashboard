@@ -12,7 +12,8 @@
 //   browse      { folder_id? }                       admins: the folders in MARGEN's OneDrive folder, to approve one.
 //   approve     { designer_id, folder_id, confirmed } admins: approves a folder for a Designer.
 //   pick        { location_id, folder_id? }          the folders inside an approved one, to choose a task's.
-//   choose      { task_id, location_id, folder_id?, new_folder? }  sets the task's folder, making new_folder in it.
+//   choose      { task_id, location_id, folder_id?, new_folder? }  sets the task's folder, making new_folder in it
+//               ("OUTRIGGER/2027_1" for a folder in a folder, using the first when it's there already).
 //   overview    { task_id }                          where the task's folder is, its versions, and the one in review.
 //   folder      { task_id, folder_id }               what's in a folder.
 //   new_folder  { task_id, folder_id, name }
@@ -28,7 +29,7 @@
 // test folder on TEST), or ONEDRIVE_DESIGN_ROOT when that's set.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { allUnder, childrenOf, cleanId, drive, env, filesUnder, graph, type Item, itemAtTop, itemById, makeFolder, Problem, said, trailTo } from "./graph.ts";
-import { folderKept, nameProblem, nextVersion, versionNumber } from "./names.ts";
+import { folderKept, foldersInPath, nameProblem, nextVersion, pathProblem, versionNumber } from "./names.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB
@@ -206,14 +207,20 @@ Deno.serve(async (req) => {
       let trail = item?.folder ? await trailTo(item, top.id) : null;
       if (!item || !trail?.some((i) => i.id === place.folder_id)) throw new Problem(404, "That folder isn't inside the approved one.");
       if (body.new_folder) {
-        const name = String(body.new_folder).trim();
-        const problem = nameProblem(name);
+        const problem = pathProblem(String(body.new_folder));
         if (problem) throw new Problem(400, problem);
-        const made = await makeFolder(item.id, name);
-        if (!made) throw new Problem(409, `"${name}" is already in ${item.name}. Open it and choose it, or use another name.`);
-        await rememberAdded(task, made.id);
-        item = made;
-        trail = [...trail, made];
+        if (versionNumber(item.name) !== null) throw new Problem(400, `Choose the folder that holds the versions, not ${item.name} itself.`);
+        const names = foldersInPath(String(body.new_folder));
+        for (const [n, name] of names.entries()) {
+          // The folders on the way are used when they're there; the last one is this task's own, so it has to be new.
+          const last = n === names.length - 1;
+          const there: Item | undefined = last ? undefined : foldersIn(await childrenOf(item.id)).find((i) => i.name.toLowerCase() === name.toLowerCase());
+          const made: Item | null = there ?? (await makeFolder(item.id, name));
+          if (!made) throw new Problem(409, `"${name}" is already in ${item.name}. Open it and choose it, or use another name.`);
+          if (!there) await rememberAdded(task, made.id);
+          item = made;
+          trail = [...trail, made];
+        }
       }
       if (versionNumber(item.name) !== null) throw new Problem(400, `Choose the folder that holds the versions, not ${item.name} itself.`);
       const path = pathOf(trail);

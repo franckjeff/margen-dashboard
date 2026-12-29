@@ -176,15 +176,22 @@ describe("the task's folder", () => {
 
   it("says at once when a new folder's name wouldn't be taken", async () => {
     server.rows.design_locations = [{ id: "l1", designer_id: "dan", path: "DESIGN/Dan", removed_at: null }];
-    serve({ pick: { id: "root", trail: [{ id: "root", name: "Dan" }], folders: [] } });
-    show(<FolderPick designer={{ id: "dan", name: "Dan" }} title="Kit" onChange={() => {}} />);
+    serve({ pick: { id: "root", trail: [{ id: "root", name: "Dan" }], folders: [{ id: "o", name: "Outrigger" }] } });
+    const chosen = vi.fn();
+    show(<FolderPick designer={{ id: "dan", name: "Dan" }} title="Kit" onChange={chosen} />);
     const name = await screen.findByLabelText("New folder's name");
     await userEvent.clear(name);
-    await userEvent.type(name, "OUTRIGGER/2027");
-    expect(screen.getByRole("alert")).toHaveTextContent("One folder at a time");
+    await userEvent.type(name, "What?");
+    expect(screen.getByRole("alert")).toHaveTextContent("can't have any of these");
     await userEvent.clear(name);
-    await userEvent.type(name, "OUTRIGGER 2027");
+    await userEvent.type(name, "OUTRIGGER/2027_1");
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("DESIGN / Dan / OUTRIGGER / 2027_1")).toBeInTheDocument();
+    expect(screen.getByText(/OUTRIGGER is already there/)).toBeInTheDocument();
+    expect(chosen).toHaveBeenLastCalledWith({ location_id: "l1", folder_id: null, new_folder: "OUTRIGGER/2027_1" });
+    await userEvent.clear(name);
+    await userEvent.type(name, "LANAKILA/2027_1");
+    expect(screen.getByText(/LANAKILA is new/)).toBeInTheDocument();
   });
 
   it("knows which folder choices would be refused", () => {

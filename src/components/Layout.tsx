@@ -20,7 +20,7 @@ import { LoadingRows } from "./ui";
 import { MenuPageContext } from "./menuPage";
 import { BurgerIcon, ChevronIcon, MenuIcon, MoonIcon, SunIcon } from "./icons";
 import { TopSearch } from "../features/search/TopSearch";
-import { NoticeBar, useNotice } from "./Notice";
+import { NoticeBar, useNoticeNavigation } from "./Notice";
 
 // The MARGEN Customs logo, from the brand's green files, drawn in the app's ocean blue: its shape is the file's, its
 // colour the page's (the lighter blue on the black menu, the deeper one on light pages).
@@ -77,7 +77,6 @@ export function Layout() {
   // Admin Automation and Marketing Automation accounts are named as such under Account.
   const automation = useProfile(userId).data?.automation ?? false;
   const { pathname } = useLocation();
-  const { navigated } = useNotice();
   const { theme, toggle } = useTheme();
   // The one menu group open: undefined follows the current page (its group opens), null is none. Opening a group
   // closes the others, and moving to another page goes back to following it.
@@ -98,11 +97,11 @@ export function Layout() {
   useRememberPage();
   usePresence();
 
-  // A notice is dropped on navigation, except the one that announced the navigation itself.
+  useNoticeNavigation();
   useEffect(() => {
-    navigated();
+    // In braces: newer browsers return a promise from scrollTo, which an effect mustn't return.
     window.scrollTo(0, 0);
-  }, [pathname, navigated]);
+  }, [pathname]);
 
   // Gather consecutive pages of the same group under one heading. Help sits apart, beside the signed-in user.
   const pages = visiblePages(role).filter((p) => p.inMenu !== false && !p.notInMenuFor?.includes(role));
