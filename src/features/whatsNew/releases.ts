@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.37.4",
+    date: "2026-12-29",
+    summary: "Long lists always load in full, and tasks only show buttons you can use.",
+    notes: {
+      admin: [{title: "Long lists load in full", text: "Tasks, Projects, Events, the Social calendar and other long lists now always show everything, however many records there are."}, {title: "Task buttons for Marketing", text: "On a task they can't change, Marketing users no longer see Mark done or the Status menu."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Only buttons you can use", text: "A task's page now shows Mark done and the Status menu only when you can change that task. Before, using them on someone else's task gave an error."}],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.37.3",
     date: "2026-12-27",
     summary: "Tasks show everyone's name again.",
