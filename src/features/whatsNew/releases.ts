@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.38.1",
+    date: "2026-12-29",
+    summary: "Design folders can be deleted, and a problem setting one is no longer hidden.",
+    notes: {
+      admin: [{title: "Delete design folders", text: "On a design task, Delete beside a folder removes it. The folder and everything in it go to OneDrive's recycle bin. A version that's approved or in review can't be deleted. Marketing and the task's Designer can do this too."}, {title: "Folder names checked first", text: "When you make a new design folder, the form now tells you straight away if OneDrive won't take its name."}, {title: "Problems stay on screen", text: "If a new task is saved but its design folder or a picture isn't, the message now says so. Before, it only said the task was added."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Delete design folders", text: "On design tasks you can see, Delete beside a folder removes it. The folder and everything in it go to OneDrive's recycle bin. A version that's approved or in review can't be deleted."}, {title: "Folder names checked first", text: "When you make a new design folder, the form now tells you straight away if OneDrive won't take its name."}, {title: "Problems stay on screen", text: "If a new task is saved but its design folder or a picture isn't, the message now says so. Before, it only said the task was added."}],
+      athlete: [],
+      designer: [{title: "Delete a folder", text: "On your design tasks, Delete beside a folder removes it. The folder and everything in it go to OneDrive's recycle bin. A version that's approved or in review can't be deleted."}, {title: "Folder names checked first", text: "When you make a new design folder, the form now tells you straight away if OneDrive won't take its name."}, {title: "Problems stay on screen", text: "If a new task is saved but its design folder or a picture isn't, the message now says so. Before, it only said the task was added."}],
+    },
+  },
+  {
     version: "1.38.0",
     date: "2026-12-29",
     summary: "Design tasks now hold their files, versions and approval.",
