@@ -130,3 +130,34 @@ export async function makeFolder(parentId: string, name: string): Promise<Item |
   if (res.status === 409) return null;
   throw new Problem(502, `OneDrive couldn't make the folder "${name}" (${res.status}).`);
 }
+
+// The folder with this name in another, made if it isn't there.
+export async function ensureFolder(parentId: string, name: string): Promise<Item> {
+  const made = await makeFolder(parentId, name);
+  if (made) return made;
+  const found = (await childrenOf(parentId)).find((i) => i.name.toLowerCase() === name.toLowerCase());
+  if (found?.folder) return found;
+  throw new Problem(409, `"${name}" is a file, not a folder, in OneDrive.`);
+}
+
+// Copies a file into a folder, keeping both when the name is taken, and waits for the copy. OneDrive makes copies in
+// its own time and says how far it is at an address of its own, which takes no sign-in (nor must it be sent ours).
+export async function copyFile(id: string, folderId: string, until: number): Promise<Item> {
+  const res = await graph(`${drive()}/items/${id}/copy?@microsoft.graph.conflictBehavior=rename`, {
+    method: "POST",
+    body: JSON.stringify({ parentReference: { driveId: env("ONEDRIVE_DRIVE_ID"), id: folderId } }),
+  });
+  const progress = res.headers.get("Location");
+  if (res.status !== 202 || !progress) throw said(res.status);
+  for (let wait = 500; Date.now() < until; wait = Math.min(wait * 1.5, 4000)) {
+    await new Promise((r) => setTimeout(r, wait));
+    const now = await fetch(progress);
+    const at = await now.json().catch(() => ({}));
+    if (at.status === "failed") throw new Problem(502, "OneDrive couldn't copy it.");
+    if (at.status === "completed" && at.resourceId) {
+      const copy = await itemById(cleanId(at.resourceId, "file"));
+      if (copy) return copy;
+    }
+  }
+  throw new Problem(504, "OneDrive is still copying it: look on the order in a few minutes before sending it again.");
+}

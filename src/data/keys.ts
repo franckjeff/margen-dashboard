@@ -18,6 +18,7 @@ export const keys = {
   orderList: (list: OrderList | "archived-orders", search: string, sort: OrderSort, factoryId = "") =>
     ["orders", "list", list, search, sort.column, sort.descending, factoryId] as const,
   openOrders: ["orders", "open"] as const,
+  ordersForDesigns: ["orders", "open", "designs"] as const,
   reportCount: (match: OrderMatch) => ["orders", "report", match] as const,
   orderIdSuggestions: (text: string) => ["orders", "idSuggestions", text] as const,
   // Under the orders' key, so any order change refreshes them.
@@ -75,6 +76,7 @@ export const keys = {
   // A design task's folder, versions and reviews, and what's in each of its folders.
   design: (taskId: string) => ["designs", taskId] as const,
   designReviews: (taskId: string) => ["designs", taskId, "reviews"] as const,
+  designSends: (taskId: string) => ["designs", taskId, "sends"] as const,
   designFolder: (taskId: string, folderId: string) => ["designs", taskId, "folder", folderId] as const,
   // Under the projects key: a project's orders refresh with it.
   projects: ["projects"] as const,

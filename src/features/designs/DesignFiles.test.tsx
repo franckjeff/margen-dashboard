@@ -29,7 +29,9 @@ vi.mock("../../lib/supabase", async (original) => ({
       return { data: null, error: null };
     },
     from: (table: string) => {
-      const query = { select: () => query, eq: () => query, order: async () => ({ data: server.rows[table] ?? [], error: null }) };
+      const rows = () => ({ data: server.rows[table] ?? [], error: null });
+      const one = async () => ({ data: server.rows[table]?.[0] ?? null, error: null });
+      const query = { select: () => query, eq: () => query, is: () => query, in: () => query, single: one, maybeSingle: one, range: async () => rows(), order: () => Object.assign(Promise.resolve(rows()), { order: () => query }) };
       return query;
     },
   },
@@ -343,5 +345,126 @@ describe("the review", () => {
     show(<DesignFiles task={task("in_review", "sam")} />);
     expect(await screen.findByText("V2 is in review")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+});
+
+describe("sending an approved design to an order", () => {
+  const files = [{ id: "x", name: "logo.ai", size: 5 }, { id: "y", name: "Fonts/a.otf", size: 5 }];
+  const orders = [
+    { id: "o1", margen_order_id: "2027_1_OUTRIGGER", onedrive_folder_id: "h1", factory: { name: "Red Knot" }, organization: { name: "Outrigger Club" } },
+    { id: "o2", margen_order_id: "2027_2_LANAKILA", onedrive_folder_id: null, factory: null, organization: { name: "Lanakila" } },
+  ];
+  const approved = () => overview({ versions: [version(2, "approved")], review: { id: "r1", files: files.map((f) => ({ ...f, preview: null, large: null, sent: true })), changed: [] } });
+  const send = (extra: object = {}) => ({ id: "s1", task_id: "t", review_id: "r1", order_id: "o1", order_name: "2027_1_OUTRIGGER", files: [{ id: "c", name: "logo.ai" }], sent_by_name: "Sam", sent_at: "2026-12-30T10:00:00Z", ...extra });
+  const sentWith = () => server.call.mock.calls.map(([b]) => b).filter((b) => b.action === "to_order");
+  const choose = async (name: string) => {
+    await userEvent.click(await screen.findByRole("combobox", { name: "Order" }));
+    await userEvent.type(screen.getByRole("combobox", { name: "Order" }), name);
+    await userEvent.keyboard("{Enter}");
+  };
+  const openWindow = async () => userEvent.click(await screen.findByRole("button", { name: "Send to an order" }));
+
+  beforeEach(() => {
+    Object.assign(signedIn, { userId: "sam", role: "admin" });
+    server.rows = { design_reviews: [review({ status: "approved", files, decided_by_name: "Sam" })], orders, profiles: [{ automation: false }] };
+  });
+
+  it("opens for an admin straight after they approve", async () => {
+    server.rows.design_reviews = [review({ files })];
+    serve({ overview: approved() });
+    function Page() {
+      const [state, setState] = useState("in_review");
+      server.rpc.mockImplementation(() => {
+        server.rows.design_reviews = [review({ status: "approved", files })];
+        setState("approved");
+      });
+      return <DesignFiles task={task(state, "sam")} />;
+    }
+    show(<Page />);
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("dialog", { name: "Send V2 to an order?" })).toBeInTheDocument();
+    server.rpc.mockReset();
+  });
+
+  it("sends the ticked files to the order found by its client", async () => {
+    serve({ overview: approved(), to_order: { order: "2027_1_OUTRIGGER", copied: [{ id: "x", name: "logo.ai" }], failed: [] } });
+    show(<DesignFiles task={task("approved", "sam")} />);
+    await openWindow();
+    await choose("outrigger club");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Fonts/a.otf" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send to order" }));
+    expect(await screen.findByText(/1 file sent to 2027_1_OUTRIGGER/)).toBeInTheDocument();
+    expect(sentWith()).toEqual([{ action: "to_order", task_id: "t", order_id: "o1", file_ids: ["x"] }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sends nothing to an order without a OneDrive folder", async () => {
+    serve({ overview: approved() });
+    show(<DesignFiles task={task("approved", "sam")} />);
+    await openWindow();
+    await choose("lanakila");
+    expect(screen.getByText(/2027_2_LANAKILA has no OneDrive folder yet/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send to order" })).toBeDisabled();
+  });
+
+  it("starts on the task's own order", async () => {
+    serve({ overview: approved() });
+    show(<DesignFiles task={{ ...task("approved", "sam"), order_id: "o1" } as Task} />);
+    await openWindow();
+    expect(await screen.findByRole("combobox", { name: "Order" })).toHaveValue("2027_1_OUTRIGGER");
+    expect(screen.getByRole("button", { name: "Send to order" })).toBeEnabled();
+  });
+
+  it("keeps the files that failed, to try again", async () => {
+    serve({ overview: approved(), to_order: { order: "2027_1_OUTRIGGER", copied: [{ id: "x", name: "logo.ai" }], failed: [{ id: "y", name: "Fonts/a.otf", why: "OneDrive couldn't copy it." }] } });
+    show(<DesignFiles task={task("approved", "sam")} />);
+    await openWindow();
+    await choose("outrigger");
+    await userEvent.click(screen.getByRole("button", { name: "Send to order" }));
+    expect(await screen.findByText(/OneDrive couldn't copy it/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(sentWith().map((b) => b.file_ids)).toEqual([["x", "y"], ["y"]]));
+  });
+
+  it("doesn't offer a file changed since the approval", async () => {
+    const changed = approved();
+    changed.review = { id: "r1", files: files.map((f) => ({ ...f, preview: null, large: null, sent: f.id !== "x" })), changed: ["logo.ai was changed"] } as never;
+    serve({ overview: changed });
+    show(<DesignFiles task={task("approved", "sam")} />);
+    await screen.findByText(/logo\.ai was changed/);
+    await openWindow();
+    expect(screen.getByRole("checkbox", { name: /logo\.ai/ })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /a\.otf/ })).toBeChecked();
+  });
+
+  it("records that a design isn't for an order", async () => {
+    serve({ overview: approved() });
+    show(<DesignFiles task={task("approved", "sam")} />);
+    await openWindow();
+    await userEvent.click(await screen.findByRole("button", { name: "Not linked to an order" }));
+    await waitFor(() => expect(server.rpc).toHaveBeenCalledWith("record_design_send", { p_review: "r1" }));
+    expect(sentWith()).toEqual([]);
+  });
+
+  it("says where it went, and warns before sending it there twice", async () => {
+    server.rows.design_sends = [send()];
+    serve({ overview: approved() });
+    show(<DesignFiles task={{ ...task("approved", "sam"), order_id: "o1" } as Task} />);
+    expect(await screen.findByRole("link", { name: "2027_1_OUTRIGGER" })).toHaveAttribute("href", "/customs/o1");
+    await userEvent.click(screen.getByRole("button", { name: "Send to an order again" }));
+    expect(await screen.findByText(/already been sent to 2027_1_OUTRIGGER/)).toBeInTheDocument();
+  });
+
+  it("isn't for Marketing, the Designer or automation accounts", async () => {
+    serve({ overview: approved() });
+    for (const who of [{ userId: "mia", role: "marketing" }, { userId: "dan", role: "designer" }, { userId: "bot", role: "admin" }]) {
+      Object.assign(signedIn, who);
+      server.rows.profiles = [{ automation: who.userId === "bot" }];
+      const page = show(<DesignFiles task={task("approved", "sam")} />);
+      await screen.findByText("V2 is approved");
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Send to an order" })).toBeNull());
+      page.unmount();
+    }
   });
 });

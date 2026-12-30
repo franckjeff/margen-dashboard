@@ -9,6 +9,7 @@ import { formatDateTime, plural } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { projectPersonName } from "../projects/projects";
 import { FilePreview } from "./FilePreview";
+import { OrderChoice, SendToOrderDialog } from "./SendToOrder";
 import { type Overview, type ReviewFile, callDesigns, openDesignFile } from "./designApi";
 
 const REVIEW_TABLES = ["tasks", "design_reviews"] as const;
@@ -127,6 +128,7 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
   const { notify } = useNotice();
   const [asking, setAsking] = useState<"approved" | "changes_requested" | null>(null);
   const [large, setLarge] = useState<ReviewFile | null>(null);
+  const [sending, setSending] = useState(false);
   // Saved from here, not from its window: the panel redraws as the review changes, which would lose the window's closing.
   const decide = useDecision(task);
   const latest = reviews.data?.find((r) => r.status !== "withdrawn");
@@ -192,6 +194,8 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
           )}
         </div>
       )}
+      {state === "approved" && <OrderChoice task={task} review={latest} onSend={() => setSending(true)} />}
+      {sending && state === "approved" && <SendToOrderDialog task={task} review={latest} files={now?.files} onClose={() => setSending(false)} />}
       {asking && (
         <DecisionDialog
           task={task}
@@ -199,7 +203,15 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
           decision={asking}
           changed={changed}
           saving={decide.isPending}
-          onSave={(note) => decide.mutate({ review: latest, decision: asking, note }, { onSuccess: () => setAsking(null) })}
+          onSave={(note) =>
+            decide.mutate({ review: latest, decision: asking, note }, {
+              onSuccess: () => {
+                setAsking(null);
+                // Straight on to which order it's for, which only admins can say.
+                if (asking === "approved" && role === "admin") setSending(true);
+              },
+            })
+          }
           onClose={() => setAsking(null)}
         />
       )}

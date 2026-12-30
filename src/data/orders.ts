@@ -265,6 +265,26 @@ export function useOpenOrders() {
   });
 }
 
+// The orders an approved design can be sent to: the open ones, with who they're for and their OneDrive folder.
+export type DesignOrder = OrderChoice & Pick<Tables<"orders">, "onedrive_folder_id"> & { organization: { name: string } | null };
+
+export function useOrdersForDesigns() {
+  return useQuery({
+    queryKey: keys.ordersForDesigns,
+    queryFn: async (): Promise<DesignOrder[]> =>
+      allRows((from, to) =>
+        supabase
+          .from("orders")
+          .select("id, margen_order_id, onedrive_folder_id, factory:factories(name), organization:organizations(name)")
+          .is("archived_at", null)
+          .in("order_status", OPEN_ORDER_STATUSES)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
+  });
+}
+
 // Written by a database trigger on every order change; newest first, with who made it.
 // One order's history, newest first.
 export function useOrderHistory(orderId: string) {

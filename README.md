@@ -145,6 +145,8 @@ approve folders for Designers under the first folder of `ONEDRIVE_ROOT` (`MARGEN
 under `ONEDRIVE_DESIGN_ROOT` when that secret is set. The database says what each person may do (`design_access`); the
 function checks by OneDrive's own ids that a folder or file is inside the approved one. The task's Designer, admins and
 Marketing can delete files and folders inside the task's own, to OneDrive's recycle bin, but not what's in review or approved.
+Admins can send an approved version to an order: the function copies its files to the order's `MARGEN Files\Artwork`, and
+`design_sends` keeps which order each version went to, or that it isn't for one.
 
 ### Order files in OneDrive
 

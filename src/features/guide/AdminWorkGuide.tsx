@@ -55,6 +55,13 @@ export function AdminTasksSection() {
           decide; automation accounts can&apos;t.
         </li>
         <li>
+          <strong>Send it to its order.</strong> When you approve a design, a window asks which order it&apos;s for. Choose one and{" "}
+          <Ui>Send to order</Ui> copies the files to its <em>MARGEN Files / Artwork</em> folder, where its factory and club can see them, and
+          puts the task on the order. Click <Ui>Not linked to an order</Ui> if it isn&apos;t for one, or <Ui>Not now</Ui> to do it later with{" "}
+          <Ui>Send to an order</Ui> on the task. The order needs its OneDrive folder first. Only admins can do this, so designs Marketing
+          approves wait for you.
+        </li>
+        <li>
           <strong>Tidy up.</strong> <Ui>Delete</Ui> beside a file or a folder on the task removes it, a folder with everything in it. You, Marketing and the
           Designer can, but nothing in a version that&apos;s approved or in review. OneDrive&apos;s recycle bin keeps it for a while.
         </li>

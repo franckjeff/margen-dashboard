@@ -23,12 +23,13 @@
 //   download    { task_id, item_id }                 a short-lived link.
 //   delete      { task_id, item_id }                 a file inside the task's folder, to OneDrive's recycle bin.
 //   delete_folder { task_id, folder_id }             a folder inside the task's, with all it holds, to the recycle bin.
+//   to_order    { task_id, order_id, file_ids }      admins: copies files of the approved version to the order's Artwork.
 //   send        { task_id, message?, reviewer_id? }  the Designer: sends the latest version for review.
 //
 // It needs the onedrive function's secrets. MARGEN's folder is the first part of ONEDRIVE_ROOT ("MARGEN" on PROD, the
 // test folder on TEST), or ONEDRIVE_DESIGN_ROOT when that's set.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { allUnder, childrenOf, cleanId, drive, env, filesUnder, graph, type Item, itemAtTop, itemById, makeFolder, Problem, said, trailTo } from "./graph.ts";
+import { allUnder, childrenOf, cleanId, copyFile, drive, ensureFolder, env, filesUnder, graph, type Item, itemAtTop, itemById, makeFolder, Problem, said, trailTo } from "./graph.ts";
 import { folderKept, foldersInPath, nameProblem, nextVersion, pathProblem, versionNumber } from "./names.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -291,7 +292,7 @@ Deno.serve(async (req) => {
         });
         review = {
           id: last.id,
-          files: now.map((f) => ({ id: f.id, name: f.name, size: f.size ?? 0, preview: picture(f), large: picture(f, "large"), sent: sent.some((s) => s.id === f.id) })),
+          files: now.map((f) => ({ id: f.id, name: f.name, size: f.size ?? 0, preview: picture(f), large: picture(f, "large"), sent: sent.some((s) => s.id === f.id && s.tag === f.cTag) })),
           changed: [
             ...sent.filter((s) => !now.some((f) => f.id === s.id)).map((s) => `${s.name} was deleted`),
             ...now.filter((f) => !sent.some((s) => s.id === f.id)).map((f) => `${f.name} was added`),
@@ -459,6 +460,67 @@ Deno.serve(async (req) => {
       if (!gone.ok && gone.status !== 404) throw said(gone.status);
       await log(task, `Folder ${placeName(trail)} deleted${files.size ? `, with ${files.size} ${files.size === 1 ? "file" : "files"}` : ""}`);
       return reply(200, { deleted: true });
+    }
+
+    if (body.action === "to_order") {
+      if (profile.role !== "admin" || profile.automation) throw new Problem(403, "Only admins can send a design to an order.");
+      const { data: approved } = await admin.from("design_reviews").select("id, version_folder_id, version_name, files").eq("task_id", task).eq("status", "approved").order("sent_at", { ascending: false }).limit(1).maybeSingle();
+      if (access.state !== "approved" || !approved) throw new Problem(409, "This design isn't approved any more. Look at the task again.");
+      const { data: order } = await asUser.from("orders").select("id, margen_order_id, onedrive_folder_id, order_status, archived_at").eq("id", uuid(body.order_id, "order")).maybeSingle();
+      if (!order || order.archived_at || ["shipped", "cancelled"].includes(order.order_status)) throw new Problem(409, "That order isn't open any more.");
+      const wanted = [...new Set(Array.isArray(body.file_ids) ? body.file_ids.map(String) : [])];
+      const chosen = (approved.files as SentFile[]).filter((f) => wanted.includes(f.id));
+      if (!chosen.length || chosen.length !== wanted.length) throw new Problem(400, "Choose files of the approved version.");
+
+      // The order's folder has to be one of the clients' own, wherever the order says it is.
+      const clients = await fixedFolder(env("ONEDRIVE_ROOT").split("/").filter(Boolean));
+      const home = order.onedrive_folder_id ? await itemById(cleanId(order.onedrive_folder_id)) : null;
+      if (!clients || !home?.folder || !(await trailTo(home, clients.id)))
+        throw new Problem(409, `${order.margen_order_id} has no OneDrive folder yet. Create it on the order's page, then send the design again.`);
+      // What was approved is what goes: a file changed since then doesn't.
+      const now = await filesUnder(approved.version_folder_id);
+      const files = chosen.map((f) => ({ ...f, now: now.find((i) => i.id === f.id) }));
+      const other = files.find((f) => !f.now || f.now.cTag !== f.tag);
+      if (other) throw new Problem(409, `${other.name} was ${other.now ? "changed" : "deleted"} since the approval, so it can't be sent.`);
+
+      const artwork = await ensureFolder((await ensureFolder(home.id, "MARGEN Files")).id, "Artwork");
+      // The folders inside the version are kept: "Fonts/logo.otf" goes in Artwork/Fonts.
+      const folders = new Map<string, string>([["", artwork.id]]);
+      for (const f of files) {
+        const parts = f.name.split("/").slice(0, -1);
+        for (let n = 1; n <= parts.length; n++) {
+          const path = parts.slice(0, n).join("/");
+          if (!folders.has(path)) folders.set(path, (await ensureFolder(folders.get(parts.slice(0, n - 1).join("/"))!, parts[n - 1])).id);
+        }
+      }
+      const until = Date.now() + 90_000;
+      const copied: { id: string; from: string; name: string }[] = [];
+      const failed: { id: string; name: string; why: string }[] = [];
+      const queue = [...files];
+      await Promise.all(
+        Array.from({ length: 4 }, async () => {
+          for (let f = queue.shift(); f; f = queue.shift()) {
+            const inside = f.name.split("/").slice(0, -1).join("/");
+            try {
+              const copy = await copyFile(f.id, folders.get(inside)!, until);
+              copied.push({ id: copy.id, from: f.id, name: (inside ? `${inside}/` : "") + copy.name });
+            } catch (e) {
+              if (!(e instanceof Problem)) console.error(e);
+              failed.push({ id: f.id, name: f.name, why: e instanceof Problem ? e.message : "Something went wrong with OneDrive." });
+            }
+          }
+        }),
+      );
+      if (copied.length) {
+        copied.sort(byName);
+        const { error: unlogged } = await admin.from("order_file_events").insert(copied.map((f) => ({ order_id: order.id, item_id: f.id, part: "artwork", name: f.name, action: "added", changed_by: me })));
+        const { error } = await asUser.rpc("record_design_send", { p_review: approved.id, p_order: order.id, p_files: copied.map(({ id, name }) => ({ id, name })) });
+        if (unlogged || error) {
+          console.error(unlogged ?? error);
+          throw new Problem(500, `The files are on ${order.margen_order_id}, but that wasn't recorded here. Don't send them again.`);
+        }
+      }
+      return reply(200, { order: order.margen_order_id, copied: copied.map(({ from, name }) => ({ id: from, name })), failed });
     }
 
     if (body.action === "send") {

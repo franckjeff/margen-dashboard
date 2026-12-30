@@ -19,6 +19,17 @@ export function useDesignLocations(enabled = true) {
 
 export type DesignReview = Omit<Tables<"design_reviews">, "files"> & { files: { id: string; name: string; size: number }[] };
 
+export type DesignSend = Omit<Tables<"design_sends">, "files"> & { files: { id: string; name: string }[] };
+
+// Which orders a task's approved versions went to, or that they aren't for one. Only admins can read it.
+export function useDesignSends(taskId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.designSends(taskId),
+    enabled,
+    queryFn: async () => unwrap(await supabase.from("design_sends").select("*").eq("task_id", taskId).order("sent_at", { ascending: false })) as unknown as DesignSend[],
+  });
+}
+
 // A design task's reviews, newest first.
 export function useDesignReviews(taskId: string) {
   return useQuery({

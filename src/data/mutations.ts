@@ -83,6 +83,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   design_locations: [keys.designLocations, keys.tasks, keys.designs],
   task_designs: [keys.tasks, keys.designs, keys.recordEvents],
   design_reviews: [keys.designs, keys.tasks, keys.notes, keys.recordEvents, keys.emails],
+  design_sends: [keys.designs, keys.recordEvents, keys.orderEvents],
   design_files: [keys.designs, keys.recordEvents],
   project_labels: [keys.projects],
   task_labels: [keys.tasks, keys.designs],

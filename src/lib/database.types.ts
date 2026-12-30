@@ -656,6 +656,79 @@ export type Database = {
           },
         ]
       }
+      design_sends: {
+        Row: {
+          files: NonNullable<Json>
+          id: string
+          order_id: string | null
+          order_name: string | null
+          review_id: string
+          sent_at: string
+          sent_by: string | null
+          sent_by_name: string | null
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          files?: NonNullable<Json>
+          id?: string
+          order_id?: string | null
+          order_name?: string | null
+          review_id: string
+          sent_at?: string
+          sent_by?: string | null
+          sent_by_name?: string | null
+          task_id: string
+        }
+        Update: {
+          files?: NonNullable<Json>
+          id?: string
+          order_id?: string | null
+          order_name?: string | null
+          review_id?: string
+          sent_at?: string
+          sent_by?: string | null
+          sent_by_name?: string | null
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_sends_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_sends_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_sends_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "design_reviews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_sends_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_sends_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_outbox: {
         Row: {
           attempts: number
@@ -3928,6 +4001,10 @@ export type Database = {
         Returns: undefined
       }
       read_my_message: { Args: Record<PropertyKey, never>; Returns: undefined }
+      record_design_send: {
+        Args: { p_files?: Json; p_order?: string; p_review: string }
+        Returns: undefined
+      }
       remove_athlete_photo: { Args: { athlete: string }; Returns: undefined }
       remove_design_location: {
         Args: { p_location: string }

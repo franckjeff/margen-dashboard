@@ -3330,6 +3330,36 @@ select pg_temp.check('review: not given back to the designer by hand', 'admin', 
 select pg_temp.check('review: a reviewer''s note emails the designer', 'admin', $q$do $d$ begin perform pg_temp.send(1); insert into public.notes (task_id, body) values (pg_temp.design_task(1), 'Which font?');
   if not exists (select 1 from public.email_outbox where kind = 'task_note_added' and task_id = pg_temp.design_task(1) and recipient_id = pg_temp.user_id('designer')) then raise exception 'none'; end if; end $d$$q$, 'ok');
 
+-- Sending an approved design to an order.
+create function pg_temp.to_order(w text, n int, ord uuid, files jsonb default '[{"id":"c1","name":"logo.ai"}]', decision text default 'approved') returns uuid language plpgsql as $$ declare r uuid; begin
+  r := pg_temp.send(n); perform pg_temp.act('admin'); perform public.decide_design_review(r, decision, 'x');
+  perform pg_temp.act(w); perform public.record_design_send(r, ord, files); return r; end $$;
+create function pg_temp.open_order() returns uuid language sql security definer as $$
+  insert into public.orders (margen_order_id) values ('ACCESS_TEST_DESIGN') returning id $$;
+create function pg_temp.order_is(what uuid, how text) returns void language sql security definer as $$
+  update public.orders set archived_at = case when how = 'archived' then now() end, order_status = case when how = 'cancelled' then how else order_status end where id = what $$;
+select pg_temp.check('design to order: an admin sends it, the task is on the order, and both the choice and the history say so', 'admin', $q$do $d$ declare o uuid := pg_temp.open_order(); r uuid; s public.design_sends; begin
+  r := pg_temp.to_order('admin', 1, o);
+  if (select order_id from public.tasks where id = pg_temp.design_task(1)) is distinct from o then raise exception 'task'; end if;
+  select * into s from public.design_sends where review_id = r;
+  if s.order_id is distinct from o or s.order_name <> 'ACCESS_TEST_DESIGN' or s.sent_by <> auth.uid() or s.sent_by_name is null then raise exception 'send %', s; end if;
+  if not exists (select 1 from public.record_events where task_id = pg_temp.design_task(1) and changes -> 'design' ->> 'to' = 'V1 sent to order ACCESS_TEST_DESIGN (1 file)') then raise exception 'history'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('design to order: not linked leaves the task off any order', 'admin', $q$do $d$ begin
+  perform pg_temp.to_order('admin', 1, null, '[]');
+  if (select order_id from public.tasks where id = pg_temp.design_task(1)) is not null then raise exception 'task'; end if;
+  if (select count(*) from public.design_sends where task_id = pg_temp.design_task(1) and order_name is null) <> 1 then raise exception 'send'; end if; end $d$$q$, 'ok');
+select pg_temp.check('design to order: ' || w || ' can''t', w, format($q$select pg_temp.to_order(%L, 2, pg_temp.open_order())$q$, w), 'denied') from unnest(array['marketing', 'designer', 'factory', 'club', 'dealer', 'athlete']) w;
+select pg_temp.check('design to order: ' || w || ' can''t say it isn''t linked', w, format($q$select pg_temp.to_order(%L, 2, null, '[]')$q$, w), 'denied') from unnest(array['marketing', 'designer']) w;
+create function pg_temp.admin_is_automation() returns void language sql security definer as $$ update public.profiles set automation = true where id = pg_temp.user_id('admin') $$;
+select pg_temp.check('design to order: an automation admin can''t', 'admin', $q$do $d$ declare r uuid := pg_temp.send(1); begin perform pg_temp.act('admin'); perform public.decide_design_review(r, 'approved'); perform pg_temp.admin_is_automation(); perform public.record_design_send(r); end $d$$q$, 'denied');
+select pg_temp.check('design to order: only an approved one', 'admin', $q$select pg_temp.to_order('admin', 1, pg_temp.open_order(), decision => 'changes_requested')$q$, 'error');
+select pg_temp.check('design to order: not to a ' || how || ' order', 'admin', format($q$do $d$ declare o uuid := pg_temp.open_order(); begin perform pg_temp.order_is(o, %L); perform pg_temp.to_order('admin', 1, o); end $d$$q$, how), 'error') from unnest(array['archived', 'cancelled']) how;
+select pg_temp.check('design to order: an order needs files', 'admin', $q$select pg_temp.to_order('admin', 1, pg_temp.open_order(), '[]')$q$, 'error');
+select pg_temp.check('design to order: files need an order', 'admin', $q$select pg_temp.to_order('admin', 1, null)$q$, 'error');
+select pg_temp.check('design to order: ' || w || ' sees no sends', w, format($q$do $d$ begin perform pg_temp.to_order('admin', 2, pg_temp.open_order()); perform pg_temp.act(%L); if exists (select 1 from public.design_sends) then raise exception 'seen'; end if; end $d$$q$, w), 'ok') from unnest(array['marketing', 'designer', 'factory', 'club']) w;
+select pg_temp.check('design to order: ' || w || ' can''t write one directly', w, $q$update public.design_sends set order_name = 'X'$q$, 'denied') from unnest(array['admin', 'marketing', 'designer', 'anon']) w;
+
 -- Report, and undo everything above.
 do $$
 declare
