@@ -15,6 +15,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.50.0",
+    date: "2026-12-31",
+    summary: "A new look for My organization and My factory, starting with the current orders.",
+    notes: {
+      admin: [
+        {title: "New My organization and My factory pages", text: "Clubs and factories now see their current orders first, with how far each one is. Clubs still see only Received, In production and Shipped, and nothing about the factory."},
+      ],
+      factory: [
+        {title: "A new My factory page", text: "It starts with the orders you're working on and how far each one is, in amber when it's your turn. Your address, description and contacts are below."},
+      ],
+      club: [
+        {title: "A new My organization page", text: "It starts with your current orders and how far each one is. Your address, where orders ship and your contacts are below, and Submit an order is at the top."},
+      ],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.49.0",
     date: "2026-12-30",
     summary: "The new look on the remaining pages, the Events list and every other list.",
