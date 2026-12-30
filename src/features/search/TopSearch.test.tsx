@@ -132,3 +132,17 @@ describe("Where a result opens", () => {
     expect(doneOf({ kind: "event", detail: {} })).toBeNull();
   });
 });
+
+describe("calls in the search", () => {
+  const call = { kind: "call" as const, id: "c1", detail: { topic: "Content strategy", at: "2027-01-05T10:00:00Z", status: "scheduled" } };
+  it("open on their page, for those who have Calls", () => {
+    expect(pathOf(call, "admin")).toBe("/calls/c1");
+    expect(pathOf(call, "marketing")).toBe("/calls/c1");
+    expect(pathOf(call, "designer")).toBeNull();
+  });
+  it("say their status, day and topic, and are finished once done or cancelled", () => {
+    expect(subOf(call)).toMatch(/^Scheduled · .*2027.* · Content strategy$/);
+    expect(doneOf(call)).toBeNull();
+    expect(doneOf({ ...call, detail: { status: "cancelled" } })).toBe("Cancelled");
+  });
+});

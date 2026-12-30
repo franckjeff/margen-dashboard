@@ -32,7 +32,7 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
   const allProjects = useProjects();
   // The project chosen in the form: in an Admins only one, the task can only be given to an admin.
   const [chosenProject, setChosenProject] = useState(task ? (task.project_id ?? "") : (projectId ?? ""));
-  // Who it's given to: an automation account adds the Automation label.
+  // Who it's given to: an automation account adds the Automation label, a Designer the Design label.
   const [assignee, setAssignee] = useState(task ? (task.assignee_id ?? "") : userId);
   // A design task (one with the Design label) works in a OneDrive folder approved for its Designer.
   const [title, setTitle] = useState(task?.title ?? "");
@@ -204,7 +204,7 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
             </label>
           )}
         </div>
-        <LabelPicker initial={task?.labels} role={role} automation={users.isPending ? undefined : Boolean((users.data ?? []).find((u) => u.id === assignee)?.automation)} onChosen={setChosenLabels} />
+        <LabelPicker initial={task?.labels} role={role} automation={users.isPending ? undefined : Boolean((users.data ?? []).find((u) => u.id === assignee)?.automation)} designer={Boolean(given)} onChosen={setChosenLabels} />
         {isDesign &&
           (!designer ? (
             <p className="muted small">Its OneDrive folder is chosen once the task is given to a Designer.</p>

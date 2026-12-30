@@ -3020,6 +3020,9 @@ select pg_temp.check('search: Marketing doesn''t find an admins-only project', '
 select pg_temp.check('search: an admin finds a task by a note on it', 'admin', $q$select count(*) from public.search_everything('admins-only task note', 50) where kind = 'task' and detail->>'found_in' = 'note' and snippet like '%admins-only task note%'$q$, '1');
 select pg_temp.check('search: Marketing doesn''t find it through the note either', 'marketing', $q$select count(*) from public.search_everything('admins-only task note', 50)$q$, '0');
 select pg_temp.check('search: finds a task by its number', 'admin', $q$select count(*) from public.search_everything('#' || (select number from public.tasks where id = '0000ace5-0000-4000-8000-0000000a3109'), 50) where kind = 'task' and id = '0000ace5-0000-4000-8000-0000000a3109' and rank = 0$q$, '1');
+insert into public.calls (id, title, topic, scheduled_at) values ('0000ace5-0000-4000-8000-0000000c0077', 'Zebrafinch catch-up', 'Quokkaline season plan', now());
+select pg_temp.check('search: ' || w || ' finds ' || n || ' call by ' || by, w, format($q$select count(*) from public.search_everything(%L, 50) where kind = 'call'$q$, word), n)
+from (values ('admin', '1'), ('marketing', '1'), ('designer', '0'), ('factory', '0'), ('club', '0'), ('athlete', '0'), ('dealer', '0')) p(w, n), (values ('title', 'zebrafinch'), ('topic', 'quokkaline')) s(by, word);
 select pg_temp.check('search: someone signed out can''t search', 'anon', $q$select count(*) from public.search_everything('ACCESS_TEST')$q$, 'denied');
 
 -- The Social calendar: admins and Marketing plan posts; only admins who are people decide.
@@ -3205,7 +3208,8 @@ end $d$$q$, 'ok');
 select pg_temp.check('social: ' || w || ' can''t delete a post', w, $q$select public.delete_social_post('0000ace5-0000-4000-8000-0000005b0010')$q$, 'denied') from unnest(array['designer', 'club']) w;
 
 -- Design files and reviews. Task 1: the admin's, for the designer, with a folder. Task 2: the marketing user's, for the
--- designer. Task 3: another designer's. Task 4: the admin's, a plain task for the designer (no Design label).
+-- designer. Task 3: another designer's. Task 4: the admin's, a plain task for the designer from before the Design label
+-- was added by itself (so without it).
 insert into auth.users (id, email, aud, role) values (pg_temp.user_id('designer_b'), 'designer_b@access-test.invalid', 'authenticated', 'authenticated');
 update public.profiles set role = 'designer' where id = pg_temp.user_id('designer_b');
 create function pg_temp.design_task(n int) returns uuid language sql immutable as $$ select ('0000ace5-0000-4000-8000-0000000de50' || n)::uuid $$;
@@ -3214,7 +3218,8 @@ insert into public.tasks (id, title, assignee_id, created_by) values
   (pg_temp.design_task(2), 'Design 2', pg_temp.user_id('designer'), pg_temp.user_id('marketing')),
   (pg_temp.design_task(3), 'Design 3', pg_temp.user_id('designer_b'), pg_temp.user_id('admin')),
   (pg_temp.design_task(4), 'Not a design', pg_temp.user_id('designer'), pg_temp.user_id('admin'));
-insert into public.task_labels (task_id, label_id) select pg_temp.design_task(n), l.id from generate_series(1, 3) n, public.labels l where l.purpose = 'design';
+delete from public.task_labels where task_id = pg_temp.design_task(4);
+delete from public.task_designs where task_id = pg_temp.design_task(4);
 insert into public.design_locations (id, designer_id, folder_id, path) values
   ('0000ace5-0000-4000-8000-0000000de5a1', pg_temp.user_id('designer'), 'LOC-A', 'DESIGN/A'),
   ('0000ace5-0000-4000-8000-0000000de5b1', pg_temp.user_id('designer_b'), 'LOC-B', 'DESIGN/B');
@@ -3233,7 +3238,7 @@ end $$;
 create function pg_temp.act(who text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id(who), 'role', 'authenticated')::text, true) $$;
 
-select pg_temp.check('design: ' || w || ' sees ' || n || ' tasks'' designs', w, $q$select count(*) from public.task_designs where task_id::text like '0000ace5-%'$q$, n)
+select pg_temp.check('design: ' || w || ' sees ' || n || ' tasks'' designs', w, $q$select count(*) from public.task_designs where task_id::text like '0000ace5-0000-4000-8000-0000000de50%'$q$, n)
 from (values ('admin', '3'), ('marketing', '1'), ('designer', '2'), ('designer_b', '1'), ('factory', '0'), ('club', '0'), ('dealer', '0'), ('athlete', '0')) x(w, n);
 select pg_temp.check('design: ' || w || ' sees ' || n || ' approved folders', w, $q$select count(*) from public.design_locations where id::text like '0000ace5-%'$q$, n)
 from (values ('admin', '2'), ('marketing', '2'), ('designer', '1'), ('designer_b', '1'), ('factory', '0'), ('club', '0'), ('dealer', '0'), ('athlete', '0')) x(w, n);
@@ -3265,6 +3270,31 @@ create function pg_temp.disabled_designer_access() returns text language plpgsql
   update public.profiles set disabled_at = now() where id = pg_temp.user_id('designer');
   return coalesce(public.design_access(pg_temp.design_task(1))::text, 'none'); end $$;
 select pg_temp.check('design access: none for a disabled designer', 'designer', $q$do $d$ begin if pg_temp.disabled_designer_access() <> 'none' then raise exception 'open'; end if; end $d$$q$, 'ok');
+
+-- A task given to a Designer gets the Design label by itself, and keeps it while they have it.
+create function pg_temp.design_tagged(task uuid) returns int language sql security definer as $f$
+  select count(*)::int from public.task_labels tl join public.labels l on l.id = tl.label_id where tl.task_id = task and l.purpose = 'design'
+$f$;
+select pg_temp.check('design label: added when ' || w || ' gives a designer a new task', w, $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('For the designer', pg_temp.user_id('designer')) returning id into made;
+  if pg_temp.design_tagged(made) <> 1 then raise exception 'no label'; end if;
+  if public.design_access(made) ->> 'designer_id' <> pg_temp.user_id('designer')::text then raise exception 'not their design'; end if;
+end $d$$q$, 'ok') from unnest(array['admin', 'marketing', 'admin_b', 'marketing_b', 'designer']) w;
+select pg_temp.check('design label: added when a task goes to a designer later, and stays when it leaves them', 'admin', $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('Mine first', auth.uid()) returning id into made;
+  if pg_temp.design_tagged(made) <> 0 then raise exception 'labelled too early'; end if;
+  update public.tasks set assignee_id = pg_temp.user_id('designer') where id = made;
+  if pg_temp.design_tagged(made) <> 1 then raise exception 'no label'; end if;
+  update public.tasks set assignee_id = auth.uid() where id = made;
+  if pg_temp.design_tagged(made) <> 1 then raise exception 'label gone'; end if;
+  perform public.set_labels(null, made, '{}');
+  if pg_temp.design_tagged(made) <> 0 then raise exception 'an admin couldn''t take it off their own task'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('design label: ' || w || ' sets other labels on a designer''s task, and it stays', w, $q$do $d$ declare made uuid; begin
+  insert into public.tasks (title, assignee_id) values ('For the designer', pg_temp.user_id('designer')) returning id into made;
+  perform public.set_labels(null, made, array['0000ace5-0000-4000-8000-0000000a4001']::uuid[]);
+  if pg_temp.design_tagged(made) <> 1 or (select count(*) from public.task_labels where task_id = made) < 2 then raise exception 'wrong labels'; end if;
+end $d$$q$, 'ok') from unnest(array['admin', 'marketing', 'admin_b']) w;
 
 -- Done, labels and who has the task.
 select pg_temp.check('design: ' || w || ' can''t just mark a design task done', w, $q$update public.tasks set status = 'done' where id = pg_temp.design_task(2)$q$, 'denied') from unnest(array['admin', 'marketing', 'designer']) w;

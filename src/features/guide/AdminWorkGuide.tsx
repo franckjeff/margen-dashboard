@@ -46,7 +46,8 @@ export function AdminTasksSection() {
           OneDrive itself, and removing it here doesn&apos;t unshare it.
         </li>
         <li>
-          <strong>Give the task its folder.</strong> Adding the Design label asks for one: an approved folder, one inside it, or a new one for
+          <strong>Give the task its folder.</strong> Giving a task to a Designer adds the Design label by itself,
+          and keeps it while they have the task. The label asks for a folder: an approved folder, one inside it, or a new one for
           this task. For a folder inside a folder, put / between their names, e.g. <em>LANAKILA/2027_1_LANAKILA</em>. A design task without one says <em>Needs a folder</em>, and can&apos;t be sent for review.
         </li>
         <li>

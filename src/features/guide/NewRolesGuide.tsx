@@ -272,7 +272,7 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
             ? "You can give it to anyone who has tasks, and put it in one of the projects you manage, or in none."
             : "It can be for you, or for an admin or Marketing user at MARGEN, who gets an email."}{" "}
           {marketing &&
-            "Give a Designer's task the Design label to choose its OneDrive folder, among those an admin approved for them. When they send a version for review, the task comes back to you: approve it, which marks the task done, or ask for changes with a note. "}
+            "A task you give to a Designer gets the Design label by itself, and asks for its OneDrive folder, among those an admin approved for them. When they send a version for review, the task comes back to you: approve it, which marks the task done, or ask for changes with a note. "}
           You can change or reassign the tasks you created; <em>Given by me</em> on <Ui>My tasks</Ui> lists the ones you gave to
           someone else.
         </p>

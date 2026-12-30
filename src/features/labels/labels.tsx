@@ -94,16 +94,19 @@ export const labelIdsFrom = (value: string | undefined) => (value ?? "").split("
 // and New label to make one with its colour. The chosen ids go in the form as label_ids.
 // automation: the task is given to an automation account, so the Automation label is added; it's taken off again when
 // the task is given to a person instead (the database does the same when the task is saved).
+// designer: the task is given to a Designer, so the Design label is added and can't be taken off while they have it.
 // onChosen: told which labels are chosen, each time that changes.
 export function LabelPicker({
   initial,
   role,
   automation,
+  designer,
   onChosen,
 }: {
   initial: { label_id: string }[] | undefined;
   role: Role | null;
   automation?: boolean;
+  designer?: boolean;
   onChosen?: (labelIds: string[]) => void;
 }) {
   const labels = useLabels();
@@ -124,6 +127,18 @@ export function LabelPicker({
     setSynced({ automation, id: automationId });
     if (automation) setChosen((c) => (c.includes(automationId) ? c : [...c, automationId]));
     else if (changed && synced.automation) setChosen((c) => c.filter((id) => id !== automationId));
+  }
+  // The same for the Design label. Given to someone else before saving, it comes off again if it was added here by itself.
+  const designId = all.find((l) => l.purpose === "design")?.id;
+  const [design, setDesign] = useState({ needed: false, addedHere: false });
+  if (designId && design.needed !== Boolean(designer)) {
+    if (designer) {
+      setDesign({ needed: true, addedHere: !chosen.includes(designId) });
+      setChosen((c) => (c.includes(designId) ? c : [...c, designId]));
+    } else {
+      setDesign({ needed: false, addedHere: false });
+      if (design.addedHere) setChosen((c) => c.filter((id) => id !== designId));
+    }
   }
   const picked = all.filter((l) => chosen.includes(l.id));
   const others = all.filter((l) => !chosen.includes(l.id));
@@ -157,11 +172,13 @@ export function LabelPicker({
       <input type="hidden" name="label_ids" value={chosen.join(",")} />
       <div className="label-picker-row">
         {picked.map((l) => (
-          <span key={l.id} className={`label-tag label-${l.color}`}>
+          <span key={l.id} className={`label-tag label-${l.color}`} title={designer && l.id === designId ? "A Designer's task always has this label" : undefined}>
             {l.name}
-            <button type="button" className="label-remove" aria-label={`Take off ${l.name}`} onClick={() => setChosen((c) => c.filter((id) => id !== l.id))}>
-              ×
-            </button>
+            {!(designer && l.id === designId) && (
+              <button type="button" className="label-remove" aria-label={`Take off ${l.name}`} onClick={() => setChosen((c) => c.filter((id) => id !== l.id))}>
+                ×
+              </button>
+            )}
           </span>
         ))}
         {others.length > 0 && (

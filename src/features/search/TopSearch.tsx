@@ -5,18 +5,19 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { LIST_SEARCH_NEXT } from "../../components/ListPage";
 import { useTasks } from "../../data/queries";
 import { LEAD_STATUSES, CLUB_STATUSES, ORDER_STATUSES, clubStatus, PROJECT_STATUSES, TASK_STATUSES, visiblePages, type PageName } from "../../lib/constants";
-import { formatDate, formatDay, formatDays } from "../../lib/format";
+import { formatDate, formatDateTime, formatDay, formatDays } from "../../lib/format";
 import type { Role } from "../../lib/roles";
 import { supabase, unwrap } from "../../lib/supabase";
 import { setUiValue } from "../../lib/uiState";
 import { HomeFlag } from "../athletes/athleteFields";
+import { CALL_STATUSES } from "../calls/calls";
 import { taskPath } from "../tasks/tasks";
 
 // The search at the top of every page: Ctrl/Cmd+K, or a click on the box, opens a window that finds tasks, projects,
-// orders, clients, athletes, events, leads and factories by name, number, description or a note on them. The database
+// orders, clients, athletes, events, calls, leads and factories by name, number, description or a note on them. The database
 // answers under the person's own access rules, so it never finds more than they could open.
 
-export type Kind = "task" | "project" | "order" | "organization" | "contact" | "athlete" | "event" | "lead" | "factory";
+export type Kind = "task" | "project" | "order" | "organization" | "contact" | "athlete" | "event" | "call" | "lead" | "factory";
 export type Hit = { kind: Kind; id: string; title: string; detail: Record<string, unknown>; snippet: string | null; rank: number };
 // What Recent remembers of a result opened from the search.
 type Recent = { kind: Kind; id: string; title: string; path: string; sub: string };
@@ -29,6 +30,7 @@ const GROUPS: { label: string; kinds: Kind[]; page: PageName }[] = [
   { label: "Clients", kinds: ["organization", "contact"], page: "organizations" },
   { label: "Athletes", kinds: ["athlete"], page: "athletes" },
   { label: "Events", kinds: ["event"], page: "events" },
+  { label: "Calls", kinds: ["call"], page: "calls" },
   { label: "Leads", kinds: ["lead"], page: "leads" },
   { label: "Factories", kinds: ["factory"], page: "factories" },
 ];
@@ -41,6 +43,7 @@ const LIST_OF: Record<Kind, PageName> = {
   contact: "contacts",
   athlete: "athletes",
   event: "events",
+  call: "calls",
   lead: "leads",
   factory: "factories",
 };
@@ -64,6 +67,7 @@ export function pathOf(hit: Pick<Hit, "kind" | "id" | "detail">, role: Role): st
 export function doneOf(hit: Pick<Hit, "kind" | "detail">): string | null {
   const status = str(hit.detail.status);
   if (hit.kind === "task" && status === "done") return "Done";
+  if (hit.kind === "call" && (status === "done" || status === "cancelled")) return CALL_STATUSES[status];
   if (hit.kind === "project" && (status === "done" || status === "archived")) return PROJECT_STATUSES[status];
   if (hit.kind === "order") {
     if (status === "shipped" || status === "cancelled") return ORDER_STATUSES[status];
@@ -94,6 +98,8 @@ export function subOf(hit: Pick<Hit, "kind" | "detail">, club = false): string {
         return [place];
       case "event":
         return [str(d.date) ? formatDays(str(d.date), str(d.end)) : "", place];
+      case "call":
+        return [CALL_STATUSES[str(d.status)] ?? "", str(d.at) ? formatDateTime(str(d.at)) : "", str(d.topic)];
       case "lead":
         return [str(d.organization), LEAD_STATUSES[str(d.status)] ?? "", str(d.country)];
       case "factory":
@@ -340,7 +346,7 @@ export function SearchWindow({ onClose }: { onClose: () => void }) {
           aria-controls="search-results"
           aria-activedescendant={flat.length ? `search-result-${activeNow}` : undefined}
           aria-label="Search everything"
-          placeholder="Task number, title, project, order ID, club, athlete, event…"
+          placeholder="Task number, title, project, order ID, club, athlete, event, call…"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
