@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.44.1",
+    date: "2026-12-30",
+    summary: "One place for MARGEN's files on an order.",
+    notes: {
+      admin: [{title: "One MARGEN Files section", text: "An order's files from MARGEN are now all in MARGEN Files, and approved designs go straight there. The order's factory and club can see it, so keep prices, quotes and invoices out, or in a folder named MARGEN only inside it, which only admins see. Upload items keeps its spreadsheet in that folder."}],
+      factory: [{title: "MARGEN Files", text: "On an order, the designs from MARGEN are now under MARGEN Files."}],
+      club: [{title: "MARGEN Files", text: "On your order, the designs from MARGEN are now under MARGEN Files."}],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.44.0",
     date: "2026-12-30",
     summary: "Drop files onto a task's description, and update a design without starting a new version.",
