@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.44.0",
+    date: "2026-12-30",
+    summary: "Drop files onto a task's description, and update a design without starting a new version.",
+    notes: {
+      admin: [{title: "Drop files onto a task", text: "On a task's page, drop pictures and files straight onto its description, or click Add files. PDF, Excel, CSV, Word and text files are listed under the text for everyone who sees the task. You can also drop them in when adding or editing a task."}, {title: "Small changes stay in V1", text: "After you ask for changes, the Designer can now update the same version and send it for review again, instead of always starting V2."}, {title: "Version numbers come back", text: "When a design's version folder is deleted, in the Dashboard or in OneDrive, its number is used again. An approved version keeps its number."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Files on tasks", text: "A task can now have files under its description, such as a PDF or a spreadsheet. Click one to download it."}, {title: "Small changes stay in V1", text: "After you ask for changes to a design, the Designer can now update the same version and send it for review again, instead of always starting V2."}],
+      athlete: [],
+      designer: [{title: "Update the same version", text: "When MARGEN asks for changes, add your new files and choose Update V1 for a small change, or New version to start V2. Then send it for review again."}, {title: "Replace a file", text: "When you add a file with a name that's already there, the app now asks whether to replace it or keep both."}, {title: "Version numbers come back", text: "If you delete a version, its number is used again, unless it was approved."}, {title: "Files on tasks", text: "A task can now have files under its description, such as a PDF or a spreadsheet. Click one to download it."}],
+    },
+  },
+  {
     version: "1.43.1",
     date: "2026-12-30",
     summary: "A factory contact's email is optional for now.",
