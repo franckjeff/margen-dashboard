@@ -3370,6 +3370,23 @@ select pg_temp.check('design to order: files need an order', 'admin', $q$select 
 select pg_temp.check('design to order: ' || w || ' sees no sends', w, format($q$do $d$ begin perform pg_temp.to_order('admin', 2, pg_temp.open_order()); perform pg_temp.act(%L); if exists (select 1 from public.design_sends) then raise exception 'seen'; end if; end $d$$q$, w), 'ok') from unnest(array['marketing', 'designer', 'factory', 'club']) w;
 select pg_temp.check('design to order: ' || w || ' can''t write one directly', w, $q$update public.design_sends set order_name = 'X'$q$, 'denied') from unnest(array['admin', 'marketing', 'designer', 'anon']) w;
 
+-- The order a task is about: its history and emails name it only to those who can open it.
+create function pg_temp.order_history(w text) returns text language plpgsql as $$ declare t uuid := pg_temp.design_task(2); begin
+  perform pg_temp.to_order('admin', 2, pg_temp.open_order());
+  update public.tasks set order_id = null, title = 'Design 2 renamed' where id = t;
+  perform pg_temp.act(w);
+  return (select count(*) filter (where changes ? 'order') || ' ' || count(*) filter (where changes::text like '%ACCESS_TEST_DESIGN%') || ' ' || count(*) filter (where changes ? 'title')
+          from public.record_events where task_id = t); end $$;
+select pg_temp.check('order in history: an admin sees it, and the other change saved with it', 'admin', $q$select (pg_temp.order_history('admin') = '2 3 1')::int$q$, '1');
+select pg_temp.check('order in history: ' || w || ' sees only the other change', w, format($q$do $d$ begin perform pg_temp.act('admin'); if pg_temp.order_history(%L) <> '0 0 1' then raise exception 'seen'; end if; end $d$$q$, w), 'ok') from unnest(array['marketing', 'designer']) w;
+-- factory_b reads it first as another factory's user, then as the order's own.
+create function pg_temp.order_in_email(w text, own boolean default false) returns text language sql security definer as $$
+  update public.profiles set factory_id = (select factory_id from public.orders where id = '0000ace5-0000-4000-8000-0000000d0001') where own and id = pg_temp.user_id(w);
+  update public.tasks set order_id = '0000ace5-0000-4000-8000-0000000d0001' where id = pg_temp.design_task(1);
+  select private.task_email_details(pg_temp.design_task(1), pg_temp.user_id(w)) ->> 'margen_order_id' $$;
+select pg_temp.check('order in task emails: ' || w || case when own then ', their own' else '' end, 'admin', format($q$select (coalesce(pg_temp.order_in_email(%L, %L), 'none') = %L)::int$q$, w, own, n), '1')
+from (values ('admin', false, 'ACCESS_TEST_A'), ('factory_b', true, 'ACCESS_TEST_A'), ('factory_b', false, 'none'), ('marketing', false, 'none'), ('designer', false, 'none')) x(w, own, n);
+
 -- Report, and undo everything above.
 do $$
 declare

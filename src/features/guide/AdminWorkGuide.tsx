@@ -13,7 +13,7 @@ export function AdminTasksSection() {
         pictures (<Ui>Picture</Ui>, or paste or drop them in, when adding the task or later with <Ui>Edit</Ui>; take one out and
         save, and it's deleted for good); the person it's for sees them, and the
         email says a picture is there. The person you give it to gets an email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
-        these off on the Email settings page if you'd rather not. A task's <em>History</em> shows every change, such as its status, due date or who it's for, with when and who made it.
+        these off on the Email settings page if you'd rather not. A task's <em>History</em> shows every change, such as its status, due date or who it's for, with when and who made it. Only admins see which order a task is about, there and in the emails about it; a factory also sees its own orders.
       </p>
       <ul>
         <li>

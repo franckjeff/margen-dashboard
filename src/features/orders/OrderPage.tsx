@@ -17,6 +17,7 @@ import { OrderForm } from "./OrderForm";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
 import { neededByAndRace } from "./OrderRace";
+import { OrderTasks } from "./OrderTasks";
 import { OrderStatusActions, useSetOrderField } from "./OrderStatusActions";
 import { OrderAddons, OrderFactory, OrderNotes, OrderOrganization, OrderStatus, OrdersBackLink, archivedNote, detail, shippingDetails, showsFactory, showsFactoryOrderId } from "./orderParts";
 import { isReady, readinessOf } from "./readiness";
@@ -139,6 +140,9 @@ export function OrderPage({ order, editing }: { order: Order; editing: boolean }
         </section>
         <section className="card section half">
           <OrderPrice order={order} canEdit />
+        </section>
+        <section className="card section">
+          <OrderTasks orderId={order.id} />
         </section>
         <section className="card section">
           <OrderNotes order={order} />

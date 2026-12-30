@@ -233,6 +233,11 @@ export function AdminOrderSection() {
           <Ui>Delete</Ui> removes an order and its items for good. Prefer cancelling or archiving, which keep its history.
         </li>
       </ul>
+      <h3>Tasks</h3>
+      <p>
+        <strong>Tasks</strong> on an order&apos;s page lists the tasks about it, open ones first, with who has each one, its status and its due
+        date. To put a task there, choose the order in the task&apos;s <Ui>Edit</Ui> window. Only admins see this list.
+      </p>
       <h3>Notes and history</h3>
       <p>
         Each order has notes shared between MARGEN and the order's factory; clubs never see them. A note you add emails the

@@ -2725,6 +2725,7 @@ export type Database = {
       record_events: {
         Row: {
           action: string
+          admins_only: boolean
           bug_report_id: string | null
           changed_at: string
           changed_by: string | null
@@ -2739,6 +2740,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           action: string
+          admins_only?: boolean
           bug_report_id?: string | null
           changed_at?: string
           changed_by?: string | null
@@ -2752,6 +2754,7 @@ export type Database = {
         }
         Update: {
           action?: string
+          admins_only?: boolean
           bug_report_id?: string | null
           changed_at?: string
           changed_by?: string | null
