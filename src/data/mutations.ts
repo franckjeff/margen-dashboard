@@ -30,7 +30,7 @@ const INVALIDATES: Record<TableName, readonly (readonly string[])[]> = {
   // Pictures in formatted text: their links are kept by lib/pictures.ts, not in a query.
   files: [["bugPictures"]],
   call_contacts: [keys.calls, keys.contacts, keys.organizations, keys.factories],
-  event_athletes: [keys.events],
+  event_athletes: [keys.events, keys.athleteEvents],
   leads: [keys.leads, keys.notes, keys.recordEvents],
   orders: [
     keys.orders,

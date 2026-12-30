@@ -96,8 +96,9 @@ export function AdminLeadsSection() {
       </p>
       <p>
         <Link to="/athletes">Athletes</Link> keeps the athletes MARGEN works with, in sections by where they&apos;re from. A new
-        note about an athlete emails the other admins. Each athlete&apos;s page has their <em>Athlete history</em>: every change
-        to their details, with when and who made it. <Ui>Add photo</Ui> on an athlete&apos;s page adds their square profile
+        note about an athlete emails the other admins. Each athlete&apos;s page starts with their season, by month, with their next event
+        highlighted, then their kit, contact details and clubs. Its <em>History</em> has every change to their details and every
+        event added or removed, with when and who made it. <Ui>Add photo</Ui> on an athlete&apos;s page adds their square profile
         photo: move and zoom it in the frame, then <Ui>Save photo</Ui>. Athletes can do it for themselves. Admins, Marketing and
         the athlete see it; other athletes see only a small copy, on events the athlete is going to.
       </p>

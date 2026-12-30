@@ -1,11 +1,9 @@
-import { useId, type ReactNode } from "react";
-import { Link } from "react-router";
-import { Dash, OrDash, Optional, Needed } from "../../components/ui";
+import { useId } from "react";
+import { Optional, Needed } from "../../components/ui";
 import type { AthleteSave } from "../../data/mutations";
 import type { Athlete } from "../../data/queries";
 import { ADDRESS_FIELDS, ADULT_SIZES, JUNIOR_SIZES } from "../../lib/constants";
-import { addressLines, formatDate, place } from "../../lib/format";
-import { AddressFields, Phone, PhoneInputs } from "../contacts/ContactDetails";
+import { AddressFields, PhoneInputs } from "../contacts/ContactDetails";
 import { orNull } from "../../lib/forms";
 
 // What MARGEN keeps about an athlete, shared by the Athletes pages (admins and Marketing users) and an Athlete
@@ -140,97 +138,6 @@ export function AthleteInputs({ athlete, margen, autoFocus = true }: { athlete?:
         </>
       )}
     </>
-  );
-}
-
-const list = (items: string[]) => (items.length ? items.join(", ") : <Dash />);
-const multiline = (text: string | null) => (text ? <span className="pre-line">{text}</span> : <Dash />);
-const AddressLines = ({ lines }: { lines: string[] }) => (lines.length ? <span className="pre-line">{lines.join("\n")}</span> : <Dash />);
-
-// An athlete's details as four sections, two by two on wide screens: who they are beside who they're with, then
-// how to reach them beside their kit. Every field shows, empty ones as a dash, so it's clear what's missing. Each
-// section's Edit opens the same window, at editTo; an athlete's own page passes marginNote, shown under their details.
-export function AthleteSections({ athlete, editTo, marginNote }: { athlete: Athlete; editTo: string; marginNote?: ReactNode }) {
-  const section = (title: string, body: ReactNode, editable = true) => (
-    <section className="card section half">
-      <div className="section-head">
-        <h2>{title}</h2>
-        {editable && (
-          <Link to={editTo} className="button small" aria-label={`Edit ${title.toLowerCase()}`}>
-            Edit
-          </Link>
-        )}
-      </div>
-      {body}
-    </section>
-  );
-  return (
-    <>
-      {section(
-        "Athlete details",
-        <>
-        <dl className="details across">
-        <Field label="First name">{athlete.first_name}</Field>
-        <Field label="Last name">{athlete.last_name}</Field>
-        <Field label="Date of birth">{athlete.date_of_birth ? formatDate(athlete.date_of_birth) : <Dash />}</Field>
-        <Field label="From">
-          <OrDash>{place(athlete)}</OrDash>
-        </Field>
-        <Field label="Disciplines">{list(athlete.disciplines)}</Field>
-        <Field label="Status">{STATUS_LABELS[athlete.status] ?? athlete.status}</Field>
-        </dl>
-        {marginNote}
-        </>,
-      )}
-      {section(
-        "Clubs & sponsors",
-        <>
-          <dl className="details across">
-            <Field label="Clubs">{list(athlete.clubs)}</Field>
-            <Field label="Sponsors">{list(athlete.sponsors)}</Field>
-          </dl>
-        </>,
-      )}
-      {section(
-        "Contact",
-        <dl className="details across">
-        <Field label="Email">{athlete.email ? <a href={`mailto:${athlete.email}`}>{athlete.email}</a> : <Dash />}</Field>
-        <Field label="Phone">
-          <Phone contact={athlete} />
-        </Field>
-        <Field label="Social handle">
-          <OrDash>{athlete.social_handle}</OrDash>
-        </Field>
-        <Field label="Delivery address">
-          <AddressLines lines={addressLines(athlete)} />
-        </Field>
-        </dl>,
-      )}
-      {section(
-        "Kit",
-        <dl className="details across">
-        <Field label="Top size">
-          <OrDash>{athlete.top_size}</OrDash>
-        </Field>
-        <Field label="Bottom size">{multiline(athlete.bottom_size)}</Field>
-        <Field label="Name on jersey">
-          <OrDash>{athlete.jersey_name}</OrDash>
-        </Field>
-        <Field label="Jersey colors">
-          <OrDash>{athlete.jersey_colors}</OrDash>
-        </Field>
-        </dl>,
-      )}
-    </>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
   );
 }
 

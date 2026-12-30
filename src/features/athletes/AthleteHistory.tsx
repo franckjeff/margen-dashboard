@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Count, DateTime } from "../../components/ui";
 import { useAthleteHistory } from "../../data/queries";
 import { formatDay } from "../../lib/format";
@@ -29,8 +30,6 @@ const HISTORY_FIELDS: Record<string, string> = {
   clubs: "Clubs",
   sponsors: "Sponsors",
 };
-const HISTORY_ACTIONS: Record<string, string> = { created: "Added", updated: "Changed", deleted: "Deleted" };
-
 export function historyValue(field: string, value: unknown): string {
   if (Array.isArray(value)) return value.length ? value.join(", ") : "None";
   if (value == null || value === "") return "None";
@@ -42,56 +41,95 @@ export function historyValue(field: string, value: unknown): string {
 
 const Arrow = () => <span className="muted">→</span>;
 
-// The history keeps only whether there was a photo before and after, not the photos.
-const photoChange = ({ from, to }: { from?: unknown; to?: unknown }) => (!to ? "Photo removed" : from ? "Photo replaced" : "Photo added");
+// How many show before Show all.
+const FIRST = 6;
 
-// Every change to the athlete, newest first, with who made it. Written by a database trigger, so changes from the
-// athlete's own account and from imports show too ("System" when no one was signed in).
+type Changes = Record<string, { from?: unknown; to?: unknown; deleted?: unknown }>;
+
+// What happened, as a sentence after the person's name, and whether it already tells the change. One short change is told
+// in full: "changed the top size from M to L". The history keeps only whether there was a photo before and after.
+export function athleteSentence({ action, changes }: { action: string; changes: Changes }): { text: string; told: boolean } {
+  if (action === "created") return { text: "added the athlete", told: false };
+  if (action === "deleted") return { text: "deleted the athlete", told: false };
+  if (changes.photo) return { text: !changes.photo.to ? "removed the photo" : changes.photo.from ? "replaced the photo" : "added a photo", told: false };
+  if (changes.event) {
+    const { from, to, deleted } = changes.event;
+    return { text: to ? `added the event ${String(to)}` : `${deleted ? "deleted" : "removed"} the event ${String(from)}`, told: true };
+  }
+  const fields = Object.keys(HISTORY_FIELDS).filter((f) => f in changes);
+  if (fields.length !== 1 || fields[0] === "whatsapp") return { text: "changed the athlete's details", told: false };
+  const label = HISTORY_FIELDS[fields[0]].toLowerCase();
+  const [from, to] = [changes[fields[0]].from, changes[fields[0]].to].map((v) => historyValue(fields[0], v));
+  if (/\n/.test(from + to) || from.length + to.length > 80) return { text: `changed the ${label}`, told: false };
+  if (from === "None") return { text: `set the ${label} to ${to}`, told: true };
+  if (to === "None") return { text: `removed the ${label}, ${from}`, told: true };
+  return { text: `changed the ${label} from ${from} to ${to}`, told: true };
+}
+
+// Every change to the athlete, newest first, as sentences. Written by a database trigger, so changes from the athlete's
+// own account and from imports show too ("System" when no one was signed in).
 export function AthleteHistory({ athleteId }: { athleteId: string }) {
   const events = useAthleteHistory(athleteId);
   const own = events.data ?? [];
+  const [all, setAll] = useState(false);
   return (
     <>
       <h2>
-        Athlete history <Count n={own.length} />
+        History {!events.isPending && <Count n={own.length} />}
       </h2>
       {own.length ? (
-        <ol className="notes-list">
-          {own.map((e) => {
-            const fields = Object.keys(HISTORY_FIELDS).filter((field) => field in e.changes);
+        <ol className="history-list">
+          {(all ? own : own.slice(0, FIRST)).map((e) => {
+            const { text, told } = athleteSentence(e);
+            const fields = told ? [] : Object.keys(HISTORY_FIELDS).filter((field) => field in e.changes);
+            const list = (
+              <ul className="audit-changes">
+                {fields.map((field) => {
+                  const { from, to } = e.changes[field];
+                  return (
+                    <li key={field}>
+                      <span className="muted">{HISTORY_FIELDS[field]}:</span>{" "}
+                      {e.action === "created" ? (
+                        historyValue(field, to)
+                      ) : (
+                        <>
+                          <span className="pre-line">{historyValue(field, from)}</span> <Arrow />{" "}
+                          <span className="pre-line">{historyValue(field, to)}</span>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            );
             return (
-              <li key={e.id} className="note audit-event">
-                <div className="note-meta">
+              <li key={e.id}>
+                <p>
+                  <span className="strong">{e.changed_by_name ?? e.author?.email ?? "System"}</span> {text}
+                </p>
+                <p className="muted small">
                   <DateTime value={e.changed_at} />
-                  <span className="note-author">{e.changed_by_name ?? e.author?.email ?? "System"}</span>
-                </div>
-                <p className="note-body strong">{e.changes.photo ? photoChange(e.changes.photo) : (HISTORY_ACTIONS[e.action] ?? e.action)}</p>
-                {fields.length > 0 && (
-                  <ul className="audit-changes">
-                    {fields.map((field) => {
-                      const { from, to } = e.changes[field];
-                      return (
-                        <li key={field}>
-                          <span className="muted">{HISTORY_FIELDS[field]}:</span>{" "}
-                          {e.action === "created" ? (
-                            historyValue(field, to)
-                          ) : (
-                            <>
-                              <span className="pre-line">{historyValue(field, from)}</span> <Arrow />{" "}
-                              <span className="pre-line">{historyValue(field, to)}</span>
-                            </>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                </p>
+                {fields.length > 0 &&
+                  (e.action === "created" ? (
+                    <details>
+                      <summary>What it started with</summary>
+                      {list}
+                    </details>
+                  ) : (
+                    list
+                  ))}
               </li>
             );
           })}
         </ol>
       ) : (
         <p className="empty">{events.isPending ? "Loading…" : "No changes recorded yet."}</p>
+      )}
+      {!all && own.length > FIRST && (
+        <button type="button" className="link-button" onClick={() => setAll(true)}>
+          Show all {own.length}
+        </button>
       )}
     </>
   );

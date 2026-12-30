@@ -166,17 +166,19 @@ function AthletesSection() {
         within each section. Click a name to open the athlete&apos;s page.
       </p>
       <p>
-        An athlete&apos;s page has everything MARGEN keeps about them: date of birth, contact details, sizes and what goes on
-        their jersey, their clubs and sponsors, and whether they&apos;re a current or former MARGEN athlete. It also lists the
-        events they go to, and their <em>Athlete history</em>: every change to their details, with when and who made it.
+        An athlete&apos;s page starts with who they are and whether they&apos;re an active or former MARGEN athlete. Then comes their
+        season: a dot for each event they go to, by month, with the next one highlighted. Point at a dot to see its name, or
+        click it to open the event. Under it are their kit, contact details, and clubs and sponsors. The page also has
+        their <em>Events</em>, where <Ui>Add an event</Ui> adds one, their <em>Calls</em>, and their <em>History</em>: every
+        change to their details and every event added or removed, with when and who made it.
       </p>
       <p>
         Each athlete can have a profile photo, always square. On their page, click <Ui>Add photo</Ui>, move and zoom the photo
-        in the frame, then click <Ui>Save photo</Ui>. <Ui>Change photo</Ui> and <Ui>Remove</Ui> are there once they have one. MARGEN
+        in the frame, then click <Ui>Save photo</Ui>. <Ui>Change photo</Ui> and <Ui>Remove photo</Ui> are there once they have one. MARGEN
         and the athlete see the photo; other athletes see only a small copy, on events the athlete is going to.
       </p>
       <p>
-        To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit</Ui> on <em>Athlete details</em>. Athletes
+        To add an athlete, click <Ui>Add</Ui> on the list. To change one, open their page and click <Ui>Edit details</Ui>. Athletes
         can&apos;t be deleted from your account: ask a MARGEN admin.
       </p>
       <h3>Notes</h3>
@@ -200,15 +202,16 @@ function MyAthleteSection() {
       <p>
         To add your profile photo, click <Ui>Add photo</Ui> and choose a JPEG, PNG, WebP or AVIF of at least 500 pixels (1080 or
         more looks best). Drag it and zoom until the square frame shows what you want, then click <Ui>Save photo</Ui>. You can{" "}
-        <Ui>Change photo</Ui> or <Ui>Remove</Ui> it at any time. MARGEN sees your photo; other athletes see only a small copy,
+        <Ui>Change photo</Ui> or <Ui>Remove photo</Ui> at any time. MARGEN sees your photo; other athletes see only a small copy,
         on events you&apos;re going to.
       </p>
       <p>
-        Below your details are the events you&apos;re going to. Choose one and click <Ui>Add event</Ui>, or <Ui>Remove</Ui>{" "}
+        Your season at the top shows the events you&apos;re going to, with the next one highlighted. They&apos;re listed under{" "}
+        <em>Events</em>: click <Ui>Add an event</Ui>, choose one and click <Ui>Add event</Ui>, or <Ui>Remove</Ui>{" "}
         one you&apos;re no longer going to.
       </p>
       <p>
-        To change your details, click <Ui>Edit</Ui> on <em>Athlete details</em>, make your changes and click <Ui>Save changes</Ui>. MARGEN&apos;s team
+        To change your details, click <Ui>Edit details</Ui>, make your changes and click <Ui>Save changes</Ui>. MARGEN&apos;s team
         sees your page too, and may update it.
       </p>
     </>

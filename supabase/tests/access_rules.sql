@@ -2027,6 +2027,31 @@ select pg_temp.check('athlete_events: one save of the contact and the athlete is
   format($q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and changed_by = %L and changes ? 'city' and changes ? 'clubs'$q$, pg_temp.user_id('marketing')), '1');
 select pg_temp.check('athlete_events: the created entry names the athlete', 'admin',
   $q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and action = 'created' and athlete_name = 'Access Test'$q$, '1');
+-- The events an athlete goes to are kept too. The athlete signs up and leaves on their own.
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.user_id('athlete'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+insert into public.event_athletes (event_id, athlete_id) values ('0000ace5-0000-4000-8000-0000000e0002', '0000ace5-0000-4000-8000-0000000b0003');
+delete from public.event_athletes where event_id = '0000ace5-0000-4000-8000-0000000e0002' and athlete_id = '0000ace5-0000-4000-8000-0000000b0003';
+reset role;
+select set_config('request.jwt.claims', '', true);
+select pg_temp.check('athlete_events: signing up to an event and leaving it are kept under the athlete''s name', 'admin',
+  format($q$select count(*) from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0003' and changed_by = %L and changed_by_name is not null
+            and changes in ('{"event": {"to": "Dealer test race"}}', '{"event": {"from": "Dealer test race"}}')$q$, pg_temp.user_id('athlete')), '2');
+select pg_temp.check('athlete_events: an event marketing adds is kept', 'marketing', $q$do $d$ begin
+  insert into public.event_athletes (event_id, athlete_id) values ('0000ace5-0000-4000-8000-0000000e0002', '0000ace5-0000-4000-8000-0000000b0007');
+  if not exists (select 1 from public.athlete_events where athlete_id = '0000ace5-0000-4000-8000-0000000b0007' and changed_by = auth.uid()
+                   and changes = '{"event": {"to": "Dealer test race"}}') then raise exception 'not recorded'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('athlete_events: deleting an event is kept once on each athlete who was going', 'admin', $q$do $d$ begin
+  delete from public.events where id = '0000ace5-0000-4000-8000-0000000e0001';
+  if (select count(*) from public.athlete_events where athlete_id in ('0000ace5-0000-4000-8000-0000000b0003', '0000ace5-0000-4000-8000-0000000b0007') and changed_by = auth.uid()
+        and changes = '{"event": {"from": "Access test race", "deleted": true}}') <> 2
+     or (select count(*) from public.athlete_events where changed_by = auth.uid() and changes ? 'event' and changed_at = now()) <> 2 then raise exception 'not recorded once each'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('athlete_events: an athlete going to events can still be deleted', 'admin', $q$do $d$ begin
+  delete from public.athletes where id = '0000ace5-0000-4000-8000-0000000b0007';
+  if exists (select 1 from public.event_athletes where athlete_id = '0000ace5-0000-4000-8000-0000000b0007') then raise exception 'still going'; end if;
+end $d$$q$, 'ok');
 select pg_temp.check('athlete_events: an athlete can''t read their history', 'athlete', 'select count(*) from public.athlete_events', '0');
 select pg_temp.check('athlete_events: admin can''t add', 'admin',
   $q$insert into public.athlete_events (athlete_id, athlete_name, action) values ('0000ace5-0000-4000-8000-0000000b0003', 'X', 'updated')$q$, 'denied');

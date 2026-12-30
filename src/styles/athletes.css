@@ -6,16 +6,87 @@
 .athlete-thumb { display: inline-block; flex: none; width: 40px; margin-right: 10px; vertical-align: middle; font-size: 0.8rem; }
 .athlete-thumb:hover { text-decoration: none; }
 .race-list .athlete-thumb, .race-list .home-flag { margin-right: 0; }
-.athlete-photo { flex: none; width: 160px; display: grid; gap: 8px; font-size: 2.6rem; }
-.athlete-photo.drop-over { outline: 2px dashed var(--accent); outline-offset: 4px; }
+/* The top of an athlete's page: the photo, who they are, then the buttons. A photo can be dropped anywhere on it. */
+.athlete-head { display: flex; align-items: center; gap: 28px; margin-bottom: 26px; }
+.athlete-head.drop-over { outline: 2px dashed var(--ocean); outline-offset: 6px; }
+.athlete-head > .title-block { flex: 1; min-width: 0; }
+.athlete-head > .page-actions { align-self: flex-start; max-width: none; }
+.athlete-head .title-block p { margin: 4px 0 0; font-size: 16px; }
+.athlete-head .people-badges { margin-top: 12px; }
+.record-page .people-badges .status:not(dialog *) { padding: 3px 9px; font: 600 0.75rem/1.5 var(--body); letter-spacing: 0; text-transform: none; }
+.record-page .athlete-head h1:not(dialog *) { font-size: 40px; line-height: 1.12; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.athlete-name h1 { display: inline; }
+.athlete-name .home-flag { margin: 0 0 0 10px; vertical-align: 0.35em; }
+.athlete-photo { flex: none; width: 168px; font-size: 3.6rem; }
+.athlete-head span.photo-square:not(.loading) { border-color: transparent; background: var(--ocean); color: var(--on-ocean); font-weight: 700; letter-spacing: -0.04em; }
+.people-badges .status.tone-ocean { background: color-mix(in srgb, var(--ocean) 12%, var(--surface)); color: var(--ocean); }
+.photo-privacy { margin: -12px 0 22px; }
+/* The season, by month. Names take NAME_WIDTH percent (season.ts), less a gap. */
+.season { padding: 24px 28px 26px; }
+.season-line { position: relative; height: 3px; margin: 48px 0 108px; background: var(--border); }
+.season-passed { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--ocean) 45%, var(--surface)); }
+.season-month { position: absolute; bottom: 3px; padding-bottom: 12px; font-size: 0.82rem; line-height: 1; color: var(--muted); }
+.season-month::after { content: ""; position: absolute; left: 0; bottom: 0; height: 8px; border-left: 1px solid var(--muted); opacity: 0.5; }
+.season-dot, .season-dot:hover { position: absolute; top: 1.5px; width: 0; height: 0; color: var(--text); text-decoration: none; }
+.season-dot::before { content: ""; position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border: 3px solid var(--surface); border-radius: 50%; background: var(--ocean); }
+.season-dot.past::before { background: color-mix(in srgb, var(--ocean) 45%, var(--surface)); }
+.season-dot.next { z-index: 1; }
+.season-dot.next::before { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ocean) 30%, var(--surface)); }
+.season-dot:hover { z-index: 2; }
+.season-dot:hover::before { background: var(--text); }
+.season { container-type: inline-size; }
+.season-name { position: absolute; top: 20px; left: 0; width: 14.5cqw; font-size: 0.82rem; line-height: 1.4; }
+.season-dot.to-left .season-name { left: auto; right: 0; text-align: right; }
+.season-name > span { display: block; color: var(--muted); }
+.season-name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.season-name > .season-next, .season-next { color: var(--ocean); font-weight: 600; }
+.season-dot.past strong { color: var(--muted); }
+.season-tip { display: none; position: absolute; bottom: 18px; left: -12px; padding: 6px 10px; background: var(--accent); color: var(--accent-text); font-size: 0.82rem; font-weight: 500; line-height: 1.4; white-space: nowrap; }
+.season-tip.to-left { left: auto; right: -12px; }
+.season-dot:hover .season-tip { display: block; }
+.season-hint { margin: 0; }
+.season-list { display: none; list-style: none; margin: 0; padding: 0; }
+/* What's printed on the jersey: large, and smaller for a long name so it stays on one line. */
+.jersey-name { font-weight: 700; font-size: clamp(20px, calc(330px / var(--letters)), 34px); line-height: 1.2; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.record-facts .jersey-label { margin-bottom: 12px; }
+.contact-lines { display: grid; gap: 5px; overflow-wrap: anywhere; }
+.contact-lines .address, .contact-lines .muted { margin-top: 6px; }
+/* Events and calls: a line each. */
+.record-page .race-list { gap: 0; margin-bottom: 8px; }
+.record-page .race-list li { padding: 11px 0; gap: 8px 16px; }
+.record-page .race-list li:first-child { padding-top: 0; }
+.record-page .race-list a { color: var(--ocean); font-weight: 500; }
+.athlete-page .race-date { min-width: 130px; color: var(--muted); }
+.athlete-page .race-list li > .strong { flex: 1 1 180px; }
+.athlete-page .inline-add { margin-bottom: 18px; }
+@media (min-width: 1100px) { .record-row.wide-first { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } }
+.season-next { white-space: nowrap; }
+.athlete-page .facts > div { grid-template-columns: 104px minmax(0, 1fr); }
+@media (min-width: 761px) and (max-width: 1100px) { .athlete-page .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+@media (max-width: 1100px) {
+  .athlete-head { flex-wrap: wrap; }
+  .athlete-head > .title-block { flex: 1 1 55%; }
+  .athlete-head > .page-actions { justify-content: flex-start; flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .season { padding: 20px; }
+  .season-line, .season-hint { display: none; }
+  .season-list { display: grid; gap: 14px; }
+  .season-list li { display: grid; }
+  .season-list a { font-weight: 600; }
+}
 .photo-open, .photo-open:hover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
-.photo-actions { display: flex; flex-wrap: wrap; gap: 6px; font-size: 1rem; }
-.photo-actions label.button.disabled { opacity: 0.6; pointer-events: none; }
+.photo-choose { margin: 0; cursor: pointer; }
+.photo-choose.disabled { opacity: 0.6; pointer-events: none; }
 .photo-large { display: block; width: 100%; aspect-ratio: 1; }
-@media (max-width: 600px) { .athlete-photo { width: 120px; } }
+@media (max-width: 600px) {
+  .athlete-head { gap: 16px; margin-bottom: 20px; }
+  .athlete-photo { width: 104px; font-size: 2.4rem; }
+  .record-page .athlete-head h1:not(dialog *) { font-size: 26px; }
+  .athlete-head .title-block p { font-size: 14px; }
+}
 /* The window to fit a photo: the frame is a twelfth in from each side, as MARGIN in PhotoCropper. */
-.athlete-photo .dialog { font-size: 1rem; }
-.athlete-photo .dialog p { margin: 0; }
+.athlete-head .dialog p { margin: 0; }
 .photo-crop { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
 .photo-stage { position: relative; flex: 0 1 320px; min-width: 220px; aspect-ratio: 1; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
 .photo-stage:active { cursor: grabbing; }

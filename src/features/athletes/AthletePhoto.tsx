@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
@@ -16,7 +16,8 @@ type Chosen = Awaited<ReturnType<typeof readPhoto>>;
 
 // An athlete's profile photo at the top of their page (see the athlete_photos migration): added, changed and removed by
 // admins, Marketing users and the athlete themselves. Whatever they choose is cut to the same square first.
-export function AthletePhoto({ athlete }: { athlete: Athlete }) {
+// It draws the page's whole head: the photo, the name beside it (children), then its buttons with the page's own (actions).
+export function AthletePhoto({ athlete, actions, children }: { athlete: Athlete; actions?: ReactNode; children?: ReactNode }) {
   const { notify } = useNotice();
   const ask = useConfirm();
   const link = usePhotoLink(athlete.photo_id);
@@ -65,7 +66,7 @@ export function AthletePhoto({ athlete }: { athlete: Athlete }) {
 
   return (
     <div
-      className={`athlete-photo${over ? " drop-over" : ""}`}
+      className={`athlete-head${over ? " drop-over" : ""}`}
       {...(canChange && {
         onDragOver: (e: DragEvent) => {
           e.preventDefault();
@@ -75,42 +76,48 @@ export function AthletePhoto({ athlete }: { athlete: Athlete }) {
         onDrop: drop,
       })}
     >
-      {link ? (
-        <button type="button" className="photo-open" aria-label={`Open ${name}'s photo larger`} onClick={() => setLarge(true)}>
+      <div className="athlete-photo">
+        {link ? (
+          <button type="button" className="photo-open" aria-label={`Open ${name}'s photo larger`} onClick={() => setLarge(true)}>
+            <PhotoSquare athlete={athlete} link={link} />
+          </button>
+        ) : (
           <PhotoSquare athlete={athlete} link={link} />
-        </button>
-      ) : (
-        <PhotoSquare athlete={athlete} link={link} />
-      )}
-      {canChange && (
-        <div className="photo-actions">
-          <label className={`button small${busy ? " disabled" : ""}`}>
-            {reading ? "Opening…" : athlete.photo_id ? "Change photo" : "Add photo"}
-            <input
-              type="file"
-              className="sr-only"
-              accept={PHOTO_TYPES.join(",")}
-              disabled={busy}
-              onChange={(e) => {
-                void choose(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
-          {athlete.photo_id && (
-            <button
-              type="button"
-              className="ghost small"
-              disabled={busy}
-              onClick={async () => {
-                if (await ask(`Remove ${name}'s photo?\n\nThe photo is deleted. You can add another one at any time.`)) remove.mutate(undefined);
-              }}
-            >
-              {remove.isPending ? "Removing…" : "Remove"}
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
+      {children}
+      <div className="page-actions">
+        {canChange && (
+          <>
+            <label className={`button photo-choose${busy ? " disabled" : ""}`}>
+              {reading ? "Opening…" : athlete.photo_id ? "Change photo" : "Add photo"}
+              <input
+                type="file"
+                className="sr-only"
+                accept={PHOTO_TYPES.join(",")}
+                disabled={busy}
+                onChange={(e) => {
+                  void choose(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {athlete.photo_id && (
+              <button
+                type="button"
+                className="ghost"
+                disabled={busy}
+                onClick={async () => {
+                  if (await ask(`Remove ${name}'s photo?\n\nThe photo is deleted. You can add another one at any time.`)) remove.mutate(undefined);
+                }}
+              >
+                {remove.isPending ? "Removing…" : "Remove photo"}
+              </button>
+            )}
+          </>
+        )}
+        {actions}
+      </div>
       {chosen && (
         <PhotoCropper
           photo={chosen}

@@ -53,7 +53,7 @@ describe("An athlete's photo", () => {
     show(KAI);
     expect(screen.getByText("KL")).toBeInTheDocument();
     expect(screen.getByText("Add photo")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove photo" })).not.toBeInTheDocument();
   });
 
   it("shows the photo with Change and Remove, and opens it larger", async () => {
@@ -61,7 +61,7 @@ describe("An athlete's photo", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Open Kai Lenny's photo larger" }));
     expect(screen.getByRole("img", { name: "Kai Lenny's profile photo" })).toHaveAttribute("src", "https://r2.test/full1");
     expect(screen.getByText("Change photo")).toBeInTheDocument();
-    expect(screen.getByText("Remove")).toBeInTheDocument();
+    expect(screen.getByText("Remove photo")).toBeInTheDocument();
   });
 
   it("can't be changed while viewing as someone", () => {

@@ -1,13 +1,14 @@
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { FormButtons, QueryGate } from "../../components/ui";
 import { useNotice } from "../../components/Notice";
 import { saveAthlete, useDbAction, type AthleteSave } from "../../data/mutations";
 import { useAthletes, type Athlete } from "../../data/queries";
-import { fullName, addressMissing, addressMessage, place } from "../../lib/format";
+import { addressMissing, addressMessage } from "../../lib/format";
 import { formValues } from "../../lib/forms";
 import { AthletePhoto } from "./AthletePhoto";
-import { AthleteInputs, AthleteSections, athleteRow } from "./athleteFields";
+import { AthleteInputs, athleteRow } from "./athleteFields";
+import { AthleteFacts, AthleteSeason, AthleteTitle } from "./athletePageParts";
 import { AthleteRaces } from "../events/AthleteRaces";
 
 // An Athlete account's own page (#/my-athlete): the athlete an admin linked it to on the Users page. The database
@@ -38,32 +39,33 @@ export function MyAthletePage({ editing = false }: { editing?: boolean }) {
 function AthletePageBody({ athlete, editing }: { athlete: Athlete; editing: boolean }) {
   const navigate = useNavigate();
   return (
-    <>
-      <div className="page-head">
-        <AthletePhoto athlete={athlete} />
-        <div className="title-block">
-          <h1>{fullName(athlete)}</h1>
-          <p className="muted">{place(athlete) || "No location yet"}</p>
-          <p className="muted small">Your small photo is shown to other athletes on events you&apos;re going to.</p>
-        </div>
-      </div>
-      <div className="detail-grid stacked titles-outside">
-        {/* Each section's Edit opens a window over the page. */}
-        <AthleteSections
-          athlete={athlete}
-          editTo="/my-athlete/edit"
-          marginNote={<p className="muted small">Your status (active or former) is set by MARGEN.</p>}
-        />
-        <section className="card section">
-          <AthleteRaces athleteId={athlete.id} />
-        </section>
-      </div>
+    <div className="record-page athlete-page">
+      <AthletePhoto
+        athlete={athlete}
+        actions={
+          <Link to="/my-athlete/edit" className="button">
+            Edit details
+          </Link>
+        }
+      >
+        <AthleteTitle athlete={athlete}>
+          <span className="muted small">Set by MARGEN</span>
+        </AthleteTitle>
+      </AthletePhoto>
+      <p className="muted small photo-privacy">Your small photo is shown to other athletes on events you&apos;re going to.</p>
+      <section className="card" aria-label="Your details">
+        <AthleteSeason athleteId={athlete.id} />
+        <AthleteFacts athlete={athlete} editTo="/my-athlete/edit" />
+      </section>
+      <section className="card section">
+        <AthleteRaces athleteId={athlete.id} />
+      </section>
       {editing && (
         <Dialog title="Edit your details" onClose={() => navigate("/my-athlete")}>
           <MyAthleteForm athlete={athlete} />
         </Dialog>
       )}
-    </>
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { NoticeProvider } from "../../components/Notice";
 import type { Athlete } from "../../data/queries";
@@ -66,16 +66,18 @@ describe("My athlete page", () => {
     athletes = [KAI];
     show();
     expect(screen.getByRole("heading", { name: "Kai Lenny" })).toBeInTheDocument();
-    expect(screen.getAllByText("Hawaii, United States")).not.toHaveLength(0);
+    expect(screen.getByText(/^Paia, Hawaii, \d+ years old$/)).toBeInTheDocument();
     // Each section has its own Edit, opening the same window, Clubs & sponsors included: athletes keep their own.
-    for (const section of ["athlete details", "clubs & sponsors", "contact", "kit"])
+    for (const section of ["kit", "contact", "clubs and sponsors"])
       expect(screen.getByRole("link", { name: `Edit ${section}` })).toHaveAttribute("href", "/my-athlete/edit");
-    expect(screen.getByText("Your status (active or former) is set by MARGEN.")).toBeInTheDocument();
+    expect(screen.getByText("Set by MARGEN")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByText(/notes/i)).not.toBeInTheDocument();
     for (const text of ["Hawaiian Canoe Club", "Red Bull, Naish", "OC1, SUP", "+1 808 555 0100", "KAI"]) expect(screen.getByText(text)).toBeInTheDocument();
     // The events they go to, which they add and remove themselves.
-    expect(screen.getByRole("link", { name: "Molokai Hoe" })).toHaveAttribute("href", "/events/e1");
+    const events = screen.getByRole("heading", { name: /^Events/ }).closest("section")!;
+    expect(within(events).getByRole("link", { name: "Molokai Hoe" })).toHaveAttribute("href", "/events/e1");
+    expect(screen.getByRole("heading", { name: "2027 season" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove Molokai Hoe" })).toBeInTheDocument();
   });
 
