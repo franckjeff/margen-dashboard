@@ -12,7 +12,8 @@ export function AdminTasksSection() {
         it's for, and if you like a due date, its project, the order it's about and a description. The description can hold
         pictures (<Ui>Picture</Ui>, or paste or drop them in, when adding the task or later with <Ui>Edit</Ui>; take one out and
         save, and it's deleted for good); the person it's for sees them, and the
-        email says a picture is there. The person you give it to gets an email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
+        email says a picture is there. On the task's page, admins can also drop pictures and files straight onto <em>Description</em>, or
+        click <Ui>Add files</Ui>: PDF, Excel, CSV, Word and text files are listed under the text, up to 10 MB each, for everyone who sees the task. The person you give it to gets an email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
         these off on the Email settings page if you'd rather not. A task's <em>History</em> shows every change, such as its status, due date or who it's for, with when and who made it. Only admins see which order a task is about, there and in the emails about it; a factory also sees its own orders.
       </p>
       <ul>
@@ -53,7 +54,8 @@ export function AdminTasksSection() {
         <li>
           <strong>Review.</strong> When the Designer sends a version, the task comes to whoever created it (for an automation account, the person
           it works for), with an email. <Ui>Approve</Ui> marks it done; <Ui>Ask for changes</Ui> sends it back with your note and any
-          screenshots you drop or paste in, such as the client&apos;s. Any admin can
+          screenshots you drop or paste in, such as the client&apos;s. The Designer then updates the same version for small changes, or starts a new
+          one. Any admin can
           decide; automation accounts can&apos;t.
         </li>
         <li>
@@ -65,7 +67,7 @@ export function AdminTasksSection() {
         </li>
         <li>
           <strong>Tidy up.</strong> <Ui>Delete</Ui> beside a file or a folder on the task removes it, a folder with everything in it. You, Marketing and the
-          Designer can, but nothing in a version that&apos;s approved or in review. OneDrive&apos;s recycle bin keeps it for a while.
+          Designer can, but nothing in a version that&apos;s approved or in review. OneDrive&apos;s recycle bin keeps it for a while. A deleted version&apos;s number is used again, unless it was approved.
         </li>
         <li>
           <strong>No design needed after all?</strong> Click <Ui>Close without approval</Ui> and say why. An approved task can be reopened: its

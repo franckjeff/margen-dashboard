@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type DragEvent, createContext, useContext, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
+import { useDrop } from "../../components/useDrop";
 import { invalidate, useDbAction } from "../../data/mutations";
 import { type Task, keys, useDesignReviews } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
@@ -17,7 +18,7 @@ import { FolderIcon, type FolderChoice, FolderPick, folderProblem, Trail, choose
 // A design task's files in OneDrive: its folder, a folder for each version of the design (V1, V2…), and the review.
 // Files dropped on the section go to the latest version; dropped on an open folder, to that folder.
 
-type Upload = { key: string; file: File; folder: FolderRef; sent: number; state: "waiting" | "sending" | "failed"; error?: string; stop: AbortController };
+type Upload = { key: string; file: File; folder: FolderRef; replace: boolean; sent: number; state: "waiting" | "sending" | "failed"; error?: string; stop: AbortController };
 
 const STATES: Record<string, { text: string; tone: string }> = {
   in_review: { text: "In review", tone: "warn" },
@@ -29,34 +30,6 @@ const STATES: Record<string, { text: string; tone: string }> = {
 type Section = { task: Task; latest: Version | undefined; versions: Version[]; add: (files: File[], folder: FolderRef, version: FolderRef | null) => void };
 const SectionContext = createContext<Section | null>(null);
 
-// Dragging files over an element: whether they're over it, and what it does with them.
-function useDrop(enabled: boolean, onFiles: (files: File[]) => void) {
-  const [over, setOver] = useState(false);
-  return {
-    over,
-    handlers: {
-      onDragOver: (e: DragEvent) => {
-        if (!e.dataTransfer.types.includes("Files")) return;
-        // Always caught, so a file dropped where it can't go doesn't open in place of the app.
-        e.preventDefault();
-        e.stopPropagation();
-        if (enabled) setOver(true);
-        else e.dataTransfer.dropEffect = "none";
-      },
-      onDragLeave: (e: DragEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
-      },
-      onDrop: (e: DragEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setOver(false);
-        const files = [...e.dataTransfer.files];
-        if (enabled && files.length) onFiles(files);
-      },
-    },
-  };
-}
-
 export function DesignFiles({ task }: { task: Task }) {
   const queryClient = useQueryClient();
   const { notify } = useNotice();
@@ -64,6 +37,9 @@ export function DesignFiles({ task }: { task: Task }) {
   const overview = useDesignOverview(task);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [choosing, setChoosing] = useState(false);
+  // Files waiting for a choice: between updating the latest version and a new one, or what to do about names already there.
+  const [updating, setUpdating] = useState<File[] | null>(null);
+  const [clash, setClash] = useState<{ files: File[]; folder: FolderRef; names: string[] } | null>(null);
   // The folder being looked at, when it isn't the task's own.
   const [at, setAt] = useState<FolderRef | null>(null);
   const data = overview.data;
@@ -81,6 +57,7 @@ export function DesignFiles({ task }: { task: Task }) {
     window.addEventListener("beforeunload", warn);
     const renamed: string[] = [];
     let added = 0;
+    let replaced = 0;
     let failed = 0;
     try {
       await inParallel(
@@ -88,9 +65,12 @@ export function DesignFiles({ task }: { task: Task }) {
           if (u.stop.signal.aborted) return;
           change(u.key, { state: "sending", error: undefined, sent: 0 });
           try {
-            const name = await addDesignFile(task.id, u.folder.id, u.file, (sent) => change(u.key, { sent }), u.stop.signal);
-            if (name !== u.file.name) renamed.push(`${u.file.name} was already there, so yours is ${name}`);
-            added += 1;
+            const saved = await addDesignFile(task.id, u.folder.id, u.file, u.replace, (sent) => change(u.key, { sent }), u.stop.signal);
+            if (saved.replaced) replaced += 1;
+            else {
+              added += 1;
+              if (saved.name !== u.file.name) renamed.push(`${u.file.name} was already there, so yours is ${saved.name}`);
+            }
             setUploads((all) => all.filter((x) => x.key !== u.key));
           } catch (e) {
             if (u.stop.signal.aborted) return;
@@ -104,21 +84,37 @@ export function DesignFiles({ task }: { task: Task }) {
     }
     await refresh();
     const where = batch[0].folder.name;
-    if (failed) notify("error", `${added ? `Added ${plural(added, "file")} to ${where}; ` : ""}${plural(failed, "file")} couldn't be added. Use Try again.`);
-    else if (added) notify("success", `Added ${added === 1 ? "1 file" : plural(added, "file")} to ${where}.${renamed.length ? ` ${renamed.join(". ")}.` : ""}`);
+    const done = [added && `Added ${plural(added, "file")} to ${where}`, replaced && `Replaced ${plural(replaced, "file")} in ${where}`].filter(Boolean).join(". ");
+    if (failed) notify("error", `${done ? `${done}. ` : ""}${plural(failed, "file")} couldn't be added. Use Try again.`);
+    else if (done) notify("success", `${done}.${renamed.length ? ` ${renamed.join(". ")}.` : ""}`);
   };
-  const start = (files: File[], folder: FolderRef) => {
-    const full = files.filter((f) => f.size > 0);
-    if (full.length < files.length) notify("error", "Empty files and folders can't be dropped here. Add the files inside them.");
-    const batch: Upload[] = full.map((file, n) => ({ key: `${Date.now()}-${n}-${file.name}`, file, folder, sent: 0, state: "waiting", stop: new AbortController() }));
+  const start = (files: File[], folder: FolderRef, replace: boolean) => {
+    const batch: Upload[] = files.map((file, n) => ({ key: `${Date.now()}-${n}-${file.name}`, file, folder, replace, sent: 0, state: "waiting", stop: new AbortController() }));
     if (!batch.length) return;
     setUploads((all) => [...all, ...batch]);
     void send(batch);
   };
+  // Without what can't be sent, saying so.
+  const sendable = (files: File[]) => {
+    const full = files.filter((f) => f.size > 0);
+    if (full.length < files.length) notify("error", "Empty files and folders can't be dropped here. Add the files inside them.");
+    return full;
+  };
+  // Asks first when names are already taken there. If that can't be checked, both files are kept.
+  const startChecked = async (files: File[], folder: FolderRef) => {
+    const there = await callDesigns<Folder>({ action: "folder", task_id: task.id, folder_id: folder.id })
+      .then((f) => new Set(f.files.map((x) => x.name.toLowerCase())))
+      .catch(() => new Set<string>());
+    const names = files.map((f) => f.name).filter((n) => there.has(n.toLowerCase()));
+    if (names.length) setClash({ files, folder, names });
+    else start(files, folder, false);
+  };
   // To a chosen folder. An older version isn't where new work usually goes, so that's asked first.
-  const add = async (files: File[], folder: FolderRef, version: FolderRef | null) => {
+  const add = async (dropped: File[], folder: FolderRef, version: FolderRef | null) => {
+    const files = sendable(dropped);
+    if (!files.length) return;
     if (version && latest && version.id !== latest.id && !(await ask(`Add to ${version.name}?\n\n${latest.name} is the latest version.`))) return;
-    start(files, folder);
+    await startChecked(files, folder);
   };
 
   const newVersion = useDbAction({
@@ -135,14 +131,18 @@ export function DesignFiles({ task }: { task: Task }) {
         else notify("success", `${(made as FolderRef).name} is ready: drop your design in it.`);
       },
     });
-  // To the latest version, starting V1 when there's none, or the next when the latest has been reviewed.
-  const addToLatest = async (files: File[]) => {
-    if (!latest) return startVersion((v) => start(files, v));
-    if (!latest.status) return start(files, latest);
-    if (await ask(`Start a new version?\n\n${latest.name} has been reviewed, so it's closed. Your ${files.length === 1 ? "file goes" : "files go"} in the next one.`))
-      startVersion((v) => start(files, v));
+  // To the latest version, starting V1 when there's none, or the next when the latest is approved. When it needs changes,
+  // the Designer says whether they're small enough to update it.
+  const addToLatest = async (dropped: File[]) => {
+    const files = sendable(dropped);
+    if (!files.length) return;
+    if (!latest) return startVersion((v) => start(files, v, false));
+    if (latest.status === "changes_requested") return setUpdating(files);
+    if (!latest.status) return startChecked(files, latest);
+    if (await ask(`Start a new version?\n\n${latest.name} is approved, so it's closed. Your ${files.length === 1 ? "file goes" : "files go"} in the next one.`))
+      startVersion((v) => start(files, v, false));
   };
-  const target = !latest ? "V1" : latest.status ? "a new version" : latest.name;
+  const target = !latest ? "V1" : latest.status === "changes_requested" ? `${latest.name} or a new version` : latest.status ? "a new version" : latest.name;
   const drop = useDrop(canAdd && !inReview && !newVersion.isPending, (files) => void addToLatest(files));
   const trail = data?.trail ?? [];
   const here = at ?? trail.at(-1);
@@ -225,9 +225,62 @@ export function DesignFiles({ task }: { task: Task }) {
         </SectionContext.Provider>
       )}
       {choosing && <ChooseFolderDialog task={task} onClose={() => setChoosing(false)} />}
+      {updating && latest && (
+        <Dialog title={`Update ${latest.name}, or start a new version?`} onClose={() => setUpdating(null)}>
+          <div className="stack">
+            <FileNames names={updating.map((f) => f.name)} />
+            <p>
+              <strong>Update {latest.name}</strong> for small changes. Files with the same name are replaced, and the others are added.
+            </p>
+            <p>
+              <strong>New version</strong> for bigger changes. {latest.name} stays as it was.
+            </p>
+            <div className="form-actions">
+              <button type="button" className="primary" onClick={() => (setUpdating(null), start(updating, latest, true))}>
+                Update {latest.name}
+              </button>
+              <button type="button" onClick={() => (setUpdating(null), startVersion((v) => start(updating, v, false)))}>
+                New version
+              </button>
+              <button type="button" onClick={() => setUpdating(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {clash && (
+        <Dialog title={`Already in ${clash.folder.name}`} onClose={() => setClash(null)}>
+          <div className="stack">
+            <FileNames names={clash.names} />
+            <p>
+              Replace {clash.names.length === 1 ? "it with yours" : "them with yours"}, or keep both? With both, yours gets a number after its name.
+            </p>
+            <div className="form-actions">
+              <button type="button" className="primary" onClick={() => (setClash(null), start(clash.files, clash.folder, true))}>
+                Replace
+              </button>
+              <button type="button" onClick={() => (setClash(null), start(clash.files, clash.folder, false))}>
+                Keep both
+              </button>
+              <button type="button" onClick={() => setClash(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </section>
   );
 }
+
+const FileNames = ({ names }: { names: string[] }) => (
+  <ul className="sent-files">
+    {names.map((n) => (
+      <li key={n}>{n}</li>
+    ))}
+  </ul>
+);
 
 function NeedsFolder({ overview, onChoose }: { overview: Overview; onChoose: () => void }) {
   const { access, problem } = overview;

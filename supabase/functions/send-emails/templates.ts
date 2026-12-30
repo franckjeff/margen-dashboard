@@ -479,7 +479,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
           subject: `Changes requested: ${d.design_version} of ${d.task_title}`,
           ...page(
             `${d.design_version} needs changes`,
-            [hello, `${d.decided_by || "MARGEN"} asked for changes to ${d.design_version} of "${d.task_title}". Put them in a new version, then send that one for review.`],
+            [hello, `${d.decided_by || "MARGEN"} asked for changes to ${d.design_version} of "${d.task_title}". Update its files, or start a new version for bigger changes, then send it for review.`],
             [
               ["Task", d.task_title],
               ["What to change", d.design_note],

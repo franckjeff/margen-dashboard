@@ -74,7 +74,8 @@ function serve(answers: Record<string, unknown>) {
 }
 const file = (name = "logo.ai") => new File(["12345"], name);
 const drop = (el: Element, files: File[]) => fireEvent.drop(el, { dataTransfer: { files, types: ["Files"] } });
-const uploadsTo = () => server.call.mock.calls.map(([b]) => b).filter((b) => b.action === "upload").map((b) => b.folder_id);
+const uploads = () => server.call.mock.calls.map(([b]) => b).filter((b) => b.action === "upload");
+const uploadsTo = () => uploads().map((b) => b.folder_id);
 const section = () => screen.getByRole("heading", { name: "Design files" }).closest("section")!;
 
 beforeEach(() => {
@@ -116,12 +117,43 @@ describe("adding design files", () => {
     await waitFor(() => expect(uploadsTo()).toEqual(["v1"]));
   });
 
-  it("puts files in a new version when the latest has been reviewed", async () => {
-    serve({ overview: overview({ versions: [version(2, "changes_requested"), version(1)], latest_files: [] }) });
-    show(<DesignFiles task={task("changes_requested")} />);
+  it("puts files in a new version when the latest is approved", async () => {
+    serve({ overview: overview({ versions: [version(2, "approved"), version(1)], latest_files: [] }) });
+    show(<DesignFiles task={task("approved")} />);
     await screen.findByText(/to add it to a new version/);
     drop(section(), [file()]);
     await waitFor(() => expect(uploadsTo()).toEqual(["v9"]));
+  });
+
+  it.each([
+    ["Update V2", "v2", true],
+    ["New version", "v9", undefined],
+  ])("after changes were asked for, %s decides where files go", async (button, folder, replace) => {
+    serve({ overview: overview({ versions: [version(2, "changes_requested"), version(1)] }), upload: { upload_url: "https://up", replaces: Boolean(replace) } });
+    show(<DesignFiles task={task("changes_requested")} />);
+    await screen.findByText(/to add it to V2 or a new version/);
+    drop(section(), [file()]);
+    const box = await screen.findByRole("dialog", { name: "Update V2, or start a new version?" });
+    expect(uploadsTo()).toEqual([]);
+    await userEvent.click(within(box).getByRole("button", { name: button }));
+    await waitFor(() => expect(uploadsTo()).toEqual([folder]));
+    expect(uploads()[0].replace).toBe(replace);
+    expect(await screen.findByText(replace ? /Replaced 1 file in V2/ : /Added 1 file to V9/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Replace", true],
+    ["Keep both", undefined],
+  ])("asks when the name is already there: %s", async (button, replace) => {
+    const there = { id: "x", name: "LOGO.ai", size: 5, modified_at: null, added_by: "Dan", preview: null, can_delete: false };
+    serve({ overview: overview({ versions: [version(2)] }), folder: { ...folder("v2"), files: [there] } });
+    show(<DesignFiles task={task()} />);
+    await screen.findByText(/to add it to V2/);
+    drop(section(), [file(), file("new.ai")]);
+    const box = await screen.findByRole("dialog", { name: "Already in V2" });
+    expect(within(box).queryByText("new.ai")).toBeNull();
+    await userEvent.click(within(box).getByRole("button", { name: button }));
+    await waitFor(() => expect(uploads().map((u) => u.replace)).toEqual([replace, replace]));
   });
 
   it("keeps a failed file, with Try again", async () => {
@@ -249,7 +281,8 @@ describe("the review", () => {
   it.each([
     ["no version", { versions: [], latest_files: [] }, "Start a version and add your design to it first."],
     ["an empty version", { latest_files: [] }, "Add your design to V2 first."],
-    ["a version already reviewed", { versions: [version(2, "changes_requested")], latest_files: [] }, "V2 has been reviewed: start a new version for your changes."],
+    ["an approved version", { versions: [version(2, "approved")], latest_files: [] }, "V2 is approved: start a new version for your changes."],
+    ["one that hasn't changed since changes were asked for", { versions: [version(2, "changes_requested")], latest_unchanged: true }, "Update V2, or start a new version, first."],
   ])("can't be asked for with %s", async (_, extra, why) => {
     serve({ overview: overview(extra) });
     show(<DesignFiles task={task()} />);

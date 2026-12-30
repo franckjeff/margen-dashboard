@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNotice } from "../../components/Notice";
 import { MAX_PICTURES, Thumb, isPicture, refusedMessage, sortOut } from "../../components/PicturePicker";
-import { BUG_FILE_ACCEPT, BUG_FILE_KINDS, PICTURE_TYPES, pictureLink, uploadBugFile } from "../../lib/pictures";
+import { BUG_FILE_ACCEPT, BUG_FILE_KINDS, PICTURE_TYPES, pictureLink, uploadFile } from "../../lib/pictures";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 
 // Screenshots and files on a bug report (see the bug_report_pictures and bug_report_files migrations): added when
@@ -29,7 +29,7 @@ export async function storeBugPictures(bugId: string, files: File[]) {
   let failed = 0;
   for (const file of files) {
     try {
-      await uploadBugFile(file, bugId);
+      await uploadFile(file, { bug_report_id: bugId });
     } catch {
       failed++;
     }
@@ -40,7 +40,7 @@ export async function storeBugPictures(bugId: string, files: File[]) {
 const sizeOf = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 // A document's download link, under its own name.
-function DocumentLink({ id, name, size }: { id: string; name: string; size: number }) {
+export function DocumentLink({ id, name, size }: { id: string; name: string; size: number }) {
   const [link, setLink] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let live = true;

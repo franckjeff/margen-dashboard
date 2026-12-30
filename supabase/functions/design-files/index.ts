@@ -18,7 +18,8 @@
 //   folder      { task_id, folder_id }               what's in a folder.
 //   new_folder  { task_id, folder_id, name }
 //   new_version { task_id }                          the next V folder in the task's folder.
-//   upload      { task_id, folder_id, name, size }   a one-off link; the browser sends the file straight to Microsoft.
+//   upload      { task_id, folder_id, name, size, replace? }   replace: instead of a file with that name, whose earlier
+//               contents OneDrive keeps. Gives a one-off link; the browser sends the file straight to Microsoft.
 //   uploaded    { task_id, item_id }                 records who added it.
 //   download    { task_id, item_id }                 a short-lived link.
 //   delete      { task_id, item_id }                 a file inside the task's folder, to OneDrive's recycle bin.
@@ -31,7 +32,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { eventsRoot } from "../_shared/orderFolders.ts";
 import { allUnder, childrenOf, cleanId, copyFile, drive, ensureFolder, env, filesUnder, graph, type Item, itemAtTop, itemById, makeFolder, Problem, said, trailTo } from "./graph.ts";
-import { folderKept, foldersInPath, nameProblem, nextVersion, pathProblem, versionNumber } from "./names.ts";
+import { folderKept, foldersInPath, nameProblem, nextVersion, pathProblem, sameFiles, versionClosed, versionNumber } from "./names.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB
@@ -254,10 +255,19 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return (data ?? []) as Review[];
     };
+    // The review that closes a folder to changes, if there is one: of the version it is, or is inside.
+    const closedBy = async (trail: Item[]) => {
+      const reviews = await reviewsOf(trail.map((i) => i.id));
+      if (!reviews.length) return null;
+      const version = reviews[0].version_folder_id;
+      const needsChanges = reviews.every((r) => r.status === "changes_requested" && r.version_folder_id === version);
+      const latest = needsChanges && versionsIn(await childrenOf(cleanId(access.folder_id)))[0]?.id === version;
+      return versionClosed(reviews.map((r) => r.status), latest) ? reviews[0] : null;
+    };
     const mayAdd = async (trail: Item[]) => {
       if (!access.can_add) throw new Problem(403, "You can't add to this design's folders.");
-      const [closed] = await reviewsOf(trail.map((i) => i.id));
-      if (closed) throw new Problem(409, `${closed.version_name} was sent for review, so it's closed. Make a new version for your changes.`);
+      const closed = await closedBy(trail);
+      if (closed) throw new Problem(409, `${closed.version_name} is closed. Make a new version for your changes.`);
     };
     // What's inside the task's own folder can be deleted by the people who see its design; by its Designer until it's
     // finished. Admins can also delete files elsewhere in the approved folder.
@@ -280,6 +290,7 @@ Deno.serve(async (req) => {
       items
         .filter((i) => i.folder && versionNumber(i.name) !== null)
         .sort((a, b) => versionNumber(b.name)! - versionNumber(a.name)! || (b.lastModifiedDateTime ?? "").localeCompare(a.lastModifiedDateTime ?? ""));
+    const sentFile = (f: Item): SentFile => ({ id: f.id, name: f.name, size: f.size ?? 0, tag: f.cTag ?? "" });
     const picture = (i: Item, size: "medium" | "large" = "medium") => i.thumbnails?.[0]?.[size]?.url ?? null;
 
     if (body.action === "overview") {
@@ -306,6 +317,8 @@ Deno.serve(async (req) => {
           ],
         };
       }
+      const sentBefore = versions[0] ? reviews.filter((r) => r.version_folder_id === versions[0].id) : [];
+      const latestFiles = access.can_send && versions[0] && !versionClosed(sentBefore.map((r) => r.status), true) ? (await filesUnder(versions[0].id)).map(sentFile) : [];
       return reply(200, {
         access,
         needs_folder: false,
@@ -314,7 +327,9 @@ Deno.serve(async (req) => {
         versions: versions.map((v) => ({ id: v.id, name: v.name, items: v.folder?.childCount ?? 0, status: reviews.find((r) => r.version_folder_id === v.id)?.status ?? null })),
         review,
         // What Send for review would send, for the task's Designer.
-        latest_files: access.can_send && versions[0] && !reviews.some((r) => r.version_folder_id === versions[0].id) ? (await filesUnder(versions[0].id)).map((f) => f.name) : [],
+        latest_files: latestFiles.map((f) => f.name),
+        // Whether it's still what changes were asked for: there's nothing new to review then.
+        latest_unchanged: Boolean(latestFiles.length && sentBefore[0] && sameFiles(sentBefore[0].files, latestFiles)),
       });
     }
 
@@ -337,7 +352,7 @@ Deno.serve(async (req) => {
         id: item.id,
         name: item.name,
         web_url: item.webUrl ?? null,
-        can_add: access.can_add && !closed.length,
+        can_add: access.can_add && !(closed.length && (await closedBy(trail))),
         folders: inFolders.map((i) => ({ ...brief(i), items: i.folder?.childCount ?? 0, can_delete: canDelete && !reviewed.has(i.id) })),
         files: items
           .filter((i) => i.file)
@@ -371,8 +386,8 @@ Deno.serve(async (req) => {
       if (access.state === "in_review") throw new Problem(409, "This design is in review. Withdraw it, or wait for the decision, before starting a new version.");
       const found = await taskFolder();
       if (!found) throw new Problem(409, "The task's folder isn't there any more. Choose another first.");
-      // Nor the number of a reviewed version whose folder was deleted since: the history would name two alike.
-      const { data: past } = await admin.from("design_reviews").select("version_name").eq("task_id", task);
+      // A deleted version's number is used again, unless it was approved.
+      const { data: past } = await admin.from("design_reviews").select("version_name").eq("task_id", task).eq("status", "approved");
       let taken: string[] = (past ?? []).map((r) => r.version_name);
       for (let tries = 0; tries < 6; tries++) {
         // Read again each time: someone else may have just made one.
@@ -395,18 +410,33 @@ Deno.serve(async (req) => {
       if (!Number.isFinite(size) || size <= 0) throw new Problem(400, "The file is empty.");
       if (size > MAX_UPLOAD) throw new Problem(400, "The file is too large: 2 GB at most.");
       const name = safeName(String(body.name ?? ""));
-      const res = await graph(`${drive()}/items/${item.id}:/${encodeURIComponent(name)}:/createUploadSession`, {
+      const there = body.replace === true ? (await childrenOf(item.id)).find((i) => i.file && i.name.toLowerCase() === name.toLowerCase()) : undefined;
+      if (there) {
+        // One moved here from a version that was approved, or is in review.
+        const { data: used, error } = await admin.from("design_reviews").select("id").in("status", ["in_review", "approved"]).contains("files", JSON.stringify([{ id: there.id }])).limit(1);
+        if (error) throw error;
+        if (used.length) throw new Problem(409, `${there.name} is part of a design that's approved or in review, so it can't be replaced.`);
+      }
+      const res = await graph(`${drive()}/items/${item.id}:/${encodeURIComponent(there?.name ?? name)}:/createUploadSession`, {
         method: "POST",
-        body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "rename" } }),
+        body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": there ? "replace" : "rename" } }),
       });
       if (!res.ok) throw said(res.status);
-      return reply(200, { upload_url: (await res.json()).uploadUrl });
+      return reply(200, { upload_url: (await res.json()).uploadUrl, replaces: Boolean(there) });
     }
 
     if (body.action === "uploaded") {
       if (!access.can_add) throw new Problem(403, "You can't add to this design's folders.");
       const { item, trail } = await inside(body.item_id, "file");
       if (Date.now() - Date.parse(item.lastModifiedDateTime ?? "") > 60 * 60 * 1000) throw new Problem(409, "That file was added a while ago.");
+      if (body.replaced === true) {
+        await mayAdd(trail.slice(0, -1));
+        await Promise.all([
+          admin.from("design_files").upsert({ item_id: item.id, task_id: task, added_by: me, added_by_name: myName, added_at: new Date().toISOString() }, { onConflict: "item_id" }),
+          log(task, `${item.name} replaced in ${placeName(trail.slice(0, -1))}`),
+        ]);
+        return reply(200, { name: item.name });
+      }
       const { data: known } = await admin.from("design_files").select("item_id").eq("item_id", item.id).maybeSingle();
       if (!known) await Promise.all([rememberAdded(task, item.id), log(task, `${item.name} added to ${placeName(trail.slice(0, -1))}`)]);
       return reply(200, { name: item.name });
@@ -535,8 +565,10 @@ Deno.serve(async (req) => {
       if (!found) throw new Problem(409, "The task's folder isn't there any more. Ask an admin to choose another.");
       const [latest] = versionsIn(await childrenOf(found.item.id));
       if (!latest) throw new Problem(409, "Start a version and add your design to it first.");
-      const files = (await filesUnder(latest.id)).map((f): SentFile => ({ id: f.id, name: f.name, size: f.size ?? 0, tag: f.cTag ?? "" }));
+      const files = (await filesUnder(latest.id)).map(sentFile);
       if (!files.length) throw new Problem(409, `Add your design to ${latest.name} first.`);
+      const [before] = await reviewsOf([latest.id]);
+      if (before?.status === "changes_requested" && sameFiles(before.files, files)) throw new Problem(409, `${latest.name} hasn't changed since changes were asked for. Update its files first.`);
       const { error } = await admin.rpc("send_design_review", {
         p_user: me,
         p_task: task,

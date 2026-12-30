@@ -201,4 +201,7 @@ label + .picture-add { margin-top: 14px; }
 .rich-input li > p, .rich-text li > p { margin: 0; }
 .rich-text { font-weight: 400; overflow-wrap: anywhere; }
 .rich-text a, .rich-input a { text-decoration: underline; }
-
+/* A task's description takes files dropped anywhere on it. */
+.task-description.drop-over { background: var(--surface-dim); outline: 2px dashed var(--ocean); outline-offset: -2px; }
+.task-description .section-head h2 { margin-right: auto; }
+.task-description .drop-hint { margin: 10px 0 0; }

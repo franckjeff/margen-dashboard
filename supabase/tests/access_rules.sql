@@ -1535,7 +1535,6 @@ select pg_temp.check('bug pictures: an admin adds one to any report', 'admin', $
 select pg_temp.check('bug files: the reporter adds a spreadsheet, stored as .xlsx', 'club', $q$with x as (insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1001', 'Sizes.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 10, auth.uid()) returning path) select count(*) from x where path like 'bug-reports/0000ace5-0000-4000-8000-0000000b1001/%.xlsx'$q$, '1');
 select pg_temp.check('bug files: a PDF and a CSV too', 'admin', $q$with x as (insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1002', 'a.pdf', 'application/pdf', 10, auth.uid()), ('0000ace5-0000-4000-8000-0000000b1002', 'a.csv', 'text/csv', 10, auth.uid()) returning path) select count(*) filter (where path like '%.pdf') + 10 * count(*) filter (where path like '%.csv') from x$q$, '11');
 select pg_temp.check('bug files: not a web page', 'admin', $q$insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1002', 'a.html', 'text/html', 10, auth.uid())$q$, 'error');
-select pg_temp.check('bug files: no documents in a task', 'admin', $q$insert into public.files (task_id, name, content_type, size_bytes, uploaded_by) values ((select id from public.tasks limit 1), 'a.pdf', 'application/pdf', 10, auth.uid())$q$, 'error');
 select pg_temp.check('bug files: no documents as an item image', 'admin', $q$insert into public.files (item_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000e0001', 'a.pdf', 'application/pdf', 10, auth.uid())$q$, 'error');
 select pg_temp.check('bug pictures: a factory can''t add one', 'factory', $q$insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1001', 's.png', 'image/png', 10, auth.uid())$q$, 'denied');
 insert into public.files (id, bug_report_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000b2001', '0000ace5-0000-4000-8000-0000000b1001', 'a.png', 'image/png', 10);
@@ -2212,6 +2211,27 @@ select pg_temp.check('files: admin can''t say someone else added it', 'admin',
   format($q$insert into public.files (task_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.png', 'image/png', 10, %L)$q$, pg_temp.user_id('factory')), 'denied');
 select pg_temp.check('files: only pictures', 'admin',
   $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.svg', 'image/svg+xml', 10)$q$, 'error');
+-- Documents on tasks (task_files migration): the same people add, see and remove them as the task's pictures.
+select pg_temp.check('files: admin adds a document to a task, in its folder', 'admin',
+  $q$with x as (insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'sizes.pdf', 'application/pdf', 10) returning id, path) select count(*) from x where path = 'tasks/0000ace5-0000-4000-8000-0000000a0001/' || id || '.pdf'$q$, '1');
+select pg_temp.check('files: ' || w || ' can''t add a document to a task', w,
+  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'sizes.pdf', 'application/pdf', 10)$q$, 'denied') from unnest(array['factory', 'marketing', 'designer', 'club', 'dealer', 'anon']) w;
+select pg_temp.check('files: a call takes no document', 'marketing',
+  $q$insert into public.files (call_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000c0001', 'sizes.pdf', 'application/pdf', 10)$q$, 'error');
+create function pg_temp.document_on_task_1() returns uuid language sql security definer as $f$
+  insert into public.files (task_id, name, content_type, size_bytes, created_at)
+  values ('0000ace5-0000-4000-8000-0000000a0001', 'sizes.pdf', 'application/pdf', 10, now() - interval '2 days') returning id;
+$f$;
+create function pg_temp.sweep_pictures() returns void language sql security definer as $f$ select private.remove_abandoned_pictures(); $f$;
+select pg_temp.check('files: a task''s document stays when its description is saved, and through the daily cleanup', 'admin', $q$do $d$ declare f uuid := pg_temp.document_on_task_1(); begin
+  update public.tasks set description = '<p>Nothing here</p>' where id = '0000ace5-0000-4000-8000-0000000a0001';
+  perform pg_temp.sweep_pictures();
+  if not exists (select 1 from public.files where id = f) then raise exception 'gone'; end if; end $d$$q$, 'ok');
+select pg_temp.check('files: ' || w || ' and a task''s document', w, $q$do $d$ declare f uuid := pg_temp.document_on_task_1(); begin
+  if (select count(*) from public.files where id = f) <> $q$ || n || $q$ then raise exception 'wrong'; end if; end $d$$q$, 'ok')
+from (values ('factory', 1), ('factory_b', 0), ('marketing', 1), ('designer', 0), ('club', 0)) v(w, n);
+select pg_temp.check('files: factory can''t remove its task''s document', 'factory', $q$do $d$ declare f uuid := pg_temp.document_on_task_1(); begin
+  delete from public.files where id = f; if found then raise exception 'removed'; end if; end $d$$q$, 'ok');
 select pg_temp.check('files: nobody changes one', 'admin', $q$update public.files set name = 'x'$q$, 'denied');
 select pg_temp.check('files: factory can''t remove its task''s picture', 'factory', $q$with x as (delete from public.files returning 1) select count(*) from x$q$, '0');
 select pg_temp.check('files: admin removes one, and it''s queued for deletion from R2', 'admin', 'select pg_temp.remove_picture_1()', '1');
@@ -3338,6 +3358,15 @@ select pg_temp.check('review: needs files', 'designer', $q$select pg_temp.send(1
 select pg_temp.check('review: only the task''s designer sends it', 'designer', $q$select pg_temp.send(1, who => 'designer_b')$q$, 'denied');
 select pg_temp.check('review: not a task without the label', 'designer', $q$select pg_temp.send(4)$q$, 'denied');
 select pg_temp.check('review: not twice at once', 'designer', $q$do $d$ begin perform pg_temp.send(1); perform pg_temp.send(1, 'V2'); end $d$$q$, 'error');
+select pg_temp.check('review: the same version again after changes, not after approval', 'designer', $q$do $d$ declare r uuid; begin
+  r := pg_temp.send(1); perform pg_temp.act('admin'); perform public.decide_design_review(r, 'changes_requested', 'Wider'); perform pg_temp.act('designer');
+  r := pg_temp.send(1);
+  if (select state from public.task_designs where task_id = pg_temp.design_task(1)) <> 'in_review' or (select count(*) from public.design_reviews where task_id = pg_temp.design_task(1)) <> 2 then raise exception 'not sent'; end if;
+  perform pg_temp.act('admin'); perform public.decide_design_review(r, 'approved', '');
+  update public.tasks set status = 'in_progress' where id = pg_temp.design_task(1);
+  begin perform pg_temp.send(1); raise exception 'sent an approved version' using errcode = 'XX001'; exception when raise_exception then
+    if sqlerrm not like '%already approved%' then raise exception 'got %', sqlerrm using errcode = 'XX001'; end if; end;
+end $d$$q$, 'ok');
 select pg_temp.check('review: needs a folder that''s still approved', 'designer', $q$do $d$ begin perform pg_temp.act('admin'); perform public.remove_design_location('0000ace5-0000-4000-8000-0000000de5a1'); perform pg_temp.send(1); end $d$$q$, 'error');
 create function pg_temp.creator_is(how text) returns void language plpgsql security definer as $$ begin
   if how = 'disabled' then update public.profiles set disabled_at = now() where id = pg_temp.user_id('marketing');
@@ -3365,8 +3394,7 @@ end $d$$q$, 'ok');
 select pg_temp.check('review: the designer can''t reopen an approved one', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'approved'); perform pg_temp.act('designer'); update public.tasks set status = 'todo' where id = pg_temp.design_task(1); end $d$$q$, 'denied');
 select pg_temp.check('review: an admin reopens it, and the approval stays in its reviews', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'approved'); update public.tasks set status = 'todo' where id = pg_temp.design_task(1);
   if (select state from public.task_designs where task_id = pg_temp.design_task(1)) is not null or (select status from public.design_reviews where task_id = pg_temp.design_task(1)) <> 'approved' then raise exception 'wrong'; end if; end $d$$q$, 'ok');
-select pg_temp.check('review: a version sent back is closed, a new one can be sent', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'changes_requested', 'x'); perform pg_temp.send(1, 'V2'); end $d$$q$, 'ok');
-select pg_temp.check('review: the same version can''t be sent again', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'changes_requested', 'x'); perform pg_temp.send(1); end $d$$q$, 'error');
+select pg_temp.check('review: after a version is sent back, a new one can be sent', 'admin', $q$do $d$ begin perform pg_temp.decide('admin', 1, 'changes_requested', 'x'); perform pg_temp.send(1, 'V2'); end $d$$q$, 'ok');
 select pg_temp.check('review: a version taken back can be sent again', 'designer', $q$do $d$ begin perform pg_temp.decide('designer', 1, 'withdrawn'); perform pg_temp.send(1); end $d$$q$, 'ok');
 select pg_temp.check('review: only one decision', 'admin', $q$do $d$ declare r uuid := pg_temp.send(1); begin perform public.decide_design_review(r, 'approved'); perform public.decide_design_review(r, 'approved'); end $d$$q$, 'error');
 select pg_temp.check('review: the label stays on while in review', 'admin', $q$do $d$ begin perform pg_temp.send(1); delete from public.task_labels where task_id = pg_temp.design_task(1); end $d$$q$, 'denied');

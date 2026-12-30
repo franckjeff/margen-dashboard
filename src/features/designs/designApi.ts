@@ -31,6 +31,8 @@ export type Overview = {
   versions?: Version[];
   review?: { id: string; files: ReviewFile[]; changed: string[] } | null;
   latest_files?: string[];
+  // The latest version is still exactly what changes were asked for.
+  latest_unchanged?: boolean;
 };
 export type DesignFile = { id: string; name: string; size: number; modified_at: string | null; added_by: string | null; preview: string | null; can_delete: boolean };
 export type SubFolder = FolderRef & { items: number; can_delete: boolean };
@@ -49,14 +51,22 @@ export async function callDesigns<T>(body: Record<string, unknown>): Promise<T> 
 
 export const showPath = (path: string | null | undefined) => (path ?? "").split("/").join(" / ");
 
-// Adds a file to a folder, and records who added it. Gives back its name there: OneDrive numbers it when the name is taken.
-export async function addDesignFile(taskId: string, folderId: string, file: File, progress: (sent: number) => void, signal: AbortSignal) {
-  const { upload_url } = await callDesigns<{ upload_url: string }>({ action: "upload", task_id: taskId, folder_id: folderId, name: file.name, size: file.size });
+// Adds a file to a folder, and records who added it. Gives back its name there: OneDrive numbers it when the name is
+// taken, unless replace is set, which puts it in place of the file with that name.
+export async function addDesignFile(taskId: string, folderId: string, file: File, replace: boolean, progress: (sent: number) => void, signal: AbortSignal) {
+  const { upload_url, replaces = false } = await callDesigns<{ upload_url: string; replaces?: boolean }>({
+    action: "upload",
+    task_id: taskId,
+    folder_id: folderId,
+    name: file.name,
+    size: file.size,
+    ...(replace ? { replace } : {}),
+  });
   const itemId = await sendFile(upload_url, file, progress, signal);
-  if (!itemId) return file.name;
+  if (!itemId) return { name: file.name, replaced: replaces };
   // It's in OneDrive either way: without this it only shows no name for who added it.
-  const saved = await callDesigns<{ name: string }>({ action: "uploaded", task_id: taskId, item_id: itemId }).catch(() => null);
-  return saved?.name ?? file.name;
+  const saved = await callDesigns<{ name: string }>({ action: "uploaded", task_id: taskId, item_id: itemId, ...(replaces ? { replaced: true } : {}) }).catch(() => null);
+  return { name: saved?.name ?? file.name, replaced: replaces };
 }
 
 export async function openDesignFile(taskId: string, itemId: string) {

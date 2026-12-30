@@ -1,4 +1,4 @@
-import { folderKept, foldersInPath, nameProblem, nextVersion, pathProblem, versionNumber } from "../../../supabase/functions/design-files/names";
+import { folderKept, foldersInPath, nameProblem, nextVersion, pathProblem, sameFiles, versionClosed, versionNumber } from "../../../supabase/functions/design-files/names";
 import { write } from "../../../supabase/functions/send-emails/templates";
 import { folderNameFrom } from "./designApi";
 
@@ -24,6 +24,16 @@ describe("design folders' names", () => {
     [["V9", "V8"], "V10"],
     [["V10", "V9"], "V11"],
   ])("after %j comes %s", (names, next) => expect(nextVersion(names)).toBe(next));
+
+  it("closes a version in review, approved, or that needed changes and was followed by another", () => {
+    expect([versionClosed([], true), versionClosed(["changes_requested"], true)]).toEqual([false, false]);
+    expect([versionClosed(["changes_requested"], false), versionClosed(["in_review", "changes_requested"], true), versionClosed(["approved"], true)]).toEqual([true, true, true]);
+  });
+  it("knows whether a version is still what was sent", () => {
+    const f = (id: string, tag = "1", name = id) => ({ id, name, tag });
+    expect(sameFiles([f("a"), f("b")], [f("b"), f("a")])).toBe(true);
+    for (const now of [[f("a")], [f("a"), f("b", "2")], [f("a"), f("b", "1", "c")], [f("a"), f("c")], [f("a"), f("b"), f("c")]]) expect(sameFiles([f("a"), f("b")], now)).toBe(false);
+  });
 
   it.each([
     ["an approved version", { statuses: ["changes_requested", "approved"] }, /approved design/],

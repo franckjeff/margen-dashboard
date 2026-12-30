@@ -32,11 +32,13 @@ export function SendForReview({ task, overview, uploading }: { task: Task; overv
     ? "Wait until the files have been added."
     : !latest
       ? "Start a version and add your design to it first."
-      : latest.status
-        ? `${latest.name} has been reviewed: start a new version for your changes.`
+      : latest.status === "approved"
+        ? `${latest.name} is approved: start a new version for your changes.`
         : !overview.latest_files?.length
           ? `Add your design to ${latest.name} first.`
-          : null;
+          : overview.latest_unchanged
+            ? `Update ${latest.name}, or start a new version, first.`
+            : null;
   return (
     <div className="send-review">
       <button type="button" className="primary" disabled={Boolean(missing)} aria-describedby={missing ? "send-missing" : undefined} onClick={() => setOpen(true)}>
@@ -108,7 +110,7 @@ function SendDialog({ task, overview, version, onClose }: { task: Task; overview
           </span>
           <textarea rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Anything they should know or look at" />
         </label>
-        <p className="muted small">{version} is then closed: changes go in a new version.</p>
+        <p className="muted small">{version} is then closed until they&apos;ve decided.</p>
         <div className="form-actions">
           <button type="submit" className="primary" disabled={send.isPending}>
             {send.isPending ? "Sending…" : "Send for review"}
@@ -176,7 +178,9 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
           <summary>Changes asked for before ({earlier.length})</summary>
           {earlier.map((r) => (
             <div key={r.id}>
-              <p className="field-label">On {r.version_name}</p>
+              <p className="field-label">
+                On {r.version_name}, {formatDateTime(r.decided_at ?? r.sent_at)}
+              </p>
               <Said review={r} />
             </div>
           ))}
@@ -330,7 +334,7 @@ function DecisionDialog({ task, review, decision, changed, saving, onSave, onClo
         <p className="muted small">
           {approving
             ? `The task is marked Done, and ${task.design?.designer_name ?? "the Designer"} gets an email.`
-            : `The task goes back to ${task.design?.designer_name ?? "the Designer"}, who gets an email with your note, sees your screenshots on the task, and makes the next version.`}
+            : `The task goes back to ${task.design?.designer_name ?? "the Designer"}, who gets an email with your note, sees your screenshots on the task, and updates ${review.version_name} or makes a new version.`}
         </p>
         <div className="form-actions">
           <button type="submit" className="primary" disabled={saving || (!approving && !note.trim())}>

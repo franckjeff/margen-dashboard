@@ -5,7 +5,6 @@ import { useConfirm } from "../../components/Confirm";
 import { CopyLink } from "../../components/CopyLink";
 import { Dialog } from "../../components/Dialog";
 import { RecordHistory } from "../../components/RecordHistory";
-import { RichText } from "../../components/RichText";
 import { BackLink, Dash, StatusSelect } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord } from "../../data/mutations";
 import { type Task, useNotesAbout } from "../../data/queries";
@@ -20,6 +19,7 @@ import { NotesSection } from "../notes/NotesSection";
 import { DesignBadge, TaskBadge } from "./TaskBadge";
 import { TaskForm } from "./TaskForm";
 import { DueDate, useToggleDone } from "./TaskTick";
+import { TaskDescription } from "./taskFiles";
 import { OPEN_STATUSES, finishedByApproval, useChangesTask, useManagesTask, useOpensProjects } from "./taskRights";
 import { ownerName, taskPath } from "./tasks";
 
@@ -132,17 +132,16 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           </dl>
         </section>
         {/* The description in a section of its own; its Edit opens the same window as the details'. */}
-        <section className="card section half">
-          <div className="section-head">
-            <h2>Description</h2>
-            {isAdmin && (
+        <TaskDescription
+          task={task}
+          edit={
+            isAdmin && (
               <Link to={`${taskPath(task)}/edit`} className="button small">
                 Edit
               </Link>
-            )}
-          </div>
-          {task.description ? <RichText value={task.description} /> : <Dash />}
-        </section>
+            )
+          }
+        />
         {task.design && !(task.status === "done" && !task.design.folder_id) && <DesignFiles task={task} />}
         <section className="card section">
           <NotesSection subject={{ task_id: task.id }} placeholder="Add a note: an update, a question, what's left to do…" />

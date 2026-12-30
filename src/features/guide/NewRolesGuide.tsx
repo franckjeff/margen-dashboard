@@ -417,7 +417,7 @@ function DesignWorkSection() {
       </p>
       <p>
         Open the task to read what&apos;s needed and by when. Its details can hold pictures, such as the club&apos;s colours, its
-        logo or a sketch. If something is missing or unclear, add a note on the task: the
+        logo or a sketch, and files to download under the description. If something is missing or unclear, add a note on the task: the
         person who gave it to you reads it, and the conversation stays with the task.
       </p>
       <p>
@@ -427,18 +427,20 @@ function DesignWorkSection() {
       <ol>
         <li>
           Click <Ui>New version</Ui>, or just drop your files on <em>Design files</em>: they go to the latest version, and the first
-          drop makes V1. Nothing is overwritten: a file with the same name is kept beside the first. <Ui>New folder</Ui> adds a
+          drop makes V1. If a file with the same name is already there, choose <Ui>Replace</Ui> or{" "}
+          <Ui>Keep both</Ui>. <Ui>New folder</Ui> adds a
           folder inside a version, for example for fonts. <Ui>Delete</Ui> removes a file, or a folder and everything in it,
           unless its version is approved or in review. Ask MARGEN if you need it back.
         </li>
         <li>
           Click <Ui>Send for review</Ui> once your files are in the latest version. The task goes to the person who gave it to you,
-          with your message and the files. That version is then closed. You still see the task, and can add notes, or{" "}
+          with your message and the files. That version is closed until they decide. You still see the task, and can add notes, or{" "}
           <Ui>Withdraw</Ui> it until they&apos;ve decided.
         </li>
         <li>
           You get an email with the answer. If it&apos;s approved, the task is done. If changes are needed, the task comes back to
-          you with what to change: make a new version and send that one.
+          you with what to change. Add your new files: choose <Ui>Update V1</Ui> (or whichever is the latest) for small changes, which
+          replaces the files with the same name, or <Ui>New version</Ui> for bigger ones. Then send it for review again.
         </li>
       </ol>
       <p>

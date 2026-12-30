@@ -134,7 +134,7 @@ after an hour, only for pictures the user may see, and deletes from R2 the files
 taken out of its text goes when the text is saved, and a daily job removes pictures that never made it into one. Its R2 keys
 are project secrets, set with `node scripts/set-r2-secrets.mjs test` (or `prod`), which asks for them hidden.
 
-The same function keeps item images, bug report files, social post pictures and athletes' photos: a 1080 x 1080 JPEG and
+The same function keeps documents on tasks (listed under the description), item images, bug report files, social post pictures and athletes' photos: a 1080 x 1080 JPEG and
 a small copy, always saved and removed together. Other athletes get only the small one, for athletes going to an event.
 
 ### Design files in OneDrive
@@ -144,7 +144,8 @@ Tasks with the Design label (`labels.purpose = 'design'`) keep their files in On
 approve folders for Designers under the first folder of `ONEDRIVE_ROOT` (`MARGEN` on PROD, the test folder on TEST), or
 under `ONEDRIVE_DESIGN_ROOT` when that secret is set. The database says what each person may do (`design_access`); the
 function checks by OneDrive's own ids that a folder or file is inside the approved one. The task's Designer, admins and
-Marketing can delete files and folders inside the task's own, to OneDrive's recycle bin, but not what's in review or approved.
+Marketing can delete files and folders inside the task's own, to OneDrive's recycle bin, but not what's in review or approved. A version that needs changes can be updated and sent again while it's the latest;
+replacing a file keeps its OneDrive id, so OneDrive's version history has what was there before.
 Admins can send an approved version to an order: the function copies its files to the order's `MARGEN Files\Artwork`, and
 `design_sends` keeps which order each version went to, or that it isn't for one.
 
@@ -396,6 +397,7 @@ Order discounts (`20261217140000_order_discount.sql`) is undone by reverting the
 Availability for Designers and Dealers, and tasks for Athletes (`20261217150000_meetings_and_tasks_for_more_roles.sql`), is undone by reverting the commit, then running its rollback; reassign athletes' tasks first.
 Create a task (`20261217160000_create_tasks.sql`) is undone by reverting the commit, then running its rollback; reassign Dealers' tasks first.
 Files on bug reports (`20261217170000_bug_report_files.sql`) is undone by reverting the commit and redeploying the files function, then running its rollback; documents already on reports are removed.
+Files on tasks (`20261230220000_task_files.sql`) is undone by reverting the commit and redeploying the files function, then running its rollback; documents already on tasks are removed.
 Add-ons per style (`20261217180000_style_addons.sql`) is undone by reverting the commit, then running its rollback; Hi-Vis, Heavyweight and the name print become order-wide extras again, other styles' add-ons are removed, and orders keep Hi-Vis or Heavyweight only if Racer Jerseys' one was ticked.
 Countries and states in full (`20261218090000_place_names.sql`) is undone by running its rollback, before or after reverting the commit; names already written in full stay so.
 Feature suggestions (`20261218110000_feature_suggestions.sql`) is undone by reverting the commit, then running its rollback; suggestions already sent stay, as bug reports.

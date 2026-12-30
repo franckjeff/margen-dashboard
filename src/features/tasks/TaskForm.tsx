@@ -1,4 +1,5 @@
 import { Suspense, lazy, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
@@ -15,6 +16,7 @@ import { showPath } from "../designs/designApi";
 import { type FolderChoice, FolderPick, chooseFolder, folderProblem } from "../designs/FolderPick";
 import { LabelPicker, labelIdsFrom, saveLabels } from "../labels/labels";
 import { projectPersonName } from "../projects/projects";
+import { addTaskFiles, taskFilesKey } from "./taskFiles";
 import { OPEN_STATUSES, finishedByApproval, useTaskProjects } from "./taskRights";
 import { taskPath } from "./tasks";
 
@@ -26,6 +28,7 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
   const isAdmin = role === "admin";
   const save = useSaveRecord("tasks");
   const { notify } = useNotice();
+  const queryClient = useQueryClient();
   const users = useProjectPeople();
   const orders = useOpenOrders();
   const projects = useTaskProjects();
@@ -39,6 +42,8 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
   const [chosenLabels, setChosenLabels] = useState<string[]>([]);
   const [folder, setFolder] = useState<FolderChoice | null>(null);
   const [changingFolder, setChangingFolder] = useState(false);
+  // Documents dropped on the description, stored once the task is saved. Only admins add files to tasks.
+  const [documents, setDocuments] = useState<File[]>([]);
   const designLabel = useLabels().data?.find((l) => l.purpose === "design")?.id;
   const isDesign = Boolean(designLabel && chosenLabels.includes(designLabel));
   const locations = useDesignLocations(isDesign);
@@ -110,6 +115,9 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
                 await saveRow("tasks", { description: stored.html }, savedId);
                 if (stored.failed) problems.push(`${stored.failed === 1 ? "A picture" : `${stored.failed} pictures`} couldn't be stored. Add it again with Edit.`);
               }
+              const failed = documents.length ? await addTaskFiles(savedId, documents) : [];
+              if (documents.length) await queryClient.invalidateQueries({ queryKey: taskFilesKey(savedId) });
+              if (failed.length) problems.push(`Couldn't add ${failed.join("; ")}`);
               return problems.join(" ");
             },
           });
@@ -225,8 +233,21 @@ export function TaskForm({ task, projectId }: { task?: Task; projectId?: string 
             initial={task?.description}
             placeholder="Details, links, what done looks like…"
             pictures={task ? { task_id: task.id } : undefined}
+            onDocuments={isAdmin ? (files) => setDocuments((have) => [...have, ...files]) : undefined}
           />
         </Suspense>
+        {documents.length > 0 && (
+          <ul className="file-list" aria-label="Files to add">
+            {documents.map((f, i) => (
+              <li key={`${f.name}-${i}`}>
+                <span className="file-chip">{f.name}</span>
+                <button type="button" className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => setDocuments(documents.filter((_, j) => j !== i))}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {adminsOnly && <p className="muted small">The project is Admins only: its tasks can only be given to admins.</p>}
         <p className="muted small">The person you give it to gets an email, unless it's you.</p>
         <FormButtons label={task ? "Save changes" : "Add task"} cancel={back} busy={save.isPending} />

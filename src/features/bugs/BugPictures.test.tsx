@@ -7,7 +7,7 @@ import { storeBugPictures } from "./BugPictures";
 const upload = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/pictures", async (original) => ({
   ...(await original<typeof import("../../lib/pictures")>()),
-  uploadBugFile: upload,
+  uploadFile: upload,
 }));
 
 beforeAll(() => {
@@ -41,7 +41,7 @@ describe("Bug report screenshots", () => {
   it("are stored on the report, counting any that fail", async () => {
     upload.mockResolvedValueOnce("id1").mockRejectedValueOnce(new Error("too large"));
     expect(await storeBugPictures("bug1", [png("a.png"), png("b.png")])).toBe(1);
-    expect(upload).toHaveBeenCalledWith(expect.any(File), "bug1");
+    expect(upload).toHaveBeenCalledWith(expect.any(File), { bug_report_id: "bug1" });
   });
 
   it("take documents too, shown by name, and say which files they don't take", async () => {

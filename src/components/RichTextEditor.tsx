@@ -3,7 +3,7 @@ import { Node } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
-import { PICTURE_TYPES, holdPicture, uploadPicture, type PictureOwner } from "../lib/pictures";
+import { BUG_FILE_KINDS, PICTURE_TYPES, holdPicture, isBugDocument, uploadPicture, type PictureOwner } from "../lib/pictures";
 import { messageOf } from "../lib/supabase";
 import { useNotice } from "./Notice";
 import { cleanHtml, isHtml, plainToHtml, showPictures } from "./RichText";
@@ -162,7 +162,8 @@ function Toolbar({ editor, onPictures, adding }: { editor: Editor; onPictures?: 
 // A formatted text box for a form: what's typed goes in the form as `name`, as HTML, or empty. `pictures` is the call
 // or task pictures belong to; without it (a record not saved yet), pictures show at once and wait, to be stored with
 // storeHeldPictures once the record is saved. With `noPictures`, there's no Picture button and pasted pictures are
-// ignored. `onChange` and `onBlur` let a box that saves itself (the Scrapbook) follow what's typed.
+// ignored. `onDocuments` takes the documents dropped or pasted, which a task keeps beside its text; without it only
+// pictures are taken. `onChange` and `onBlur` let a box that saves itself (the Scrapbook) follow what's typed.
 export default function RichTextEditor({
   name,
   label,
@@ -170,6 +171,7 @@ export default function RichTextEditor({
   placeholder,
   pictures,
   noPictures = false,
+  onDocuments,
   onChange,
   onBlur,
   minHeight,
@@ -180,6 +182,7 @@ export default function RichTextEditor({
   placeholder?: string;
   pictures?: PictureOwner;
   noPictures?: boolean;
+  onDocuments?: (files: File[]) => void;
   onChange?: (html: string) => void;
   onBlur?: () => void;
   minHeight?: string;
@@ -189,6 +192,8 @@ export default function RichTextEditor({
   const [adding, setAdding] = useState(0);
   // Pictures pasted or dropped: stored one by one, each added where the cursor is once it's stored.
   const addPictures = useRef<(files: File[]) => void>(() => {});
+  // Whatever is dropped or pasted: pictures go in the text, documents to onDocuments, and anything else is named.
+  const takeFiles = useRef<(files: FileList | null | undefined) => void>(() => {});
   const start = initial ? (isHtml(initial) ? cleanHtml(initial) : plainToHtml(initial)) : "";
   const [html, setHtml] = useState(start);
   const editor = useEditor({
@@ -208,17 +213,17 @@ export default function RichTextEditor({
       },
       handlePaste: (_view, event) => {
         if (noPictures) return false;
-        const files = imagesIn(event.clipboardData?.files);
-        if (!files.length) return false;
-        addPictures.current(files);
+        const files = event.clipboardData?.files;
+        if (!files?.length) return false;
+        takeFiles.current(files);
         return true;
       },
       handleDrop: (_view, event, _slice, moved) => {
         if (noPictures) return false;
-        const files = moved ? [] : imagesIn((event as DragEvent).dataTransfer?.files);
-        if (!files.length) return false;
+        const files = moved ? null : (event as DragEvent).dataTransfer?.files;
+        if (!files?.length) return false;
         event.preventDefault();
-        addPictures.current(files);
+        takeFiles.current(files);
         return true;
       },
     },
@@ -232,6 +237,17 @@ export default function RichTextEditor({
   });
 
   useEffect(() => {
+    takeFiles.current = (dropped) => {
+      const all = [...(dropped ?? [])];
+      const images = imagesIn(dropped);
+      const documents = onDocuments ? all.filter((f) => !images.includes(f) && isBugDocument(f)) : [];
+      const refused = all.filter((f) => !images.includes(f) && !documents.includes(f)).map((f) => f.name);
+      if (images.length) addPictures.current(images);
+      if (documents.length) onDocuments?.(documents);
+      if (refused.length) {
+        notify("error", `${refused.join(", ")} ${refused.length === 1 ? "isn't" : "aren't"} added: only ${onDocuments ? BUG_FILE_KINDS : "pictures (JPEG, PNG, WebP or GIF)"} can be.`);
+      }
+    };
     addPictures.current = async (files: File[]) => {
       if (!files.length || !editor) return;
       if (!pictures) {
@@ -259,7 +275,18 @@ export default function RichTextEditor({
   });
 
   return (
-    <div className="rich-field">
+    <div
+      className="rich-field"
+      // A file dropped beside the text, such as on the toolbar, counts too, instead of opening in place of the app.
+      onDragOver={(e) => {
+        if (!noPictures && e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (noPictures || e.defaultPrevented || !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        takeFiles.current(e.dataTransfer.files);
+      }}
+    >
       <span className="field-label" id={labelId}>
         {label}
       </span>

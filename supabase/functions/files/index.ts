@@ -10,6 +10,7 @@
 //           An athlete's profile photo is different: a form with `athlete_id`, `file` (exactly 1080 x 1080) and `small`
 //           (its 160 x 160 copy), both JPEG. Their real size is read here, then the two replace the photo before in
 //           one go (see the athlete_photos migration), in athletes/<athlete>/.
+//           A task takes the same documents as a bug report (task_files migration).
 //           A social post's pictures (`social_post_id`) are JPEG, PNG or WebP, at most 20 (see the social_calendar
 //           migration), in social/<post>/.
 //   copy    JSON { action: "copy", from_post, to_post }: copies a social post's pictures onto another post, in order,
@@ -26,7 +27,7 @@ import { AwsClient } from "npm:aws4fetch@1";
 import { jpegSize } from "./jpeg.ts";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-// Documents a bug report can carry, by extension. Their type comes from the name, as browsers don't always give one.
+// Documents a bug report or task can carry, by extension. Their type comes from the name, as browsers don't always give one.
 const DOCUMENTS: Record<string, string> = {
   pdf: "application/pdf",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -162,11 +163,12 @@ Deno.serve(async (req) => {
     const socialId = String(form.get("social_post_id") ?? "");
     if (!(file instanceof File)) return reply(400, { error: "No picture was sent." });
     const name = (file.name || "picture").slice(0, 200);
-    // A picture keeps its own type; a document on a bug report gets the one for its extension.
-    const contentType = TYPES.includes(file.type) ? file.type : UUID.test(bugId) ? documentType(name) : null;
+    // A picture keeps its own type; a document on a bug report or task gets the one for its extension.
+    const takesDocuments = UUID.test(bugId) || UUID.test(taskId);
+    const contentType = TYPES.includes(file.type) ? file.type : takesDocuments ? documentType(name) : null;
     if (!contentType) {
       return reply(400, {
-        error: UUID.test(bugId)
+        error: takesDocuments
           ? "Only pictures (JPEG, PNG, WebP, GIF) and PDF, Excel, CSV, Word or text files can be added."
           : "Only JPEG, PNG, WebP and GIF pictures can be added.",
       });
@@ -190,7 +192,7 @@ Deno.serve(async (req) => {
       .select("id, path")
       .single();
     // P0001 is one of our own explanations, e.g. "A post has at most 20 pictures."
-    if (error || !row) return reply(403, { error: error?.code === "P0001" ? error.message : "You can't add pictures here." });
+    if (error || !row) return reply(403, { error: error?.code === "P0001" ? error.message : `You can't add ${TYPES.includes(contentType) ? "pictures" : "files"} here.` });
 
     const put = await r2.client
       .fetch(r2.url(row.path), { method: "PUT", body: await file.arrayBuffer(), headers: { "Content-Type": contentType } })

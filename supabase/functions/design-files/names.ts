@@ -6,8 +6,18 @@ export function versionNumber(name: string): number | null {
   return found ? Number(found[1]) : null;
 }
 
-// The next version's folder: one more than the highest there, whatever is missing in between.
+// The next version's folder: one more than the highest there, whatever is missing in between. A version whose folder was
+// deleted gives its number back, unless it was approved: the history would name two approved designs alike.
 export const nextVersion = (names: string[]) => `V${Math.max(0, ...names.map((n) => versionNumber(n) ?? 0)) + 1}`;
+
+// Whether a version takes no more changes, from its reviews' statuses. One that needs changes can be updated and sent
+// again while it's the latest; after that, changes belong in the version that followed it.
+export const versionClosed = (statuses: string[], latest: boolean) =>
+  statuses.some((s) => s === "in_review" || s === "approved") || (statuses.includes("changes_requested") && !latest);
+
+// Whether a version is still exactly what was sent for a review.
+export const sameFiles = (sent: { id: string; name: string; tag: string }[], now: { id: string; name: string; tag: string }[]) =>
+  sent.length === now.length && now.every((f) => sent.some((s) => s.id === f.id && s.name === f.name && s.tag === f.tag));
 
 // Why a folder can't be deleted, or null when it can. statuses: of the reviews whose version is in it, or holds it.
 export function folderKept(name: string, holds: { statuses: string[]; anotherTasks: boolean; approvedFolder: boolean }): string | null {
