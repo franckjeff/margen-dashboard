@@ -15,6 +15,40 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.51.0",
+    date: "2026-12-31",
+    summary: "A new Dashboard that starts with what needs you.",
+    notes: {
+      admin: [
+        {title: "A new Dashboard: Needs you", text: "Everything waiting for you is in one list: notes you're tagged in, orders, order requests, new leads, social posts, designs to review, and your late and next tasks. Orders say Artwork to approve only once the factory has added its artwork."},
+        {title: "Coming up and Your projects", text: "Your meetings and the next races are together in date order, and each of your projects shows how much is done. Notes and your Scrapbook are still there."},
+        {title: "Orders by status and Counts are gone", text: "The number of orders at each step is in the Orders menu. App errors are now a small link at the bottom of the Dashboard."},
+        {title: "Arrange it your way", text: "Customize now moves each section up, down or between the two columns. Everyone starts from the new layout, so if you had rearranged yours, please do it again."},
+      ],
+      factory: [
+        {title: "A new Dashboard: Needs you", text: "It lists the orders where it's your turn, such as a job sheet or artwork to add, production to start or a shipping date to give, then your tasks. Your orders by status and the latest notes are beside it."},
+        {title: "Arrange it your way", text: "Customize now moves each section up, down or between the two columns. Everyone starts from the new layout, so if you had rearranged yours, please do it again."},
+      ],
+      club: [
+        {title: "A new Dashboard", text: "Your current orders come first, with how far each one is, and Submit an order is at the top. If MARGEN asks about something you reported, it shows under Needs you."},
+        {title: "Arrange it your way", text: "Customize now moves each section up, down or between the two columns. Everyone starts from the new layout, so if you had rearranged yours, please do it again."},
+      ],
+      marketing: [
+        {title: "A new Dashboard: Needs you", text: "Everything waiting for you is in one list: notes you're tagged in, social posts to change, designs to review, and your late and next tasks."},
+        {title: "Coming up and Your projects", text: "Your meetings and the next races are together in date order, and each of your projects shows how much is done."},
+        {title: "Arrange it your way", text: "Customize now moves each section up, down or between the two columns. Everyone starts from the new layout, so if you had rearranged yours, please do it again."},
+      ],
+      athlete: [
+        {title: "A new Dashboard", text: "Your tasks come first under Needs you, and Coming up shows the next races and the ones you're going to."},
+        {title: "Arrange it your way", text: "Customize now moves each section up, down or between the two columns. Everyone starts from the new layout, so if you had rearranged yours, please do it again."},
+      ],
+      designer: [
+        {title: "A new Dashboard: Needs you", text: "Everything waiting for you is in one list: notes you're tagged in, designs sent back for changes, and your late and next tasks. Your meetings are under Coming up."},
+        {title: "Arrange it your way", text: "Customize now moves each section up, down or between the two columns. Everyone starts from the new layout, so if you had rearranged yours, please do it again."},
+      ],
+    },
+  },
+  {
     version: "1.50.0",
     date: "2026-12-31",
     summary: "A new look for My organization and My factory, starting with the current orders.",
