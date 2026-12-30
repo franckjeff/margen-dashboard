@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.41.0",
+    date: "2026-12-30",
+    summary: "See an order's tasks on its page.",
+    notes: {
+      admin: [{title: "Tasks on an order", text: "An order's page now lists the tasks about it, open ones first, with who has each one, its status and its due date. To put a task there, choose the order in the task's Edit window."}, {title: "Orders stay private on tasks", text: "Only admins now see which order a task is about in its History. Emails about a task name the order only to admins and the order's own factory."}],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.40.0",
     date: "2026-12-30",
     summary: "Drop job sheets on an order, short numbers for bugs and suggestions, and your own tasks first.",
