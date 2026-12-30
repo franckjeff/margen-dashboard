@@ -15,6 +15,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.52.0",
+    date: "2026-12-31",
+    summary: "Clone a task to add another one like it.",
+    notes: {
+      admin: [
+        {title: "Clone a task", text: "Click Clone on a task's page to add a new one with the same details, pictures and files, and change what you like before saving. It starts To do, without the original's notes, history or design folder."},
+      ],
+      factory: [],
+      club: [],
+      marketing: [
+        {title: "Clone a task", text: "Click Clone on a task's page to add a new one with the same details, and change what you like before saving. Its pictures and files stay on the original."},
+      ],
+      athlete: [],
+      designer: [
+        {title: "Clone a task", text: "Click Clone on a task's page to add a new one with the same details, and change what you like before saving. Its pictures and files stay on the original."},
+      ],
+    },
+  },
+  {
     version: "1.51.0",
     date: "2026-12-31",
     summary: "A new Dashboard that starts with what needs you.",
