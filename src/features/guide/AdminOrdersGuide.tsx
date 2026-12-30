@@ -179,7 +179,7 @@ export function AdminOrderSection() {
       </p>
       <p>
         When a factory sends its file by email, click <Ui>Add job sheet</Ui>, <Ui>Add PI</Ui> or <Ui>Add artwork</Ui> to put it
-        on the order yourself, then approve it. The order needs its OneDrive folder first (<em>Files</em>). Whether a factory
+        on the order yourself: drop the file on the window or choose it, then approve it. The order needs its OneDrive folder first (<em>Files</em>). Whether a factory
         sends a job sheet or a PI is set on its page, with <Ui>Edit</Ui>.
       </p>
       <h3>Delivery details</h3>

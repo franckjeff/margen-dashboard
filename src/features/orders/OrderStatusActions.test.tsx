@@ -88,14 +88,47 @@ describe("an order's status controls", () => {
   it("has the factory add its job sheet with its own order ID and shipping date", async () => {
     show({ order_status: "sent_to_factory", factory_order_id: null, estimated_ship_date: null }, false);
     fireEvent.click(await screen.findByRole("button", { name: "Add job sheet" }));
-    // Set as a plain property: jsdom has no file picker, and its form check doesn't see files given to it.
     const input = await screen.findByLabelText(/Job sheet file/);
-    Object.defineProperty(input, "files", { value: [sheet] });
+    fireEvent.change(input, { target: { files: [sheet] } });
+    expect(screen.getByText("RKU.pdf")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Factory order ID/), { target: { value: "RKU-1" } });
     fireEvent.change(screen.getByLabelText(/Estimated shipping date/), { target: { value: "2027-01-15" } });
     fireEvent.submit(input.closest("form")!);
     await changed({ factory_order_id: "RKU-1", estimated_ship_date: "2027-01-15" });
     await waitFor(() => expect(addFile).toHaveBeenCalledWith("o1", "document", sheet, expect.any(Function)));
+  });
+
+  // The box in the open window, and files dropped on it.
+  const box = async () => (await screen.findByLabelText(/files?$/)).closest(".drop-zone")!;
+  const drop = (zone: Element, dropped: File[]) => fireEvent.drop(zone, { dataTransfer: { files: dropped, types: ["Files"] } });
+
+  it("takes a job sheet dropped on the window, one at a time", async () => {
+    show({ order_status: "sent_to_factory" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add job sheet" }));
+    const zone = await box();
+    drop(zone, [sheet, new File(["y"], "other.pdf")]);
+    expect((await screen.findAllByText(/Only one job sheet at a time/)).length).toBeGreaterThan(0);
+    fireEvent.submit(zone.closest("form")!);
+    expect((await screen.findAllByText("Choose the job sheet file.")).length).toBeGreaterThan(0);
+    expect(addFile).not.toHaveBeenCalled();
+    drop(zone, [new File(["y"], "other.pdf")]);
+    drop(zone, [sheet]);
+    expect(screen.queryByText("other.pdf")).not.toBeInTheDocument();
+    fireEvent.submit(zone.closest("form")!);
+    await waitFor(() => expect(addFile.mock.calls.map((c) => c.slice(0, 3))).toEqual([["o1", "document", sheet]]));
+  });
+
+  it("adds up artwork dropped in several goes, without repeats, and lets one be removed", async () => {
+    show({ order_status: "factory_accepted" }, false);
+    fireEvent.click(await screen.findByRole("button", { name: "Add artwork" }));
+    const zone = await box();
+    const back = new File(["y"], "back.pdf");
+    drop(zone, [sheet]);
+    drop(zone, [sheet, back, new File(["z"], "wrong.pdf")]);
+    expect(screen.getByText("3 files chosen")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove wrong.pdf" }));
+    fireEvent.submit(zone.closest("form")!);
+    await waitFor(() => expect(addFile.mock.calls.map((c) => c[2])).toEqual([sheet, back]));
   });
 
   it("calls it a PI for the factories that send one", async () => {
@@ -145,7 +178,7 @@ describe("an order's status controls", () => {
     show({ order_status: "factory_accepted" }, false);
     fireEvent.click(await screen.findByRole("button", { name: "Add artwork" }));
     const input = await screen.findByLabelText(/Artwork files/);
-    Object.defineProperty(input, "files", { value: [sheet, new File(["y"], "back.pdf")] });
+    fireEvent.change(input, { target: { files: [sheet, new File(["y"], "back.pdf")] } });
     fireEvent.submit(input.closest("form")!);
     expect(await screen.findByText(/Couldn't add back\.pdf: Dropped\./)).toBeInTheDocument();
     expect(addFile).toHaveBeenCalledTimes(2);

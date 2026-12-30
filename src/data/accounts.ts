@@ -97,7 +97,7 @@ export type Email = Tables<"email_outbox"> & {
   } | null;
   task: { id: string; title: string; number: number } | null;
   project: { id: string; name: string } | null;
-  bug: { id: string; title: string } | null;
+  bug: { id: string; title: string; number: number } | null;
   // Admins see only the meetings they're in, so other meetings show by kind alone.
   meeting: { id: string; title: string } | null;
 };
@@ -111,7 +111,7 @@ export function useEmails() {
         await supabase
           .from("email_outbox")
           .select(
-            "*, order:orders(id, margen_order_id), request:order_requests(id, organization_name), lead:leads(id, first_name, last_name, organization_name), note:notes(id, athlete:athletes(id, contact:contacts(first_name, last_name)), order:orders(id, margen_order_id)), task:tasks(id, title, number), project:projects(id, name), bug:bug_reports(id, title), meeting:meeting_proposals(id, title)",
+            "*, order:orders(id, margen_order_id), request:order_requests(id, organization_name), lead:leads(id, first_name, last_name, organization_name), note:notes(id, athlete:athletes(id, contact:contacts(first_name, last_name)), order:orders(id, margen_order_id)), task:tasks(id, title, number), project:projects(id, name), bug:bug_reports(id, title, number), meeting:meeting_proposals(id, title)",
           )
           .order("created_at", { ascending: false })
           .limit(500),

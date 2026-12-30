@@ -190,6 +190,8 @@ export function AdminMoreSection() {
         suggest; each person sees only their own. In the menu it opens the report form over your page: click{" "}
         <Ui>See all reports</Ui> there for the list. The <em>Type</em> menu shows bugs or suggestions only; a suggestion is marked{" "}
         <Ui>Mark done</Ui> rather than fixed, and has no app errors.
+        Each has a number, such as #21: search the list for it, or click <Ui>Copy link</Ui> on the report to share it with another
+        admin or the person who sent it.
         On a report you see where they were, the app&apos;s version, their browser and screen, and the app errors logged for
         them around then. Ask a question with a note: they get an email, and the report waits for their answer (tick{" "}
         <Ui>Admins only</Ui> for a note between admins, which they never see and which emails nobody). Their answer emails

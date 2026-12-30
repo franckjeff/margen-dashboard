@@ -1510,6 +1510,16 @@ select pg_temp.check('bug_reports: anyone signed in reports one, in their own na
 select pg_temp.check('bug_reports: visitors can''t report', 'anon', $q$insert into public.bug_reports (title, description) values ('x', 'y')$q$, 'denied');
 select pg_temp.check('bug_reports: anyone signed in suggests a feature', 'club', $q$with x as (insert into public.bug_reports (title, description, kind) values ('x', 'y', 'feature') returning kind) select count(*) from x where kind = 'feature'$q$, '1');
 select pg_temp.check('bug_reports: a report is a bug or a suggestion, nothing else', 'club', $q$insert into public.bug_reports (title, description, kind) values ('x', 'y', 'idea')$q$, 'error');
+-- Bug numbers: every new report gets the next number, whoever sends it, keeps it, and its emails link by it.
+select pg_temp.check('bug numbers: a club''s new report gets one', 'club', $q$with x as (insert into public.bug_reports (title, description) values ('x', 'y') returning number) select count(*) from x where number is not null$q$, '1');
+select pg_temp.check('bug numbers: a factory''s new suggestion gets one', 'factory', $q$with x as (insert into public.bug_reports (title, description, kind) values ('x', 'y', 'feature') returning number) select count(*) from x where number is not null$q$, '1');
+select pg_temp.check('bug numbers: no two reports share one', 'admin', $q$select count(*) from (select number from public.bug_reports group by number having count(*) > 1) d$q$, '0');
+select pg_temp.check('bug numbers: a report keeps its number', 'admin', $q$with u as (update public.bug_reports set number = number + 100000 where id = '0000ace5-0000-4000-8000-0000000b1002' returning number) select count(*) from u where u.number < 100000$q$, '1');
+create function pg_temp.bug_email_number() returns bigint language sql security definer as $f$
+  select count(*) from public.bug_reports b where b.id = '0000ace5-0000-4000-8000-0000000b1002'
+    and (private.bug_email_details(b.id, null, b.reported_by) ->> 'bug_number')::bigint = b.number;
+$f$;
+select pg_temp.check('bug numbers: the emails link by number', 'admin', 'select pg_temp.bug_email_number()', '1');
 -- Screenshots on bug reports: added by the reporter or an admin, seen by whoever sees the report.
 select pg_temp.check('bug pictures: the reporter adds one to their report', 'club', $q$with x as (insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1001', 's.png', 'image/png', 10, auth.uid()) returning 1) select count(*) from x$q$, '1');
 select pg_temp.check('bug pictures: not to someone else''s report', 'club', $q$insert into public.files (bug_report_id, name, content_type, size_bytes, uploaded_by) values ('0000ace5-0000-4000-8000-0000000b1002', 's.png', 'image/png', 10, auth.uid())$q$, 'denied');

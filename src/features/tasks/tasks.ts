@@ -1,3 +1,5 @@
+import { setUiValue } from "../../lib/uiState";
+
 // A task's page: #/tasks/42, by its number, a short link to share. Its old #/tasks/<id> links still open it.
 export const taskPath = (task: { number: number }) => `/tasks/${task.number}`;
 
@@ -51,3 +53,11 @@ export const personName = (p: { first_name: string | null; last_name: string | n
 // kept on the task is used.
 export const ownerName = (t: { assignee_id: string | null; assignee: Parameters<typeof personName>[0]; assignee_name: string | null }) =>
   t.assignee_id ? (t.assignee ? personName(t.assignee) : (t.assignee_name ?? "Someone")) : null;
+
+// The view Tasks shows, and what the links to Tasks do on a click: start on the user's own. A Ctrl or Cmd click opens
+// a new tab, which starts there by itself.
+export type TasksView = "mine" | "given" | "all";
+export const TASKS_VIEW = "tasksView";
+export const openMyTasks = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+  if (!e.ctrlKey && !e.metaKey && !e.shiftKey) setUiValue<TasksView>(TASKS_VIEW, "mine");
+};

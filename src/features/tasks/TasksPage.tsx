@@ -8,8 +8,8 @@ import { useAddsTasks, useManagesTask } from "./taskRights";
 import { taskPath } from "./tasks";
 
 // Tasks, Asana style: admins give tasks to each other and to factory, Marketing and Designer users, and Marketing users
-// give tasks in the projects they manage. My tasks lists the signed-in user's own, grouped by when they're due or by
-// project; admins also have All tasks. Anyone else only sees and works on their own: they change the status and add
+// give tasks in the projects they manage. It opens on My tasks, the signed-in user's own, grouped by when
+// they're due or by project; All tasks lists every one they can see. Anyone else only sees and works on their own: they change the status and add
 // notes, nothing else (the database enforces it).
 
 export function TasksPage({ id, editing = false }: { id?: string; editing?: boolean }) {

@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { NoticeProvider } from "../../components/Notice";
 import { resetUiState } from "../../lib/uiState";
-import { localDay } from "./tasks";
+import { localDay, openMyTasks } from "./tasks";
 import { TasksPage } from "./TasksPage";
 
 const signedIn = vi.hoisted(() => ({ userId: "me", role: "admin" }));
@@ -136,13 +136,13 @@ beforeEach(() => {
   signedIn.userId = "me";
 });
 
-// Picks a view in the Show list: All tasks (where Tasks opens), My tasks or Given by me.
+// Picks a view in the Show list: My tasks (where Tasks opens), All tasks or Given by me.
 const show = (user: ReturnType<typeof userEvent.setup>, view: string) => user.selectOptions(screen.getByRole("combobox", { name: "Show" }), view);
 
 describe("All tasks", () => {
-  it("opens on every task, with who has it, when it's due and when it was created", () => {
+  it("lists every task, with who has it, when it's due and when it was created", async () => {
     renderPage();
-    expect(screen.getByRole("combobox", { name: "Show" })).toHaveValue("all");
+    await show(userEvent.setup(), "All tasks");
     const row = screen.getByRole("link", { name: "Someone else's" }).closest("tr")!;
     expect(within(row).getByText("Ana Lopes")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: /Due date/ })).toBeInTheDocument();
@@ -152,6 +152,7 @@ describe("All tasks", () => {
   it("filters by owner instead of a search box", async () => {
     const user = userEvent.setup();
     renderPage();
+    await show(user, "All tasks");
     expect(screen.queryByRole("searchbox", { name: "Search tasks" })).not.toBeInTheDocument();
     const owners = screen.getByRole("combobox", { name: "Filter by owner" });
     expect(within(owners).getAllByRole("option").map((o) => o.textContent)).toEqual(["All owners", "Ana Lopes", "Me Myself"]);
@@ -167,6 +168,7 @@ describe("All tasks", () => {
     try {
       const user = userEvent.setup();
       renderPage();
+      await show(user, "All tasks");
       const owners = screen.getByRole("combobox", { name: "Filter by owner" });
       expect(within(owners).queryByRole("option", { name: "Nobody" })).not.toBeInTheDocument();
       await user.selectOptions(owners, "Rich Drawer");
@@ -181,6 +183,7 @@ describe("All tasks", () => {
   it("keeps the filters when switching to My tasks", async () => {
     const user = userEvent.setup();
     renderPage();
+    await show(user, "All tasks");
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by project" }), "Kit launch");
     await show(user, "My tasks");
     expect(screen.getByRole("combobox", { name: "Filter by project" })).toHaveDisplayValue("Kit launch");
@@ -194,6 +197,7 @@ describe("All tasks", () => {
   it("filters by project, with no assignee or automation filter", async () => {
     const user = userEvent.setup();
     renderPage();
+    await show(user, "All tasks");
     expect(screen.queryByRole("combobox", { name: "Filter by assignee" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Filter by automation" })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by project" }), "Kit launch");
@@ -203,6 +207,23 @@ describe("All tasks", () => {
 });
 
 describe("My tasks", () => {
+  it("is where Tasks opens, without anyone else's tasks", () => {
+    renderPage();
+    expect(screen.getByRole("combobox", { name: "Show" })).toHaveDisplayValue("My tasks");
+    expect(screen.getByRole("link", { name: "Send size chart" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Someone else's" })).not.toBeInTheDocument();
+  });
+
+  it("is back on a click on Tasks in the menu, not on a Ctrl click, which opens a new tab", async () => {
+    renderPage();
+    await show(userEvent.setup(), "All tasks");
+    const click = (ctrlKey: boolean) => act(() => openMyTasks({ ctrlKey, metaKey: false, shiftKey: false }));
+    click(true);
+    expect(screen.getByRole("combobox", { name: "Show" })).toHaveDisplayValue("All tasks");
+    click(false);
+    expect(screen.getByRole("combobox", { name: "Show" })).toHaveDisplayValue("My tasks");
+  });
+
   it("groups my own tasks by when they're due, with Completed folded away", async () => {
     const user = userEvent.setup();
     renderPage();

@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
+import { CopyLink } from "../../components/CopyLink";
 import { Dialog } from "../../components/Dialog";
-import { useNotice } from "../../components/Notice";
 import { RecordHistory } from "../../components/RecordHistory";
 import { RichText } from "../../components/RichText";
 import { BackLink, Dash, StatusSelect } from "../../components/ui";
@@ -22,25 +22,6 @@ import { TaskForm } from "./TaskForm";
 import { DueDate, useToggleDone } from "./TaskTick";
 import { OPEN_STATUSES, finishedByApproval, useChangesTask, useManagesTask, useOpensProjects } from "./taskRights";
 import { ownerName, taskPath } from "./tasks";
-
-// Copies the task's short link (…/#/tasks/42), to paste in a message. Only people who can see the task open it.
-function CopyTaskLink({ task }: { task: Task }) {
-  const { notify } = useNotice();
-  const link = `${window.location.origin}${window.location.pathname}#${taskPath(task)}`;
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        navigator.clipboard.writeText(link).then(
-          () => notify("success", `Copied the link to task #${task.number}.`),
-          () => notify("error", `Couldn't copy the link. It's ${link}`),
-        )
-      }
-    >
-      Copy link
-    </button>
-  );
-}
 
 export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   const opensProjects = useOpensProjects();
@@ -92,7 +73,7 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
             {[`For ${assignee === "You" ? "you" : assignee}`, task.due_date && `due ${formatDay(task.due_date)}`].filter(Boolean).join(", ")}
           </p>
         </div>
-        <CopyTaskLink task={task} />
+        <CopyLink path={taskPath(task)} what={`task #${task.number}`} />
         {canChange && (
           <>
             {/* A design task is done once its design is approved, in Design files below. */}

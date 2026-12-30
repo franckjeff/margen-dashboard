@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
 import { FormButtons, Needed, Optional, loadingState } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { keys, type Order } from "../../data/queries";
-import { formatDate, formatDay } from "../../lib/format";
+import { formatDate, formatDay, plural } from "../../lib/format";
 import { formValues, orNull } from "../../lib/forms";
 import { approvalStepOf, type ApprovalStep } from "../../lib/statusFlow";
 import { isDuplicate, messageOf, supabase, unwrap } from "../../lib/supabase";
@@ -134,10 +134,18 @@ function AddFile({ order, step, approvals, admin, onClose }: { order: Order; ste
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   const [sent, setSent] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<File[]>([]);
+  const several = step === "artwork";
   const label = labelOf(step, approvals);
   const id = order.margen_order_id;
-  const save = async (form: HTMLFormElement, v: Record<string, string>) => {
-    const chosen = [...((form.elements.namedItem("file") as HTMLInputElement).files ?? [])].filter((f) => f.size > 0);
+  // One job sheet or PI, another taking its place; artwork files add up, the same one only once.
+  const choose = (files: File[]) => {
+    const usable = files.filter((f) => f.size > 0);
+    if (files.length && !usable.length) return notify("error", "That's a folder or an empty file. Choose the files themselves.");
+    if (!several && usable.length > 1) return notify("error", `Only one ${label} at a time: drop just that file.`);
+    if (usable.length) setChosen((now) => (several ? [...now, ...usable.filter((f) => !now.some((n) => n.name === f.name && n.size === f.size))] : usable));
+  };
+  const save = async (v: Record<string, string>) => {
     if (!chosen.length) return notify("error", `Choose the ${label} file.`);
     const total = chosen.reduce((n, f) => n + f.size, 0);
     setSent(0);
@@ -183,10 +191,7 @@ function AddFile({ order, step, approvals, admin, onClose }: { order: Order; ste
     <Dialog title={`Add ${label}`} onClose={onClose}>
       <form
         className="stack"
-        onSubmit={(event) => {
-          const form = event.currentTarget;
-          void save(form, formValues(event));
-        }}
+        onSubmit={(event) => void save(formValues(event))}
       >
         <p className="muted small">
           {admin
@@ -195,11 +200,7 @@ function AddFile({ order, step, approvals, admin, onClose }: { order: Order; ste
               ? `Check the items and sizes of order ${id} first: your ${label} says you agree to make it. MARGEN then approves it.`
               : `MARGEN approves the artwork of order ${id}, and then you can start production.`}
         </p>
-        <label>
-          <Needed>{capital(label)} {step === "artwork" ? "files" : "file"}</Needed>
-          <input type="file" name="file" required multiple={step === "artwork"} />
-        </label>
-        {step === "artwork" && <p className="muted small">Choose all of them together: hold Ctrl (Cmd on a Mac) to pick several.</p>}
+        <DropFiles name={`${capital(label)} ${several ? "files" : "file"}`} several={several} chosen={chosen} disabled={sent !== null} onFiles={choose} onRemove={(file) => setChosen((now) => now.filter((f) => f !== file))} />
         {step === "document" && (
           <>
             <label>
@@ -216,6 +217,80 @@ function AddFile({ order, step, approvals, admin, onClose }: { order: Order; ste
         <FormButtons label={`Add ${label}`} cancel={onClose} busy={sent !== null} />
       </form>
     </Dialog>
+  );
+}
+
+// Drop the file or files on the box, or choose them. While it shows, a file dropped beside the box does nothing: the
+// browser would otherwise open it in place of the app.
+function DropFiles({ name, several, chosen, disabled, onFiles, onRemove }: { name: string; several: boolean; chosen: File[]; disabled: boolean; onFiles: (files: File[]) => void; onRemove: (file: File) => void }) {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const ignore = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      if (e.type === "dragover" && !(e.target as Element).closest?.(".drop-zone")) e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", ignore);
+    window.addEventListener("drop", ignore);
+    return () => {
+      window.removeEventListener("dragover", ignore);
+      window.removeEventListener("drop", ignore);
+    };
+  }, []);
+  const what = several ? "the files" : "the file";
+  return (
+    <div className="stack">
+      <Needed>{name}</Needed>
+      <div
+        className={`drop-zone${over ? " drop-over" : ""}`}
+        onDragOver={(e) => {
+          if (disabled || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          if (!disabled) onFiles([...e.dataTransfer.files]);
+        }}
+      >
+        <p className="drop-hint">
+          {over ? `Drop ${what} to add ${several ? "them" : "it"}` : !chosen.length ? `Drop ${what} here, or` : several ? `${plural(chosen.length, "file")} chosen` : chosen[0].name}
+        </p>
+        <label className="button small">
+          {!chosen.length ? (several ? "Choose files" : "Choose a file") : several ? "Add more" : "Choose another"}
+          <input
+            type="file"
+            className="sr-only"
+            aria-label={name}
+            multiple={several}
+            disabled={disabled}
+            data-autofocus
+            onChange={(e) => {
+              onFiles([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+      {several && chosen.length > 0 && (
+        <ul className="file-list">
+          {chosen.map((file) => (
+            <li key={`${file.name}-${file.size}`}>
+              <span className="file-name">{file.name}</span>
+              <span className="file-actions">
+                <button type="button" className="small" aria-label={`Remove ${file.name}`} disabled={disabled} onClick={() => onRemove(file)}>
+                  Remove
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

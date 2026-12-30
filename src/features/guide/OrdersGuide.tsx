@@ -271,11 +271,11 @@ export function StatusesSection({ audience }: { audience: Audience }) {
           <h3>Your steps</h3>
           <ul>
             <li>
-              <Ui>Add job sheet</Ui> or <Ui>Add PI</Ui>: once you&apos;ve checked the items and sizes. It says you agree to make
+              <Ui>Add job sheet</Ui> or <Ui>Add PI</Ui>: once you&apos;ve checked the items and sizes. Drop the file on the window, or choose it. It says you agree to make
               the order. Give your own order ID and the date you expect to ship, now or later. MARGEN approves it.
             </li>
             <li>
-              <Ui>Add artwork</Ui>: once the order says <em>Accepted</em>, with all your artwork files together. MARGEN approves them
+              <Ui>Add artwork</Ui>: once the order says <em>Accepted</em>, with all your artwork files together; you can drop them on the window. MARGEN approves them
               too.
             </li>
             <li>

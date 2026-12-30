@@ -53,7 +53,7 @@ export function ReportBug({
   // Given when the window opens from the menu: it then also switches between a bug and a suggestion, and links to the list.
   onKind?: (kind: Kind) => void;
   onClose: () => void;
-  onSent: (id: string) => void;
+  onSent: (report: { number: number }) => void;
 }) {
   const words = FORM[kind];
   const queryClient = useQueryClient();
@@ -71,19 +71,19 @@ export function ReportBug({
             user_agent: navigator.userAgent.slice(0, 1000),
             screen: `${window.innerWidth}×${window.innerHeight}`,
           })
-          .select("id")
-          .single<{ id: string }>(),
+          .select("id, number")
+          .single<{ id: string; number: number }>(),
       );
       // Then its screenshots, which need the report to belong to.
       const failed = pictures.length ? await storeBugPictures(saved!.id, pictures) : 0;
-      return { id: saved!.id, failed };
+      return { number: saved!.number, failed };
     },
-    onSuccess: async ({ id, failed }) => {
+    onSuccess: async ({ number, failed }) => {
       await invalidate(queryClient, "bug_reports");
       if (failed)
         notify("error", `Your ${words.noun} is sent, but ${failed === pictures.length ? "its screenshots and files" : `${failed} of its screenshots and files`} couldn't be added. Add them again on the report.`, { keep: true });
       else notify("success", words.sent, { keep: true });
-      onSent(id);
+      onSent({ number });
     },
     onError: (error) => notify("error", `Couldn't send the ${words.noun}: ${messageOf(error)}`),
   });

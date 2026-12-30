@@ -23,7 +23,9 @@
 .drop-zone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 16px; border: 2px dashed var(--border); border-radius: 8px; text-align: center; transition: background 0.15s, border-color 0.15s; }
 .drop-zone.drop-over { background: var(--surface-dim); border-color: var(--ocean); }
 .drop-zone .drop-hint { margin: 0; }
-.drop-zone label.button { cursor: pointer; }
+.drop-zone label.button { cursor: pointer; position: relative; }
+.drop-zone label.button:focus-within { outline: 2px solid var(--ocean); outline-offset: 2px; }
+.drop-zone .drop-hint { overflow-wrap: anywhere; }
 .dialog-body.upload-folder { border-bottom: 1px solid var(--border); padding-bottom: 18px; }
 .dialog-body.upload-folder p { margin: 0; }
 .upload-list { margin-top: 10px; }

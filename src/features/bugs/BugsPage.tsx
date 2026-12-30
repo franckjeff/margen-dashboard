@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
+import { CopyLink } from "../../components/CopyLink";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
@@ -18,6 +19,7 @@ import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
 import { APP_VERSION } from "../whatsNew/releases";
 import { BugPictures } from "./BugPictures";
+import { bugPath } from "./bugs";
 import { ReportBug } from "./ReportBug";
 
 // Bugs and suggestions: anyone who can sign in reports a problem with the app, or suggests a feature, and follows it here. Admins see every
@@ -47,8 +49,11 @@ export function BugsPage({ id }: { id?: string }) {
     return (
       <QueryGate queries={[bugs]}>
         {() => {
-          const bug = bugs.data!.find((b) => b.id === id);
-          return bug ? <BugPage bug={bug} /> : <Missing back="/bugs" backLabel="Bugs & suggestions" what="report" />;
+          // #/bugs/21 by its number; an old #/bugs/<id> link moves to that.
+          const byNumber = /^\d+$/.test(id);
+          const bug = bugs.data!.find((b) => (byNumber ? String(b.number) === id : b.id === id));
+          if (!bug) return <Missing back="/bugs" backLabel="Bugs & suggestions" what="report" />;
+          return byNumber ? <BugPage bug={bug} /> : <Navigate to={bugPath(bug)} replace />;
         }}
       </QueryGate>
     );
@@ -59,7 +64,7 @@ export function BugsPage({ id }: { id?: string }) {
         <ReportBug
           kind={id === "new" ? "bug" : "feature"}
           onClose={() => navigate("/bugs")}
-          onSent={(sent) => navigate(`/bugs/${sent}`)}
+          onSent={(sent) => navigate(bugPath(sent))}
         />
       )}
       <BugList />
@@ -147,7 +152,7 @@ function BugList() {
       }
       rows={all.map((b) => ({
         key: b.id,
-        to: `/bugs/${b.id}`,
+        to: bugPath(b),
         label: b.title,
         filteredOut: !shown(b),
         sort: {
@@ -158,12 +163,12 @@ function BugList() {
           reported: b.created_at,
           page: b.page,
         },
-        search: `${b.title} ${b.description} ${b.reporter_name ?? ""} ${b.page ?? ""} ${statusLabels(b)[b.status]} ${BUG_KINDS[b.kind]}`.toLowerCase(),
+        search: `#${b.number} ${b.title} ${b.description} ${b.reporter_name ?? ""} ${b.page ?? ""} ${statusLabels(b)[b.status]} ${BUG_KINDS[b.kind]}`.toLowerCase(),
         cells: (
           <>
             <td>
-              <Link to={`/bugs/${b.id}`} className="strong">
-                {b.title}
+              <Link to={bugPath(b)} className="strong">
+                <span className="muted">#{b.number}</span> {b.title}
               </Link>
             </td>
             <td>{BUG_KINDS[b.kind]}</td>
@@ -365,7 +370,7 @@ function BugPage({ bug }: { bug: BugReport }) {
       <div className="page-head">
         <div className="title-block">
           <h1>
-            {bug.title} <BugBadge bug={bug} />
+            <span className="muted">#{bug.number}</span> {bug.title} <BugBadge bug={bug} />
           </h1>
           <p className="muted">
             {isSuggestion(bug) ? "Suggestion" : "Bug"} · {mine ? (isSuggestion(bug) ? "You suggested it" : "You reported it") : `${isSuggestion(bug) ? "Suggested" : "Reported"} by ${bug.reporter_name ?? "someone"}`} on{" "}
@@ -386,6 +391,7 @@ function BugPage({ bug }: { bug: BugReport }) {
             />
           </>
         )}
+        <CopyLink path={bugPath(bug)} what={`${isSuggestion(bug) ? "suggestion" : "bug"} #${bug.number}`} />
         {closed && (isAdmin || mine) && (
           <button type="button" className="primary step-button" onClick={() => setReopening(true)}>
             Reopen

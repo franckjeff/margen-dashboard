@@ -2,6 +2,7 @@ import { write, type EmailFacts } from "../../../supabase/functions/send-emails/
 
 const details = {
   bug_report_id: "b1",
+  bug_number: "21",
   bug_title: "Save does <nothing>",
   bug_status: "fixed",
   description: "I clicked Save",
@@ -29,7 +30,7 @@ describe("bug report emails", () => {
     expect(m.subject).toBe("Bug reported: Save does <nothing>");
     expect(m.text).toContain("Reported by: Alex Sample · Club");
     expect(m.text).toContain("Where: Custom Orders › New (#/customs)");
-    expect(m.text).toContain("https://app.example/#/bugs/b1");
+    expect(m.text).toContain("https://app.example/#/bugs/21");
     // What people type is escaped in the HTML.
     expect(m.html).toContain("Save does &lt;nothing&gt;");
   });

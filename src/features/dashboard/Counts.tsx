@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useMenuCount } from "../../data/queries";
 import { visiblePages, type PageName } from "../../lib/constants";
+import { openMyTasks } from "../tasks/tasks";
 import { arrangeTiles } from "./layout";
 
 // The Dashboard's Counts: a few numbers, each opening the page it counts. Each asks the database for its number only,
@@ -27,7 +28,7 @@ function CountTile({ counter }: { counter: Counter }) {
   const { role, userId } = useSignedIn();
   const count = useMenuCount(counter.page, role, userId);
   return (
-    <Link to={`/${counter.page}`} className="card stat">
+    <Link to={`/${counter.page}`} className="card stat" onClick={counter.page === "tasks" ? openMyTasks : undefined}>
       <span className="stat-label">{counter.label}</span>
       <span className="stat-value">{count.data ?? "…"}</span>
     </Link>

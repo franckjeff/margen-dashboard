@@ -7,7 +7,7 @@ import { dueSoon, isOpenProject, managesProject } from "../projects/projects";
 import { dayLabel, myAnswer, namesList, timeLabel } from "../availability/Meetings";
 import { MEETING_KINDS } from "../../lib/constants";
 import { DoneTick, DueDate, TaskProject, useToggleDone } from "../tasks/TaskTick";
-import { personName, taskPath } from "../tasks/tasks";
+import { openMyTasks, personName, taskPath } from "../tasks/tasks";
 import { LabelTags } from "../labels/labels";
 
 // Three of the Dashboard's sections: the signed-in user's next tasks, their projects (admins and Marketing users) and,
@@ -30,7 +30,9 @@ export function UpcomingTasks() {
         <h2>
           Upcoming tasks <Count n={open.length} />
         </h2>
-        <Link to="/tasks">All tasks</Link>
+        <Link to="/tasks" onClick={openMyTasks}>
+          My tasks
+        </Link>
       </div>
       {waiting ??
         (open.length ? (
@@ -57,7 +59,9 @@ export function UpcomingTasks() {
         ))}
       {open.length > SHOWN && (
         <p className="muted small upcoming-more">
-          <Link to="/tasks">{open.length - SHOWN} more on Tasks</Link>
+          <Link to="/tasks" onClick={openMyTasks}>
+            {open.length - SHOWN} more on Tasks
+          </Link>
         </p>
       )}
     </section>

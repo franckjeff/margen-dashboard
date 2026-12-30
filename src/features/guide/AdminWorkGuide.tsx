@@ -17,12 +17,12 @@ export function AdminTasksSection() {
       </p>
       <ul>
         <li>
-          <Ui>Tasks</Ui> opens on <em>All tasks</em>: every task, in one table you can filter by status, project, label and owner (who has the task),
-          with when each is due and was created. <em>My tasks</em> lists your own tasks by when they're due: Overdue, Today, Next 7 days, Later and No due date, or by
+          <Ui>Tasks</Ui> opens on <em>My tasks</em>: your own tasks by when they're due: Overdue, Today, Next 7 days, Later and No due date, or by
           project with <Ui>Project</Ui>. Click the round tick to mark one done; done tasks fold away under <em>Completed</em>.
         </li>
         <li>
-          <Ui>All tasks</Ui> lists everyone's, with sorting and tick boxes to delete; to see one person's, choose them under <em>All owners</em>. It starts with the tasks
+          To see everyone's, choose <Ui>All tasks</Ui> at the top: one table with when each is due and was created, filters by status, project,
+          label and owner (who has the task), sorting and tick boxes to delete. To see one person's, choose them under <em>All owners</em>. It starts with the tasks
           not done yet; choose another status in the filter.
         </li>
         <li>

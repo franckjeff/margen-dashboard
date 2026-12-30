@@ -11,6 +11,7 @@ import { useTheme } from "../lib/theme";
 import { APP_VERSION, RELEASES, notesFor } from "../features/whatsNew/releases";
 import { useRememberPage } from "../features/bugs/lastPage";
 import { ReportBug } from "../features/bugs/ReportBug";
+import { openMyTasks } from "../features/tasks/tasks";
 import { usePresence } from "../lib/presence";
 import { MessageBar } from "../features/users/userMessages";
 import { audienceOf } from "../features/guide/guideText";
@@ -125,6 +126,7 @@ export function Layout() {
       title={menuCollapsed && topLevel ? p.label : undefined}
       className={({ isActive }) => `tab${(menuPage ? p.name === menuPage : isActive) ? " active" : ""}`}
       aria-current={menuPage && p.name !== menuPage ? "false" : "page"}
+      onClick={p.name === "tasks" ? openMyTasks : undefined}
     >
       {topLevel && <MenuIcon name={p.name} />}
       <span className="tab-label">{p.label}</span>

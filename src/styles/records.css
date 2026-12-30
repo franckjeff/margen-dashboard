@@ -95,6 +95,7 @@ h1.mono { font-size: 1.4rem; font-weight: 500; }
 @media (min-width: 1200px) {
   .page-head:has(> select[aria-label="Show"]) { flex-wrap: nowrap; }
   .page-head:has(> select[aria-label="Show"]) > h1 { flex: none; white-space: nowrap; }
+  .page-head:has(> select[aria-label="Show"]) > .view-switch { flex: none; }
 }
 /* Events' filters keep their full width ("All months", "All athletes") and wrap onto a second line when needed. */
 @media (min-width: 861px) {
@@ -160,6 +161,8 @@ table.static tbody tr:hover { background: none; }
 .name-input.missing { border-style: dashed; }
 .hint { margin: 12px 4px 0; }
 /* Email Logs: problems to look at; Email Settings: the sending controls. */
+/* Its columns wrap between words, never inside one. */
+.email-log td.wrap-cell { overflow-wrap: break-word; }
 .email-warnings ul { margin: 0; padding-left: 18px; }
 .email-warnings li { margin: 2px 0; }
 .email-controls { margin-bottom: 16px; display: grid; gap: 14px; }

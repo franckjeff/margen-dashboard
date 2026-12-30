@@ -586,7 +586,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
               ["Where", d.page],
               [idea ? "What they'd like" : "What happened", d.description],
             ],
-            { label: idea ? "Open the suggestion" : "Open the bug report", url: open(`bugs/${d.bug_report_id}`) },
+            { label: idea ? "Open the suggestion" : "Open the bug report", url: open(`bugs/${d.bug_number ?? d.bug_report_id}`) },
           ),
         };
       }
@@ -603,7 +603,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
               ["Note", d.body],
               ["Written by", d.written_by],
             ],
-            { label: `Open your ${what}`, url: open(`bugs/${d.bug_report_id}`) },
+            { label: `Open your ${what}`, url: open(`bugs/${d.bug_number ?? d.bug_report_id}`) },
           ),
         };
       }
@@ -704,7 +704,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
               ["Note", d.body],
               ["Written by", d.written_by],
             ],
-            { label: idea ? "Open the suggestion" : "Open the bug report", url: open(`bugs/${d.bug_report_id}`) },
+            { label: idea ? "Open the suggestion" : "Open the bug report", url: open(`bugs/${d.bug_number ?? d.bug_report_id}`) },
           ),
         };
       }
@@ -727,7 +727,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
                 [fixed ? "What was done" : "Why it's closed", d.resolution],
                 ["Added in version", d.fixed_in],
               ],
-              { label: "Open your suggestion", url: open(`bugs/${d.bug_report_id}`) },
+              { label: "Open your suggestion", url: open(`bugs/${d.bug_number ?? d.bug_report_id}`) },
             ),
           };
         return {
@@ -745,7 +745,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
               [fixed ? "What was fixed" : "Why it's closed", d.resolution],
               ["Fixed in version", d.fixed_in],
             ],
-            { label: "Open your bug report", url: open(`bugs/${d.bug_report_id}`) },
+            { label: "Open your bug report", url: open(`bugs/${d.bug_number ?? d.bug_report_id}`) },
           ),
         };
       }
@@ -811,6 +811,7 @@ export function sampleDetails(today = new Date()): Details {
     with_name: "Alex Sample, Jo Sample",
     cancelled_by: "Alex Sample",
     bug_report_id: null,
+    bug_number: null,
     bug_title: "The Save button does nothing",
     bug_status: "fixed",
     description: "This is a sample email. No bug was reported.",

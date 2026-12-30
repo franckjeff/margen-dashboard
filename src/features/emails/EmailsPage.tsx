@@ -7,6 +7,7 @@ import { supabase, unwrap } from "../../lib/supabase";
 import { useUiState } from "../../lib/uiState";
 import { KIND_LABELS } from "./kinds";
 import { emailWarnings } from "./warnings";
+import { bugPath } from "../bugs/bugs";
 import { taskPath } from "../tasks/tasks";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -37,7 +38,7 @@ function About({ email }: { email: Email }) {
   if (email.note?.athlete) return <Link to={`/athletes/${email.note.athlete.id}`}>{`${email.note.athlete.first_name} ${email.note.athlete.last_name}`}</Link>;
   if (email.task) return <Link to={taskPath(email.task)}>{email.task.title}</Link>;
   if (email.project) return <Link to={`/projects/${email.project.id}`}>{email.project.name}</Link>;
-  if (email.bug) return <Link to={`/bugs/${email.bug.id}`}>{email.bug.title}</Link>;
+  if (email.bug) return <Link to={bugPath(email.bug)}>{email.bug.title}</Link>;
   if (email.meeting) return <Link to="/availability">{email.meeting.title}</Link>;
   // A meeting the admin isn't in: they can't read its title.
   if (email.meeting_id) return <span className="muted">A meeting</span>;
@@ -121,14 +122,15 @@ export function EmailsPage() {
         {loadingState([emails]) ??
           (all.length ? (
             <>
-              <table className="static">
+              {/* Status comes early and the long columns wrap, so it always shows. */}
+              <table className="static email-log">
                 <thead>
                   <tr>
                     <th>Queued</th>
+                    <th>Status</th>
                     <th>Email</th>
                     <th>About</th>
                     <th>To</th>
-                    <th>Status</th>
                     <th>
                       <span className="sr-only">Actions</span>
                     </th>
@@ -137,18 +139,10 @@ export function EmailsPage() {
                 <tbody>
                   {visible.map((e) => (
                     <tr key={e.id}>
-                      <td className="muted">
+                      <td className="muted wrap-cell">
                         <DateTime value={e.created_at} />
                       </td>
-                      <td>{KIND_LABELS[e.kind] ?? e.kind}</td>
-                      <td>
-                        <About email={e} />
-                      </td>
-                      <td>
-                        {e.recipient_name ?? <Dash />}
-                        {e.recipient_email && <div className="muted small">{e.recipient_email}</div>}
-                      </td>
-                      <td>
+                      <td className="wrap-cell">
                         <span className={`status ${STATUS_TONES[e.status] ?? ""}`}>{STATUS_LABELS[e.status] ?? e.status}</span>
                         {e.status === "sent" && e.sent_at && (
                           <div className="muted small">
@@ -161,6 +155,14 @@ export function EmailsPage() {
                           </div>
                         )}
                         {e.last_error && e.status !== "sent" && <div className="muted small">{e.last_error}</div>}
+                      </td>
+                      <td className="wrap-cell">{KIND_LABELS[e.kind] ?? e.kind}</td>
+                      <td className="wrap-cell">
+                        <About email={e} />
+                      </td>
+                      <td>
+                        {e.recipient_name ?? <Dash />}
+                        {e.recipient_email && <div className="muted small">{e.recipient_email}</div>}
                       </td>
                       <td className="row-actions">
                         {(e.status === "pending" || e.status === "failed") && (

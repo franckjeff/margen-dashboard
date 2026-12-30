@@ -16,23 +16,22 @@ import { DesignBadge, TaskBadge } from "./TaskBadge";
 import { DoneTick, DueDate, TaskProject, useToggleDone } from "./TaskTick";
 import { useTaskFilters } from "./taskFilters";
 import { useAddsTasks, useChangesTask } from "./taskRights";
-import { ownerName, taskPath } from "./tasks";
+import { TASKS_VIEW, type TasksView, ownerName, taskPath } from "./tasks";
 
-type View = "mine" | "given" | "all";
+const VIEWS: Record<TasksView, string> = { mine: "My tasks", all: "All tasks", given: "Given by me" };
 
-const VIEWS: Record<View, string> = { all: "All tasks", mine: "My tasks", given: "Given by me" };
-
-// Tasks opens on All tasks: every task the user can see, in one table with filters. My tasks (theirs, grouped by when
-// they're due) and, for those who give tasks, Given by me are the other views.
+// Tasks opens on My tasks: the user's own, grouped by when they're due. All tasks (every task they can see, in one table
+// with filters) and, for those who give tasks, Given by me are the other views. The one chosen stays while they open
+// tasks and come back; the menu always starts on My tasks (openMyTasks).
 export function TaskLists() {
   const { role } = useSignedIn();
-  const [chosen, setView] = useUiState<View>("tasksView", "all");
+  const [chosen, setView] = useUiState<TasksView>(TASKS_VIEW, "mine");
   // Designer and Dealer users also see the tasks they gave, like admins and Marketing users.
-  const views = (Object.keys(VIEWS) as View[]).filter((v) => v !== "given" || (TASK_CREATORS as readonly string[]).includes(role ?? ""));
-  const view = views.includes(chosen) ? chosen : "all";
+  const views = (Object.keys(VIEWS) as TasksView[]).filter((v) => v !== "given" || (TASK_CREATORS as readonly string[]).includes(role ?? ""));
+  const view = views.includes(chosen) ? chosen : "mine";
   // A list rather than buttons, so the filters fit on one line.
   const switcher = (
-    <select className="filter" aria-label="Show" value={view} onChange={(e) => setView(e.target.value as View)}>
+    <select className="filter" aria-label="Show" value={view} onChange={(e) => setView(e.target.value as TasksView)}>
       {views.map((v) => (
         <option key={v} value={v}>
           {VIEWS[v]}
