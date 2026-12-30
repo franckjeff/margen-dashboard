@@ -15,6 +15,29 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.47.0",
+    date: "2026-12-30",
+    summary: "A new look for athletes' pages.",
+    notes: {
+      admin: [
+        {title: "A new athlete page", text: "The photo and name come first, then the year's events on a line by month, with the next one highlighted and the days left until it. Kit, contact, and clubs and sponsors follow in one card, with the name on the jersey in large."},
+        {title: "Events in an athlete's History", text: "History now says when an event is added, removed or deleted, and who did it, starting from today. It also reads as plain sentences, with the latest six first."},
+        {title: "Shorter events list", text: "An athlete's Events show the next eight, and Show all shows the rest. Add an event opens the box to choose one."},
+      ],
+      factory: [],
+      club: [],
+      marketing: [
+        {title: "A new athlete page", text: "The photo and name come first, then the year's events on a line by month, with the next one highlighted and the days left until it. Kit, contact, and clubs and sponsors follow in one card, with the name on the jersey in large."},
+        {title: "Events in an athlete's History", text: "History now says when an event is added, removed or deleted, and who did it, starting from today. It also reads as plain sentences, with the latest six first."},
+        {title: "Shorter events list", text: "An athlete's Events show the next eight, and Show all shows the rest. Add an event opens the box to choose one."},
+      ],
+      athlete: [
+        {title: "A new look for My athlete page", text: "Your photo and name come first, then your events for the year on a line by month, with the days left until the next one. Your kit, contact details, and clubs and sponsors follow in one card."},
+        {title: "Shorter events list", text: "Events show your next eight, and Show all shows the rest. Add an event opens the box to choose one."},
+      ],
+    },
+  },
+  {
     version: "1.46.0",
     date: "2026-12-30",
     summary: "A new look for Tasks and each task's page.",
