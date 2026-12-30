@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.43.0",
+    date: "2026-12-30",
+    summary: "Add screenshots when you ask for changes to a design.",
+    notes: {
+      admin: [{title: "Screenshots with Ask for changes", text: "When you ask for changes to a design, you can now drop, paste or choose up to 5 screenshots, such as one from the client. The Designer sees them on the task, under your note."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Screenshots with Ask for changes", text: "When you ask for changes to a design, you can now drop, paste or choose up to 5 screenshots, such as one from the client. The Designer sees them on the task, under your note."}],
+      athlete: [],
+      designer: [{title: "See what to change", text: "When MARGEN asks for changes to your design, any screenshots they add now show on the task under their note. Click one to see it full size."}],
+    },
+  },
+  {
     version: "1.42.1",
     date: "2026-12-30",
     summary: "Windows no longer close by themselves while you're filling them in.",
