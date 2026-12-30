@@ -69,11 +69,11 @@ const MENU_COUNTS: Partial<Record<PageName, MenuCountSpec>> = {
 export const hasMenuCount = (page: PageName) => page in MENU_COUNTS;
 
 // How many records a menu item's page lists. Only the number comes back, not the records.
-export function useMenuCount(page: PageName, role: Role, userId: string) {
+export function useMenuCount(page: PageName, role: Role, userId: string, enabled = true) {
   const spec = MENU_COUNTS[page];
   return useQuery({
     queryKey: [...(spec?.key ?? []), "menuCount", page],
-    enabled: !!spec,
+    enabled: !!spec && enabled,
     queryFn: async (): Promise<number> => {
       const { count, error } = await spec!.count(role, userId);
       if (error) throw new DbError(error);

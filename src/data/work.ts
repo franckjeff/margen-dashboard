@@ -19,8 +19,9 @@ export type Task = Tables<"tasks"> & {
 export type TaskDesign = Pick<Tables<"task_designs">, "designer_id" | "designer_name" | "location_id" | "folder_id" | "path" | "state" | "reviewer_id" | "reviewer_name">;
 
 // Every task this user can see, those due soonest first.
-export function useTasks() {
+export function useTasks(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.tasks,
     queryFn: async (): Promise<Task[]> =>
       allRows((from, to) =>
@@ -76,8 +77,9 @@ export function useProjectPeople(enabled = true) {
 // they get them.
 export type MeetingPerson = { id: string; first_name: string | null; last_name: string | null; email: string; role: string };
 
-export function useMeetingPeople() {
+export function useMeetingPeople(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...keys.projectPeople, "meetings"],
     queryFn: async (): Promise<MeetingPerson[]> => unwrap(await supabase.rpc("meeting_people")),
   });
@@ -105,8 +107,9 @@ export function useAvailability(from: Date, to: Date) {
 // A meeting that hasn't ended, with everyone invited and their answers. The person who proposed it is proposed_by.
 export type Meeting = Tables<"meeting_proposals"> & { people: { user_id: string; answer: string }[] };
 
-export function useMeetings() {
+export function useMeetings(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.meetings,
     queryFn: async (): Promise<Meeting[]> =>
       unwrap(

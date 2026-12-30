@@ -28,7 +28,7 @@ import { useConfirm } from "../../components/Confirm";
 import { MissingInformation, WarningSign } from "../../components/Checks";
 import { failing } from "../../lib/checks";
 import { factoryChecks } from "./checks";
-import { StatusCounts } from "../dashboard/OrderFlow";
+import { StatusCounts } from "../dashboard/StatusCounts";
 import { CurrentOrders, isCurrent } from "../orders/CurrentOrders";
 
 // The factory's address fields, from a form's values: a recipient and phone are needed once there's an address.

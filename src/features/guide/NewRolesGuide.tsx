@@ -99,20 +99,22 @@ function DashboardSection({ team, scrapbook }: { team: boolean; scrapbook: boole
   return (
     <>
       <p>
-        The Dashboard opens when you sign in. It greets you with a quote of the day
-        {scrapbook ? (
+        The Dashboard opens when you sign in. <strong>Needs you</strong> lists what&apos;s waiting for you
+        {team ? ": notes you're tagged in, designs to change or review, " : ": "}your late tasks, then your next ones. Tick a
+        task&apos;s circle to mark it done, or click its title to open it. <strong>Coming up</strong> shows what&apos;s next on
+        your calendar.
+        {scrapbook && (
           <>
-            , and has your <strong>Scrapbook</strong>: a private page for notes and reminders, with bold, italics, lists and
-            links. It saves itself a moment after you stop typing, and nobody else can read it, not even MARGEN admins.
+            {" "}
+            Your <strong>Scrapbook</strong> is a private page for notes and reminders, with bold, italics, lists and links. It
+            saves itself a moment after you stop typing, and nobody else can read it, not even MARGEN admins.
           </>
-        ) : (
-          ", and shows how many of your tasks are still to do and your next ones."
         )}
       </p>
       {team && (
         <>
       <p>
-        <strong>Mentions</strong> lists the notes someone tagged you in, newest first, with a link to each. Click{" "}
+        <strong>Mentions</strong>, the first part of Needs you, lists the notes someone tagged you in, newest first, with a link to each. Click{" "}
         <Ui>Done</Ui> to take one off. You also get an email for each. To tag someone yourself, type <Ui>@</Ui> in a Notes
         box and pick their name: the list only shows people who can read that note.
       </p>
@@ -128,8 +130,7 @@ function DashboardSection({ team, scrapbook }: { team: boolean; scrapbook: boole
       )}
       <p>
         To arrange it your way, click <Ui>Customize</Ui> at the top: drag each section by its bar, <Ui>Remove</Ui> the ones you
-        don&apos;t need (add them back under <em>Add a section</em>), set any to <Ui>Half width</Ui>, and move or remove each
-        counter in Counts on its own. Click <Ui>Done</Ui> to keep it. <Ui>Reset to usual</Ui> brings back the
+        don&apos;t need (add them back under <em>Add a section</em>), and move any to the <Ui>Right column</Ui> or back. Click <Ui>Done</Ui> to keep it. <Ui>Reset to usual</Ui> brings back the
         usual layout.
       </p>
     </>
@@ -283,8 +284,7 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
       <p>
         Someone at MARGEN can give you a task, a to-do with a title, often a due date and some details. You get an email when they
         do. <Ui>My tasks</Ui> lists yours by when they&apos;re due: <em>Overdue</em>, <em>Today</em>, then later ones, with the
-        ones you finished folded away under <em>Completed</em>. Your Dashboard shows how many are still to do under{" "}
-        <em>Counts</em> (click it to open My tasks), with how many projects are open if you have Projects, and your next ones under <em>Upcoming tasks</em>. A task&apos;s details can include pictures: open the task to see them.
+        ones you finished folded away under <em>Completed</em>. Your Dashboard lists the late ones and your next ones under <em>Needs you</em>. A task&apos;s details can include pictures: open the task to see them.
       </p>
       <p>
         Click the round tick beside a task to mark it done, or open it to set its status to <em>To do</em>,{" "}
@@ -399,8 +399,7 @@ function AvailabilitySection() {
         free, on blue for a call, green for in person or purple for either. <em>Times that work</em> lists the times you&apos;re all
         free and how you could meet then. Click <Ui>Propose</Ui> next to one, give the meeting a title, choose <Ui>Call</Ui> or{" "}
         <Ui>In person</Ui> with the link or the place, then click <Ui>Propose</Ui>. It&apos;s booked straight away: everyone gets an
-        email with a calendar invite and accepts or declines it under <em>Meetings</em> on their Availability page. Meetings
-        you&apos;re going to show under <em>Upcoming meetings</em> on your Dashboard, and the person who proposed one can cancel it.
+        email with a calendar invite and accepts or declines it under <em>Meetings</em> on their Availability page. Meetings you&apos;re going to show under <em>Coming up</em> on your Dashboard, and the person who proposed one can cancel it.
       </p>
       <p>
         Everyone who uses Availability sees everyone&apos;s free times, but only you can change yours, and a meeting is seen only by
@@ -415,8 +414,7 @@ function DesignWorkSection() {
     <>
       <p>
         Your work comes to you as tasks, for example a jersey design for a club or a new logo, often inside a project that
-        gathers everything for one club or launch. You get an email when you&apos;re given one, and it shows on your
-        Dashboard under <em>Upcoming tasks</em>.
+        gathers everything for one club or launch. You get an email when you&apos;re given one, and it shows on your Dashboard under <em>Needs you</em>.
       </p>
       <p>
         Open the task to read what&apos;s needed and by when. Its details can hold pictures, such as the club&apos;s colours, its

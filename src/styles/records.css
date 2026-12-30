@@ -212,66 +212,6 @@ tbody tr.selected, tbody tr.selected:hover { background: var(--accent-soft); }
 .note-meta .icon-btn { margin-left: auto; width: 26px; height: 26px; font-size: 1.1rem; }
 .note-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* Bug reports: the app errors around a report, and the closing note. */
-.bug-errors { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
-.bug-errors li { display: grid; gap: 2px; overflow-wrap: anywhere; }
-.bug-resolution { border-left: 4px solid var(--success, currentColor); }
-.audit-event { border-left-color: var(--muted); }
-.audit-changes { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
-/* The Dashboard, arranged by each user: sections take the full width, or half of it side by side. The grid's gap
-   spaces them, so their own margins are dropped. */
-/* Side-by-side sections are as tall as each other; a section that's one card fills its space. */
-.dashboard-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.dash-block { grid-column: 1 / -1; min-width: 0; display: flex; flex-direction: column; }
-.dash-block.half { grid-column: auto; }
-.dash-block-body { flex: 1; display: flex; flex-direction: column; }
-.dash-block-body > .card:only-child { flex: 1; }
-.dash-block-body > :first-child { margin-top: 0; }
-.dash-block-body > :last-child { margin-bottom: 0; }
-@media (max-width: 900px) {
-  .dash-block.half { grid-column: 1 / -1; }
-}
-.dashboard-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-.dashboard-tools.editing { position: sticky; top: var(--site-bar); z-index: 5; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: var(--surface); border: 1px solid var(--text); }
-.dashboard-tools.editing p { margin: 0; }
-.dashboard-tools-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-/* While arranging: each section in a dashed frame under a bar that drags it. */
-.dash-block.editing { padding: 8px; border: 2px dashed var(--border); }
-.dash-block.editing.dragging { opacity: 0.5; border-color: var(--text); }
-.dash-block.editing.hidden { opacity: 0.6; }
-.dash-block.editing .dash-block-body { pointer-events: none; }
-.dash-block-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 6px 10px; cursor: grab; }
-.dash-block.editing.hidden .dash-block-bar { padding-bottom: 4px; }
-.dash-block-handle { color: var(--muted); font-size: 1.1rem; line-height: 1; }
-.dash-block-label { flex: 1; min-width: 8em; }
-.dash-block-bar button.small { padding: 4px 10px; font-size: 0.85rem; }
-.dash-block-bar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-/* Customize: removed sections (and counters) wait here to be added back. */
-.dashboard-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
-.dashboard-add button.small { padding: 4px 10px; font-size: 0.85rem; }
-/* Customize: each counter moves on its own inside Counts. */
-.tile-editor ul.stats { list-style: none; margin: 0; padding: 0; }
-.tile-edit { cursor: grab; border-style: dashed; }
-.tile-edit.dragging { opacity: 0.5; }
-.tile-edit-buttons { display: flex; gap: 4px; }
-/* While customizing, a section made of blocks (Counts) lists them as chips to drag, move with arrows or remove. */
-.upcoming .empty { padding: 0; }
-.upcoming-more { margin: 10px 0 0; }
-.dashboard-notes, .scrapbook { margin-top: 20px; }
-.scrapbook-text { line-height: 1.5; }
-.scrapbook p { margin: 8px 0 0; }
-/* Folded and read-only until Expand or Edit: the title, when it was saved, and its first few lines. */
-.scrapbook-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.scrapbook-head h2 { margin: 0; }
-.scrapbook-saved { flex: 1 1 auto; }
-.scrapbook-actions { display: flex; gap: 8px; margin-left: auto; }
-.scrapbook-head + .scrapbook-text, .scrapbook-head + p { margin-top: 10px; }
-.scrapbook-preview { max-height: 7.5em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
-.scrapbook-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
-.scrapbook-foot p { margin: 0; flex: 1 1 auto; }
-.dashboard-notes .notes-list { margin-top: 0; }
-.dashboard-notes .empty { padding: 0; }
-
 /* App errors (admins' Dashboard) and the safety net shown when a page crashes. */
 .app-errors { margin-top: 20px; }
 .app-errors .empty { padding: 0; }

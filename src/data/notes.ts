@@ -98,8 +98,9 @@ export function useDashboardNotes(notBy?: string) {
 // The notes the signed-in person is tagged in and hasn't ticked off, newest first, for Mentions on their Dashboard.
 export type Mention = { note_id: string; created_at: string; note: Note };
 
-export function useMyMentions(userId: string) {
+export function useMyMentions(userId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.myMentions,
     queryFn: async (): Promise<Mention[]> => {
       const { data, error } = await supabase

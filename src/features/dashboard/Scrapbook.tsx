@@ -72,7 +72,7 @@ export function Scrapbook() {
   const status = saved ? `Saved ${formatDateTime(saved.updated_at)}` : "Only you can see your scrapbook.";
 
   return (
-    <section className={`card section scrapbook${editing ? " editing" : ""}`}>
+    <section className={`dash-section scrapbook${editing ? " editing" : ""}`}>
       <div className="scrapbook-head">
         <h2>Scrapbook</h2>
         {!editing && (
@@ -92,6 +92,7 @@ export function Scrapbook() {
         )}
       </div>
       {notice && <p className="small error-text">{notice}</p>}
+      <div className="card dash-pad">
       {loadingState([scrapbook]) ??
         (editing ? (
           <EditSession
@@ -109,6 +110,7 @@ export function Scrapbook() {
         ) : (
           <p className="muted small">Nothing here yet. Press Edit to drop in ideas: anything that comes to mind.</p>
         ))}
+      </div>
     </section>
   );
 }

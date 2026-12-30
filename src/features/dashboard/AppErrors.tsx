@@ -20,7 +20,7 @@ export function AppErrorsBadge() {
   if (n === 0) return null;
   return (
     <Link to="/app-errors" className="app-errors-badge">
-      <span className="status tone-warn">{plural(n, "app error")}</span> waiting on Settings → App errors
+      <span className="status tone-warn">{plural(n, "app error")}</span> Open
     </Link>
   );
 }

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
@@ -25,14 +25,13 @@ type ToApprove = {
 };
 export type Approvals = { document_name: "job_sheet" | "pi" | null } & Record<ApprovalStep, ToApprove>;
 
-export function useOrderApprovals(order: Order, enabled = true) {
-  return useQuery({
+export const orderApprovalsQuery = (order: Order) =>
+  queryOptions({
     // The status and factory are part of the key, so moving the order asks again.
     queryKey: [...keys.orderHistory(order.id), "approvals", order.order_status, order.factory_id],
-    enabled,
     queryFn: async () => unwrap(await supabase.rpc("order_approvals_state", { order_id: order.id })) as unknown as Approvals,
   });
-}
+export const useOrderApprovals = (order: Order, enabled = true) => useQuery({ ...orderApprovalsQuery(order), enabled });
 
 export const documentLabel = (approvals: Pick<Approvals, "document_name"> | null | undefined) =>
   approvals?.document_name === "job_sheet" ? "job sheet" : approvals?.document_name === "pi" ? "PI" : "job sheet or PI";

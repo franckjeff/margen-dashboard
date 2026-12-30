@@ -18,6 +18,7 @@ export const keys = {
   orderList: (list: OrderList | "archived-orders", search: string, sort: OrderSort, factoryId = "") =>
     ["orders", "list", list, search, sort.column, sort.descending, factoryId] as const,
   openOrders: ["orders", "open"] as const,
+  currentOrders: ["orders", "current"] as const,
   ordersForDesigns: ["orders", "open", "designs"] as const,
   reportCount: (match: OrderMatch) => ["orders", "report", match] as const,
   orderIdSuggestions: (text: string) => ["orders", "idSuggestions", text] as const,

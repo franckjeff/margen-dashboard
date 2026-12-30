@@ -225,41 +225,7 @@ td .cell-input { width: auto; min-width: 0; padding: 4px 8px; font-size: 0.85rem
   font-size: 0.65rem;
 }
 
-.welcome { padding: 24px; display: grid; gap: 8px; align-content: start; border-top: 3px solid var(--line); }
-.welcome p { margin: 0; }
-.welcome h1 { margin: 0; }
-/* The Dashboard's action bar: the buttons for what people start most often. */
 .button-pair { display: inline-flex; gap: 8px; flex-wrap: nowrap; }
-.action-bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px; }
-/* Each action: its icon above its name, both centered whatever the button's height. */
-.action-bar .action-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
-.action-bar .action-button .menu-icon { width: 30px; height: 30px; margin: 0; }
-
-/* Dashboard greeting and quote of the day: two sections, side by side unless moved. */
-.eyebrow { margin: 0; font: 500 0.7rem var(--heading); text-transform: uppercase; letter-spacing: 0.25em; color: var(--muted); }
-.welcome-line { font-size: 1.05rem; }
-.quote { margin: 0; padding: 24px; display: grid; gap: 12px; align-content: start; border-top: 3px solid var(--line); }
-.quote blockquote { margin: 0; padding-left: 14px; border-left: 3px solid var(--line); font-size: 1.2rem; font-style: italic; line-height: 1.5; }
-.quote figcaption { color: var(--muted); font: 500 0.75rem var(--heading); text-transform: uppercase; letter-spacing: 0.1em; }
-.quote figcaption::before { content: "— "; }
-
-/* The admin Dashboard's orders by status: a card per step, Cancelled after a divider.
-   Two cards a row when the section is narrow (half width, or a small screen). */
-.order-flow { margin-bottom: 20px; container-type: inline-size; }
-.pipeline { display: flex; gap: 18px; align-items: stretch; }
-.pipe-main { flex: 5; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
-.pipe-side { flex: 1; display: grid; padding-left: 18px; border-left: 1px solid var(--border); }
-.pipe-stage { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 12px; color: var(--text); }
-/* A long status (Artwork approved) takes two lines in a narrow card, with the counts still in one row. */
-.pipe-stage .status { max-width: 100%; white-space: normal; line-height: 1.35; }
-.pipe-stage:hover { border-color: var(--text); text-decoration: none; }
-.pipe-count { margin-top: auto; font: 400 2rem/1.1 var(--heading); font-variant-numeric: tabular-nums; }
-.pipe-side .pipe-count { color: var(--muted); }
-@container (max-width: 720px) {
-  .pipeline { flex-direction: column; }
-  .pipe-main { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .pipe-side { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 
 /* width: 100% stops the auto margins from shrinking the page to its content inside the shell grid. */

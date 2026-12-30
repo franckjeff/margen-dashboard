@@ -114,8 +114,7 @@ export function AdminTasksSection() {
       </p>
       <p>
         Emails go to a project&apos;s owner and Delegate Admins when someone else adds a note to it, and 3 days before it&apos;s
-        due; and to whoever is made its owner or Delegate Admin. Your Dashboard&apos;s <em>My projects</em> lists the active ones
-        you own or help manage, then the others due soon.
+        due; and to whoever is made its owner or Delegate Admin. Your Dashboard&apos;s <em>Your projects</em> lists the open ones you own or help manage with how much is done, then the others due soon.
       </p>
       <p>
         <em>Labels</em> are coloured tags, such as &quot;Shoot&quot;, on projects and tasks. Everyone sees them. Put them on in a

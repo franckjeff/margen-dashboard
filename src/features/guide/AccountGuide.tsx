@@ -144,18 +144,18 @@ export function DashboardSection({ factory, yours }: { factory: boolean; yours: 
   return (
     <>
       <p>
-        The Dashboard opens when you sign in. It greets you with a line for the day and a quote
-        {factory ? "" : ", and its Submit an order button starts a new order"}.
+        The Dashboard opens when you sign in. Under the greeting it says what&apos;s waiting for you
+        {factory ? "" : <>, and <Ui>Submit an order</Ui> at the top starts a new order</>}. A quote of the day is at the bottom.
       </p>
-      {factory && (
+      {factory ? (
         <>
           <p>
-            Below are your <strong>Counts</strong>, with how many of your tasks are still to do and how many projects are open (click one to open its page),
-            and your <strong>Upcoming tasks</strong>: the 10 tasks MARGEN gave you that are due soonest. Tick a task's
-            circle to mark it done, or click its title to open it.
+            <strong>Needs you</strong> lists what&apos;s waiting for you: the orders where it&apos;s your turn (a job sheet, PI or artwork to
+            add, production to start, or a shipping date to give), then your late tasks and your next ones. Click an
+            order&apos;s button to open it. Tick a task&apos;s circle to mark it done, or click its title to open it.
           </p>
           <p>
-            <strong>Orders by status</strong> shows how many of {yours}&apos;s orders are at each step, from{" "}
+            <strong>Your orders</strong> shows how many of {yours}&apos;s orders are at each step, from{" "}
             <em>Sent to factory</em> to <em>Shipped</em>. Click one to open those orders.
           </p>
           <p>
@@ -164,12 +164,17 @@ export function DashboardSection({ factory, yours }: { factory: boolean; yours: 
             Dashboard; it stays on the order.
           </p>
         </>
+      ) : (
+        <p>
+          <strong>Your orders</strong> shows each order being worked on and how far it is. <strong>Needs you</strong> shows any
+          question MARGEN asked about something you reported.
+        </p>
       )}
       <p>
         To arrange your Dashboard your way, click <Ui>Customize</Ui> at the top. Drag each section by its bar, or use the arrows;
-        <Ui>Remove</Ui> the ones you don&apos;t need, and add them back under <em>Add a section</em>; set any to{" "}
-        <Ui>Half width</Ui> so two sit side by side; and move or remove each counter in Counts on its own. Click{" "}
-        <Ui>Done</Ui> to keep it. Your layout follows you to any device, and <Ui>Reset to usual</Ui> brings back the usual one.
+        <Ui>Remove</Ui> the ones you don&apos;t need, and add them back under <em>Add a section</em>; and move any to the{" "}
+        <Ui>Right column</Ui> or back. Click <Ui>Done</Ui> to keep it. Your layout follows you to any device, and{" "}
+        <Ui>Reset to usual</Ui> brings back the usual one.
       </p>
     </>
   );

@@ -46,7 +46,7 @@ const ORDER_LIST_COLUMNS = `${ORDER_COLUMNS}, delivery_name, delivery_phone, del
 const DELIVERY_COLUMNS =
   "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note, delivery_from_organization";
 
-// When the order went to its factory, when the club needs it, and the race it's for. Only the order's page reads them.
+// When the order went to its factory, when the club needs it, and the race it's for, for the order's page.
 const RACE_COLUMNS = "sent_to_factory_at, needed_by, event_id, race_date, race_name";
 
 // One order, for its page, with its delivery details; null when it doesn't exist or the user can't see it.
@@ -72,6 +72,27 @@ export function useOrdersOf(column: "organization_id" | "factory_id", id: string
           .range(from, to)
           .overrideTypes<Order[], { merge: false }>();
       }),
+  });
+}
+
+// Every open order the signed-in user sees (all for admins, their own for factories and clubs), newest first, with when
+// it's needed: for their Dashboard.
+export function useCurrentOrders(enabled = true) {
+  return useQuery({
+    queryKey: keys.currentOrders,
+    enabled,
+    queryFn: async () =>
+      allRows((from, to) =>
+        supabase
+          .from("orders")
+          .select(`${ORDER_LIST_COLUMNS}, needed_by`)
+          .is("archived_at", null)
+          .in("order_status", OPEN_ORDER_STATUSES)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to)
+          .overrideTypes<(Order & { needed_by: string | null })[], { merge: false }>(),
+      ),
   });
 }
 
@@ -335,8 +356,9 @@ export type OrderRequestLine = Pick<Tables<"order_request_lines">, "id" | "item_
 export type OrderRequest = Tables<"order_requests"> & { lines: OrderRequestLine[] };
 
 // Order requests sent by clubs from the Order Entry page, newest first, with their lines. Admins only.
-export function useOrderRequests() {
+export function useOrderRequests(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.orderRequests,
     queryFn: async (): Promise<OrderRequest[]> =>
       allRows((from, to) =>

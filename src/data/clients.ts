@@ -183,8 +183,9 @@ export function useContactPlaces() {
 }
 
 // Newest leads first.
-export function useLeads() {
+export function useLeads(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.leads,
     queryFn: async (): Promise<Lead[]> =>
       allRows((from, to) => supabase.from("leads").select("*").order("created_at", { ascending: false }).order("id").range(from, to)),

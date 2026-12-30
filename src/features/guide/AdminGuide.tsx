@@ -23,12 +23,15 @@ export function AdminAccountSection() {
       <h3>The menu</h3>
       <ul>
         <li>
-          <Ui>Dashboard</Ui>: your next 10 tasks, the meetings you've agreed on with other admins, how many orders are at each status, <em>Counts</em> (how many of your tasks are still to do, how many projects are open, how many organizations, athletes and
-          users there are, and how many bug reports are still open; click one to open its page), and the latest notes. Tick a task's circle to mark it done right there. Hide a note from your Dashboard with its button; it
-          stays on the page it was added to. Click <Ui>Customize</Ui> to arrange the Dashboard your way: drag sections by their
-          bar (or use the arrows), <Ui>Remove</Ui> the ones you don't use (they wait under <em>Add a section</em> to come back),
-          set any to <Ui>Half width</Ui> so two sit side by side, and move or remove each counter in Counts on its own, then
-          click <Ui>Done</Ui>. Your layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
+          <Ui>Dashboard</Ui>: <em>Needs you</em> lists everything waiting for you: notes you&apos;re tagged in, files to approve and new
+          orders to send, order requests, new leads, posts and designs to review, your late tasks and those due in the
+          next 7 days. Orders waiting for their factory are counted below yours. Tick a task&apos;s circle to mark it done right there.
+          On the right are <em>Coming up</em> (your meetings and the next races), <em>Your projects</em> with how much is
+          done, and the latest <em>Notes</em>: hide one with its <Ui>×</Ui> and it stays on the page it was added to. Your
+          Scrapbook is below. Any app errors show at the very bottom. Click <Ui>Customize</Ui> to arrange it your way: drag
+          sections by their bar (or use the arrows), <Ui>Remove</Ui> the ones you don&apos;t use (they wait under{" "}
+          <em>Add a section</em> to come back), and move any to the <Ui>Right column</Ui> or back, then click <Ui>Done</Ui>. Your
+          layout is yours alone and follows you to any device; <Ui>Reset to usual</Ui> undoes it.
         </li>
         <li>
           <em>My work</em>: <Ui>Projects</Ui>, <Ui>Tasks</Ui>, your to-dos and the ones you give other people (the number

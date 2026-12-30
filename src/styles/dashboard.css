@@ -1,9 +1,84 @@
-/* The admin Dashboard's Counts. */
-.stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.stat { display: grid; gap: 6px; padding: 20px 22px; color: var(--text); border-top: 3px solid var(--line); }
-.stat:hover { border-color: var(--text); text-decoration: none; }
-.stat-label { font: 500 0.7rem var(--heading); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-.stat-value { font: 400 2.2rem/1.1 var(--heading); font-variant-numeric: tabular-nums; }
+/* The Dashboard: a wide column and a narrow one, each a stack of sections: a title over a card of rows. */
+.dashboard-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 34px 28px; align-items: start; }
+.dashboard-layout.one { grid-template-columns: minmax(0, 1fr); }
+.dash-column { display: grid; gap: 34px; min-width: 0; }
+.dash-block { min-width: 0; }
+/* One column on a small screen, in the order the person chose (each block's order). */
+@media (max-width: 1000px) {
+  .dashboard-layout { grid-template-columns: minmax(0, 1fr); }
+  .dash-column { display: contents; }
+}
+.dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 36px; margin-bottom: 12px; }
+.dash-head h2 { margin: 0; }
+.dashboard .dash-head a, .dashboard .dash-row a:not(.button, .label-tag), .dash-more, .dash-foot a, .app-errors-badge { color: var(--ocean); font-weight: 500; }
+.dash-section ul:not(.dash-pad ul) { list-style: none; margin: 0; padding: 0; }
+.dash-pad { padding: 22px 24px; }
+.dash-section .card > .empty, .dash-section .card > .loading { margin: 0; padding: 22px 24px; }
 
-/* A Dashboard section with nothing to show (no app errors, say) takes no room. */
-.dash-block:has(> .dash-block-body:empty) { display: none; }
+.dash-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 13px 24px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.dash-row p { margin: 0; }
+.dash-row.with-tick { grid-template-columns: auto minmax(0, 1fr) auto; }
+.dash-row-actions { display: flex; align-items: center; gap: 12px; text-align: right; }
+.card > ul:last-child > .dash-row:last-child, .dash-group:last-child > ul:last-child > .dash-row:last-child { border-bottom: 0; }
+.dashboard .dash-group h3 { display: flex; justify-content: space-between; padding: 11px 24px; font-size: 14px; background: color-mix(in srgb, var(--text) 4%, var(--surface)); border-bottom: 1px solid var(--border); }
+.dash-group h3 .muted { font-weight: 500; }
+.dash-group + .dash-group h3 { border-top: 1px solid var(--border); }
+.dash-group:not(:last-child) > ul > .dash-row:last-child:not(:has(~ *)) { margin-bottom: -1px; }
+.dashboard .dash-more { display: block; width: 100%; padding: 12px 24px; text-align: left; }
+.dash-foot { margin: 0; padding: 12px 24px; color: var(--muted); }
+
+.dash-note { align-items: start; }
+.dash-note .status { margin-left: 8px; }
+/* A note's buttons go under its text in the narrow column and on a phone. */
+.dash-section { container-type: inline-size; }
+@container (max-width: 520px) {
+  .dash-note { grid-template-columns: minmax(0, 1fr); }
+}
+.dash-day { grid-template-columns: 46px minmax(0, 1fr); }
+.dash-day time { text-align: center; line-height: 1.2; font-size: 0.8rem; color: var(--muted); }
+.dash-day time strong { display: block; font-size: 20px; font-weight: 600; color: var(--text); }
+.dash-day div > strong { font-weight: 500; }
+.dash-project { grid-template-columns: minmax(0, 1fr); }
+.dash-project > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 14px; }
+.dash-meter { height: 6px; background: var(--border); }
+.dash-meter span { display: block; height: 100%; background: var(--ocean); }
+
+/* The quote of the day and, for admins, any app errors. */
+.dash-end { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 24px; margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); }
+.dash-end p { margin: 0; }
+.dash-end cite { font-style: normal; white-space: nowrap; margin-left: 4px; }
+.app-errors-badge { display: inline-flex; align-items: center; gap: 8px; }
+
+@media (max-width: 560px) {
+  .dash-row { padding: 13px 18px; }
+  .dashboard .dash-group h3, .dashboard .dash-more, .dash-foot { padding-left: 18px; padding-right: 18px; }
+  .dash-pad { padding: 18px; }
+}
+
+/* Customize: the sections in dashed frames, each under a bar that drags it. */
+.dashboard-tools.editing { position: sticky; top: var(--site-bar); z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--text); }
+.dashboard-tools.editing p { margin: 0; }
+.dashboard-tools-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.dash-block.editing { padding: 8px; border: 2px dashed var(--border); }
+.dash-block.editing.dragging { opacity: 0.5; border-color: var(--text); }
+.dash-block.editing .dash-block-body { pointer-events: none; }
+.dash-block-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 6px 10px; cursor: grab; }
+.dash-block-handle { color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.dash-block-label { flex: 1; min-width: 8em; }
+.dash-block-bar button.small { padding: 4px 10px; font-size: 0.85rem; }
+.dash-block-bar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* Removed sections wait here to be added back. */
+.dashboard-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.dashboard-add button.small { padding: 4px 10px; font-size: 0.85rem; }
+
+/* The Scrapbook, folded and read-only until Expand or Edit: the title, when it was saved, and its first few lines. */
+.scrapbook-text { line-height: 1.5; }
+.scrapbook p { margin: 8px 0 0; }
+.scrapbook-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 36px; margin-bottom: 12px; }
+.scrapbook-head h2 { margin: 0; }
+.scrapbook-saved { flex: 1 1 auto; text-align: right; }
+.scrapbook-actions { display: flex; gap: 8px; margin-left: auto; }
+.scrapbook-text > :first-child, .scrapbook .dash-pad > p:first-child { margin-top: 0; }
+.scrapbook-preview { max-height: 7.5em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+.scrapbook-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.scrapbook-foot p { margin: 0; flex: 1 1 auto; }
