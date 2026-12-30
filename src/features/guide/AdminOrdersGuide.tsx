@@ -116,10 +116,11 @@ export function AdminNewOrdersSection() {
         Each order&apos;s files live in the business OneDrive, in its own folder under the client&apos;s, for example{" "}
         <em>CLIENTS / USA / LANAKILA / 2026_4_LANAKILA</em>, with <em>MARGEN Files</em> and <em>Factory Files</em> in
         it. On the order&apos;s <em>Files</em> card, give the client&apos;s folder (pick it from the list or type it, e.g.{" "}
-        <em>USA/LANAKILA</em>) and click <Ui>Create the folders</Ui>; the organization remembers it for its next orders. An order
+        <em>USA/LANAKILA</em>, never just the country) and click <Ui>Create the folders</Ui>; the organization remembers it for its
+        next orders. An order for an event can go in the event&apos;s folder instead, e.g. <em>ORDERS_EVENT/HANO HANO</em>. An order
         whose folder is already there just uses it: a folder made by hand in OneDrive and named with the order ID (e.g.{" "}
         <em>2026_4_LANAKILA</em>) is found and linked by itself when the order opens, and a client folder named after the
-        organization is suggested. <Ui>Change folder</Ui> moves the folder, files and all.
+        organization, or with a close name, is suggested. <Ui>Change folder</Ui> moves the folder, files and all.
       </p>
       <ul>
         <li>

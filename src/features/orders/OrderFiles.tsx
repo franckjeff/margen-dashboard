@@ -6,6 +6,7 @@ import { useNotice } from "../../components/Notice";
 import type { Order } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
+import { folderLabel, folderParts, folderProblem } from "../../../supabase/functions/_shared/orderFolders";
 import { type ApprovalStep, type Approvals, ApproveFiles, approvalStepOf, documentLabel, isApproved, useOrderApprovals } from "./OrderApprovals";
 import { type PartKey, addOrderFile, call, downloadOrderFile, filesKey, inParallel } from "./orderFileUpload";
 
@@ -22,8 +23,8 @@ export type OrderFile = {
   web_url: string | null;
 };
 type Part = { key: PartKey; title: string; can_add: boolean; can_delete: boolean; files: OrderFile[] };
-// suggested_path: for an order with no folder, a client folder in OneDrive named after its organization.
-export type Listing = { set_up: boolean; path: string | null; suggested_path?: string | null; web_url?: string | null; parts: Part[] };
+// For an order with no folder: suggested_path is a client folder named after its organization, close_paths those with a close name.
+export type Listing = { set_up: boolean; path: string | null; suggested_path?: string | null; close_paths?: string[]; web_url?: string | null; parts: Part[] };
 
 const HINTS: Record<Part["key"], string> = {
   artwork: "Seen by the factory and the club.",
@@ -36,12 +37,7 @@ const HINTS: Record<Part["key"], string> = {
 export { call, filesKey, sendFile } from "./orderFileUpload";
 
 // "USA\LANAKILA\" as typed or pasted from Explorer, as the database keeps it: "USA/LANAKILA".
-export const cleanFolderPath = (path: string) =>
-  path
-    .split(/[\\/]+/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .join("/");
+export const cleanFolderPath = (path: string) => folderParts(path).join("/");
 
 export const fileSize = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -79,7 +75,7 @@ export function OrderFiles({ order }: { order: Order }) {
         <p className="error-text">Couldn't load the files: {files.error.message}</p>
       ) : !data?.set_up || choosing ? (
         admin ? (
-          <FolderForm order={order} current={data?.path ?? null} suggested={data?.suggested_path ?? null} close={data?.set_up ? () => setChoosing(false) : undefined} />
+          <FolderForm order={order} current={data?.path ?? null} suggested={data?.suggested_path ?? null} closeNames={data?.close_paths} close={data?.set_up ? () => setChoosing(false) : undefined} />
         ) : (
           <p className="muted">No files yet.</p>
         )
@@ -87,7 +83,7 @@ export function OrderFiles({ order }: { order: Order }) {
         <>
           {admin && (
             <p className="muted small">
-              In OneDrive: CLIENTS / {data.path?.split("/").join(" / ")} / {order.margen_order_id}
+              In OneDrive: {folderLabel(data.path ?? "")} / {order.margen_order_id}
             </p>
           )}
           {data.parts.map((part) => (
@@ -99,15 +95,30 @@ export function OrderFiles({ order }: { order: Order }) {
   );
 }
 
-// Where the order's folder goes: the client's folder under CLIENTS, picked from those already there or typed.
-// suggested: a client folder found in OneDrive with the organization's name.
-export function FolderForm({ order, current, suggested = null, close }: { order: Order; current: string | null; suggested?: string | null; close?: () => void }) {
+// A saved folder to start from: not one that names only a country.
+const usable = (path: string | null | undefined) => (path && !folderProblem(path) ? path : null);
+
+// Where the order's folder goes: a client's folder under CLIENTS or an event's under ORDERS_EVENT, picked from those
+// already there or typed. suggested: the client folder with the organization's name; closeNames: those with a close one.
+export function FolderForm({
+  order,
+  current,
+  suggested = null,
+  closeNames = [],
+  close,
+}: {
+  order: Order;
+  current: string | null;
+  suggested?: string | null;
+  closeNames?: string[];
+  close?: () => void;
+}) {
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   // Starts from the order's folder, or its organization's.
   const organizationPath = useQuery({
     queryKey: ["organizationFolder", order.organization_id],
-    enabled: !current && Boolean(order.organization_id),
+    enabled: !usable(current) && Boolean(order.organization_id),
     queryFn: async () =>
       (
         unwrap(await supabase.from("organizations").select("onedrive_path").eq("id", order.organization_id!).maybeSingle()) as {
@@ -116,8 +127,10 @@ export function FolderForm({ order, current, suggested = null, close }: { order:
       )?.onedrive_path ?? null,
   });
   const [typed, setTyped] = useState<string | null>(null);
-  const path = typed ?? current ?? organizationPath.data ?? suggested ?? "";
-  const usingSuggested = typed === null && !current && !organizationPath.data && Boolean(suggested);
+  const saved = usable(current) ?? usable(organizationPath.data);
+  const path = typed ?? saved ?? suggested ?? "";
+  const usingSuggested = typed === null && !saved && Boolean(suggested);
+  const problem = folderProblem(path);
   const [saving, setSaving] = useState(false);
 
   // The folders under what's typed so far, to pick from: countries first, then that country's clients.
@@ -128,9 +141,13 @@ export function FolderForm({ order, current, suggested = null, close }: { order:
     staleTime: 60_000,
   });
 
+  // A folder that isn't there yet, only when the list of those that are has come: a typing slip would make a second one.
+  const names = folderParts(path);
+  const isNew = !problem && suggestions.data && !suggestions.data.folders.some((f) => f.toLowerCase() === names[names.length - 1].toLowerCase());
+
   const save = async () => {
     const clean = cleanFolderPath(path);
-    if (!clean) return notify("error", "Say which client folder, e.g. USA/LANAKILA.");
+    if (problem) return notify("error", problem);
     setSaving(true);
     try {
       await call({ action: "setup", order_id: order.id, path: clean });
@@ -159,16 +176,26 @@ export function FolderForm({ order, current, suggested = null, close }: { order:
       <p className="muted small">
         {close
           ? "Moving the order's folder takes its files with it."
-          : "The client's folder in OneDrive, under CLIENTS. The order gets its own folder in it, with MARGEN Files/Artwork and Factory Files."}
+          : "The client's folder in OneDrive (country, then client), or the event's in ORDERS_EVENT. The order gets its own folder in it, with MARGEN Files/Artwork and Factory Files."}
       </p>
       {usingSuggested && <p className="muted small">Found in OneDrive: a folder named after {order.organization?.name ?? order.organization_name ?? "the club"}.</p>}
+      {closeNames.length > 0 && !saved && (
+        <div className="folder-choices">
+          <span className="muted small">Close names in OneDrive:</span>
+          {closeNames.map((name) => (
+            <button key={name} type="button" className="small" onClick={() => setTyped(name)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       <label>
-        Client folder
+        Client or event folder
         <input
           name="onedrive_path"
           value={path}
           onChange={(e) => setTyped(e.target.value)}
-          placeholder="e.g. USA/LANAKILA"
+          placeholder="e.g. USA/LANAKILA or ORDERS_EVENT/HANO HANO"
           list="onedrive-folders"
           autoComplete="off"
           maxLength={200}
@@ -182,8 +209,12 @@ export function FolderForm({ order, current, suggested = null, close }: { order:
       </label>
       {path && (
         <p className="muted small">
-          Folder: CLIENTS / {cleanFolderPath(path).split("/").join(" / ")} / {order.margen_order_id}. If it&apos;s already there, it&apos;s
-          used as it is, with its files.
+          {problem ?? (
+            <>
+              Folder: {folderLabel(path)} / {order.margen_order_id}.{" "}
+              {isNew ? `${names[names.length - 1]} isn't in OneDrive yet: it will be made.` : "If it's already there, it's used as it is, with its files."}
+            </>
+          )}
         </p>
       )}
       <div className="form-actions">

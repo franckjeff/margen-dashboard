@@ -51,9 +51,21 @@ describe("Upload items", () => {
   it("sets up the order's folder right there when it has none, starting from a client folder found in OneDrive", async () => {
     listing = { set_up: false, path: null, suggested_path: "HONG KONG/WEST DRAGON", parts: [] };
     renderWindow();
-    expect(await screen.findByRole("combobox", { name: "Client folder" })).toHaveValue("HONG KONG/WEST DRAGON");
+    expect(await screen.findByRole("combobox", { name: "Client or event folder" })).toHaveValue("HONG KONG/WEST DRAGON");
     expect(screen.getByText(/Found in OneDrive: a folder named after WEST DRAGON/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create the folders" })).toBeInTheDocument();
     expect(screen.queryByText("Drop the spreadsheet here, or")).not.toBeInTheDocument();
+  });
+
+  it("offers close names, and never starts from or accepts just a country", async () => {
+    listing = { set_up: false, path: "USA", suggested_path: null, close_paths: ["USA/WEST DRAGONS"], parts: [] };
+    renderWindow();
+    const box = await screen.findByRole("combobox", { name: "Client or event folder" });
+    expect(box).toHaveValue("");
+    fireEvent.change(box, { target: { value: "USA" } });
+    expect(screen.getByText("Add the client's folder after USA, e.g. USA/LANAKILA.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "USA/WEST DRAGONS" }));
+    expect(box).toHaveValue("USA/WEST DRAGONS");
+    expect(screen.getByText(/Folder: CLIENTS \/ USA \/ WEST DRAGONS/)).toBeInTheDocument();
   });
 });

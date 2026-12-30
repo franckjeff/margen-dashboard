@@ -112,9 +112,9 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
         <div className="dialog-body upload-folder">
           <p>
             <strong>First, the order&apos;s OneDrive folder.</strong> This order doesn&apos;t have one yet, so the spreadsheet has
-            nowhere to go. Say which client folder it goes in; then choose the spreadsheet below.
+            nowhere to go. Say which client or event folder it goes in; then choose the spreadsheet below.
           </p>
-          <FolderForm order={order} current={files.data.path ?? null} suggested={files.data.suggested_path ?? null} />
+          <FolderForm order={order} current={files.data.path ?? null} suggested={files.data.suggested_path ?? null} closeNames={files.data.close_paths} />
         </div>
       )}
       <form

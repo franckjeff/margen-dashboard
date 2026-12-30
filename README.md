@@ -152,7 +152,9 @@ Admins can send an approved version to an order: the function copies its files t
 
 Artwork and factory job sheets live in the business OneDrive, under
 `MARGEN\SALES & MARKETING\CLIENTS\<country>\<organization>\<order id>\` (`MARGEN Files\Artwork`, and
-`Factory Files` with the factory's `Job sheet` or `PI`, and its `Artwork`).
+`Factory Files` with the factory's `Job sheet` or `PI`, and its `Artwork`). An order for an event can be in
+`ORDERS_EVENT\<event>\<order id>\` instead, beside `CLIENTS` (on MARGEN TEST, inside its own folder):
+`supabase/functions/_shared/orderFolders.ts` says where, for the app and both functions.
 MARGEN TEST uses its own folder, `MARGEN Dashboard TEST`, at the top of the same OneDrive. The app reaches it through a
 Microsoft Entra app that may open only that one OneDrive (the `Sites.Selected` permission). Setting it up, once, as a
 Microsoft 365 admin:

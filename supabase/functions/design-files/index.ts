@@ -29,6 +29,7 @@
 // It needs the onedrive function's secrets. MARGEN's folder is the first part of ONEDRIVE_ROOT ("MARGEN" on PROD, the
 // test folder on TEST), or ONEDRIVE_DESIGN_ROOT when that's set.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { eventsRoot } from "../_shared/orderFolders.ts";
 import { allUnder, childrenOf, cleanId, copyFile, drive, ensureFolder, env, filesUnder, graph, type Item, itemAtTop, itemById, makeFolder, Problem, said, trailTo } from "./graph.ts";
 import { folderKept, foldersInPath, nameProblem, nextVersion, pathProblem, versionNumber } from "./names.ts";
 
@@ -91,6 +92,8 @@ async function fixedFolder(parts: string[]): Promise<Item | null> {
   if (item) remembered.set(key, { item, until: Date.now() + 5 * 60_000 });
   return item;
 }
+// The folders that hold the orders' own: the clients', and the events' if there is one.
+const orderFolders = () => [fixedFolder(env("ONEDRIVE_ROOT").split("/").filter(Boolean)), fixedFolder(eventsRoot(env("ONEDRIVE_ROOT")))];
 async function topFolder(): Promise<Item> {
   const top = await fixedFolder(topParts());
   if (!top?.folder) throw new Problem(503, "MARGEN's OneDrive folder isn't there any more.");
@@ -150,16 +153,19 @@ Deno.serve(async (req) => {
       const item = body.folder_id ? await itemById(cleanId(body.folder_id)) : top;
       const trail = item?.folder ? await trailTo(item, top.id) : null;
       if (!item || !trail) throw new Problem(404, "That folder isn't in MARGEN's OneDrive folder.");
-      const [items, clients] = await Promise.all([childrenOf(item.id), fixedFolder(env("ONEDRIVE_ROOT").split("/").filter(Boolean))]);
+      const [items, ...holders] = await Promise.all([childrenOf(item.id), ...orderFolders()]);
+      const [clients, events] = holders;
       const clientsTrail = clients ? await trailTo(clients, top.id) : null;
-      const inClients = clients && clients.id !== top.id && trail.some((i) => i.id === clients.id);
+      const inOrders = holders.some((h) => h && h.id !== top.id && trail.some((i) => i.id === h.id));
       const refused =
         trail.length === 1
           ? "This is MARGEN's whole folder: open one inside it."
           : clientsTrail?.some((i) => i.id === item.id)
             ? "This folder holds every client's files: open one inside it."
+            : events?.id === item.id
+              ? "This folder holds every event's files: open one inside it."
             : null;
-      const prices = Boolean(inClients) || [...trail, ...items.filter((i) => i.folder)].some((i) => PRICE_FOLDERS.includes(i.name.trim().toLowerCase()));
+      const prices = inOrders || [...trail, ...items.filter((i) => i.folder)].some((i) => PRICE_FOLDERS.includes(i.name.trim().toLowerCase()));
       const path = pathOf(trail);
       if (body.action === "browse") return reply(200, { id: item.id, path, trail: trail.map(brief), folders: foldersIn(items).map(brief), refused, prices });
 
@@ -472,10 +478,10 @@ Deno.serve(async (req) => {
       const chosen = (approved.files as SentFile[]).filter((f) => wanted.includes(f.id));
       if (!chosen.length || chosen.length !== wanted.length) throw new Problem(400, "Choose files of the approved version.");
 
-      // The order's folder has to be one of the clients' own, wherever the order says it is.
-      const clients = await fixedFolder(env("ONEDRIVE_ROOT").split("/").filter(Boolean));
+      // The order's folder has to be in the clients' or the events', wherever the order says it is.
+      const holders = (await Promise.all(orderFolders())).filter((h) => h !== null);
       const home = order.onedrive_folder_id ? await itemById(cleanId(order.onedrive_folder_id)) : null;
-      if (!clients || !home?.folder || !(await trailTo(home, clients.id)))
+      if (!home?.folder || !(await Promise.all(holders.map((h) => trailTo(home, h.id)))).some(Boolean))
         throw new Problem(409, `${order.margen_order_id} has no OneDrive folder yet. Create it on the order's page, then send the design again.`);
       // What was approved is what goes: a file changed since then doesn't.
       const now = await filesUnder(approved.version_folder_id);

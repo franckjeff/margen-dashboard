@@ -4,6 +4,7 @@
 //   <ONEDRIVE_ROOT>/<orders.onedrive_path>/<order id>/MARGEN Files/Artwork
 //                                                    /Factory Files/Job sheet or PI
 //                                                    /Factory Files/Artwork
+// or under an event's, beside the clients' folder: ORDERS_EVENT/HANO HANO/<order id> (see _shared/orderFolders.ts),
 // and the order page shows it in parts:
 //   artwork          MARGEN Files/Artwork            admins (add, delete), the order's factory and club (see)
 //   margen           the rest of MARGEN Files        admins only: it may hold prices, which factories never see
@@ -15,13 +16,14 @@
 // recorded here); an approved file can't be deleted. A factory doesn't see what was added for the order's factory before.
 //
 // JSON { action, ... }, from a signed-in user:
-//   folders  { path }                     admins: the folders under ROOT/path, to pick a client's folder from.
+//   folders  { path }                     admins: the folders under ROOT/path, or ORDERS_EVENT/…, to pick a client's or event's from.
 //   setup    { order_id, path }           admins: makes (or finds) the order's folders under ROOT/path, moving them
-//                                         there if the order had them elsewhere, and saves where they are.
+//                                         there if the order had them elsewhere, and saves where they are. The path
+//                                         names a client's or event's folder, never just a country.
 //   list     { order_id }                 the parts this user may see, with their files. For admins, an order without
 //                                         a folder is linked to one already in OneDrive with its order ID's name (made
 //                                         by hand, say); failing that, a client folder with its organization's name is
-//                                         suggested (suggested_path).
+//                                         suggested (suggested_path), or those with a close name (close_paths).
 //   upload   { order_id, part, name, size }  a one-off upload link into that part; the browser sends the file
 //                                         straight to Microsoft, in pieces, so large artwork never passes through here.
 //   download { order_id, item_id }        a short-lived download link, for a file in a part this user may see.
@@ -33,6 +35,7 @@
 // It needs these secrets on the project (scripts/set-onedrive-secrets.mjs sets them): ONEDRIVE_TENANT_ID,
 // ONEDRIVE_CLIENT_ID, ONEDRIVE_CLIENT_SECRET, ONEDRIVE_DRIVE_ID and ONEDRIVE_ROOT. They never reach the browser.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { closeName, EVENTS, eventsRoot, folderParts, folderProblem, isEventPath } from "../_shared/orderFolders.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB
@@ -80,11 +83,7 @@ const safeName = (name: string) =>
 
 // "USA\LANAKILA\" or "/USA/LANAKILA" both become "USA/LANAKILA"; anything that could leave the root is refused.
 function cleanPath(path: unknown): string {
-  const parts = String(path ?? "")
-    .split(/[\\/]+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  if (!parts.length) throw new Problem(400, "Say which client folder, e.g. USA/LANAKILA.");
+  const parts = folderParts(String(path ?? ""));
   if (parts.some((p) => p === "." || p === ".." || /[:*?"<>|]/.test(p)) || parts.join("/").length > 200)
     throw new Problem(400, 'A folder name can\'t hold : * ? " < > | or be "." or "..".');
   return parts.join("/");
@@ -165,24 +164,26 @@ async function ensurePath(parentId: string, parts: string[]) {
   for (const part of parts) folder = await ensureFolder(folder.id, part);
   return folder;
 }
-// Where a folder is, under the order files' folder: "USA/LANAKILA". Null when it isn't under it.
-async function pathUnderRoot(id: string): Promise<string | null> {
-  const item: Item = await graphJson(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name,parentReference`);
+// Where a folder is: "USA/LANAKILA" under the clients' folder, "ORDERS_EVENT/HANO HANO" under the events'. Null elsewhere.
+function pathUnderRoot(item: Item): string | null {
   const parent = item.parentReference?.path?.split("root:")[1];
   if (parent === undefined) return null;
   const full = [...decodeURIComponent(parent).split("/").filter(Boolean), item.name];
-  const root = env("ONEDRIVE_ROOT").split("/").filter(Boolean);
-  if (full.length <= root.length || root.some((r, i) => r.toLowerCase() !== full[i].toLowerCase())) return null;
-  return full.slice(root.length).join("/");
+  const under = (root: string[]) =>
+    full.length > root.length && root.every((r, i) => r.toLowerCase() === full[i].toLowerCase()) ? full.slice(root.length) : null;
+  const inEvents = under(eventsRoot(env("ONEDRIVE_ROOT")));
+  if (inEvents) return [EVENTS, ...inEvents].join("/");
+  return under(env("ONEDRIVE_ROOT").split("/").filter(Boolean))?.join("/") ?? null;
 }
-// The folders under the order files' folder named exactly this (in any case), with where each is. OneDrive's search
+// The folders under the clients' or events' folder named exactly this (in any case), with where each is. OneDrive's search
 // can take a few minutes to see a folder just made.
 async function foldersNamed(root: Item, name: string): Promise<{ item: Item; path: string }[]> {
   const res = await graph(`${drive()}/items/${root.id}/search(q='${encodeURIComponent(name.replace(/'/g, "''"))}')?$top=50&$select=id,name,folder`);
   if (!res.ok) return [];
   const page: { value: Item[] } = await res.json();
   const same = page.value.filter((i) => i.folder && i.name.toLowerCase() === name.toLowerCase()).slice(0, 5);
-  const found = await Promise.all(same.map(async (item) => ({ item, path: await pathUnderRoot(item.id).catch(() => null) })));
+  const where = (id: string) => graphJson(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name,parentReference`).then(pathUnderRoot);
+  const found = await Promise.all(same.map(async (item) => ({ item, path: await where(item.id).catch(() => null) })));
   return found.filter((f): f is { item: Item; path: string } => f.path !== null);
 }
 
@@ -190,6 +191,19 @@ async function rootFolder(): Promise<Item> {
   const root = await itemAt(null, env("ONEDRIVE_ROOT").split("/").filter(Boolean));
   if (!root) throw new Problem(503, "The OneDrive folder for order files isn't there any more.");
   return root;
+}
+// The events' folder, or null when there isn't one.
+const eventsFolder = () => itemAt(null, eventsRoot(env("ONEDRIVE_ROOT"))).then((i) => (i?.folder ? i : null));
+// Every folder in a folder.
+async function foldersIn(id: string): Promise<Item[]> {
+  const folders: Item[] = [];
+  let next: string | null = `${drive()}/items/${id}/children?$top=500&$select=id,name,folder`;
+  while (next) {
+    const page: { value: Item[]; "@odata.nextLink"?: string } = await graphJson(next);
+    folders.push(...page.value.filter((i) => i.folder));
+    next = page["@odata.nextLink"] ?? null;
+  }
+  return folders;
 }
 
 // The files in the folder at a path under another, and in its subfolders, with each one's folder relative to it
@@ -273,13 +287,16 @@ Deno.serve(async (req) => {
 
     if (body.action === "folders") {
       onlyAdmins();
-      const root = await rootFolder();
-      const path = String(body.path ?? "").trim() ? cleanPath(body.path).split("/") : [];
-      const folder = path.length ? await itemAt(root.id, path) : root;
+      const path = folderParts(cleanPath(body.path));
+      const inEvents = path[0] === EVENTS;
+      const [root, events] = await Promise.all([inEvents ? null : rootFolder(), inEvents || !path.length ? eventsFolder() : null]);
+      const top = inEvents ? events : root;
+      const below = inEvents ? path.slice(1) : path;
+      const folder = top && below.length ? await itemAt(top.id, below) : top;
       if (!folder?.folder) return reply(200, { folders: [] });
-      const page: { value: Item[] } = await graphJson(`${drive()}/items/${folder.id}/children?$top=500&$select=id,name,folder`);
-      const folders = page.value.filter((i) => i.folder).map((i) => i.name).sort((a, b) => a.localeCompare(b));
-      return reply(200, { folders });
+      const names = (await foldersIn(folder.id)).map((i) => i.name).filter((n) => path.length || n.toUpperCase() !== EVENTS);
+      names.sort((a, b) => a.localeCompare(b));
+      return reply(200, { folders: events && !path.length ? [...names, EVENTS] : names });
     }
 
     // Everything else is about one order the user can see.
@@ -349,10 +366,23 @@ Deno.serve(async (req) => {
       if (documentName) await ensurePath(folderId, pathOf("document"));
     };
 
+    // The organization remembers its client folder for its next orders, unless it already has a real one. An event's
+    // folder isn't remembered: its next order may be for another event.
+    const rememberPath = async (path: string) => {
+      if (!order.organization_id || folderProblem(path) || isEventPath(path)) return;
+      const { data } = await asUser.from("organizations").select("onedrive_path").eq("id", order.organization_id).maybeSingle();
+      if (data && (!data.onedrive_path || folderProblem(data.onedrive_path)))
+        await asUser.from("organizations").update({ onedrive_path: path }).eq("id", order.organization_id);
+    };
+
     if (body.action === "setup") {
       onlyAdmins();
       const path = cleanPath(body.path);
-      const client = await ensurePath((await rootFolder()).id, path.split("/"));
+      const problem = folderProblem(path);
+      if (problem) throw new Problem(400, problem);
+      const top = isEventPath(path) ? await eventsFolder() : await rootFolder();
+      if (!top) throw new Problem(404, `There's no ${EVENTS} folder in OneDrive.`);
+      const client = await ensurePath(top.id, isEventPath(path) ? path.split("/").slice(1) : path.split("/"));
       const name = safeName(order.margen_order_id ?? order.id);
       let folder = await orderFolder();
       if (folder && folder.parentReference?.id !== client.id) {
@@ -371,44 +401,52 @@ Deno.serve(async (req) => {
       await makeFolders(folder!.id);
       const { error } = await asUser.from("orders").update({ onedrive_path: path, onedrive_folder_id: folder!.id }).eq("id", order.id);
       if (error) throw new Problem(400, error.message);
-      if (order.organization_id)
-        await asUser.from("organizations").update({ onedrive_path: path }).eq("id", order.organization_id).is("onedrive_path", null);
+      await rememberPath(path);
       return reply(200, { path, folder_id: folder!.id });
     }
 
     // For an admin, an order with no folder: one already in OneDrive named after the order (made by hand, say) becomes
-    // its folder, if there's just one, inside a client's folder. Failing that, a client folder named after its
-    // organization is suggested. Saves looking, and making the same folders twice.
-    const findExisting = async (): Promise<{ folder: Item | null; suggested: string | null }> => {
-      const root = await rootFolder();
+    // its folder, if there's just one, in a client's folder or an event's. Failing that, the client folder named after its
+    // organization is suggested, or those with a close name. Saves looking, and making the same folders twice.
+    const findExisting = async (): Promise<{ folder: Item | null; suggested: string | null; close: string[] }> => {
+      const [root, events] = await Promise.all([rootFolder(), eventsFolder()]);
       const name = safeName(order.margen_order_id ?? order.id);
       const organization = (order.organization as { name?: string } | null)?.name;
-      // Folders follow CLIENTS / country / club / order: look in each country for the club's folder, and the order's in
-      // it. That sees a folder made a moment ago, which OneDrive's search can take a while to.
+      // Folders follow CLIENTS / country / club / order, and ORDERS_EVENT / event / order: look in each. That sees a
+      // folder made a moment ago, which OneDrive's search can take a while to.
       const at = (parentId: string, parts: string[]) => itemAt(parentId, parts).then((i) => (i?.folder ? i : null)).catch(() => null);
       const club = organization ? safeName(organization) : null;
-      const countries = club
-        ? ((await graphJson(`${drive()}/items/${root.id}/children?$top=500&$select=id,name,folder`)) as { value: Item[] }).value.filter((i) => i.folder)
-        : [];
-      const clubs = (await Promise.all(countries.map(async (c) => ({ country: c, client: await at(c.id, [club!]) })))).filter((x) => x.client);
-      const inClubs = (await Promise.all(clubs.map(async (x) => ({ ...x, order: await at(x.client!.id, [name]) })))).filter((x) => x.order);
+      const [countries, eventFolders] = await Promise.all([
+        club ? foldersIn(root.id).then((all) => all.filter((c) => c.name.toUpperCase() !== EVENTS)) : [],
+        events ? foldersIn(events.id).catch(() => []) : [],
+      ]);
+      const clients = (
+        await Promise.all(countries.map(async (c) => (await foldersIn(c.id).catch(() => [])).map((client) => ({ client, path: `${c.name}/${client.name}` }))))
+      ).flat();
+      const exact = clients.filter((x) => x.client.name.toLowerCase() === club!.toLowerCase());
+      const close = exact.length ? exact : clients.filter((x) => closeName(club!, x.client.name));
+      const places = [...close.slice(0, 10), ...eventFolders.map((e) => ({ client: e, path: `${EVENTS}/${e.name}` }))];
+      let orders = (await Promise.all(places.map(async (x) => ({ item: await at(x.client.id, [name]), path: x.path })))).filter(
+        (x): x is { item: Item; path: string } => x.item !== null,
+      );
       // Failing that, OneDrive's search, for an order folder somewhere else.
-      const orders = inClubs.length
-        ? inClubs.map((x) => ({ item: x.order!, path: `${x.country.name}/${x.client!.name}/${x.order!.name}` }))
-        : (await foldersNamed(root, name)).filter((f) => f.path.includes("/"));
+      if (!orders.length) {
+        const searched = (await Promise.all([foldersNamed(root, name), events ? foldersNamed(events, name) : []])).flat();
+        orders = searched
+          .filter((f, n) => f.path.includes("/") && searched.findIndex((g) => g.item.id === f.item.id) === n)
+          .map((f) => ({ item: f.item, path: f.path.slice(0, f.path.lastIndexOf("/")) }));
+      }
       if (orders.length === 1) {
-        const { item, path: full } = orders[0];
-        const path = full.slice(0, full.lastIndexOf("/"));
+        const { item, path } = orders[0];
         await makeFolders(item.id);
         const { error } = await asUser.from("orders").update({ onedrive_path: path, onedrive_folder_id: item.id }).eq("id", order.id);
         if (error) throw new Problem(400, error.message);
-        if (order.organization_id)
-          await asUser.from("organizations").update({ onedrive_path: path }).eq("id", order.organization_id).is("onedrive_path", null);
+        await rememberPath(path);
         order.onedrive_path = path;
         order.onedrive_folder_id = item.id;
-        return { folder: (await orderFolder()) ?? null, suggested: null };
+        return { folder: (await orderFolder()) ?? null, suggested: null, close: [] };
       }
-      return { folder: null, suggested: clubs.length === 1 ? `${clubs[0].country.name}/${clubs[0].client!.name}` : null };
+      return exact.length === 1 ? { folder: null, suggested: exact[0].path, close: [] } : { folder: null, suggested: null, close: close.slice(0, 5).map((x) => x.path) };
     };
 
     if (body.action === "list") {
@@ -431,8 +469,8 @@ Deno.serve(async (req) => {
       let found = existingFiles;
       if (!folder) {
         if (role !== "admin") return reply(200, { set_up: false, path: order.onedrive_path, parts: [] });
-        const existing = await findExisting().catch(() => ({ folder: null, suggested: null }));
-        if (!existing.folder) return reply(200, { set_up: false, path: order.onedrive_path, suggested_path: existing.suggested, parts: [] });
+        const existing = await findExisting().catch(() => ({ folder: null, suggested: null, close: [] }));
+        if (!existing.folder) return reply(200, { set_up: false, path: order.onedrive_path, suggested_path: existing.suggested, close_paths: existing.close, parts: [] });
         folder = existing.folder;
         found = await visibleFiles(folder.id);
       }
@@ -461,7 +499,10 @@ Deno.serve(async (req) => {
           }))
           .sort((a, b) => (a.folder + "/" + a.name).localeCompare(b.folder + "/" + b.name)),
       }));
-      return reply(200, { set_up: true, path: order.onedrive_path, web_url: role === "admin" ? folder.webUrl : null, parts });
+      // Where it is now: it may have been moved in OneDrive since.
+      const where = pathUnderRoot(folder);
+      const path = where?.includes("/") ? where.slice(0, where.lastIndexOf("/")) : order.onedrive_path;
+      return reply(200, { set_up: true, path, web_url: role === "admin" ? folder.webUrl : null, parts });
     }
 
     const folder = await orderFolder();
