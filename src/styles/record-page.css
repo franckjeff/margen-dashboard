@@ -206,7 +206,7 @@
 @media (max-width: 860px) {
   .list-page .list-tools :is(.search, .filter) { order: 0; }
   .list-page .list-tools .search { flex: 1 1 100%; }
-  .list-page td::before { text-transform: none !important; letter-spacing: 0 !important; font-size: 0.82rem !important; line-height: 1.6 !important; top: 5px !important; }
+  .record-page td::before { text-transform: none !important; letter-spacing: 0 !important; font-size: 0.82rem !important; line-height: 1.6 !important; top: 5px !important; }
 }
 /* A long transcript, until it's opened. */
 .folded { max-height: 420px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }

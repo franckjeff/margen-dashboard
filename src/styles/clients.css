@@ -8,8 +8,9 @@
 .ships-to p { margin-top: 8px; }
 
 /* My organization, for a club user with several: each organization's name over its sections. */
-.my-organization + .my-organization { margin-top: 40px; }
-.my-organization-name { grid-column: 1 / -1; margin: 0; }
+.my-organization + .my-organization { margin-top: 56px; }
+.my-organization > h2 { margin-bottom: 14px; }
+.my-organization > .card.section { margin-top: 34px; }
 
 /* The Contacts list before a filter or search is chosen. */
 .contacts-start { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

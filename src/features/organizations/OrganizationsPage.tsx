@@ -551,7 +551,7 @@ function OrganizationPage({ org, editing, users }: { org: Organization; editing:
             <Address of={org} lines={address} />
           </div>
           <div>
-            <ShipsTo organizationId={org.id} canEdit fact />
+            <ShipsTo organizationId={org.id} />
           </div>
         </div>
       </section>

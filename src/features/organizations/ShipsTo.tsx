@@ -11,8 +11,8 @@ import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { AddressFields } from "../contacts/ContactDetails";
 
 // Where an organization's orders ship: its own address, or one of its people's (organizations.ship_to_contact_id,
-// null for its own). Admins see and change it on the organization's page; the organization's club users on their
-// Contacts page, where they can also change the organization's address. An order's delivery window offers it first.
+// null for its own). Admins see and change it on the organization's page; the organization's club users on My
+// organization, where they can also change the organization's address. An order's delivery window offers it first.
 
 const ADDRESS = ["address_line1", "address_line2", "city", "state", "postal_code", "country"] as const;
 type AddressRow = Record<(typeof ADDRESS)[number], string | null>;
@@ -62,9 +62,9 @@ function chosenLines(d: ShipsToData) {
   return { who: d.recipient_name, lines: addressLines(d), phone: d.recipient_phone, ok: hasFullAddress(d) };
 }
 
-// The section: where the orders ship, and Edit to change it. canEdit: admins, and the organization's club users.
-// fact: a column of the card at the top of the organization's page, which shows its own address already.
-export function ShipsTo({ organizationId, canEdit, yours = false, fact = false }: { organizationId: string; canEdit: boolean; yours?: boolean; fact?: boolean }) {
+// Where the orders ship, and Edit to change it: a column of the card at the top of the organization's page, which shows
+// its own address already. For admins, and the organization's club users (`yours`).
+export function ShipsTo({ organizationId, yours = false }: { organizationId: string; yours?: boolean }) {
   const data = useShipsTo(organizationId);
   const [editing, setEditing] = useState(false);
   const d = data.data;
@@ -73,10 +73,10 @@ export function ShipsTo({ organizationId, canEdit, yours = false, fact = false }
 
   return (
     <>
-      <div className={fact ? "fact-head" : "section-head"}>
-        {fact ? <h3>Orders ship to</h3> : <h2>Orders ship to</h2>}
-        {canEdit && d && (
-          <button type="button" className={fact ? "link-button" : "small"} aria-label={fact ? "Edit where orders ship" : undefined} onClick={() => setEditing(true)}>
+      <div className="fact-head">
+        <h3>Orders ship to</h3>
+        {d && (
+          <button type="button" className="link-button" aria-label="Edit where orders ship" onClick={() => setEditing(true)}>
             Edit
           </button>
         )}
@@ -85,15 +85,16 @@ export function ShipsTo({ organizationId, canEdit, yours = false, fact = false }
         <p className="muted">Loading…</p>
       ) : data.isError || !d || !chosen ? (
         <p className="error">Couldn&apos;t load where the orders ship.</p>
-      ) : chosen.ok && fact && !person ? (
-        <>
-          <p>Its own address.</p>
-          <p className="muted small">New orders ship here unless an order is given another address.</p>
-        </>
-      ) : chosen.ok ? (
+      ) : !chosen.ok ? (
+        <p className="muted">
+          {person
+            ? `${fullName(person)} has no complete address any more.`
+            : `No address yet. Add ${yours ? "your organization's" : "the organization's"} address, or choose one of its people's, with Edit.`}
+        </p>
+      ) : person ? (
         <div className="ships-to">
-          <span className="muted small">{person ? `${fullName(person)}'s address` : `${yours ? "Your organization" : "The organization"}'s address`}</span>
-          {chosen.who && <strong>{chosen.who}</strong>}
+          <span className="muted small">{fullName(person)}'s address</span>
+          <strong>{chosen.who}</strong>
           {chosen.lines.map((line) => (
             <span key={line}>{line}</span>
           ))}
@@ -101,11 +102,10 @@ export function ShipsTo({ organizationId, canEdit, yours = false, fact = false }
           <p className="muted small">New orders ship here unless an order is given another address. A shipped order keeps the address it shipped to.</p>
         </div>
       ) : (
-        <p className="empty">
-          {person
-            ? `${fullName(person)} has no complete address any more.`
-            : `No address yet. Add ${yours ? "your organization's" : "the organization's"} address, or choose one of its people's, with Edit.`}
-        </p>
+        <>
+          <p>{yours ? "Your organization's address." : "Its own address."}</p>
+          <p className="muted small">New orders ship here unless an order is given another address.</p>
+        </>
       )}
       {editing && d && <ShipsToDialog organizationId={organizationId} data={d} onClose={() => setEditing(false)} />}
     </>

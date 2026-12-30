@@ -12,8 +12,8 @@ import { isBusyWith, useLinkActions, type LinkOwner } from "../organizations/lin
 import { ContactDetailsFields, Phone } from "./ContactDetails";
 import { contactDetailsRow, type ContactDetails } from "./details";
 import { useConfirm } from "../../components/Confirm";
-import { ShipsTo, useMyOrganizations } from "../organizations/ShipsTo";
-import { MyDetails, MyFactory } from "../factories/MyFactory";
+import { useMyOrganizations } from "../organizations/ShipsTo";
+import { MyDetails, useMyDetails } from "../factories/MyFactory";
 import { FACTORY_EMAIL_REQUIRED } from "./People";
 
 type Fields = { first_name: string; last_name: string; email: string | null } & ContactDetails;
@@ -111,6 +111,7 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
   const organizations = myOrganizations.data ?? [];
   const base = contactsBase(role);
   const factory = role === "factory";
+  const mine = useMyDetails(factory ? "factory" : "organization");
 
   const confirmUnlink = async (c: MyContact) => {
     const extra = c.is_default ? " They get the emails, so choose someone else to get them." : "";
@@ -119,8 +120,7 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
     }
   };
 
-  // My factory or My organization, laid out like the other record pages: the factory's details (which its users change,
-  // apart from its name) or where the organization's orders ship, then its contacts.
+  // The people, on My factory or My organization below its orders and details.
   const list = (rows: MyContact[]) => (
     <>
       {loadingState([contacts]) ??
@@ -172,9 +172,7 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
             </tbody>
           </table>
         ) : (
-          <p className="empty">
-            No contacts yet.
-          </p>
+          <p className="empty">No contacts yet.</p>
         ))}
     </>
   );
@@ -193,61 +191,73 @@ export function MyContactsPage({ id, editing = false }: { id?: string; editing?:
     );
   };
 
-  return (
-    <>
-      <div className="page-head">
-        <h1>{factory ? "My factory" : "My organization"}</h1>
+  const contactsSection = (rows: MyContact[], who: string, add: string) => (
+    <section className="card section">
+      <div className="section-head">
+        <h2>
+          Contacts {!contacts.isPending && <Count n={rows.length} />}
+        </h2>
+        <Link to={add} className="button small">
+          Add contact
+        </Link>
       </div>
+      {list(rows)}
+      {!contacts.isPending && hint(rows, who)}
+    </section>
+  );
+  const emailsTo = (rows: MyContact[]) => {
+    const def = rows.find((c) => c.is_default);
+    return def && fullName(def);
+  };
+  const several = organizations.length > 1;
+  const forms = (
+    <>
       {id === "new" && <ContactForm />}
       {editingContact && <ContactForm key={editingContact.id} contact={editingContact} />}
-      {factory ? (
-        <div className="detail-grid stacked titles-outside">
-          <section className="card section">
-            <MyFactory />
-          </section>
-          <section className="card section">
-            <div className="section-head">
-              <h2>
-                Contacts <Count n={all.length} />
-              </h2>
-              <Link to={`${base}/new`} className="button small">
-                Add contact
-              </Link>
-            </div>
-            {list(all)}
-            {hint(all, yours)}
-          </section>
+    </>
+  );
+
+  if (factory)
+    return (
+      <div className="record-page">
+        <div className="page-head">
+          <div className="title-block">
+            <h1>{mine.data?.name ?? "My factory"}</h1>
+            <p className="muted">Your factory</p>
+          </div>
         </div>
-      ) : (
-        // A club user can belong to several organizations: each gets its details, where its orders ship and its contacts.
+        {forms}
+        <MyDetails kind="factory" emailsTo={emailsTo(all)} />
+        {contactsSection(all, yours, `${base}/new`)}
+      </div>
+    );
+
+  // A club user can belong to several organizations: each gets its orders, details, where they ship and its contacts.
+  return (
+    <div className="record-page">
+      <div className="page-head">
+        <div className="title-block">
+          <h1>{organizations.length === 1 ? organizations[0].name : several ? "My organizations" : "My organization"}</h1>
+          {organizations.length === 1 && <p className="muted">Your organization</p>}
+        </div>
+        <div className="page-actions">
+          <Link to="/order" className="button primary step-button">
+            Submit an order
+          </Link>
+        </div>
+      </div>
+      {forms}
+      {loadingState([myOrganizations]) ??
         organizations.map((org) => {
           const rows = all.filter((c) => c.owner_id === org.id);
-          const several = organizations.length > 1;
           return (
-            <div key={org.id} className="detail-grid stacked titles-outside my-organization">
-              {several && <h2 className="my-organization-name">{org.name}</h2>}
-              <section className="card section half">
-                <MyDetails kind="organization" id={org.id} />
-              </section>
-              <section className="card section half">
-                <ShipsTo organizationId={org.id} canEdit yours />
-              </section>
-              <section className="card section">
-                <div className="section-head">
-                  <h2>
-                    Contacts <Count n={rows.length} />
-                  </h2>
-                  <Link to={several ? `${base}/new?organization=${org.id}` : `${base}/new`} className="button small">
-                    Add contact
-                  </Link>
-                </div>
-                {list(rows)}
-                {hint(rows, several ? org.name : yours)}
-              </section>
+            <div key={org.id} className="my-organization">
+              {several && <h2>{org.name}</h2>}
+              <MyDetails kind="organization" id={org.id} emailsTo={emailsTo(rows)} />
+              {contactsSection(rows, several ? org.name : yours, several ? `${base}/new?organization=${org.id}` : `${base}/new`)}
             </div>
           );
-        })
-      )}
-    </>
+        })}
+    </div>
   );
 }

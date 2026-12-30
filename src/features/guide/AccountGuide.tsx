@@ -179,14 +179,14 @@ export function ContactsSection({ factory, yours }: { factory: boolean; yours: s
   return (
     <>
       <p>
-        Click {factory ? <Link to="/my-factory">My factory</Link> : <Link to="/my-organization">My organization</Link>} in the menu to see the
-        people at {yours} that MARGEN keeps in touch with;
+        Click {factory ? <Link to="/my-factory">My factory</Link> : <Link to="/my-organization">My organization</Link>} in the menu to see
+        your current orders, how far each one is, and the people at {yours} that MARGEN keeps in touch with;
         they don't need a Dashboard account. One of them <strong>gets the emails</strong>: an email{" "}
         {factory ? "when an order is sent to your factory" : "when one of your orders ships"}.
       </p>
       {factory && (
         <p>
-          <Link to="/my-factory">My factory</Link> also shows your factory&apos;s details at the top. <Ui>Edit</Ui> there changes
+          <Link to="/my-factory">My factory</Link> starts with the orders you&apos;re working on, in amber when it&apos;s your turn, then your factory&apos;s details. <Ui>Edit</Ui> there changes
           its description and address, where MARGEN sends samples and paperwork. Its name is set by MARGEN. Below them,
           <Ui>Add contact</Ui> adds someone to your factory&apos;s contacts.
         </p>
@@ -194,7 +194,7 @@ export function ContactsSection({ factory, yours }: { factory: boolean; yours: s
       {!factory && (
         <p>
           If you look after several organizations, <Link to="/my-organization">My organization</Link> shows each one in turn, with
-          its details, where its orders ship and its contacts. Your order lists show all their orders together, with an{" "}
+          its current orders, its details, where its orders ship and its contacts. Your order lists show all their orders together, with an{" "}
           <Ui>Organization</Ui> column, and <Ui>Submit an order</Ui> asks which organization the order is for. To be added to
           another organization, ask MARGEN.
         </p>
