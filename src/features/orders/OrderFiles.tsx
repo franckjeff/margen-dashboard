@@ -10,7 +10,7 @@ import { folderLabel, folderParts, folderProblem } from "../../../supabase/funct
 import { type ApprovalStep, type Approvals, ApproveFiles, approvalStepOf, documentLabel, isApproved, useOrderApprovals } from "./OrderApprovals";
 import { type PartKey, addOrderFile, call, downloadOrderFile, filesKey, inParallel } from "./orderFileUpload";
 
-// The order's files in the business OneDrive (see the onedrive edge function): artwork, MARGEN's own files and the
+// The order's files in the business OneDrive (see the onedrive edge function): MARGEN's and the
 // factory's (its job sheet or PI, its artwork and others), each to the people the function allows. Files added straight in OneDrive show up here too.
 
 export type OrderFile = {
@@ -27,8 +27,7 @@ type Part = { key: PartKey; title: string; can_add: boolean; can_delete: boolean
 export type Listing = { set_up: boolean; path: string | null; suggested_path?: string | null; close_paths?: string[]; web_url?: string | null; parts: Part[] };
 
 const HINTS: Record<Part["key"], string> = {
-  artwork: "Seen by the factory and the club.",
-  margen: "MARGEN only: never shown to the factory or the club.",
+  margen: "Seen by the factory and the club, so no prices, quotes or invoices here. Only a folder inside it named MARGEN only stays private.",
   document: "From the factory, to approve before the artwork. Never shown to the club.",
   factory_artwork: "From the factory, to approve before production. Never shown to the club.",
   factory: "Anything else from the factory, such as templates. Never shown to the club.",
@@ -176,7 +175,7 @@ export function FolderForm({
       <p className="muted small">
         {close
           ? "Moving the order's folder takes its files with it."
-          : "The client's folder in OneDrive (country, then client), or the event's in ORDERS_EVENT. The order gets its own folder in it, with MARGEN Files/Artwork and Factory Files."}
+          : "The client's folder in OneDrive (country, then client), or the event's in ORDERS_EVENT. The order gets its own folder in it, with MARGEN Files and Factory Files."}
       </p>
       {usingSuggested && <p className="muted small">Found in OneDrive: a folder named after {order.organization?.name ?? order.organization_name ?? "the club"}.</p>}
       {closeNames.length > 0 && !saved && (

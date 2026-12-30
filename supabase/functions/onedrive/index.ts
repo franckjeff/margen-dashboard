@@ -1,13 +1,13 @@
 // Order files in the business OneDrive (see "Order files in OneDrive" in the README).
 //
 // Each order has its own folder, named after its Margen order ID, under the client's folder:
-//   <ONEDRIVE_ROOT>/<orders.onedrive_path>/<order id>/MARGEN Files/Artwork
+//   <ONEDRIVE_ROOT>/<orders.onedrive_path>/<order id>/MARGEN Files
 //                                                    /Factory Files/Job sheet or PI
 //                                                    /Factory Files/Artwork
 // or under an event's, beside the clients' folder: ORDERS_EVENT/HANO HANO/<order id> (see _shared/orderFolders.ts),
 // and the order page shows it in parts:
-//   artwork          MARGEN Files/Artwork            admins (add, delete), the order's factory and club (see)
-//   margen           the rest of MARGEN Files        admins only: it may hold prices, which factories never see
+//   margen           MARGEN Files                    admins (add, delete), the order's factory and club (see), but only
+//                                                    admins see its "MARGEN only" folder, which may hold prices
 //   document         Factory Files/Job sheet or PI   admins (add, delete), the order's factory (see, add). Which of the
 //                                                    two is its factory's (factories.order_document)
 //   factory_artwork  Factory Files/Artwork           the same people
@@ -24,7 +24,7 @@
 //                                         a folder is linked to one already in OneDrive with its order ID's name (made
 //                                         by hand, say); failing that, a client folder with its organization's name is
 //                                         suggested (suggested_path), or those with a close name (close_paths).
-//   upload   { order_id, part, name, size }  a one-off upload link into that part; the browser sends the file
+//   upload   { order_id, part, name, size, private }  a one-off upload link into that part; the browser sends the file
 //                                         straight to Microsoft, in pieces, so large artwork never passes through here.
 //   download { order_id, item_id }        a short-lived download link, for a file in a part this user may see.
 //   uploaded { order_id, part, item_id }  after an upload: records who added the file (order_file_events), which
@@ -35,7 +35,7 @@
 // It needs these secrets on the project (scripts/set-onedrive-secrets.mjs sets them): ONEDRIVE_TENANT_ID,
 // ONEDRIVE_CLIENT_ID, ONEDRIVE_CLIENT_SECRET, ONEDRIVE_DRIVE_ID and ONEDRIVE_ROOT. They never reach the browser.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { closeName, EVENTS, eventsRoot, folderParts, folderProblem, isEventPath } from "../_shared/orderFolders.ts";
+import { closeName, EVENTS, eventsRoot, folderParts, folderProblem, isEventPath, isPrivate, PRIVATE_FOLDER } from "../_shared/orderFolders.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB
@@ -43,12 +43,11 @@ const MAX_FILES = 500;
 const MAX_DEPTH = 4;
 
 type Role = "admin" | "factory" | "club";
-type PartKey = "artwork" | "margen" | "document" | "factory_artwork" | "factory";
+type PartKey = "margen" | "document" | "factory_artwork" | "factory";
 const DOCUMENTS: Record<string, string> = { job_sheet: "Job sheet", pi: "PI" };
 // skip: the subfolders that are parts of their own. document's folder is one of DOCUMENTS (see pathOf).
 const PARTS: Record<PartKey, { title: string; path: string[]; skip?: string[]; see: Role[]; add: Role[]; remove: Role[] }> = {
-  artwork: { title: "Artwork", path: ["MARGEN Files", "Artwork"], see: ["admin", "factory", "club"], add: ["admin"], remove: ["admin"] },
-  margen: { title: "MARGEN Files", path: ["MARGEN Files"], skip: ["Artwork"], see: ["admin"], add: ["admin"], remove: ["admin"] },
+  margen: { title: "MARGEN Files", path: ["MARGEN Files"], see: ["admin", "factory", "club"], add: ["admin"], remove: ["admin"] },
   document: { title: "Job sheet or PI", path: ["Factory Files"], see: ["admin", "factory"], add: ["admin", "factory"], remove: ["admin"] },
   factory_artwork: { title: "Factory artwork", path: ["Factory Files", "Artwork"], see: ["admin", "factory"], add: ["admin", "factory"], remove: ["admin"] },
   factory: {
@@ -356,13 +355,13 @@ Deno.serve(async (req) => {
               })
           : new Set<string>(),
       ]);
-      const files = lists.flat().filter((f) => !(FACTORY_PARTS.includes(f.part) && earlier.has(f.id)));
+      const files = lists.flat().filter((f) => !(FACTORY_PARTS.includes(f.part) && earlier.has(f.id)) && (role === "admin" || f.part !== "margen" || !isPrivate(f.folderPath)));
       return new Map(files.map((f) => [f.id, f]));
     };
 
     // The folders inside an order's own. The document's needs its factory: before that, adding one makes it.
     const makeFolders = async (folderId: string) => {
-      await Promise.all([ensurePath(folderId, PARTS.artwork.path), ensurePath(folderId, PARTS.factory_artwork.path)]);
+      await Promise.all([ensurePath(folderId, PARTS.margen.path), ensurePath(folderId, PARTS.factory_artwork.path)]);
       if (documentName) await ensurePath(folderId, pathOf("document"));
     };
 
@@ -478,7 +477,7 @@ Deno.serve(async (req) => {
       // Before the order has a factory, there's nothing to add for one: those parts show only if they hold files.
       const shown = partsFor(role).filter((key) => documentName || !FACTORY_PARTS.includes(key) || files.some((f) => f.part === key));
       const titleOf = (key: PartKey) =>
-        key === "document" ? (documentName ?? PARTS.document.title) : key === "artwork" && role !== "club" ? "Artwork from MARGEN" : PARTS[key].title;
+        key === "document" ? (documentName ?? PARTS.document.title) : PARTS[key].title;
       const parts = shown.map((key) => ({
         key,
         title: titleOf(key),
@@ -517,7 +516,8 @@ Deno.serve(async (req) => {
       const size = Number(body.size);
       if (!Number.isFinite(size) || size <= 0) throw new Problem(400, "The file is empty.");
       if (size > MAX_UPLOAD) throw new Problem(400, "The file is too large: 2 GB at most.");
-      const target = await ensurePath(folder.id, pathOf(key));
+      // private: into MARGEN Files' admins-only folder.
+      const target = await ensurePath(folder.id, key === "margen" && body.private === true ? [...pathOf(key), PRIVATE_FOLDER] : pathOf(key));
       const name = safeName(String(body.name ?? ""));
       const session = await graphJson(`${drive()}/items/${target.id}:/${encodeURIComponent(name)}:/createUploadSession`, {
         method: "POST",

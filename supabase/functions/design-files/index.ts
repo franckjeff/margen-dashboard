@@ -24,7 +24,7 @@
 //   download    { task_id, item_id }                 a short-lived link.
 //   delete      { task_id, item_id }                 a file inside the task's folder, to OneDrive's recycle bin.
 //   delete_folder { task_id, folder_id }             a folder inside the task's, with all it holds, to the recycle bin.
-//   to_order    { task_id, order_id, file_ids }      admins: copies files of the approved version to the order's Artwork.
+//   to_order    { task_id, order_id, file_ids }      admins: copies files of the approved version to the order's MARGEN Files.
 //   send        { task_id, message?, reviewer_id? }  the Designer: sends the latest version for review.
 //
 // It needs the onedrive function's secrets. MARGEN's folder is the first part of ONEDRIVE_ROOT ("MARGEN" on PROD, the
@@ -519,9 +519,9 @@ Deno.serve(async (req) => {
       const other = files.find((f) => !f.now || f.now.cTag !== f.tag);
       if (other) throw new Problem(409, `${other.name} was ${other.now ? "changed" : "deleted"} since the approval, so it can't be sent.`);
 
-      const artwork = await ensureFolder((await ensureFolder(home.id, "MARGEN Files")).id, "Artwork");
-      // The folders inside the version are kept: "Fonts/logo.otf" goes in Artwork/Fonts.
-      const folders = new Map<string, string>([["", artwork.id]]);
+      const margenFiles = await ensureFolder(home.id, "MARGEN Files");
+      // The folders inside the version are kept: "Fonts/logo.otf" goes in MARGEN Files/Fonts.
+      const folders = new Map<string, string>([["", margenFiles.id]]);
       for (const f of files) {
         const parts = f.name.split("/").slice(0, -1);
         for (let n = 1; n <= parts.length; n++) {
@@ -549,7 +549,7 @@ Deno.serve(async (req) => {
       );
       if (copied.length) {
         copied.sort(byName);
-        const { error: unlogged } = await admin.from("order_file_events").insert(copied.map((f) => ({ order_id: order.id, item_id: f.id, part: "artwork", name: f.name, action: "added", changed_by: me })));
+        const { error: unlogged } = await admin.from("order_file_events").insert(copied.map((f) => ({ order_id: order.id, item_id: f.id, part: "margen", name: f.name, action: "added", changed_by: me })));
         const { error } = await asUser.rpc("record_design_send", { p_review: approved.id, p_order: order.id, p_files: copied.map(({ id, name }) => ({ id, name })) });
         if (unlogged || error) {
           console.error(unlogged ?? error);

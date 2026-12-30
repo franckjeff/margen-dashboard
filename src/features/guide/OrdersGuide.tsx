@@ -158,7 +158,7 @@ export function OrderPageSection({ factory }: { factory: boolean }) {
             fills them in and the factory ships there. If something has changed, contact MARGEN.
           </li>
           <li>
-            <strong>Files</strong>: your order&apos;s artwork, once MARGEN adds it. Click <Ui>Download</Ui> to save a copy.
+            <strong>Files</strong>: your order&apos;s designs, under <em>MARGEN Files</em>, once MARGEN adds them. Click <Ui>Download</Ui> to save a copy.
           </li>
           <li>
             <strong>Order items</strong>: each item, with a small picture of its front when MARGEN has added one, its size, the
@@ -194,7 +194,7 @@ export function OrderPageSection({ factory }: { factory: boolean }) {
           note. MARGEN fills them in; they're read only. If something is missing or looks wrong, contact MARGEN before shipping.
         </li>
         <li>
-          <strong>Files</strong>: the artwork from MARGEN, to download, and yours: your job sheet or PI, your artwork, and any
+          <strong>Files</strong>: <em>MARGEN Files</em>, the designs from MARGEN to download, and yours: your job sheet or PI, your artwork, and any
           others. Add them with <Ui>Add files</Ui>, or by dropping them on the right part (several at once is fine). MARGEN
           approves your job sheet or PI first, then your artwork: only then can you start production. Files can be large; keep
           the page open until they&apos;re added.

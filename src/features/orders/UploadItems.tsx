@@ -16,7 +16,7 @@ import { planItemChanges, type UploadMode } from "./itemChanges";
 const messageOf = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem));
 
 // Upload items: an admin picks a filled-in order template (the same file clubs fill in on Submit an order). The
-// window shows what it read; saving puts the spreadsheet in the order's MARGEN Files folder in OneDrive, then adds its
+// window shows what it read; saving puts the spreadsheet in the order's MARGEN Files in OneDrive, in the folder only admins see, then adds its
 // lines to the order's items, or puts them in place of the current ones, and the add-ons marked yes to the order's
 // (in place of them, with Replace). The order needs its OneDrive folder first.
 export function UploadItems({ order, onClose }: { order: Order; onClose: () => void }) {
@@ -83,7 +83,7 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
     tables: ["order_items", "orders"],
     run: async ({ chosen, wanted, how, ticked }: { chosen: File; wanted: EntryLine[]; how: UploadMode; ticked: string[] | null }) => {
       // The spreadsheet first: if OneDrive refuses it, the items aren't touched.
-      const { upload_url } = await call<{ upload_url: string }>({ action: "upload", order_id: order.id, part: "margen", name: chosen.name, size: chosen.size });
+      const { upload_url } = await call<{ upload_url: string }>({ action: "upload", order_id: order.id, part: "margen", private: true, name: chosen.name, size: chosen.size });
       const itemId = await sendFile(upload_url, chosen, () => undefined);
       if (itemId) await call({ action: "uploaded", order_id: order.id, part: "margen", item_id: itemId }).catch(() => null);
       await queryClient.invalidateQueries({ queryKey: filesKey(order.id) });
@@ -99,7 +99,7 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
       }
     },
     success: ({ chosen, wanted, how }) =>
-      `${how === "replace" ? "Replaced the items with" : "Added"} ${plural(wanted.reduce((s, l) => s + l.quantity, 0), "piece")} from ${chosen.name}. The spreadsheet is in MARGEN Files.`,
+      `${how === "replace" ? "Replaced the items with" : "Added"} ${plural(wanted.reduce((s, l) => s + l.quantity, 0), "piece")} from ${chosen.name}. The spreadsheet is in MARGEN Files, where only admins see it.`,
     failure: ({ chosen }) => `Couldn't upload the items from ${chosen.name}`,
   });
 

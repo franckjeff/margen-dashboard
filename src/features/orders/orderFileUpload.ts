@@ -2,7 +2,7 @@ import { supabase } from "../../lib/supabase";
 
 // Talking to the onedrive edge function, and sending files to an order's folder through it.
 
-export type PartKey = "artwork" | "margen" | "document" | "factory_artwork" | "factory";
+export type PartKey = "margen" | "document" | "factory_artwork" | "factory";
 
 export const filesKey = (orderId: string) => ["orderFiles", orderId] as const;
 

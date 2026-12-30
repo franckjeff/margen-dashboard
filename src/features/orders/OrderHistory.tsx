@@ -54,7 +54,7 @@ const AUDIT_ACTIONS: Record<string, string> = {
   file_added: "File added",
   file_deleted: "File deleted",
 };
-const FILE_PARTS: Record<string, string> = { artwork: "Artwork", margen: "MARGEN Files", document: "Job sheet or PI", factory_artwork: "Factory artwork", factory: "Factory Files" };
+const FILE_PARTS: Record<string, string> = { artwork: "MARGEN Files", margen: "MARGEN Files", document: "Job sheet or PI", factory_artwork: "Factory artwork", factory: "Factory Files" };
 
 // Statuses that no longer exist, which older changes still hold. Orders had a separate production status until 1.37.0.
 const OLD_ORDER_STATUSES: Record<string, string> = { received: "Received", accepted: "Ready for prod", done: "Done", on_hold: "On hold" };

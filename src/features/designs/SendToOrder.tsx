@@ -92,7 +92,7 @@ export function SendToOrderDialog({ task, review, files, onClose }: Props) {
           const result = data as Sent;
           void queryClient.invalidateQueries({ queryKey: filesKey(order.id) });
           if (!result.failed.length) {
-            notify("success", `${plural(result.copied.length, "file")} sent to ${result.order}, in its Artwork folder.`);
+            notify("success", `${plural(result.copied.length, "file")} sent to ${result.order}, in its MARGEN Files.`);
             onClose();
             return;
           }
@@ -163,7 +163,7 @@ export function SendToOrderDialog({ task, review, files, onClose }: Props) {
             </label>
           ))}
         </fieldset>
-        <p className="muted small">Copies go in the order&apos;s MARGEN Files / Artwork folder, where its factory and club can see them. The Designer keeps the originals.</p>
+        <p className="muted small">Copies go in the order&apos;s MARGEN Files, where its factory and club can see them. The Designer keeps the originals.</p>
         <div className="form-actions wrap">
           <button type="submit" className="primary" disabled={busy || !order?.onedrive_folder_id || !chosen.length}>
             {send.isPending ? "Sending…" : failed.length ? "Try again" : "Send to order"}

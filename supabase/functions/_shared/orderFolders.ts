@@ -26,6 +26,11 @@ export function folderProblem(path: string): string | null {
   return null;
 }
 
+// The one folder in an order's MARGEN Files that its factory and club never see: the items' spreadsheets go there, as
+// they may hold prices, and admins can use it in OneDrive. path is a file's folder inside MARGEN Files.
+export const PRIVATE_FOLDER = "MARGEN only";
+export const isPrivate = (path: string) => path.split("/")[0].trim().toLowerCase() === PRIVATE_FOLDER.toLowerCase();
+
 // "CLIENTS / USA / LANAKILA", as people read it.
 export const folderLabel = (path: string) => [...(isEventPath(path) ? [] : ["CLIENTS"]), ...folderParts(path)].join(" / ");
 

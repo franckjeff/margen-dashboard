@@ -124,11 +124,9 @@ export function AdminNewOrdersSection() {
       </p>
       <ul>
         <li>
-          <strong>Artwork from MARGEN</strong>: what you add here is seen by the order&apos;s factory and club.
-        </li>
-        <li>
-          <strong>MARGEN Files</strong>: everything else in that folder, such as quotes: only admins see it, never the factory or
-          the club.
+          <strong>MARGEN Files</strong>: the designs and anything else you share with the order&apos;s factory and club: both see
+          it, so don&apos;t put prices, quotes or invoices there. If you must keep something private with the order, put it in a folder
+          named <em>MARGEN only</em> inside it, in OneDrive: only admins see that one.
         </li>
         <li>
           <strong>Job sheet</strong> or <strong>PI</strong>, then <strong>Factory artwork</strong>: the files you approve, in{" "}
@@ -206,7 +204,7 @@ export function AdminOrderSection() {
         To read them from a spreadsheet, click <Ui>Upload items</Ui> and drop a filled-in order template on the window, or
         choose it (it's the one clubs fill in, with a sheet per style and its add-ons; the window can download it). It shows what
         it read before saving, asks whether to add to the order's items or replace them, and keeps the spreadsheet in the
-        order's MARGEN Files folder. The add-ons marked yes are added to the order's (with Replace, they take their place); an
+        order's MARGEN Files, in the <em>MARGEN only</em> folder that the factory and club don&apos;t see. The add-ons marked yes are added to the order's (with Replace, they take their place); an
         older template without add-ons leaves them as they are. An order without
         its OneDrive folder yet gets it set up right there, in the same window.
       </p>

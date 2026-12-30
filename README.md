@@ -146,16 +146,17 @@ under `ONEDRIVE_DESIGN_ROOT` when that secret is set. The database says what eac
 function checks by OneDrive's own ids that a folder or file is inside the approved one. The task's Designer, admins and
 Marketing can delete files and folders inside the task's own, to OneDrive's recycle bin, but not what's in review or approved. A version that needs changes can be updated and sent again while it's the latest;
 replacing a file keeps its OneDrive id, so OneDrive's version history has what was there before.
-Admins can send an approved version to an order: the function copies its files to the order's `MARGEN Files\Artwork`, and
+Admins can send an approved version to an order: the function copies its files to the order's `MARGEN Files`, and
 `design_sends` keeps which order each version went to, or that it isn't for one.
 
 ### Order files in OneDrive
 
 Artwork and factory job sheets live in the business OneDrive, under
-`MARGEN\SALES & MARKETING\CLIENTS\<country>\<organization>\<order id>\` (`MARGEN Files\Artwork`, and
+`MARGEN\SALES & MARKETING\CLIENTS\<country>\<organization>\<order id>\` (`MARGEN Files`, and
 `Factory Files` with the factory's `Job sheet` or `PI`, and its `Artwork`). An order for an event can be in
 `ORDERS_EVENT\<event>\<order id>\` instead, beside `CLIENTS` (on MARGEN TEST, inside its own folder):
-`supabase/functions/_shared/orderFolders.ts` says where, for the app and both functions.
+`supabase/functions/_shared/orderFolders.ts` says where, for the app and both functions. The factory and club see `MARGEN Files`, except its `MARGEN only` folder, which
+is for admins and keeps the spreadsheets from **Upload items**.
 MARGEN TEST uses its own folder, `MARGEN Dashboard TEST`, at the top of the same OneDrive. The app reaches it through a
 Microsoft Entra app that may open only that one OneDrive (the `Sites.Selected` permission). Setting it up, once, as a
 Microsoft 365 admin:

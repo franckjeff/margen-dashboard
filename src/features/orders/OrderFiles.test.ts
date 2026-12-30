@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isPrivate } from "../../../supabase/functions/_shared/orderFolders";
 import { cleanFolderPath, fileSize } from "./OrderFiles";
 
 describe("cleanFolderPath", () => {
@@ -10,6 +11,13 @@ describe("cleanFolderPath", () => {
   });
   it("leaves nothing for nothing", () => {
     expect(cleanFolderPath(" / ")).toBe("");
+  });
+});
+
+describe("isPrivate", () => {
+  it("keeps only the MARGEN only folder, however it's typed, from factories and clubs", () => {
+    for (const path of ["MARGEN only", "margen ONLY/Quotes"]) expect(isPrivate(path)).toBe(true);
+    for (const path of ["", "Artwork", "Fonts/MARGEN only", "MARGEN only old"]) expect(isPrivate(path)).toBe(false);
   });
 });
 

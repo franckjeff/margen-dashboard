@@ -60,7 +60,7 @@ export function AdminTasksSection() {
         </li>
         <li>
           <strong>Send it to its order.</strong> When you approve a design, a window asks which order it&apos;s for. Choose one and{" "}
-          <Ui>Send to order</Ui> copies the files to its <em>MARGEN Files / Artwork</em> folder, where its factory and club can see them, and
+          <Ui>Send to order</Ui> copies the files to its <em>MARGEN Files</em>, where its factory and club can see them, and
           puts the task on the order. Click <Ui>Not linked to an order</Ui> if it isn&apos;t for one, or <Ui>Not now</Ui> to do it later with{" "}
           <Ui>Send to an order</Ui> on the task. The order needs its OneDrive folder first. Only admins can do this, so designs Marketing
           approves wait for you.
