@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.42.1",
+    date: "2026-12-30",
+    summary: "Windows no longer close by themselves while you're filling them in.",
+    notes: {
+      admin: [{title: "Windows stay open", text: "A window you're typing in no longer closes when you use its scroll bar, cancel choosing a file or click beside it. To close it without saving, use ×, Cancel or Esc."}],
+      factory: [{title: "Windows stay open", text: "A window you're typing in no longer closes when you use its scroll bar, cancel choosing a file or click beside it. To close it without saving, use ×, Cancel or Esc."}],
+      club: [{title: "Windows stay open", text: "A window you're typing in no longer closes when you use its scroll bar, cancel choosing a file or click beside it. To close it without saving, use ×, Cancel or Esc."}],
+      marketing: [{title: "Windows stay open", text: "A window you're typing in no longer closes when you use its scroll bar, cancel choosing a file or click beside it. To close it without saving, use ×, Cancel or Esc."}],
+      athlete: [{title: "Windows stay open", text: "A window you're typing in no longer closes when you use its scroll bar, cancel choosing a file or click beside it. To close it without saving, use ×, Cancel or Esc."}],
+      designer: [{title: "Windows stay open", text: "A window you're typing in no longer closes when you use its scroll bar, cancel choosing a file or click beside it. To close it without saving, use ×, Cancel or Esc."}],
+    },
+  },
+  {
     version: "1.42.0",
     date: "2026-12-30",
     summary: "Designers' tasks get the Design label by themselves, and the search finds calls.",
