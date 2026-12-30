@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.40.0",
+    date: "2026-12-30",
+    summary: "Drop job sheets on an order, short numbers for bugs and suggestions, and your own tasks first.",
+    notes: {
+      admin: [{title: "Drop job sheets and artwork", text: "Add job sheet, Add PI and Add artwork at the top of an order now take files you drag onto the window. Artwork files add up, and you can remove one before adding them."}, {title: "Numbers for bugs and suggestions", text: "Each report now has a number, such as #21, and a short link that's easy to share. Search the list for the number, or click Copy link on the report. Old links still work."}, {title: "Tasks opens on your own", text: "Clicking Tasks in the menu now shows your own tasks first, by when they're due. To see the others, choose All tasks at the top."}, {title: "Status on Email logs", text: "Each email's status is now right after its date, so it always shows. Before, long texts pushed it off the side of the page."}],
+      factory: [{title: "Drop your files on the window", text: "Add job sheet, Add PI and Add artwork now take files you drag onto the window. Artwork files add up, and you can remove one before adding them."}, {title: "Tasks opens on your own", text: "Clicking Tasks in the menu now shows your own tasks first, by when they're due. To see the others, choose All tasks at the top."}, {title: "Short numbers for your reports", text: "Each bug or suggestion you send now has a number, such as #21, and a short link. Copy link on its page copies it. Old links still work."}],
+      club: [{title: "Short numbers for your reports", text: "Each bug or suggestion you send now has a number, such as #21, and a short link. Copy link on its page copies it. Old links still work."}],
+      marketing: [{title: "Tasks opens on your own", text: "Clicking Tasks in the menu now shows your own tasks first, by when they're due. To see the others, choose All tasks at the top."}, {title: "Short numbers for your reports", text: "Each bug or suggestion you send now has a number, such as #21, and a short link. Copy link on its page copies it. Old links still work."}],
+      athlete: [{title: "Short numbers for your reports", text: "Each bug or suggestion you send now has a number, such as #21, and a short link. Copy link on its page copies it. Old links still work."}],
+      designer: [{title: "Tasks opens on your own", text: "Clicking Tasks in the menu now shows your own tasks first, by when they're due. To see the others, choose All tasks at the top."}, {title: "Short numbers for your reports", text: "Each bug or suggestion you send now has a number, such as #21, and a short link. Copy link on its page copies it. Old links still work."}],
+    },
+  },
+  {
     version: "1.39.0",
     date: "2026-12-30",
     summary: "Send an approved design straight to its order.",
