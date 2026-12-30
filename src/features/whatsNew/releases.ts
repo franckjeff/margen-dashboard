@@ -15,6 +15,39 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.46.0",
+    date: "2026-12-30",
+    summary: "A new look for Tasks and each task's page.",
+    notes: {
+      admin: [
+        {title: "A clearer Tasks page", text: "Tasks now has tabs for My tasks, All tasks and Given by me. A line at the top sums up what's overdue, waiting for your review and due soon, and each late task says how many days late it is."},
+        {title: "Designs waiting for you", text: "Designs sent to you for review come first on My tasks, in a group of their own."},
+        {title: "A new task page", text: "It starts with the task's steps. A design's steps go from its Designer to the order it's sent to, and Approve and Ask for changes are at the top, so there's no need to scroll."},
+        {title: "Earlier reviews side by side", text: "In Design files, what you asked for on earlier versions sits beside the current one, to check it was done."},
+        {title: "History in plain sentences", text: "A task's History now reads like \"Candace started it\", with the latest six first."},
+      ],
+      factory: [
+        {title: "A clearer Tasks page", text: "Tasks now has tabs for My tasks and All tasks. A line at the top sums up what's overdue and due soon, and each late task says how many days late it is."},
+        {title: "A new task page", text: "It starts with the task's steps, then its due date, details and description. Its History reads as plain sentences."},
+      ],
+      club: [],
+      marketing: [
+        {title: "A clearer Tasks page", text: "Tasks now has tabs for My tasks, All tasks and Given by me. A line at the top sums up what's overdue and due soon, and each late task says how many days late it is."},
+        {title: "Designs waiting for you", text: "Designs sent to you for review come first on My tasks, and Approve and Ask for changes are at the top of the task's page."},
+        {title: "A new task page", text: "It starts with the task's steps, then its due date, details and description. Its History reads as plain sentences."},
+      ],
+      athlete: [
+        {title: "A clearer Tasks page", text: "Tasks now has tabs for My tasks and All tasks. A line at the top sums up what's overdue and due soon, and each late task says how many days late it is."},
+        {title: "A new task page", text: "It starts with the task's steps, then its due date, details and description. Its History reads as plain sentences."},
+      ],
+      designer: [
+        {title: "A clearer Tasks page", text: "Tasks now has tabs for My tasks, All tasks and Given by me. A line at the top sums up what's overdue and due soon, and each late task says how many days late it is."},
+        {title: "A new task page", text: "It starts with the task's steps, then its due date, details and description. Its History reads as plain sentences."},
+        {title: "What was asked before", text: "In Design files, the changes asked for on earlier versions sit beside the current one. The steps at the top show whether your design is in review, needs changes or is approved."},
+      ],
+    },
+  },
+  {
     version: "1.45.0",
     date: "2026-12-30",
     summary: "A new look for the order page.",
