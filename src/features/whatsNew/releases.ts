@@ -15,6 +15,44 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.49.0",
+    date: "2026-12-30",
+    summary: "The new look on the remaining pages, the Events list and every other list.",
+    notes: {
+      admin: [
+        {title: "A new order request page", text: "It starts with whether the request is turned into an order yet, and when it's needed by. Reject is now a button at the top."},
+        {title: "A new lead page", text: "The top shows the lead's steps, from New to Converted, with their message beside their contact details."},
+        {title: "A new call page", text: "The summary comes first, with the people beside it. A long transcript starts folded: click Show the whole transcript to open it."},
+        {title: "A new contact page", text: "Details and address come first, then who they're with beside their notes and calls."},
+        {title: "A new page for bugs and suggestions", text: "It starts with whose turn it is: with MARGEN, or waiting for an answer. History reads as plain sentences."},
+        {title: "A clearer Events list", text: "The line under the title says which event is next and how many coming up have nobody going: click it to see them. List and Calendar are now tabs."},
+        {title: "A new look for every list", text: "Clearer titles, blue names and more room between rows, with the filters on a line of their own. Leads, order requests, calls, projects and bugs also say under the title what's open or next."},
+      ],
+      factory: [
+        {title: "A new look for every list", text: "Clearer titles, blue names and more room between rows, with the filters on a line of their own."},
+        {title: "A new page for bugs and suggestions", text: "It starts with whose turn it is: with MARGEN, or waiting for your answer. The closing note says what was fixed or done."},
+      ],
+      club: [
+        {title: "A new look for every list", text: "Clearer titles, blue names and more room between rows, with the filters on a line of their own."},
+        {title: "A new page for bugs and suggestions", text: "It starts with whose turn it is: with MARGEN, or waiting for your answer. The closing note says what was fixed or done."},
+      ],
+      marketing: [
+        {title: "A clearer Events list", text: "The line under the title says which event is next and how many coming up have nobody going: click it to see them. List and Calendar are now tabs."},
+        {title: "A new call page", text: "The summary comes first, with the people beside it. A long transcript starts folded: click Show the whole transcript to open it."},
+        {title: "A new look for every list", text: "Clearer titles, blue names and more room between rows, with the filters on a line of their own."},
+        {title: "A new page for bugs and suggestions", text: "It starts with whose turn it is: with MARGEN, or waiting for your answer. The closing note says what was fixed or done."},
+      ],
+      athlete: [
+        {title: "A clearer Events list", text: "The line under the title says which event is next: yours, if you're going to one. List and Calendar are now tabs."},
+        {title: "A new page for bugs and suggestions", text: "It starts with whose turn it is: with MARGEN, or waiting for your answer. The closing note says what was fixed or done."},
+      ],
+      designer: [
+        {title: "A new look for every list", text: "Clearer titles, blue names and more room between rows, with the filters on a line of their own."},
+        {title: "A new page for bugs and suggestions", text: "It starts with whose turn it is: with MARGEN, or waiting for your answer. The closing note says what was fixed or done."},
+      ],
+    },
+  },
+  {
     version: "1.48.0",
     date: "2026-12-30",
     summary: "A new look for organizations, factories, projects, posts and events.",
