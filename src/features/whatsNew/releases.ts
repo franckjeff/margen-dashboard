@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.39.0",
+    date: "2026-12-30",
+    summary: "Send an approved design straight to its order.",
+    notes: {
+      admin: [{title: "Send a design to its order", text: "When you approve a design, a window asks which order it's for. Choose one and its files are copied to the order's Artwork, where its factory and club can see them, and the task is put on the order."}, {title: "Not for an order, or not yet", text: "Click Not linked to an order when a design isn't for one, or Not now to decide later: Send to an order stays on the task. Designs Marketing approves wait there for you too."}],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.38.3",
     date: "2026-12-30",
     summary: "Designers and Marketing can delete a single design file.",
