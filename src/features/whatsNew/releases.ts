@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.42.0",
+    date: "2026-12-30",
+    summary: "Designers' tasks get the Design label by themselves, and the search finds calls.",
+    notes: {
+      admin: [{title: "Design label added for you", text: "A task you give to a Designer now gets the Design label by itself and asks for its OneDrive folder. It keeps the label while the Designer has it, so it always goes through design review."}, {title: "Find calls in the search", text: "The search at the top of every page now finds calls by their title or topic, and shows when each one is."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Design label added for you", text: "A task you give to a Designer now gets the Design label by itself and asks for its OneDrive folder. It keeps the label while the Designer has it, so it always goes through design review."}, {title: "Find calls in the search", text: "The search at the top of every page now finds calls by their title or topic, and shows when each one is."}],
+      athlete: [],
+      designer: [{title: "Your tasks are design tasks", text: "Every task given to you, or that you create for yourself, now has the Design label, with its design files and review."}],
+    },
+  },
+  {
     version: "1.41.1",
     date: "2026-12-30",
     summary: "Order folders in OneDrive: event folders work, and clients' folders are easier to pick.",
