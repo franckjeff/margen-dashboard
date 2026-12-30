@@ -358,6 +358,39 @@ describe("Adding a task", () => {
   });
 });
 
+describe("Cloning a task", () => {
+  it("opens from the task's page, filled in with its details", () => {
+    const { unmount } = renderPage("/tasks/2", "2");
+    expect(screen.getByRole("link", { name: "Clone" })).toHaveAttribute("href", "/tasks/new?clone=2");
+    unmount();
+    renderPage("/tasks/new?clone=2", "new");
+    const form = within(screen.getByRole("dialog", { name: "Clone task #2" }));
+    expect(form.getByRole("textbox", { name: "Task" })).toHaveValue("Call the factory");
+    expect(form.getByRole("combobox", { name: "Assigned to" })).toHaveValue("me");
+    expect(form.getByRole("combobox", { name: /Project/ })).toHaveValue("p1");
+    expect(form.getByLabelText(/Due date/)).toHaveValue(day(0));
+    // It's a new task: it starts To do, so there's no status to choose.
+    expect(form.queryByRole("combobox", { name: "Status" })).not.toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Add task" })).toBeInTheDocument();
+  });
+
+  it("leaves out a due date that has passed", () => {
+    renderPage("/tasks/new?clone=1", "new");
+    expect(screen.getByLabelText(/Due date/)).toHaveValue("");
+  });
+
+  it("says when the task is gone", () => {
+    renderPage("/tasks/new?clone=999", "new");
+    expect(screen.getByText(/That task doesn't exist any more/)).toBeInTheDocument();
+  });
+
+  it("isn't offered to someone who can't add tasks", () => {
+    signedIn.role = "athlete";
+    renderPage("/tasks/1", "1");
+    expect(screen.queryByRole("link", { name: "Clone" })).not.toBeInTheDocument();
+  });
+});
+
 describe("A task's page", () => {
   it("links to its project", () => {
     renderPage("/tasks/2", "2");

@@ -42,6 +42,11 @@ type Reviewable = { status: string; assignee_id: string | null; design?: { state
 export const isToReview = (task: Reviewable, userId: string | null | undefined) =>
   task.status !== "done" && task.design?.state === "in_review" && task.assignee_id === userId && task.design.designer_id !== userId;
 
+// Who a clone starts with: a design task's Designer, even while it's with whoever reviews it.
+export const cloneAssignee = (task: { assignee_id: string | null; design?: { designer_id: string | null } | null }) => task.design?.designer_id ?? task.assignee_id;
+// A date still to come is kept; a past one would make the clone late from the start.
+export const cloneDueDate = (task: { due_date: string | null }, today = localDay()) => (task.due_date && task.due_date >= today ? task.due_date : null);
+
 export const isOverdue = (task: Groupable, today = localDay()) => dueGroup(task, today) === "overdue";
 
 // The tasks in each group, in the groups' order. Each group keeps the order it was given (due soonest first).

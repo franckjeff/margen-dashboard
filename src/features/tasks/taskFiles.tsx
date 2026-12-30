@@ -19,8 +19,9 @@ import { DocumentLink } from "../bugs/BugPictures";
 
 export const taskFilesKey = (taskId: string) => ["taskFiles", taskId] as const;
 
-function useTaskFiles(taskId: string) {
+export function useTaskFiles(taskId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: taskFilesKey(taskId),
     queryFn: async () =>
       unwrap(

@@ -14,7 +14,8 @@
 //           A social post's pictures (`social_post_id`) are JPEG, PNG or WebP, at most 20 (see the social_calendar
 //           migration), in social/<post>/.
 //   copy    JSON { action: "copy", from_post, to_post }: copies a social post's pictures onto another post, in order,
-//           for a new option or a duplicate.
+//           for a new option or a duplicate. Or { action: "copy", to_task, ids }: copies files of other tasks onto a new
+//           one (Clone), each on its own; gives back each one's new id, and the names of those that couldn't be.
 //   links   JSON { action: "links", ids: [...] }: a link for each file the user may see, valid for an hour. With download: true, a picture's link saves it too. Files
 //           they may not see are left out; athletes also get the small photo of athletes going to an event. A document's link downloads it under its own name, never opens it.
 // Each call also tidies a little: it deletes from R2 a few files whose rows were removed (private.removed_files), and
@@ -208,11 +209,37 @@ Deno.serve(async (req) => {
     return reply(200, { id: row.id });
   }
 
-  let body: { action?: string; ids?: unknown; download?: unknown; from_post?: unknown; to_post?: unknown };
+  let body: { action?: string; ids?: unknown; download?: unknown; from_post?: unknown; to_post?: unknown; to_task?: unknown };
   try {
     body = await req.json();
   } catch {
     return reply(400, { error: "The request wasn't readable." });
+  }
+  if (body.action === "copy" && body.to_task !== undefined) {
+    const to = String(body.to_task);
+    const wanted = Array.isArray(body.ids) ? body.ids.filter((id): id is string => typeof id === "string" && UUID.test(id)).slice(0, 50) : [];
+    if (!UUID.test(to)) return reply(400, { error: "Say which task to copy the files to." });
+    const copies: Record<string, string> = {};
+    const failed: string[] = [];
+    // As the user: only files of tasks they see, onto a task they may add files to.
+    const { data: files, error } = wanted.length
+      ? await asUser.from("files").select("id, path, old_key, name, content_type, size_bytes").not("task_id", "is", null).in("id", wanted)
+      : { data: [], error: null };
+    if (error) return reply(400, { error: error.message });
+    await Promise.all(
+      (files ?? []).map(async ({ id, path, old_key, ...file }) => {
+        const { data: row } = await asUser.from("files").insert({ ...file, task_id: to, uploaded_by: caller.user!.id }).select("id, path").single();
+        const copied = row && (await r2.client
+          .fetch(r2.url(row.path), { method: "PUT", headers: { "x-amz-copy-source": `/${r2.bucket}/${old_key ?? path}`, "Content-Type": file.content_type } })
+          .catch(() => null));
+        if (copied?.ok) copies[id] = row.id;
+        else {
+          failed.push(file.name);
+          if (row) await admin.from("files").delete().eq("id", row.id);
+        }
+      }),
+    );
+    return reply(200, { copies, failed });
   }
   if (body.action === "copy") {
     const [from, to] = [String(body.from_post ?? ""), String(body.to_post ?? "")];

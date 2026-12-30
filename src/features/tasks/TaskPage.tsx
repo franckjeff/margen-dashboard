@@ -20,7 +20,7 @@ import { TaskForm } from "./TaskForm";
 import { TaskHistory } from "./TaskHistory";
 import { dueIn, useToggleDone } from "./TaskTick";
 import { TaskDescription, isLongDescription } from "./taskFiles";
-import { OPEN_STATUSES, finishedByApproval, useChangesTask, useManagesTask, useOpensProjects } from "./taskRights";
+import { OPEN_STATUSES, finishedByApproval, useAddsTasks, useChangesTask, useManagesTask, useOpensProjects } from "./taskRights";
 import { taskSteps } from "./taskSteps";
 import { isOverdue, ownerName, taskPath } from "./tasks";
 
@@ -40,6 +40,7 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   const { role, userId } = useSignedIn();
   const isAdmin = useManagesTask()(task);
   const canChange = useChangesTask()(task);
+  const addsTasks = useAddsTasks();
   const remove = useDeleteRecord("tasks");
   const toggle = useToggleDone();
   const notes = useNotesAbout("task_id", task.id);
@@ -117,6 +118,11 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
                 <StatusSelect name="Task status" value={task.status} labels={byApproval ? OPEN_STATUSES : TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
               )}
             </>
+          )}
+          {addsTasks && (
+            <Link to={`/tasks/new?clone=${task.number}`} className="button" title="Add a new task with the same details">
+              Clone
+            </Link>
           )}
           <CopyLink path={taskPath(task)} what={`task #${task.number}`} />
           {isAdmin && (

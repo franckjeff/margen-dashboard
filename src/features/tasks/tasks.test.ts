@@ -1,4 +1,4 @@
-import { dueGroup, groupTasks, personName } from "./tasks";
+import { cloneAssignee, cloneDueDate, dueGroup, groupTasks, personName } from "./tasks";
 
 const today = "2026-11-26";
 const task = (due_date: string | null, status = "todo") => ({ due_date, status });
@@ -36,5 +36,14 @@ describe("A person's name on a task", () => {
     expect(personName({ first_name: "Ana", last_name: "Lopes", email: "ana@example.com" })).toBe("Ana Lopes");
     expect(personName({ first_name: null, last_name: null, email: "ana@example.com" })).toBe("ana@example.com");
     expect(personName(null)).toBe("Nobody");
+  });
+});
+
+describe("what a clone starts with", () => {
+  it("keeps a date still to come, and a design task's Designer", () => {
+    expect(cloneDueDate({ due_date: "2027-01-05" }, "2027-01-05")).toBe("2027-01-05");
+    expect(cloneDueDate({ due_date: "2027-01-04" }, "2027-01-05")).toBeNull();
+    expect(cloneAssignee({ assignee_id: "boss", design: { designer_id: "rich" } })).toBe("rich");
+    expect(cloneAssignee({ assignee_id: "boss", design: null })).toBe("boss");
   });
 });

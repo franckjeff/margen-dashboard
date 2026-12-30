@@ -222,6 +222,24 @@ export async function storeHeldPictures(html: string | null, owner: PictureOwner
   return { html: out, failed };
 }
 
+// The pictures already stored that a text shows, in order.
+export const picturesIn = (html: string | null) => [...new Set([...(html ?? "").matchAll(/data-file="([^"]+)"/g)].map((m) => m[1]).filter((id) => isPictureId(id) && !held.has(id)))];
+export const withoutPictures = (html: string) => html.replace(/<img[^>]*data-file=[^>]*>/g, "");
+
+// Copies another task's pictures and documents onto a new one (Clone), so each task keeps its own: gives back the
+// text with its pictures' new ids, and the names of files that couldn't be copied. Those pictures are left out.
+export async function copyTaskFiles(html: string | null, documents: string[], taskId: string): Promise<{ html: string | null; failed: string[] }> {
+  const pictures = picturesIn(html);
+  if (!pictures.length && !documents.length) return { html, failed: [] };
+  const { data, error } = await supabase.functions.invoke("files", { body: { action: "copy", to_task: taskId, ids: [...pictures, ...documents] } });
+  const { copies = {}, failed = [] } = error ? { failed: ["its pictures and files"] } : (data as { copies: Record<string, string>; failed: string[] });
+  let out = html;
+  for (const id of pictures) {
+    out = copies[id] ? out!.split(`data-file="${id}"`).join(`data-file="${copies[id]}"`) : out!.replace(new RegExp(`<img[^>]*data-file="${id}"[^>]*>`, "g"), "");
+  }
+  return { html: out, failed };
+}
+
 // A social post's pictures: JPEG, PNG or WebP, sent as JPEG (what Instagram takes) with their shortest side at most
 // 1920 pixels, so a wide or tall one still fills the frame once it's cropped. Kept in the order they're added.
 export const SOCIAL_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];

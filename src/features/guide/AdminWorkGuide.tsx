@@ -16,6 +16,11 @@ export function AdminTasksSection() {
         click <Ui>Add files</Ui>: PDF, Excel, CSV, Word and text files are listed under the text, up to 10 MB each, for everyone who sees the task. The person you give it to gets an email, unless it's you. You get an email when someone else marks a task you gave done, or adds a note to it; turn
         these off on the Email settings page if you'd rather not. A task's <em>History</em> shows every change, such as its status, due date or who it's for, with when and who made it. Only admins see which order a task is about, there and in the emails about it; a factory also sees its own orders.
       </p>
+      <p>
+        To add one like it, click <Ui>Clone</Ui> on a task&apos;s page. A new task opens with the same title, person, project, order, labels, description,
+        pictures and files, and its due date if that&apos;s still to come. Change what you like, then click <Ui>Add task</Ui>. It starts <em>To do</em>, without the original&apos;s
+        notes, history or design folder, and the original doesn&apos;t change.
+      </p>
       <ul>
         <li>
           <Ui>Tasks</Ui> opens on <em>My tasks</em>: first the designs waiting for your review, then your other tasks by when they're due: Overdue, Today,
