@@ -15,6 +15,35 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.48.0",
+    date: "2026-12-30",
+    summary: "A new look for organizations, factories, projects, posts and events.",
+    notes: {
+      admin: [
+        {title: "A new organization page", text: "The top shows its current orders, how far each one is and what it waits for, in amber when it needs MARGEN's approval. Shipped, cancelled and archived orders are under Past orders."},
+        {title: "A new factory page", text: "The top counts its orders by status: click a number to open that list. Below, each current order shows how far it is and what it waits for."},
+        {title: "A new project page", text: "The top shows how many tasks are done, in progress and overdue, and which is due next. Tasks sit beside the notes and History, which now reads as plain sentences."},
+        {title: "A new Social calendar post page", text: "It starts with the post's steps, from draft to posted, and who it waits for. The pictures sit beside the caption, and History reads as plain sentences."},
+        {title: "A new event page", text: "When it is, how long it lasts and where come first, with the days left until it, then the athletes going."},
+      ],
+      factory: [
+        {title: "A new project page", text: "The top shows how many tasks are done and in progress, and which is due next."},
+      ],
+      club: [],
+      marketing: [
+        {title: "A new project page", text: "The top shows how many tasks are done, in progress and overdue, and which is due next. Tasks sit beside the notes and History, which now reads as plain sentences."},
+        {title: "A new Social calendar post page", text: "It starts with the post's steps, from draft to posted, and who it waits for. The pictures sit beside the caption, and History reads as plain sentences."},
+        {title: "A new event page", text: "When it is, how long it lasts and where come first, with the days left until it, then the athletes going."},
+      ],
+      athlete: [
+        {title: "A new event page", text: "When it is, how long it lasts and where come first, with the days left until it, then who's going."},
+      ],
+      designer: [
+        {title: "A new project page", text: "The top shows how many tasks are done and in progress, and which is due next."},
+      ],
+    },
+  },
+  {
     version: "1.47.0",
     date: "2026-12-30",
     summary: "A new look for athletes' pages.",
