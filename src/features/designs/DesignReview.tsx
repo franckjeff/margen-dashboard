@@ -5,13 +5,13 @@ import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
 import { PicturePicker, Thumb } from "../../components/PicturePicker";
 import { useDbAction } from "../../data/mutations";
-import { type DesignReview, type Task, useDesignReviews, useProjectPeople } from "../../data/queries";
+import { type DesignReview, type Task, useDesignReviews, useDesignSends, useProjectPeople } from "../../data/queries";
 import { formatDateTime, plural } from "../../lib/format";
 import { uploadPicture } from "../../lib/pictures";
 import { supabase } from "../../lib/supabase";
 import { projectPersonName } from "../projects/projects";
 import { FilePreview } from "./FilePreview";
-import { OrderChoice, SendToOrderDialog } from "./SendToOrder";
+import { ApproveDialog, OrderChoice } from "./SendToOrder";
 import { type Overview, type ReviewFile, callDesigns, openDesignFile } from "./designApi";
 
 const REVIEW_TABLES = ["tasks", "design_reviews"] as const;
@@ -148,14 +148,22 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
   const reviews = useDesignReviews(task.id);
   const decides = useDecides(task);
   const { notify } = useNotice();
-  const [asking, setAsking] = useState<"approved" | "changes_requested" | null>(null);
+  const [asking, setAsking] = useState(false);
   const [large, setLarge] = useState<ReviewFile | null>(null);
-  const [sending, setSending] = useState(false);
+  // The window that approves a version, or sends an approved one to an order. It keeps its own review, as the panel's changes.
+  const [deciding, setDeciding] = useState<{ review: DesignReview; approve: boolean } | null>(null);
   // Saved from here, not from its window: the panel redraws as the review changes, which would lose the window's closing.
   const decide = useDecision(task);
-  const latest = reviews.data?.find((r) => r.status !== "withdrawn");
-  const state = task.design?.state;
-  if (!state || !latest || latest.status !== state) return null;
+  // Loaded with the rest, so the order's line doesn't come in after the approval.
+  useDesignSends(task.id, role === "admin");
+  const current = { latest: reviews.data?.find((r) => r.status !== "withdrawn"), state: task.design?.state };
+  // A decision changes the task and its review, which load again one after the other. Until they agree, what was there
+  // stays: taking the panel away and putting it back flickers, and closes its windows.
+  const agree = !current.state || current.latest?.status === current.state;
+  const [settled, setSettled] = useState<typeof current | null>(null);
+  if (agree && (settled?.latest !== current.latest || settled?.state !== current.state)) setSettled(current);
+  const { latest, state } = (agree ? current : settled) ?? {};
+  if (!state || !latest) return null;
   const mine = role === "designer" && task.design?.designer_id === userId;
   const now = overview?.review?.id === latest.id ? overview.review : null;
   const changed = now?.changed ?? [];
@@ -215,10 +223,10 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
         <div className="form-actions">
           {decides && (
             <>
-              <button type="button" className="primary" onClick={() => setAsking("approved")}>
+              <button type="button" className="primary" onClick={() => setDeciding({ review: latest, approve: true })}>
                 Approve
               </button>
-              <button type="button" onClick={() => setAsking("changes_requested")}>
+              <button type="button" onClick={() => setAsking(true)}>
                 Ask for changes
               </button>
             </>
@@ -230,25 +238,15 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
           )}
         </div>
       )}
-      {state === "approved" && <OrderChoice task={task} review={latest} onSend={() => setSending(true)} />}
-      {sending && state === "approved" && <SendToOrderDialog task={task} review={latest} files={now?.files} onClose={() => setSending(false)} />}
+      {state === "approved" && <OrderChoice task={task} review={latest} onSend={() => setDeciding({ review: latest, approve: false })} />}
+      {deciding && <ApproveDialog task={task} {...deciding} files={now?.files} changed={changed} onClose={() => setDeciding(null)} />}
       {asking && (
-        <DecisionDialog
+        <ChangesDialog
           task={task}
           review={latest}
-          decision={asking}
-          changed={changed}
           saving={decide.isPending}
-          onSave={(note, pictures) =>
-            decide.mutate({ review: latest, decision: asking, note, pictures }, {
-              onSuccess: () => {
-                setAsking(null);
-                // Straight on to which order it's for, which only admins can say.
-                if (asking === "approved" && role === "admin") setSending(true);
-              },
-            })
-          }
-          onClose={() => setAsking(null)}
+          onSave={(note, pictures) => decide.mutate({ review: latest, decision: "changes_requested", note, pictures }, { onSuccess: () => setAsking(false) })}
+          onClose={() => setAsking(false)}
         />
       )}
       {large && (
@@ -260,7 +258,7 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
   );
 }
 
-type Decision = "approved" | "changes_requested" | "withdrawn";
+type Decision = "changes_requested" | "withdrawn";
 // Pictures already stored, so trying again after a failure doesn't store them twice.
 const storedPictures = new WeakMap<File, string>();
 async function storePicture(file: File, taskId: string) {
@@ -279,36 +277,19 @@ function useDecision(task: Task) {
       if (error) throw error;
     },
     success: ({ review, decision }) =>
-      decision === "approved"
-        ? `${review.version_name} is approved, and the task is done.`
-        : decision === "withdrawn"
-          ? `${review.version_name} is back with you.`
-          : `${task.design?.designer_name ?? "The Designer"} has been asked for changes to ${review.version_name}.`,
+      decision === "withdrawn"
+        ? `${review.version_name} is back with you.`
+        : `${task.design?.designer_name ?? "The Designer"} has been asked for changes to ${review.version_name}.`,
     failure: ({ review }) => `Couldn't save that for ${review.version_name}`,
   });
 }
 
-type DecisionProps = {
-  task: Task;
-  review: DesignReview;
-  decision: "approved" | "changes_requested";
-  changed: string[];
-  saving: boolean;
-  onSave: (note: string, pictures: File[]) => void;
-  onClose: () => void;
-};
-function DecisionDialog({ task, review, decision, changed, saving, onSave, onClose }: DecisionProps) {
+type ChangesProps = { task: Task; review: DesignReview; saving: boolean; onSave: (note: string, pictures: File[]) => void; onClose: () => void };
+function ChangesDialog({ task, review, saving, onSave, onClose }: ChangesProps) {
   const [note, setNote] = useState("");
   const [pictures, setPictures] = useState<File[]>([]);
-  const approving = decision === "approved";
-  const words = (
-    <label>
-      <span>{approving ? <>Note <span className="muted">(optional)</span></> : "What should change?"}</span>
-      <textarea rows={4} required={!approving} autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
-    </label>
-  );
   return (
-    <Dialog title={approving ? `Approve ${review.version_name}?` : `Ask for changes to ${review.version_name}`} onClose={onClose}>
+    <Dialog title={`Ask for changes to ${review.version_name}`} onClose={onClose}>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -319,26 +300,19 @@ function DecisionDialog({ task, review, decision, changed, saving, onSave, onClo
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => e.preventDefault()}
       >
-        {approving && changed.length > 0 && (
-          <p className="review-changed">
-            <strong>Changed since it was sent:</strong> {changed.join("; ")}. You&apos;re approving what was sent.
-          </p>
-        )}
-        {approving ? (
-          words
-        ) : (
-          <PicturePicker files={pictures} onChange={setPictures} picturesOnly>
-            {words}
-          </PicturePicker>
-        )}
+        <PicturePicker files={pictures} onChange={setPictures} picturesOnly>
+          <label>
+            <span>What should change?</span>
+            <textarea rows={4} required autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+        </PicturePicker>
         <p className="muted small">
-          {approving
-            ? `The task is marked Done, and ${task.design?.designer_name ?? "the Designer"} gets an email.`
-            : `The task goes back to ${task.design?.designer_name ?? "the Designer"}, who gets an email with your note, sees your screenshots on the task, and updates ${review.version_name} or makes a new version.`}
+          The task goes back to {task.design?.designer_name ?? "the Designer"}, who gets an email with your note, sees your screenshots on the task, and
+          updates {review.version_name} or makes a new version.
         </p>
         <div className="form-actions">
-          <button type="submit" className="primary" disabled={saving || (!approving && !note.trim())}>
-            {saving ? "Saving…" : approving ? "Approve" : "Ask for changes"}
+          <button type="submit" className="primary" disabled={saving || !note.trim()}>
+            {saving ? "Saving…" : "Ask for changes"}
           </button>
           <button type="button" onClick={onClose}>
             Cancel

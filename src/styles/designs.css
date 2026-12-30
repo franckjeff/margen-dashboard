@@ -58,4 +58,5 @@ td .dialog { white-space: normal; text-align: left; }
 .order-choice p { margin: 0; }
 .order-choice a { text-decoration: underline; text-underline-offset: 3px; }
 .send-files { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; max-height: 240px; overflow-y: auto; overflow-wrap: anywhere; }
-.form-actions.wrap { flex-wrap: wrap; }
+.approve-where { display: grid; gap: 10px; }
+.approve-order { display: grid; gap: 10px; margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }

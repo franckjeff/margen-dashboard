@@ -8,15 +8,14 @@ import { SearchSelect } from "../../components/SearchSelect";
 import { useDbAction } from "../../data/mutations";
 import { type DesignReview, type Task, useDesignSends, useOrdersForDesigns, useProfile } from "../../data/queries";
 import { formatDateTime, plural } from "../../lib/format";
-import { supabase } from "../../lib/supabase";
+import { messageOf, supabase } from "../../lib/supabase";
 import { filesKey } from "../orders/orderFileUpload";
 import { type ReviewFile, callDesigns } from "./designApi";
 
 type Sent = { order: string; copied: { id: string; name: string }[]; failed: { id: string; name: string; why: string }[] };
-const TABLES = ["design_sends", "tasks", "orders"] as const;
+const TABLES = ["design_reviews", "design_sends", "tasks", "orders"] as const;
 
-// On an approved design, for admins: which order it went to, and the button that sends it. The window it opens is
-// DesignReview's, as it also opens straight after the approval.
+// On an approved design, for admins: which order it went to, and the button that sends it, in the window below.
 export function OrderChoice({ task, review, onSend }: { task: Task; review: DesignReview; onSend: () => void }) {
   const { role, userId } = useSignedIn();
   const admin = role === "admin";
@@ -51,61 +50,100 @@ export function OrderChoice({ task, review, onSend }: { task: Task; review: Desi
   );
 }
 
-type Props = { task: Task; review: DesignReview; files: ReviewFile[] | undefined; onClose: () => void };
-export function SendToOrderDialog({ task, review, files, onClose }: Props) {
-  const orders = useOrdersForDesigns();
-  const sends = useDesignSends(task.id);
+// One window for both: approving a version, where an admin also says which order it's for, and sending an approved one
+// to an order later (approve is false then).
+type Props = { task: Task; review: DesignReview; approve: boolean; files: ReviewFile[] | undefined; changed: string[]; onClose: () => void };
+type Where = "order" | "none" | "later";
+export function ApproveDialog({ task, review, approve, files, changed, onClose }: Props) {
+  const { role, userId } = useSignedIn();
+  // Only admins say which order; the database refuses automation accounts.
+  const automation = useProfile(userId).data?.automation ?? false;
+  const places = role === "admin" && !automation;
+  const orders = useOrdersForDesigns(places);
+  const sends = useDesignSends(task.id, places);
   const queryClient = useQueryClient();
   const { notify } = useNotice();
+  const [note, setNote] = useState("");
+  const [where, setWhere] = useState<Where>("order");
   const [picked, setPicked] = useState<string | null>(null);
   const [left, setLeft] = useState<string[]>([]); // the files unticked
+  // Saved, though what comes after it wasn't: trying again doesn't approve twice.
+  const [approved, setApproved] = useState(!approve);
+  const [problem, setProblem] = useState<string | null>(null);
   const [failed, setFailed] = useState<Sent["failed"]>([]);
 
-  // A file changed or deleted since the approval isn't what was approved, so it can't go.
+  const version = review.version_name;
+  // A file changed or deleted since it was sent for review isn't what's approved, so it can't go.
   const gone = (id: string) => files?.some((f) => f.id === id && f.sent) === false;
   const chosen = review.files.filter((f) => !left.includes(f.id) && !gone(f.id));
   const order = orders.data?.find((o) => o.id === (picked ?? task.order_id));
-  const already = sends.data?.some((s) => s.review_id === review.id && s.order_id && s.order_id === order?.id);
+  const mine = sends.data?.filter((s) => s.review_id === review.id) ?? [];
+  const already = mine.some((s) => s.order_id && s.order_id === order?.id);
+  const to = places ? where : "later";
+  const sending = to === "order";
 
-  const send = useDbAction({
+  // What was saved comes back rather than failing whole: the approval stands even when the files couldn't be sent.
+  const save = useDbAction({
     tables: [...TABLES],
-    run: (to: { id: string; name: string }): Promise<Sent> => callDesigns<Sent>({ action: "to_order", task_id: task.id, order_id: to.id, file_ids: chosen.map((f) => f.id) }),
-    failure: (to) => `Couldn't send ${review.version_name} to ${to.name}`,
-  });
-  const unlinked = useDbAction({
-    tables: [...TABLES],
-    run: async () => {
-      const { error } = await supabase.rpc("record_design_send", { p_review: review.id });
-      if (error) throw error;
+    run: async (): Promise<{ sent?: Sent; problem?: string }> => {
+      if (!approved) {
+        const { error } = await supabase.rpc("decide_design_review", { p_review: review.id, p_decision: "approved", p_note: note });
+        if (error) throw error;
+        setApproved(true);
+      }
+      try {
+        if (sending) return { sent: await callDesigns<Sent>({ action: "to_order", task_id: task.id, order_id: order!.id, file_ids: chosen.map((f) => f.id) }) };
+        if (to === "none") {
+          const { error } = await supabase.rpc("record_design_send", { p_review: review.id });
+          if (error) throw error;
+        }
+        return {};
+      } catch (e) {
+        return { problem: messageOf(e) };
+      }
     },
-    success: () => `${review.version_name} isn't linked to an order.`,
-    failure: () => "Couldn't save that",
+    failure: () => `Couldn't approve ${version}`,
   });
-  const busy = send.isPending || unlinked.isPending;
 
   const submit = () => {
-    if (!order) return;
-    send.mutate(
-      { id: order.id, name: order.margen_order_id },
-      {
-        onSuccess: (data) => {
-          const result = data as Sent;
-          void queryClient.invalidateQueries({ queryKey: filesKey(order.id) });
-          if (!result.failed.length) {
-            notify("success", `${plural(result.copied.length, "file")} sent to ${result.order}, in its MARGEN Files.`);
-            onClose();
-            return;
-          }
+    setProblem(null);
+    save.mutate(undefined, {
+      onSuccess: (data) => {
+        const result = data as { sent?: Sent; problem?: string };
+        if (sending) void queryClient.invalidateQueries({ queryKey: filesKey(order!.id) });
+        if (result.problem) return setProblem(result.problem);
+        if (result.sent?.failed.length) {
           // Only what failed stays ticked, to try again.
-          setFailed(result.failed);
-          setLeft(review.files.filter((f) => !result.failed.some((x) => x.id === f.id)).map((f) => f.id));
-        },
+          const missed = result.sent.failed;
+          setFailed(missed);
+          setLeft(review.files.filter((f) => !missed.some((x) => x.id === f.id)).map((f) => f.id));
+          return;
+        }
+        const said = result.sent
+          ? `${plural(result.sent.copied.length, "file")} sent to ${result.sent.order}, in its MARGEN Files.`
+          : to === "none"
+            ? `${version} isn't for an order.`
+            : null;
+        notify("success", approve ? `${version} is approved, and the task is done.${said ? ` ${said}` : ""}` : said!);
+        onClose();
       },
-    );
+    });
   };
 
+  const busy = save.isPending;
+  const again = problem !== null || failed.length > 0;
+  const choice = (value: Where, text: string, hint: string) => (
+    <label className="check-line">
+      <input type="radio" name="where" value={value} checked={where === value} disabled={busy} onChange={() => setWhere(value)} />
+      <span>
+        {text}
+        <span className="muted small"> · {hint}</span>
+      </span>
+    </label>
+  );
+
   return (
-    <Dialog title={`Send ${review.version_name} to an order?`} onClose={onClose}>
+    <Dialog title={approve ? `Approve ${version}` : `Send ${version} to an order`} onClose={busy ? () => undefined : onClose}>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -113,68 +151,110 @@ export function SendToOrderDialog({ task, review, files, onClose }: Props) {
           submit();
         }}
       >
-        {orders.data ? (
-          <SearchSelect
-            name="order"
-            label="Order"
-            emptyLabel="Choose an order"
-            defaultValue={orders.data.some((o) => o.id === task.order_id) ? task.order_id! : ""}
-            options={orders.data.map((o) => ({ value: o.id, label: o.margen_order_id, hint: [o.organization?.name, o.factory?.name].filter(Boolean).join(" · ") || undefined }))}
-            onChange={(value) => {
-              setPicked(value);
-              setFailed([]);
-            }}
-          />
-        ) : (
-          <p className="muted">{orders.isError ? "The orders couldn't be loaded. Close this and try again." : "Loading orders…"}</p>
-        )}
-        {order && !order.onedrive_folder_id && (
-          <p className="price-warning">
-            {order.margen_order_id} has no OneDrive folder yet. <Link to={`/customs/${order.id}`}>Open the order</Link> to create it, then come back to this task.
-          </p>
-        )}
-        {already && !failed.length && <p className="price-warning">This version has already been sent to {order?.margen_order_id}. Sending it again adds second copies.</p>}
-        {failed.length > 0 && (
+        {again && (
           <div className="price-warning" role="alert">
-            <strong>{plural(failed.length, "file")} couldn&apos;t be sent.</strong> Any others are on the order.
-            <ul>
-              {failed.map((f) => (
-                <li key={f.id}>
-                  {f.name}: {f.why}
-                </li>
-              ))}
-            </ul>
+            {approve && <strong>{version} is approved. </strong>}
+            {problem ?? `${plural(failed.length, "file")} couldn't be sent. Any others are on the order.`}
+            {failed.length > 0 && (
+              <ul>
+                {failed.map((f) => (
+                  <li key={f.id}>
+                    {f.name}: {f.why}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
-        <fieldset className="send-files">
-          <legend className="field-label">Files</legend>
-          {review.files.map((f) => (
-            <label key={f.id} className="check-line">
-              <input
-                type="checkbox"
-                disabled={gone(f.id) || busy}
-                checked={!left.includes(f.id) && !gone(f.id)}
-                onChange={(e) => setLeft(e.target.checked ? left.filter((id) => id !== f.id) : [...left, f.id])}
-              />
-              <span>
-                {f.name}
-                {gone(f.id) && <span className="muted small"> · changed or deleted since the approval</span>}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <p className="muted small">Copies go in the order&apos;s MARGEN Files, where its factory and club can see them. The Designer keeps the originals.</p>
-        <div className="form-actions wrap">
-          <button type="submit" className="primary" disabled={busy || !order?.onedrive_folder_id || !chosen.length}>
-            {send.isPending ? "Sending…" : failed.length ? "Try again" : "Send to order"}
+        {!approved && changed.length > 0 && (
+          <p className="review-changed">
+            <strong>Changed since it was sent:</strong> {changed.join("; ")}. You&apos;re approving what was sent.
+          </p>
+        )}
+        {places && (
+          <fieldset className="approve-where">
+            <legend className={approved && mine.length ? "sr-only" : "field-label"}>Which order is it for?</legend>
+            {!(approved && mine.length) && choice("order", "Send it to an order", "copies the files to its MARGEN Files, for its factory and club")}
+            {sending && (
+              <div className={approved && mine.length ? "stack" : "approve-order"}>
+                {orders.data ? (
+                  <SearchSelect
+                    name="order"
+                    label="Order"
+                    emptyLabel="Choose an order"
+                    disabled={busy}
+                    defaultValue={order?.id ?? ""}
+                    options={orders.data.map((o) => ({ value: o.id, label: o.margen_order_id, hint: [o.organization?.name, o.factory?.name].filter(Boolean).join(" · ") || undefined }))}
+                    onChange={(value) => {
+                      setPicked(value);
+                      setFailed([]);
+                      setProblem(null);
+                    }}
+                  />
+                ) : (
+                  <p className="muted">{orders.isError ? "The orders couldn't be loaded. Close this and try again." : "Loading orders…"}</p>
+                )}
+                {order && !order.onedrive_folder_id && (
+                  <p className="price-warning">
+                    {order.margen_order_id} has no OneDrive folder yet.{" "}
+                    <Link to={`/customs/${order.id}`} target="_blank">
+                      Open the order
+                    </Link>{" "}
+                    to create it{approved ? "" : ", or choose Decide later to approve now"}.
+                  </p>
+                )}
+                {already && !failed.length && <p className="price-warning">This version has already been sent to {order?.margen_order_id}. Sending it again adds second copies.</p>}
+                <div className="send-files" role="group" aria-label="Files to send">
+                  {review.files.map((f) => (
+                    <label key={f.id} className="check-line">
+                      <input
+                        type="checkbox"
+                        disabled={gone(f.id) || busy}
+                        checked={!left.includes(f.id) && !gone(f.id)}
+                        onChange={(e) => setLeft(e.target.checked ? left.filter((id) => id !== f.id) : [...left, f.id])}
+                      />
+                      <span>
+                        {f.name}
+                        {gone(f.id) && <span className="muted small"> · changed or deleted since it was sent</span>}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!mine.length && choice("none", "It isn't for an order", "nothing is sent")}
+            {!approved && choice("later", "Decide later", "send it from the task when you know")}
+          </fieldset>
+        )}
+        {!approved && (
+          <label>
+            <span>
+              Note to {task.design?.designer_name ?? "the Designer"} <span className="muted">(optional)</span>
+            </span>
+            <textarea rows={2} disabled={busy} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+        )}
+        {!approved && <p className="muted small">The task is marked Done, and {task.design?.designer_name ?? "the Designer"} gets an email.</p>}
+        <div className="form-actions">
+          <button type="submit" className="primary" disabled={busy || (sending && (!order?.onedrive_folder_id || !chosen.length))}>
+            {busy
+              ? sending && approved
+                ? "Sending the files…"
+                : approved
+                  ? "Saving…"
+                  : "Approving…"
+              : again
+                ? "Try again"
+                : approved
+                  ? sending
+                    ? "Send to order"
+                    : "Save"
+                  : sending
+                    ? "Approve and send"
+                    : "Approve"}
           </button>
-          {!sends.data?.some((s) => s.review_id === review.id) && !failed.length && (
-            <button type="button" disabled={busy} onClick={() => unlinked.mutate(undefined, { onSuccess: onClose })}>
-              Not linked to an order
-            </button>
-          )}
-          <button type="button" disabled={send.isPending} onClick={onClose}>
-            {failed.length ? "Close" : "Not now"}
+          <button type="button" disabled={busy} onClick={onClose}>
+            {again ? "Close" : "Cancel"}
           </button>
         </div>
       </form>

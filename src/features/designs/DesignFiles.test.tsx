@@ -446,22 +446,77 @@ describe("sending an approved design to an order", () => {
     server.rows = { design_reviews: [review({ status: "approved", files, decided_by_name: "Sam" })], orders, profiles: [{ automation: false }] };
   });
 
-  it("opens for an admin straight after they approve", async () => {
+  // Approving changes the task first, then its reviews, as the page loads them one after the other.
+  function approving(order: string | null = null) {
     server.rows.design_reviews = [review({ files })];
-    serve({ overview: approved() });
     function Page() {
       const [state, setState] = useState("in_review");
-      server.rpc.mockImplementation(() => {
-        server.rows.design_reviews = [review({ status: "approved", files })];
+      server.rpc.mockImplementation((name: string) => {
+        if (name !== "decide_design_review") return;
         setState("approved");
+        server.rows.design_reviews = [review({ status: "approved", files })];
       });
-      return <DesignFiles task={task(state, "sam")} />;
+      return <DesignFiles task={{ ...task(state, "sam"), order_id: order } as Task} />;
     }
     show(<Page />);
+  }
+  afterEach(() => server.rpc.mockReset());
+  const openApprove = async () => {
     await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve" }));
-    expect(await screen.findByRole("dialog", { name: "Send V2 to an order?" })).toBeInTheDocument();
-    server.rpc.mockReset();
+    return screen.findByRole("dialog", { name: "Approve V2" });
+  };
+
+  it("approves and sends in one window, which stays until both are done", async () => {
+    let finish = () => {};
+    serve({ overview: approved(), to_order: new Promise((done) => (finish = () => done({ order: "2027_1_OUTRIGGER", copied: files, failed: [] }))) });
+    approving("o1");
+    const box = await openApprove();
+    await userEvent.type(within(box).getByLabelText(/Note to Dan/), "Great");
+    await waitFor(() => expect(within(box).getByRole("button", { name: "Approve and send" })).toBeEnabled());
+    await userEvent.click(within(box).getByRole("button", { name: "Approve and send" }));
+    expect(await within(box).findByRole("button", { name: "Sending the files…" })).toBeDisabled();
+    // The same window and panel, never taken away and drawn again.
+    expect(box).toBeInTheDocument();
+    finish();
+    expect(await screen.findByText("V2 is approved, and the task is done. 2 files sent to 2027_1_OUTRIGGER, in its MARGEN Files.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(server.rpc.mock.calls).toEqual([["decide_design_review", { p_review: "r1", p_decision: "approved", p_note: "Great" }]]);
+    expect(sentWith()).toEqual([{ action: "to_order", task_id: "t", order_id: "o1", file_ids: ["x", "y"] }]);
+  });
+
+  it("approves without sending: not for an order, or later", async () => {
+    serve({ overview: approved() });
+    approving();
+    const box = await openApprove();
+    expect(within(box).getByRole("button", { name: "Approve and send" })).toBeDisabled();
+    await userEvent.click(within(box).getByRole("radio", { name: /Decide later/ }));
+    await userEvent.click(within(box).getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText("V2 is approved, and the task is done.")).toBeInTheDocument();
+    expect(server.rpc).toHaveBeenCalledTimes(1);
+    expect(sentWith()).toEqual([]);
+    expect(await screen.findByRole("button", { name: "Send to an order" })).toBeInTheDocument();
+  });
+
+  it("keeps the approval when the files can't be sent, and tries only those again", async () => {
+    serve({ overview: approved(), to_order: new Error("OneDrive didn't answer.") });
+    approving("o1");
+    const box = await openApprove();
+    await waitFor(() => expect(within(box).getByRole("button", { name: "Approve and send" })).toBeEnabled());
+    await userEvent.click(within(box).getByRole("button", { name: "Approve and send" }));
+    expect(await within(box).findByRole("alert")).toHaveTextContent("V2 is approved. OneDrive didn't answer.");
+    await userEvent.click(within(box).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(sentWith()).toHaveLength(2));
+    expect(server.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks a Marketing reviewer only for a note", async () => {
+    Object.assign(signedIn, { userId: "sam", role: "marketing" });
+    serve({ overview: approved() });
+    approving();
+    const box = await openApprove();
+    expect(within(box).queryByRole("radio")).toBeNull();
+    await userEvent.click(within(box).getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText("V2 is approved, and the task is done.")).toBeInTheDocument();
   });
 
   it("sends the ticked files to the order found by its client", async () => {
@@ -519,7 +574,8 @@ describe("sending an approved design to an order", () => {
     serve({ overview: approved() });
     show(<DesignFiles task={task("approved", "sam")} />);
     await openWindow();
-    await userEvent.click(await screen.findByRole("button", { name: "Not linked to an order" }));
+    await userEvent.click(await screen.findByRole("radio", { name: /It isn't for an order/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.rpc).toHaveBeenCalledWith("record_design_send", { p_review: "r1" }));
     expect(sentWith()).toEqual([]);
   });
@@ -531,6 +587,7 @@ describe("sending an approved design to an order", () => {
     expect(await screen.findByRole("link", { name: "2027_1_OUTRIGGER" })).toHaveAttribute("href", "/customs/o1");
     await userEvent.click(screen.getByRole("button", { name: "Send to an order again" }));
     expect(await screen.findByText(/already been sent to 2027_1_OUTRIGGER/)).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 
   it("isn't for Marketing, the Designer or automation accounts", async () => {
