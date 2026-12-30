@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog } from "../../components/Dialog";
 import { FormButtons } from "../../components/ui";
@@ -10,7 +10,8 @@ import { supabase, unwrap } from "../../lib/supabase";
 import { SIZES } from "../../lib/constants";
 import { linesFromWorkbook, mergeLines, templateSheets, type EntryItem, type EntryLine } from "../orderEntry/orderTemplate";
 import { addonsText, takesNames } from "../prices/pricing";
-import { FolderForm, call, filesKey, sendFile, type Listing } from "./OrderFiles";
+import { FolderForm, call, filesKey, sendFile } from "./OrderFiles";
+import { useOrderFiles } from "./useOrderFiles";
 import { planItemChanges, type UploadMode } from "./itemChanges";
 
 const messageOf = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem));
@@ -25,7 +26,7 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
   const prices = usePrices();
   const orderLines = useOrderLines(order.id);
   // The same listing as the order's Files card: it says whether the order's folder is set up.
-  const files = useQuery({ queryKey: filesKey(order.id), queryFn: () => call<Listing>({ action: "list", order_id: order.id }) });
+  const files = useOrderFiles(order);
   const [file, setFile] = useState<File | null>(null);
   const [lines, setLines] = useState<EntryLine[]>([]);
   // The add-ons marked yes in the file, or null when it has no add-ons part (an older template).

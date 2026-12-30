@@ -582,8 +582,29 @@ select pg_temp.check('orders: a cancelled order can''t change', 'admin', $q$upda
 select pg_temp.check('orders: the factory can''t be taken off once the artwork is approved', 'admin', $q$select pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'artwork_approved'); update public.orders set factory_id = null where id = '0000ace5-0000-4000-8000-0000000d0002'$q$, 'error');
 -- Approving the factory's job sheet or PI, then its artwork: each needs its own file, and nobody can skip one.
 select pg_temp.check('approve_order_files: no ' || step || ' without its file', 'admin', format($q$select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', %L, array['NOT-THERE'])$q$, step), 'error') from unnest(array['document', 'artwork', 'other']) step;
-select pg_temp.check('approve_order_files: a file elsewhere in Factory Files isn''t a job sheet', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
-select pg_temp.check('approve_order_files: nor is the artwork', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory_artwork', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
+-- 'factory' is a file nobody said the kind of, such as one put straight in OneDrive.
+select pg_temp.check('approve_order_files: a file put straight in OneDrive, as the job sheet or PI and then the artwork', 'admin', $q$do $d$
+declare s jsonb;
+begin
+  perform pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory', 'F1');
+  s := public.order_approvals_state('0000ace5-0000-4000-8000-0000000d0002');
+  if jsonb_array_length(s -> 'document' -> 'files') <> 1 or jsonb_array_length(s -> 'artwork' -> 'files') <> 0 then raise exception 'not waiting as the job sheet'; end if;
+  perform public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1']);
+  if jsonb_array_length(public.order_approvals_state('0000ace5-0000-4000-8000-0000000d0002') -> 'artwork' -> 'files') <> 0 then raise exception 'the job sheet waits as artwork'; end if;
+  perform pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory', 'F2');
+  s := public.order_approvals_state('0000ace5-0000-4000-8000-0000000d0002');
+  if jsonb_array_length(s -> 'document' -> 'files') <> 0 or s -> 'artwork' -> 'files' -> 0 ->> 'item_id' <> 'F2' then raise exception 'not waiting as the artwork'; end if;
+  perform public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['F2']);
+end $d$$q$, 'ok');
+select pg_temp.check('approve_order_files: the approved job sheet isn''t the artwork, wherever it was added', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1']); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['F1'])$q$, 'error');
+select pg_temp.check('approve_order_files: MARGEN''s own files aren''t the factory''s', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'margen', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
+select pg_temp.check('order_file_events: a file found in OneDrive emails nobody', 'admin', $q$do $d$
+declare n int := (select count(*) from public.email_outbox);
+begin
+  perform pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory', 'F1');
+  if (select count(*) from public.email_outbox) <> n then raise exception 'an email'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('approve_order_files: artwork isn''t a job sheet', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory_artwork', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
 select pg_temp.check('approve_order_files: a job sheet isn''t the artwork', 'admin', $q$select pg_temp.walk_order('0000ace5-0000-4000-8000-0000000d0002', 'factory_accepted'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['WALK-SHEET'])$q$, 'error');
 select pg_temp.check('approve_order_files: a deleted file doesn''t count', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F1'); select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'document', 'F1', 'deleted'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
 select pg_temp.check('approve_order_files: another order''s file doesn''t count', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0001', 'document', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');

@@ -7,30 +7,17 @@ import type { Order } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
 import { folderLabel, folderParts, folderProblem } from "../../../supabase/functions/_shared/orderFolders";
-import { type ApprovalStep, type Approvals, ApproveFiles, approvalStepOf, documentLabel, isApproved, useOrderApprovals } from "./OrderApprovals";
-import { type PartKey, addOrderFile, call, downloadOrderFile, filesKey, inParallel } from "./orderFileUpload";
+import { type Approvals, ApproveFiles, approvalStepOf, documentLabel, isApproved, useOrderApprovals } from "./OrderApprovals";
+import { addOrderFile, call, downloadOrderFile, filesKey, inParallel } from "./orderFileUpload";
+import { type OrderFile, type Part, useOrderFiles } from "./useOrderFiles";
 
 // The order's files in the business OneDrive (see the onedrive edge function): MARGEN's and the
-// factory's (its job sheet or PI, its artwork and others), each to the people the function allows. Files added straight in OneDrive show up here too.
-
-export type OrderFile = {
-  id: string;
-  name: string;
-  folder: string;
-  size: number;
-  modified_at: string | null;
-  modified_by: string | null;
-  web_url: string | null;
-};
-type Part = { key: PartKey; title: string; can_add: boolean; can_delete: boolean; files: OrderFile[] };
-// For an order with no folder: suggested_path is a client folder named after its organization, close_paths those with a close name.
-export type Listing = { set_up: boolean; path: string | null; suggested_path?: string | null; close_paths?: string[]; web_url?: string | null; parts: Part[] };
+// factory's (its job sheet or PI, its artwork and others), each to the people the function allows. Files added straight in
+// OneDrive show up here too, and can be approved like the others.
 
 const HINTS: Record<Part["key"], string> = {
   margen: "Seen by the factory and the club, so no prices, quotes or invoices here. Only a folder inside it named MARGEN only stays private.",
-  document: "From the factory, to approve before the artwork. Never shown to the club.",
-  factory_artwork: "From the factory, to approve before production. Never shown to the club.",
-  factory: "Anything else from the factory, such as templates. Never shown to the club.",
+  factory: "The factory's job sheet or PI, its artwork and anything else it sends. Never shown to the club.",
 };
 
 export { call, filesKey, sendFile } from "./orderFileUpload";
@@ -46,7 +33,7 @@ type Upload = { key: string; name: string; size: number; sent: number; state: "w
 export function OrderFiles({ order }: { order: Order }) {
   const { role } = useSignedIn();
   const admin = role === "admin";
-  const files = useQuery({ queryKey: filesKey(order.id), queryFn: () => call<Listing>({ action: "list", order_id: order.id }) });
+  const files = useOrderFiles(order);
   const [choosing, setChoosing] = useState(false);
   const data = files.data;
   const approvals = useOrderApprovals(order, role === "admin" || role === "factory").data ?? null;
@@ -230,12 +217,11 @@ export function FolderForm({
   );
 }
 
-// The parts whose files MARGEN approves, with the step each is for.
-const APPROVED_PARTS: Partial<Record<PartKey, ApprovalStep>> = { document: "document", factory_artwork: "artwork" };
-
 function FilePart({ order, part, admin, approvals }: { order: Order; part: Part; admin: boolean; approvals: Approvals | null }) {
-  const step = APPROVED_PARTS[part.key];
-  const toApprove = step ? (approvals?.[step] ?? null) : null;
+  // What MARGEN approves is among the factory's files: its job sheet or PI, then its artwork.
+  const toApprove = part.key === "factory" ? approvals : null;
+  const approvedAs = (id: string) =>
+    isApproved(toApprove?.document ?? null, id) ? documentLabel(toApprove) : isApproved(toApprove?.artwork ?? null, id) ? "artwork" : null;
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   const ask = useConfirm();
@@ -326,7 +312,7 @@ function FilePart({ order, part, admin, approvals }: { order: Order; part: Part;
     >
       <div className="section-head">
         <h3>{part.title}</h3>
-        {step && admin && toApprove && toApprove.files.length > 0 && <ApproveHere order={order} step={step} approvals={approvals!} />}
+        {admin && toApprove && <ApproveHere order={order} approvals={toApprove} />}
         {part.can_add && (
           <label className="button small">
             Add files
@@ -363,10 +349,7 @@ function FilePart({ order, part, admin, approvals }: { order: Order; part: Part;
                   file.name
                 )}
               </span>
-              {isApproved(toApprove, file.id) && <span className="ok-text small">✓ Approved</span>}
-              {admin && toApprove && !isApproved(toApprove, file.id) && !toApprove.files.some((f) => f.item_id === file.id) && (
-                <span className="muted small">Can&apos;t be approved: add it here, not straight in OneDrive</span>
-              )}
+              {approvedAs(file.id) && <span className="ok-text small">✓ Approved {approvedAs(file.id)}</span>}
               <span className="muted small">
                 {fileSize(file.size)}
                 {file.modified_at && ` · ${formatDate(file.modified_at)}`}
@@ -376,7 +359,7 @@ function FilePart({ order, part, admin, approvals }: { order: Order; part: Part;
                 <button type="button" className="small" disabled={busy === file.id} onClick={() => void download(file)}>
                   Download
                 </button>
-                {part.can_delete && !isApproved(toApprove, file.id) && (
+                {part.can_delete && !approvedAs(file.id) && (
                   <button type="button" className="small danger" disabled={busy === file.id} onClick={() => void remove(file)}>
                     Delete
                   </button>
@@ -429,10 +412,11 @@ function UploadList({ uploads, sending }: { uploads: Upload[]; sending: boolean 
   );
 }
 
-// Approving a file from its own part, as at the top of the order.
-function ApproveHere({ order, step, approvals }: { order: Order; step: ApprovalStep; approvals: Approvals }) {
+// Approving from the factory's files, as at the top of the order.
+function ApproveHere({ order, approvals }: { order: Order; approvals: Approvals }) {
   const [approving, setApproving] = useState(false);
-  if (approvalStepOf(order) !== step) return null;
+  const step = approvalStepOf(order);
+  if (!step || !approvals[step]?.files.length) return null;
   return (
     <>
       <button type="button" className="small primary" onClick={() => setApproving(true)}>

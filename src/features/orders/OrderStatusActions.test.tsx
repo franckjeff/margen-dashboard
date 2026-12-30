@@ -7,12 +7,20 @@ import { OrderStatusActions } from "./OrderStatusActions";
 
 const update = vi.fn();
 const approve = vi.fn();
-const files = vi.hoisted(() => ({ document_name: "job_sheet", document: [] as object[], artwork: [] as object[] }));
+const files = vi.hoisted(() => ({ document_name: "job_sheet", document: [] as object[], artwork: [] as object[], inOneDrive: [] as object[] }));
 const addFile = vi.hoisted(() => vi.fn());
 vi.mock("./orderFileUpload", async (original) => ({ ...(await original<typeof import("./orderFileUpload")>()), addOrderFile: addFile }));
 vi.mock("../../lib/supabase", async (original) => ({
   ...(await original<typeof import("../../lib/supabase")>()),
   supabase: {
+    // Reading the order's folder, which records the files put straight in OneDrive.
+    functions: {
+      invoke: async () => {
+        const recorded = files.inOneDrive.length > 0;
+        files.document.push(...files.inOneDrive.splice(0));
+        return { data: { set_up: true, path: null, parts: [], recorded }, error: null };
+      },
+    },
     from: () => ({
       update: (changes: unknown) => {
         update(changes);
@@ -64,7 +72,7 @@ describe("an order's status controls", () => {
     update.mockClear();
     approve.mockClear();
     addFile.mockClear();
-    Object.assign(files, { document_name: "job_sheet", document: [], artwork: [] });
+    Object.assign(files, { document_name: "job_sheet", document: [], artwork: [], inOneDrive: [] });
   });
 
   it("sends a complete New order to the factory picked", async () => {
@@ -150,6 +158,15 @@ describe("an order's status controls", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add artwork" }));
     expect(await screen.findByLabelText(/Artwork files/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Approve/ })).not.toBeInTheDocument();
+  });
+
+  it("approves a file put straight in OneDrive, without adding it again", async () => {
+    files.inOneDrive = [{ item_id: "F9", name: "sheet.pdf", added_at: "2026-12-30T10:00:00Z" }];
+    show({ order_status: "sent_to_factory" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add job sheet" }));
+    expect(await screen.findByText(/sheet\.pdf/)).toBeInTheDocument();
+    confirm("Approve job sheet");
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("approve_order_files", { order_id: "o1", step: "document", item_ids: ["F9"] }));
   });
 
   it("approves the version MARGEN chooses", async () => {

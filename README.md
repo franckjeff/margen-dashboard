@@ -153,7 +153,8 @@ Admins can send an approved version to an order: the function copies its files t
 
 Artwork and factory job sheets live in the business OneDrive, under
 `MARGEN\SALES & MARKETING\CLIENTS\<country>\<organization>\<order id>\` (`MARGEN Files`, and
-`Factory Files` with the factory's `Job sheet` or `PI`, and its `Artwork`). An order for an event can be in
+`Factory Files`, with no folders inside). Files put straight in `Factory Files` are recorded when the order opens, so they
+can be approved like those added in the app. An order for an event can be in
 `ORDERS_EVENT\<event>\<order id>\` instead, beside `CLIENTS` (on MARGEN TEST, inside its own folder):
 `supabase/functions/_shared/orderFolders.ts` says where, for the app and both functions. The factory and club see `MARGEN Files`, except its `MARGEN only` folder, which
 is for admins and keeps the spreadsheets from **Upload items**.

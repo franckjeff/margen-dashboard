@@ -6,8 +6,8 @@ import { UploadItems } from "./UploadItems";
 
 // What the OneDrive function says about the order's folder, set per test.
 let listing: Record<string, unknown> = { set_up: true, path: "USA/LANAKILA", parts: [] };
-vi.mock("./OrderFiles", async (original) => ({
-  ...(await original<typeof import("./OrderFiles")>()),
+vi.mock("./orderFileUpload", async (original) => ({
+  ...(await original<typeof import("./orderFileUpload")>()),
   call: async (body: { action: string }) => (body.action === "list" ? listing : { folders: [] }),
 }));
 vi.mock("../../data/queries", async (original) => ({

@@ -10,6 +10,7 @@ import { formValues, orNull } from "../../lib/forms";
 import { approvalStepOf, type ApprovalStep } from "../../lib/statusFlow";
 import { isDuplicate, messageOf, supabase, unwrap } from "../../lib/supabase";
 import { addOrderFile, downloadOrderFile, filesKey } from "./orderFileUpload";
+import { useOrderFiles } from "./useOrderFiles";
 
 export { approvalStepOf, type ApprovalStep } from "../../lib/statusFlow";
 
@@ -17,7 +18,7 @@ export { approvalStepOf, type ApprovalStep } from "../../lib/statusFlow";
 // artwork, often several files approved together, which lets production start. The files are in OneDrive; the database
 // keeps which were approved, and refuses to move the order on without them, for admins too.
 type ToApprove = {
-  // Newest first. Only files added through the Dashboard since the order went to this factory.
+  // Newest first: in Factory Files since the order went to this factory, wherever they were added.
   files: { item_id: string; name: string; added_at: string }[];
   // by: only told to admins.
   approved: { files: { item_id: string; name: string }[]; at: string; by: string | null } | null;
@@ -114,14 +115,21 @@ export function ApprovalDialog({ order, admin, onClose }: { order: Order; admin:
   const approvals = useOrderApprovals(order);
   // Fixed when it opens: once the order moves on, the window goes rather than turning into the next step's.
   const [step] = useState(() => approvalStepOf(order));
+  // Reading the folder is what finds files put straight in OneDrive: the orders lists open this without the order's page.
+  const folder = useOrderFiles(order);
+  const waiting = step ? approvals.data?.[step].files.length : 0;
+  // Fixed too: a file found while someone is choosing theirs doesn't take the window from them.
+  const ready = Boolean(approvals.data) && (Boolean(waiting) || !folder.isLoading);
+  const [approving, setApproving] = useState<boolean | null>(null);
+  if (ready && approving === null) setApproving(admin && Boolean(waiting));
   if (!step || approvalStepOf(order) !== step) return null;
-  if (!approvals.data)
+  if (!approvals.data || approving === null)
     return (
       <Dialog title="Approve" onClose={onClose}>
         {loadingState([approvals])}
       </Dialog>
     );
-  return admin && approvals.data[step].files.length ? (
+  return approving ? (
     <ApproveFiles order={order} step={step} approvals={approvals.data} onClose={onClose} />
   ) : (
     <AddFile order={order} step={step} approvals={approvals.data} admin={admin} onClose={onClose} />
@@ -329,7 +337,7 @@ export function ApproveFiles({ order, step, approvals, onClose }: { order: Order
         <p className="muted small">
           {step === "document"
             ? `Check the items, sizes and quantities against order ${id}. Once it's approved, the order is Accepted.`
-            : `Check every artwork file of order ${id}, and untick any that shouldn't be used, such as old versions. Once they're approved, the factory can start production.`}
+            : `Check every artwork file of order ${id}, and untick any that shouldn't be used, such as old versions or templates. Once they're approved, the factory can start production.`}
         </p>
         <fieldset className="approve-files">
           <legend>{files.length === 1 ? "File" : step === "document" ? "Which file are you approving?" : "Which files are you approving?"}</legend>

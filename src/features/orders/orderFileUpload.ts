@@ -2,7 +2,9 @@ import { supabase } from "../../lib/supabase";
 
 // Talking to the onedrive edge function, and sending files to an order's folder through it.
 
-export type PartKey = "margen" | "document" | "factory_artwork" | "factory";
+// The parts of an order's files, and what a factory's file can be added as.
+export type PartKey = "margen" | "factory";
+export type AddedAs = PartKey | "document" | "factory_artwork";
 
 export const filesKey = (orderId: string) => ["orderFiles", orderId] as const;
 
@@ -61,18 +63,14 @@ export async function inParallel(jobs: (() => Promise<void>)[]) {
   }));
 }
 
-// Adds a file to a part of an order, and records who added it (OneDrive only knows the app). A job sheet, PI or factory
-// artwork can only be approved once it's recorded, so for those a failure there is a failure.
-export async function addOrderFile(orderId: string, part: PartKey, file: File, progress: (sent: number) => void) {
+// Adds a file to an order, and records who added it (OneDrive only knows the app). When that fails twice the file is still
+// there: opening the order records it, in nobody's name.
+export async function addOrderFile(orderId: string, part: AddedAs, file: File, progress: (sent: number) => void) {
   const { upload_url } = await call<{ upload_url: string }>({ action: "upload", order_id: orderId, part, name: file.name, size: file.size });
   const itemId = await sendFile(upload_url, file, progress);
-  const toApprove = part === "document" || part === "factory_artwork";
-  try {
-    if (!itemId) throw new Error("OneDrive didn't say where the file is.");
-    await call({ action: "uploaded", order_id: orderId, part, item_id: itemId });
-  } catch {
-    if (toApprove) throw new Error("It was sent, but not recorded, so it can't be approved. Add it again.");
-  }
+  if (!itemId) return;
+  const record = () => call({ action: "uploaded", order_id: orderId, part, item_id: itemId });
+  await record().catch(record).catch(() => {});
 }
 
 // Opens a file of an order through a short-lived link.

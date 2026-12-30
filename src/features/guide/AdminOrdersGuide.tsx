@@ -129,18 +129,14 @@ export function AdminNewOrdersSection() {
           named <em>MARGEN only</em> inside it, in OneDrive: only admins see that one.
         </li>
         <li>
-          <strong>Job sheet</strong> or <strong>PI</strong>, then <strong>Factory artwork</strong>: the files you approve, in{" "}
-          <em>Factory Files</em>, each in its own folder. An approved file is marked ✓ and can&apos;t be deleted until the
-          order goes back a step.
-        </li>
-        <li>
-          <strong>Other factory files</strong>: anything else from the factory, such as templates. The club never sees any of
-          the factory&apos;s files.
+          <strong>Factory Files</strong>: everything from the factory, in one folder: its job sheet or PI and its artwork,
+          which you approve, and anything else, such as templates. An approved file is marked ✓ and can&apos;t be deleted until
+          the order goes back a step. The club never sees any of them.
         </li>
       </ul>
       <p>
-        Add files with <Ui>Add files</Ui> or by dropping them on a part; several go up at once, each with its own progress bar. Files added or changed straight in OneDrive show up on the order too, but a job sheet, PI or factory
-        artwork must be added here to be approved. Deleting a file here sends it to the OneDrive
+        Add files with <Ui>Add files</Ui> or by dropping them on a part; several go up at once, each with its own progress bar. Files added or changed straight in OneDrive show up on the order too, and you can approve
+        them the same way: open the order, and its button changes from <Ui>Add</Ui> to <Ui>Approve</Ui>. Deleting a file here sends it to the OneDrive
         recycle bin.
       </p>
       <h3>For a club</h3>
