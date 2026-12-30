@@ -3,9 +3,11 @@ import { useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
+import { PicturePicker, Thumb } from "../../components/PicturePicker";
 import { useDbAction } from "../../data/mutations";
 import { type DesignReview, type Task, useDesignReviews, useProjectPeople } from "../../data/queries";
 import { formatDateTime, plural } from "../../lib/format";
+import { uploadPicture } from "../../lib/pictures";
 import { supabase } from "../../lib/supabase";
 import { projectPersonName } from "../projects/projects";
 import { FilePreview } from "./FilePreview";
@@ -120,6 +122,24 @@ function SendDialog({ task, overview, version, onClose }: { task: Task; overview
   );
 }
 
+// What the reviewer said when they decided, with their pictures.
+function Said({ review }: { review: DesignReview }) {
+  return (
+    <>
+      {review.note && <blockquote className="pre-line">{review.note}</blockquote>}
+      {!!review.pictures?.length && (
+        <ul className="picture-thumbs" aria-label={`Pictures of the changes to ${review.version_name}`}>
+          {review.pictures.map((p) => (
+            <li key={p.id}>
+              <Thumb id={p.id} name={p.name} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 // The version being reviewed, or the approved one: its files large enough to judge, and the decision.
 export function ReviewPanel({ task, overview }: { task: Task; overview: Overview | undefined }) {
   const { role, userId } = useSignedIn();
@@ -137,6 +157,7 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
   const mine = role === "designer" && task.design?.designer_id === userId;
   const now = overview?.review?.id === latest.id ? overview.review : null;
   const changed = now?.changed ?? [];
+  const earlier = reviews.data!.filter((r) => r.status === "changes_requested" && r.id !== latest.id);
 
   return (
     <div className={`review-panel ${state}`}>
@@ -149,7 +170,18 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
           : `${state === "approved" ? "Approved" : "Changes requested"} by ${latest.decided_by_name ?? "MARGEN"}, ${formatDateTime(latest.decided_at ?? latest.sent_at)}`}
       </p>
       {state === "in_review" && latest.message && <blockquote className="pre-line">{latest.message}</blockquote>}
-      {state !== "in_review" && latest.note && <blockquote className="pre-line">{latest.note}</blockquote>}
+      {state !== "in_review" && <Said review={latest} />}
+      {state !== "changes_requested" && earlier.length > 0 && (
+        <details className="review-earlier">
+          <summary>Changes asked for before ({earlier.length})</summary>
+          {earlier.map((r) => (
+            <div key={r.id}>
+              <p className="field-label">On {r.version_name}</p>
+              <Said review={r} />
+            </div>
+          ))}
+        </details>
+      )}
       {state !== "changes_requested" && (
         <>
           {changed.length > 0 && (
@@ -203,8 +235,8 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
           decision={asking}
           changed={changed}
           saving={decide.isPending}
-          onSave={(note) =>
-            decide.mutate({ review: latest, decision: asking, note }, {
+          onSave={(note, pictures) =>
+            decide.mutate({ review: latest, decision: asking, note, pictures }, {
               onSuccess: () => {
                 setAsking(null);
                 // Straight on to which order it's for, which only admins can say.
@@ -225,11 +257,21 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
 }
 
 type Decision = "approved" | "changes_requested" | "withdrawn";
+// Pictures already stored, so trying again after a failure doesn't store them twice.
+const storedPictures = new WeakMap<File, string>();
+async function storePicture(file: File, taskId: string) {
+  const id = storedPictures.get(file) ?? (await uploadPicture(file, { task_id: taskId }));
+  storedPictures.set(file, id);
+  return id;
+}
+
 function useDecision(task: Task) {
   return useDbAction({
     tables: [...REVIEW_TABLES],
-    run: async ({ review, decision, note }: { review: DesignReview; decision: Decision; note: string }) => {
-      const { error } = await supabase.rpc("decide_design_review", { p_review: review.id, p_decision: decision, p_note: note });
+    run: async ({ review, decision, note, pictures = [] }: { review: DesignReview; decision: Decision; note: string; pictures?: File[] }) => {
+      const { error } = pictures.length
+        ? await supabase.rpc("ask_design_changes", { p_review: review.id, p_note: note, p_pictures: await Promise.all(pictures.map((f) => storePicture(f, task.id))) })
+        : await supabase.rpc("decide_design_review", { p_review: review.id, p_decision: decision, p_note: note });
       if (error) throw error;
     },
     success: ({ review, decision }) =>
@@ -248,34 +290,47 @@ type DecisionProps = {
   decision: "approved" | "changes_requested";
   changed: string[];
   saving: boolean;
-  onSave: (note: string) => void;
+  onSave: (note: string, pictures: File[]) => void;
   onClose: () => void;
 };
 function DecisionDialog({ task, review, decision, changed, saving, onSave, onClose }: DecisionProps) {
   const [note, setNote] = useState("");
+  const [pictures, setPictures] = useState<File[]>([]);
   const approving = decision === "approved";
+  const words = (
+    <label>
+      <span>{approving ? <>Note <span className="muted">(optional)</span></> : "What should change?"}</span>
+      <textarea rows={4} required={!approving} autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
+    </label>
+  );
   return (
     <Dialog title={approving ? `Approve ${review.version_name}?` : `Ask for changes to ${review.version_name}`} onClose={onClose}>
       <form
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave(note);
+          onSave(note, pictures);
         }}
+        // A picture dropped beside the box doesn't open in place of the app.
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => e.preventDefault()}
       >
         {approving && changed.length > 0 && (
           <p className="review-changed">
             <strong>Changed since it was sent:</strong> {changed.join("; ")}. You&apos;re approving what was sent.
           </p>
         )}
-        <label>
-          <span>{approving ? <>Note <span className="muted">(optional)</span></> : "What should change?"}</span>
-          <textarea rows={4} required={!approving} autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
+        {approving ? (
+          words
+        ) : (
+          <PicturePicker files={pictures} onChange={setPictures} picturesOnly>
+            {words}
+          </PicturePicker>
+        )}
         <p className="muted small">
           {approving
             ? `The task is marked Done, and ${task.design?.designer_name ?? "the Designer"} gets an email.`
-            : `The task goes back to ${task.design?.designer_name ?? "the Designer"}, who gets an email with your note and makes the next version.`}
+            : `The task goes back to ${task.design?.designer_name ?? "the Designer"}, who gets an email with your note, sees your screenshots on the task, and makes the next version.`}
         </p>
         <div className="form-actions">
           <button type="submit" className="primary" disabled={saving || (!approving && !note.trim())}>

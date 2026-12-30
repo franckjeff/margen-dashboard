@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNotice } from "../../components/Notice";
-import { Optional } from "../../components/ui";
-import { BUG_FILE_ACCEPT, BUG_FILE_KINDS, PICTURE_TYPES, isBugDocument, pictureLink, uploadBugFile } from "../../lib/pictures";
+import { MAX_PICTURES, Thumb, isPicture, refusedMessage, sortOut } from "../../components/PicturePicker";
+import { BUG_FILE_ACCEPT, BUG_FILE_KINDS, PICTURE_TYPES, pictureLink, uploadBugFile } from "../../lib/pictures";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 
 // Screenshots and files on a bug report (see the bug_report_pictures and bug_report_files migrations): added when
 // reporting it or afterwards, by its reporter or an admin, kept privately like the pictures in calls and tasks, and
 // seen by whoever can see the report. Pictures show; documents (PDF, Excel, CSV, Word, text) are downloaded.
 
-export const MAX_PICTURES = 5;
 const bugPicturesKey = (bugId: string) => ["bugPictures", bugId] as const;
 
 export function useBugPictures(bugId: string) {
@@ -38,100 +37,7 @@ export async function storeBugPictures(bugId: string, files: File[]) {
   return failed;
 }
 
-const isPicture = (f: File) => PICTURE_TYPES.includes(f.type);
-const canAdd = (f: File) => isPicture(f) || isBugDocument(f);
-// The files from a file input, or dropped or pasted, split into those a report takes and the names of those it doesn't.
-const sortOut = (files: FileList | File[] | null) => {
-  const all = [...(files ?? [])];
-  return { taken: all.filter(canAdd), refused: all.filter((f) => !canAdd(f)).map((f) => f.name) };
-};
-const refusedMessage = (names: string[]) =>
-  names.length ? `${names.join(", ")} ${names.length === 1 ? "isn't" : "aren't"} added: only ${BUG_FILE_KINDS} can be.` : "";
 const sizeOf = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
-
-// Choosing screenshots and files for a new report: a file input, plus pasting and dropping, with a small preview of
-// each picture and the name of each file, to take any back off.
-export function PicturePicker({ files, onChange }: { files: File[]; onChange: (files: File[]) => void }) {
-  // A preview of each picture, let go once the files change.
-  const previews = useMemo(() => files.map((f) => (isPicture(f) ? URL.createObjectURL(f) : "")), [files]);
-  useEffect(() => () => previews.forEach((u) => u && URL.revokeObjectURL(u)), [previews]);
-  const [refused, setRefused] = useState("");
-  const add = (chosen: FileList | File[] | null) => {
-    const { taken, refused: names } = sortOut(chosen);
-    setRefused(refusedMessage(names));
-    if (taken.length) onChange([...files, ...taken].slice(0, MAX_PICTURES));
-  };
-
-  return (
-    <div
-      className="picture-picker"
-      onPaste={(e) => {
-        if (e.clipboardData.files.length) {
-          e.preventDefault();
-          add(e.clipboardData.files);
-        }
-      }}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        add(e.dataTransfer.files);
-      }}
-    >
-      {files.length < MAX_PICTURES && (
-        <label className="picture-add">
-          <Optional>Screenshots and files</Optional>
-          <input
-            type="file"
-            accept={BUG_FILE_ACCEPT}
-            multiple
-            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-              add(e.target.files);
-              e.target.value = "";
-            }}
-          />
-          <span className="muted small">
-            Up to {MAX_PICTURES} {BUG_FILE_KINDS}, 10 MB each. You can also paste or drop them here.
-          </span>
-        </label>
-      )}
-      {refused && (
-        <p className="notice error" role="alert">
-          {refused}
-        </p>
-      )}
-      {files.length > 0 && (
-        <ul className="picture-thumbs" aria-label="Chosen screenshots and files">
-          {files.map((f, i) => (
-            <li key={`${f.name}-${i}`}>
-              {previews[i] ? <img src={previews[i]} alt={f.name} /> : <span className="file-chip">{f.name}</span>}
-              <button type="button" className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => onChange(files.filter((_, j) => j !== i))}>
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function Thumb({ id, name }: { id: string; name: string }) {
-  const [link, setLink] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    let live = true;
-    void pictureLink(id).then((l) => live && setLink(l));
-    return () => {
-      live = false;
-    };
-  }, [id]);
-  if (link === undefined) return <span className="picture-loading" aria-label={`Loading ${name}`} />;
-  if (!link) return <span className="muted small">{name} can&apos;t be shown.</span>;
-  return (
-    <a href={link} target="_blank" rel="noreferrer" title="Open full size">
-      <img src={link} alt={name} />
-    </a>
-  );
-}
 
 // A document's download link, under its own name.
 function DocumentLink({ id, name, size }: { id: string; name: string; size: number }) {

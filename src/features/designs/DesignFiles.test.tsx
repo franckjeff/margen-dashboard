@@ -13,6 +13,8 @@ const server = vi.hoisted(() => ({ call: vi.fn(), rpc: vi.fn(), rows: {} as Reco
 
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => signedIn }));
 vi.mock("../orders/orderFileUpload", async (original) => ({ ...(await original<object>()), sendFile: server.send }));
+const upload = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/pictures", async (original) => ({ ...(await original<object>()), uploadPicture: upload, pictureLink: async (id: string) => `https://pictures/${id}` }));
 vi.mock("../../lib/supabase", async (original) => ({
   ...(await original<object>()),
   supabase: {
@@ -305,6 +307,48 @@ describe("the review", () => {
     await userEvent.type(within(box).getByLabelText("What should change?"), "Wider stripes");
     await userEvent.click(within(box).getByRole("button", { name: "Ask for changes" }));
     expect(server.rpc).toHaveBeenCalledWith("decide_design_review", { p_review: "r1", p_decision: "changes_requested", p_note: "Wider stripes" });
+  });
+
+  it("sends the client's screenshots, dropped or pasted, with the changes, and stores none twice after a failure", async () => {
+    URL.createObjectURL = () => "blob:preview";
+    URL.revokeObjectURL = () => {};
+    Object.assign(signedIn, { userId: "sam", role: "admin" });
+    server.rows.design_reviews = [review()];
+    serve({ overview: inReview() });
+    show(<DesignFiles task={task("in_review", "sam")} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Ask for changes" }));
+    const box = within(screen.getByRole("dialog"));
+    const words = box.getByLabelText("What should change?");
+    await userEvent.type(words, "Wider stripes");
+    const shot = (name: string, type = "image/png") => new File(["x"], name, { type });
+    drop(words, [shot("client.png"), shot("list.pdf", "application/pdf")]);
+    expect(box.getByRole("alert")).toHaveTextContent("list.pdf isn't added");
+    fireEvent.paste(words, { clipboardData: { files: [shot("pasted.png")] } });
+    expect(box.getAllByRole("img")).toHaveLength(2);
+    upload.mockReset();
+    upload.mockResolvedValueOnce("p1").mockRejectedValueOnce(new Error("Try again")).mockResolvedValueOnce("p2");
+    await userEvent.click(box.getByRole("button", { name: "Ask for changes" }));
+    await waitFor(() => expect(box.getByRole("button", { name: "Ask for changes" })).toBeEnabled());
+    expect(server.rpc).not.toHaveBeenCalledWith("ask_design_changes", expect.anything());
+    await userEvent.click(box.getByRole("button", { name: "Ask for changes" }));
+    await waitFor(() => expect(server.rpc).toHaveBeenCalledWith("ask_design_changes", { p_review: "r1", p_note: "Wider stripes", p_pictures: ["p1", "p2"] }));
+    expect(upload).toHaveBeenCalledTimes(3);
+    expect(upload).toHaveBeenCalledWith(expect.any(File), { task_id: "t" });
+  });
+
+  it("shows the Designer the pictures of what to change, and keeps them once the next version is in", async () => {
+    Object.assign(signedIn, { userId: "dan", role: "designer" });
+    const asked = review({ id: "r0", version_name: "V1", status: "changes_requested", note: "Wider stripes", decided_by_name: "Sam", pictures: [{ id: "p1", name: "client.png" }] });
+    server.rows.design_reviews = [asked];
+    serve({ overview: overview() });
+    const { unmount } = show(<DesignFiles task={task("changes_requested")} />);
+    expect(await screen.findByRole("img", { name: "client.png" })).toHaveAttribute("src", "https://pictures/p1");
+    unmount();
+    server.rows.design_reviews = [review(), asked];
+    serve({ overview: inReview() });
+    show(<DesignFiles task={task("in_review", "sam")} />);
+    expect(await screen.findByText("Changes asked for before (1)")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "client.png", hidden: true })).toBeInTheDocument();
   });
 
   it("warns before approving files changed since they were sent", async () => {

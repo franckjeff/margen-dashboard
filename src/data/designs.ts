@@ -17,7 +17,7 @@ export function useDesignLocations(enabled = true) {
   });
 }
 
-export type DesignReview = Omit<Tables<"design_reviews">, "files"> & { files: { id: string; name: string; size: number }[] };
+export type DesignReview = Omit<Tables<"design_reviews">, "files"> & { files: { id: string; name: string; size: number }[]; pictures?: { id: string; name: string }[] };
 
 export type DesignSend = Omit<Tables<"design_sends">, "files"> & { files: { id: string; name: string }[] };
 
@@ -34,6 +34,6 @@ export function useDesignSends(taskId: string, enabled = true) {
 export function useDesignReviews(taskId: string) {
   return useQuery({
     queryKey: keys.designReviews(taskId),
-    queryFn: async () => unwrap(await supabase.from("design_reviews").select("*").eq("task_id", taskId).order("sent_at", { ascending: false })) as unknown as DesignReview[],
+    queryFn: async () => unwrap(await supabase.from("design_reviews").select("*, pictures:files(id, name)").eq("task_id", taskId).order("sent_at", { ascending: false })) as unknown as DesignReview[],
   });
 }

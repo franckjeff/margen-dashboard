@@ -1128,6 +1128,7 @@ export type Database = {
           call_id: string | null
           content_type: string
           created_at: string
+          design_review_id: string | null
           id: string
           item_id: string | null
           name: string
@@ -1147,6 +1148,7 @@ export type Database = {
           call_id?: string | null
           content_type: string
           created_at?: string
+          design_review_id?: string | null
           id?: string
           item_id?: string | null
           name: string
@@ -1165,6 +1167,7 @@ export type Database = {
           call_id?: string | null
           content_type?: string
           created_at?: string
+          design_review_id?: string | null
           id?: string
           item_id?: string | null
           name?: string
@@ -1197,6 +1200,13 @@ export type Database = {
             columns: ["call_id"]
             isOneToOne: false
             referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "files_design_review_id_fkey"
+            columns: ["design_review_id"]
+            isOneToOne: false
+            referencedRelation: "design_reviews"
             referencedColumns: ["id"]
           },
           {
@@ -3702,6 +3712,10 @@ export type Database = {
       }
       approve_order_files: {
         Args: { item_ids: string[]; order_id: string; step: string }
+        Returns: undefined
+      }
+      ask_design_changes: {
+        Args: { p_note: string; p_pictures: string[]; p_review: string }
         Returns: undefined
       }
       call_link_owners: {

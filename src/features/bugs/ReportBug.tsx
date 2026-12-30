@@ -3,12 +3,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
+import { PicturePicker } from "../../components/PicturePicker";
 import { FormButtons, Needed, Optional } from "../../components/ui";
 import { invalidate } from "../../data/mutations";
 import { formValues, orNull } from "../../lib/forms";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { APP_VERSION } from "../whatsNew/releases";
-import { PicturePicker, storeBugPictures } from "./BugPictures";
+import { storeBugPictures } from "./BugPictures";
 import { rememberedPage } from "./lastPage";
 
 type Kind = "bug" | "feature";

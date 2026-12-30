@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { MAX_PICTURES, PicturePicker, storeBugPictures } from "./BugPictures";
+import { MAX_PICTURES, PicturePicker } from "../../components/PicturePicker";
+import { storeBugPictures } from "./BugPictures";
 
 const upload = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/pictures", async (original) => ({

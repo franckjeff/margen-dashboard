@@ -138,6 +138,7 @@ tr.group-row .count { font-size: 0.66rem; margin-left: 4px; background: var(--su
 .section-head h2 { margin: 0; }
 /* Screenshots on bug reports (features/bugs/BugPictures). */
 .picture-add { display: grid; gap: 4px; }
+label + .picture-add { margin-top: 14px; }
 .picture-thumbs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .picture-thumbs li { position: relative; }
 .picture-thumbs img { display: block; width: 120px; height: 90px; object-fit: cover; border: 1px solid var(--border); }

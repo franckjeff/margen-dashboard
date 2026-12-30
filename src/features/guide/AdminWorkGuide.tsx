@@ -52,7 +52,8 @@ export function AdminTasksSection() {
         </li>
         <li>
           <strong>Review.</strong> When the Designer sends a version, the task comes to whoever created it (for an automation account, the person
-          it works for), with an email. <Ui>Approve</Ui> marks it done; <Ui>Ask for changes</Ui> sends it back with your note. Any admin can
+          it works for), with an email. <Ui>Approve</Ui> marks it done; <Ui>Ask for changes</Ui> sends it back with your note and any
+          screenshots you drop or paste in, such as the client&apos;s. Any admin can
           decide; automation accounts can&apos;t.
         </li>
         <li>

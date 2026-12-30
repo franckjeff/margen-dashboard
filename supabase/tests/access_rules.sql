@@ -3370,6 +3370,38 @@ select pg_temp.check('review: not given back to the designer by hand', 'admin', 
 select pg_temp.check('review: a reviewer''s note emails the designer', 'admin', $q$do $d$ begin perform pg_temp.send(1); insert into public.notes (task_id, body) values (pg_temp.design_task(1), 'Which font?');
   if not exists (select 1 from public.email_outbox where kind = 'task_note_added' and task_id = pg_temp.design_task(1) and recipient_id = pg_temp.user_id('designer')) then raise exception 'none'; end if; end $d$$q$, 'ok');
 
+-- Asking for changes with pictures.
+create function pg_temp.picture(n int) returns uuid language sql as $$
+  insert into public.files (task_id, name, content_type, size_bytes, uploaded_by) values (pg_temp.design_task(n), 'client.png', 'image/png', 10, auth.uid()) returning id $$;
+create function pg_temp.ask_with_picture(w text, n int, note text default 'Bigger logo') returns uuid language plpgsql as $$ declare r uuid; p uuid; begin
+  r := pg_temp.send(n); perform pg_temp.act(w); p := pg_temp.picture(n); perform public.ask_design_changes(r, note, array[p]); return p; end $$;
+create function pg_temp.clean_pictures() returns void language plpgsql security definer as $$ begin
+  update public.files set created_at = now() - interval '3 days' where task_id = pg_temp.design_task(1);
+  perform private.remove_abandoned_pictures(); end $$;
+select pg_temp.check('change pictures: ' || w || ' on task ' || n, w, format($q$select pg_temp.ask_with_picture(%L, %s)$q$, w, n), x)
+from (values ('admin', 1, 'ok'), ('admin', 2, 'ok'), ('marketing', 2, 'ok'), ('marketing', 1, 'denied'), ('designer', 1, 'denied'), ('designer_b', 1, 'denied'), ('factory', 1, 'denied'), ('club', 1, 'denied')) v(w, n, x);
+select pg_temp.check('change pictures: Marketing adds none when it isn''t in review', 'marketing', $q$select pg_temp.picture(2)$q$, 'denied');
+select pg_temp.check('change pictures: the designer can''t ask for changes', 'designer', $q$select public.ask_design_changes(pg_temp.send(1), 'x', '{}')$q$, 'denied');
+select pg_temp.check('change pictures: nobody signed out', 'anon', $q$select public.ask_design_changes(gen_random_uuid(), 'x', '{}')$q$, 'denied');
+select pg_temp.check('change pictures: need a note', 'admin', $q$select pg_temp.ask_with_picture('admin', 1, ' ')$q$, 'error');
+select pg_temp.check('change pictures: only this task''s own', 'admin', $q$do $d$ declare r uuid := pg_temp.send(1); begin perform public.ask_design_changes(r, 'x', array[pg_temp.picture(2)]); end $d$$q$, 'error');
+select pg_temp.check('change pictures: the designer sees them, others don''t, and the note says so', 'admin', $q$do $d$ declare p uuid := pg_temp.ask_with_picture('admin', 1); begin
+  perform pg_temp.act('designer');
+  if not exists (select 1 from public.files where id = p and design_review_id is not null) then raise exception 'designer'; end if;
+  if not exists (select 1 from public.notes where task_id = pg_temp.design_task(1) and body like '%Bigger logo%With 1 picture%') then raise exception 'note'; end if;
+  perform pg_temp.act('designer_b');
+  if exists (select 1 from public.files where id = p) then raise exception 'other designer'; end if;
+  perform pg_temp.act('factory');
+  if exists (select 1 from public.files where id = p) then raise exception 'factory'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('change pictures: stay after the description changes and the daily cleanup, unlike loose ones', 'admin', $q$do $d$ declare p uuid := pg_temp.ask_with_picture('admin', 1); loose uuid; begin
+  update public.tasks set description = 'New words' where id = pg_temp.design_task(1);
+  loose := pg_temp.picture(1);
+  perform pg_temp.clean_pictures();
+  if not exists (select 1 from public.files where id = p) then raise exception 'gone'; end if;
+  if exists (select 1 from public.files where id = loose) then raise exception 'loose one kept'; end if;
+end $d$$q$, 'ok');
+
 -- Sending an approved design to an order.
 create function pg_temp.to_order(w text, n int, ord uuid, files jsonb default '[{"id":"c1","name":"logo.ai"}]', decision text default 'approved') returns uuid language plpgsql as $$ declare r uuid; begin
   r := pg_temp.send(n); perform pg_temp.act('admin'); perform public.decide_design_review(r, decision, 'x');
