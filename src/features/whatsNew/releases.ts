@@ -15,11 +15,24 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.44.4",
+    date: "2026-12-30",
+    summary: "Safer artwork approvals.",
+    notes: {
+      admin: [{title: "Tick the artwork you approve", text: "When you approve an order's artwork, no file is ticked for you any more: tick each one to use. Copies of the approved job sheet or PI are no longer listed as artwork."}],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.44.3",
     date: "2026-12-30",
     summary: "One folder for the factory's files, and files put straight in OneDrive can be approved.",
     notes: {
-      admin: [{title: "Approve files put in OneDrive", text: "A job sheet, PI or artwork put straight in an order's Factory Files folder in OneDrive can now be approved. Open the order, and its button changes from Add to Approve: no need to add the file again."}, {title: "One Factory Files folder", text: "An order's job sheet or PI, its artwork and anything else from the factory are now together in Factory Files, without separate folders. When you approve the artwork, untick any file that isn't artwork, such as a template."}],
+      admin: [{title: "Approve files put in OneDrive", text: "A job sheet, PI or artwork put straight in an order's Factory Files folder in OneDrive can now be approved. Open the order, and its button changes from Add to Approve: no need to add the file again."}, {title: "One Factory Files folder", text: "An order's job sheet or PI, its artwork and anything else from the factory are now together in Factory Files, without separate folders. When you approve the artwork, choose only the artwork files."}],
       factory: [{title: "One Factory Files section", text: "On an order, your job sheet or PI, your artwork and your other files are now together under Factory Files."}],
       club: [],
       marketing: [],
