@@ -29,7 +29,7 @@ describe("readinessOf", () => {
       expect(isReady(checks)).toBe(false);
     }
     const partly = readinessOf(order({ delivery_phone: null, delivery_city: null })).find((c) => c.label === "Delivery details");
-    expect(partly?.missing).toBe("Delivery details incomplete - Add the phone and city under Order delivery.");
+    expect(partly?.missing).toBe("Delivery details incomplete - Add the phone and city under Delivery.");
   });
 
   it("is ready when the order has an organization and items, with no factory yet", () => {

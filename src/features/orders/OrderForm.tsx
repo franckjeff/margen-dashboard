@@ -10,7 +10,7 @@ import { formValues, orNull } from "../../lib/forms";
 import { canChangeFactory, canRemoveFactory } from "../../lib/statusFlow";
 import { NewOrganizationForm } from "../organizations/OrganizationsPage";
 import { NeededByAndRaceFields, neededByAndRaceRow } from "./OrderRace";
-import { FactoryOptions, ShippingFields, shippingDetails, shippingRow, showsFactory, showsFactoryOrderId } from "./orderParts";
+import { FactoryOptions, ShippingFields, hasShipping, shippingRow, showsFactory, showsFactoryOrderId } from "./orderParts";
 
 // `forOrganization`: a new order started from an organization's page (Create an order), which has it chosen and goes
 // back there on Cancel.
@@ -40,7 +40,7 @@ export function OrderForm({ order, forOrganization }: { order?: Order; forOrgani
             // The factory order ID and the shipping details are added later in the workflow, not with a new order.
             // While it's New they aren't in the form at all (see showsFactoryOrderId), so they're left as they are.
             ...(order && showsFactoryOrderId(order) && { factory_order_id: orNull(v.factory_order_id) }),
-            ...(order && shippingDetails(order) && shippingRow(v)),
+            ...(order && hasShipping(order) && shippingRow(v)),
             // A new order starts New, with no factory: the database sets them.
             // The status changes from the buttons at the top of the order page, not here.
             ...(order && { factory_id: canChangeFactory(order) ? orNull(v.factory_id) : order.factory_id }),
@@ -98,7 +98,7 @@ export function OrderForm({ order, forOrganization }: { order?: Order; forOrgani
             The order starts as New. Once it&apos;s complete, send it to a factory.
           </p>
         )}
-        {order && shippingDetails(order) && <ShippingFields order={order} />}
+        {order && hasShipping(order) && <ShippingFields order={order} />}
         <FormButtons label={order ? "Save changes" : "Add order"} cancel={back} busy={save.isPending} />
       </form>
       {addingOrganization && (

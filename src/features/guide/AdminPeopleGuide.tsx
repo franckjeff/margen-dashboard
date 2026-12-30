@@ -73,7 +73,7 @@ export function AdminPeopleSection() {
         address, or one of its people&apos;s. <Ui>Edit</Ui> chooses it and changes the organization&apos;s address; the club&apos;s own users
         can do the same from their Contacts page. An order without delivery details takes this address on its own, and changes
         with it while the order is New; once it&apos;s sent to a factory, it keeps what it has. To send one order
-        elsewhere, use <Ui>Edit</Ui> under <em>Order delivery</em>. Once an order has shipped, its delivery details can&apos;t
+        elsewhere, use <Ui>Edit</Ui> under <em>Delivery</em>. Once an order has shipped, its delivery details can&apos;t
         change, so it always shows where it went.
       </p>
       <p>

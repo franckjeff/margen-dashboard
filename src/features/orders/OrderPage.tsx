@@ -2,24 +2,21 @@ import { Link, useNavigate } from "react-router";
 import { CheckList } from "../../components/Checks";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
-import { OrDash } from "../../components/ui";
 import { useDeleteRecord } from "../../data/mutations";
 import { type Order, useOrderLines } from "../../data/queries";
-import { formatDate, plural } from "../../lib/format";
+import { plural } from "../../lib/format";
 import { deleteMessage } from "../../lib/forms";
 import { canArchive } from "../../lib/statusFlow";
 import { OrderPrice } from "../prices/OrderPrice";
 import { AddOrderOrganization } from "./AddOrderOrganization";
-import { ApprovalLines } from "./OrderApprovals";
-import { OrderDelivery } from "./OrderDelivery";
 import { OrderFiles } from "./OrderFiles";
 import { OrderForm } from "./OrderForm";
 import { OrderHistory } from "./OrderHistory";
 import { OrderLines } from "./OrderLines";
-import { neededByAndRace } from "./OrderRace";
+import { OrderFacts, OrderProgress } from "./OrderProgress";
 import { OrderTasks } from "./OrderTasks";
 import { OrderStatusActions, useSetOrderField } from "./OrderStatusActions";
-import { OrderAddons, OrderFactory, OrderNotes, OrderOrganization, OrderStatus, OrdersBackLink, archivedNote, detail, shippingDetails, showsFactory, showsFactoryOrderId } from "./orderParts";
+import { OrderFactory, OrderNotes, OrderOrganization, OrdersBackLink, archivedNote } from "./orderParts";
 import { isReady, readinessOf } from "./readiness";
 
 // For a New order: whether it has everything a factory needs, and what's missing.
@@ -65,19 +62,27 @@ export function OrderPage({ order, editing }: { order: Order; editing: boolean }
   };
 
   return (
-    <>
+    <div className="order-page">
       <OrdersBackLink order={order} />
       <div className="page-head">
         <div className="title-block">
-          <h1>
-            <span className="mono">{order.margen_order_id}</span> <OrderStatus order={order} />
-          </h1>
-          {(showsFactoryOrderId(order) || archivedNote(order)) && (
-            <p className="muted">
-              {showsFactoryOrderId(order) && (order.factory_order_id ? `Factory order ${order.factory_order_id}` : "No factory order ID yet")}
-              {archivedNote(order)}
-            </p>
-          )}
+          <h1>{order.margen_order_id}</h1>
+          <p className="muted">
+            {/* No organization yet: admins add one from here, without opening Edit. */}
+            {!order.organization_id && !order.organization_name ? (
+              order.archived_at ? "No organization" : <AddOrderOrganization order={order} />
+            ) : (
+              <>
+                For <OrderOrganization order={order} />
+              </>
+            )}
+            {order.factory && (
+              <>
+                , made by <OrderFactory order={order} />
+              </>
+            )}
+            {archivedNote(order)}
+          </p>
         </div>
         <>
             <OrderStatusActions order={order} admin />
@@ -97,56 +102,37 @@ export function OrderPage({ order, editing }: { order: Order; editing: boolean }
         </>
       </div>
       {order.order_status === "new" && !order.archived_at && <ReadinessBar order={order} />}
-      {/* One full-width card per row: the details read across, the items and history below. */}
-      <div className="detail-grid stacked titles-outside">
-        <section className="card section half">
-          <>
-              {/* Edit sits on the section it changes, like Order delivery's, and opens a window over the page. */}
-              <div className="section-head">
-                <h2>Order details</h2>
-                <Link to={`/customs/${order.id}/edit`} className="button small">
-                  Edit
-                </Link>
-              </div>
-              <dl className="details across">
-                {detail("Margen order ID", order.margen_order_id, "mono")}
-                {showsFactoryOrderId(order) && detail("Factory order ID", <OrDash>{order.factory_order_id}</OrDash>, "mono")}
-                {detail(
-                  "Organization",
-                  // No organization yet: admins add one from here, without opening Edit.
-                  !order.organization_id && !order.organization_name && !order.archived_at ? (
-                    <AddOrderOrganization order={order} />
-                  ) : (
-                    <OrderOrganization order={order} />
-                  ),
-                )}
-                {showsFactory(order) && detail("Factory", <OrderFactory order={order} />)}
-                {showsFactory(order) && <ApprovalLines order={order} />}
-                {detail("Add-ons", <OrderAddons order={order} />)}
-                {neededByAndRace(order, detail, true)}
-                {shippingDetails(order)}
-                {detail("Added", formatDate(order.created_at))}
-              </dl>
-          </>
-        </section>
-        <section className="card section half">
-          <OrderDelivery order={order} canEdit={order.order_status !== "shipped"} />
-        </section>
+      <OrderProgress order={order}>
+        <OrderFacts
+          order={order}
+          linkEvent
+          factoryId
+          canEditDelivery={order.order_status !== "shipped"}
+          action={
+            <Link to={`/customs/${order.id}/edit`} aria-label="Edit details">
+              Edit
+            </Link>
+          }
+        />
+      </OrderProgress>
+      <div className="order-row items-amount">
         <section className="card section">
           <OrderLines order={order} canEdit />
         </section>
-        <section className="card section half">
-          <OrderFiles order={order} />
-        </section>
-        <section className="card section half">
+        <section className="card section">
           <OrderPrice order={order} canEdit />
         </section>
-        <section className="card section">
-          <OrderTasks orderId={order.id} />
-        </section>
-        <section className="card section">
-          <OrderNotes order={order} />
-        </section>
+      </div>
+      <OrderFiles order={order} />
+      <div className="order-row">
+        <div className="order-column">
+          <section className="card section">
+            <OrderNotes order={order} />
+          </section>
+          <section className="card section">
+            <OrderTasks orderId={order.id} />
+          </section>
+        </div>
         <section className="card section">
           <OrderHistory orderId={order.id} />
         </section>
@@ -156,6 +142,6 @@ export function OrderPage({ order, editing }: { order: Order; editing: boolean }
           <OrderForm order={order} />
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

@@ -1,0 +1,131 @@
+/* An order's page (OrderPage, OtherOrderPages): its steps as a line at the top, then its sections. Its headings and
+   buttons are in sentence case, unlike the pages that don't have this design yet. Windows opened from it keep theirs. */
+.order-page { font-size: 14px; }
+.order-page :is(h1, h2, h3, button, .button, .inline-select, .back, th, dt):not(dialog *) { text-transform: none; letter-spacing: 0; }
+.order-page h1:not(dialog *) { font-size: 27px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+.order-page h2:not(dialog *) { font-size: 18px; font-weight: 600; letter-spacing: -0.005em; }
+.order-page h3:not(dialog *) { font-size: 15px; font-weight: 600; color: var(--text); margin: 0; }
+.order-page :is(button, .button):not(dialog *, .link-button) { font-size: 0.82rem; font-weight: 500; }
+.order-page .page-head { margin-bottom: 20px; }
+.order-page .title-block p a, .order-facts a, .order-page .link-button:not(dialog *), .order-files .file-choose { color: var(--ocean); font-weight: 500; }
+.order-page .link-button:not(dialog *) { font-size: inherit; text-decoration: none; }
+.order-page .link-button:hover { text-decoration: underline; }
+
+/* The steps. Each draws the line to the next one. */
+.step-line { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 28px 28px 24px; }
+.step-line li { position: relative; padding-right: 12px; color: var(--muted); }
+.step-line li:not(:last-child)::before { content: ""; position: absolute; top: 10px; left: 0; right: 0; height: 3px; background: var(--border); }
+.step-line li.done:not(:last-child)::before { background: var(--ocean); }
+.step-dot { position: relative; display: block; width: 23px; height: 23px; margin-bottom: 12px; border: 3px solid var(--border); border-radius: 50%; background: var(--surface); }
+/* The border colour can be see-through (dark mode): the line mustn't show under it. */
+.step-line .later .step-dot { box-shadow: inset 0 0 0 12px var(--surface); background-clip: padding-box; }
+.step-line .current .step-dot { border-color: var(--ocean); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ocean) 18%, var(--surface)); }
+.step-line .done .step-dot { border-color: var(--ocean); background: var(--ocean); }
+.step-line .done .step-dot::after { content: ""; position: absolute; left: 5px; top: 1.5px; width: 5px; height: 9px; border: solid var(--on-ocean); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.step-line strong { display: block; font-weight: 500; }
+.step-line :is(.done, .current) strong { font-weight: 600; color: var(--text); }
+.step-note { display: block; font-size: 0.82rem; line-height: 1.45; }
+.step-note.waits { color: var(--warn); font-weight: 600; }
+.order-cancelled { margin: 0; padding: 22px 28px; color: var(--danger); font-weight: 600; }
+
+/* When it's needed, its details, and where it goes. */
+.order-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+.order-facts > div { padding: 22px 28px; min-width: 0; }
+.order-facts > div + div { border-left: 1px solid var(--border); }
+.order-facts p { margin: 0; }
+.order-facts > div > h3 { margin-bottom: 10px; }
+.fact-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.big-day { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
+.facts { display: grid; gap: 6px; margin: 0; }
+.big-day ~ .facts { margin-top: 12px; }
+.facts > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.facts dd .muted { font-weight: 400; }
+.delivery-lines { overflow-wrap: anywhere; }
+.delivery-lines .delivery-note { margin-top: 8px; }
+.delivery-lines + .muted.small { margin-top: 8px; }
+
+/* The amount: each part on its own line. */
+.order-page .details.across:not(dialog *) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.order-page .details:not(dialog *) > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.order-page .details:not(dialog *) dt { font: 400 14px/1.6 var(--body); color: var(--muted); }
+.order-page .details:not(dialog *) dd { margin: 0; color: var(--text); }
+.order-page th:not(dialog *) { font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+.order-page .empty { padding-left: 0; padding-top: 0; }
+.order-page .order-files .empty { padding: 22px 26px; }
+
+/* The sections: each title sits above its card. */
+.order-row, .order-page > .order-files, .order-page > .card.section { margin-top: 34px; }
+.order-row { display: grid; gap: 34px 28px; grid-template-columns: minmax(0, 1fr); }
+.order-row > .card.section { min-width: 0; }
+.order-column { display: grid; gap: 34px; align-content: start; min-width: 0; }
+.order-page .card.section { margin-top: 0; }
+.order-page > .card.section { margin-top: 34px; }
+.order-page .card.section > :is(h2:first-child, .section-head:first-child),
+.order-page .card.section > .stack:first-child > h2:first-child {
+  display: flex; align-items: center; min-height: 48px; margin: -23px -23px 20px; padding: 0 0 12px;
+  background: var(--bg); border-bottom: 1px solid var(--border);
+}
+.order-page .card.section > .stack:first-child > h2:first-child { margin-bottom: 0; }
+/* A wide table scrolls in its own box instead of widening the page. */
+.order-page .card.section > .stack { grid-template-columns: minmax(0, 1fr); }
+.order-page .section-head { min-height: 36px; }
+@media (min-width: 1100px) {
+  .order-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .order-row.items-amount { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+  /* Changing the lines, or a price with its table, needs the whole width. */
+  .order-row.items-amount:has(.editing, .price-quote) { grid-template-columns: minmax(0, 1fr); }
+  .order-row > .order-column + .card.section { align-self: start; }
+}
+
+/* Files: MARGEN's and the factory's side by side, each taking dropped files. */
+.order-files .card { overflow: hidden; }
+.file-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 1px; background: var(--border); }
+.file-parts .file-part { display: flex; flex-direction: column; padding: 22px 26px; margin: 0; border: 0; background: var(--surface); outline: 0; }
+.file-parts .file-part > p { margin: 0; }
+.folder-form { padding: 22px 26px; max-width: 760px; }
+.file-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.file-rows li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.file-kind { width: 38px; height: 46px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--ocean); background: color-mix(in srgb, var(--ocean) 11%, var(--surface)); }
+.file-about { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.file-about .file-name { font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.file-about .file-name a { color: var(--text); }
+.file-tag { margin-top: 3px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600; color: var(--ocean); background: color-mix(in srgb, var(--ocean) 11%, var(--surface)); }
+.file-tag.waits { color: var(--warn); background: var(--warn-soft); }
+.file-tag.private { color: var(--text); background: var(--surface-dim); }
+.file-rows .file-actions { display: flex; }
+.order-page .icon-action { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.order-page .icon-action:hover { color: var(--text); background: var(--surface-dim); }
+.order-page .icon-action.danger:hover { color: var(--danger); background: var(--danger-soft); }
+.icon-action svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.file-part > .step-button { align-self: flex-start; margin-top: 16px; }
+.file-part > .file-rows + p { margin-top: 12px; }
+.file-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-top: 16px; padding: 15px; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); text-align: center; cursor: pointer; }
+.file-drop:first-of-type:has(strong) { flex: 1; min-height: 116px; }
+.order-page .file-drop { font-weight: 400; }
+.file-drop strong { font-weight: 500; color: var(--text); }
+.file-drop:hover, .file-drop:focus-within, .drop-over .file-drop { border-color: var(--ocean); background: color-mix(in srgb, var(--ocean) 6%, var(--surface)); }
+
+/* History: who did what, as sentences. */
+.order-history { list-style: none; margin: 0 0 8px; padding: 0; }
+.order-history li:not(.audit-changes li) { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.order-history > li:first-child { padding-top: 0; }
+.order-history p { margin: 0; overflow-wrap: anywhere; }
+.order-history .audit-changes { margin-top: 4px; }
+.order-history summary { margin-top: 4px; font-size: 0.85rem; color: var(--ocean); cursor: pointer; }
+
+/* On a phone the steps go down the page, the line beside them. */
+@media (max-width: 760px) {
+  .step-line { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); padding: 20px; }
+  .step-line li { display: grid; grid-template-columns: 23px minmax(0, 1fr); gap: 14px; padding: 0 0 18px; }
+  .step-line li:last-child { padding-bottom: 0; }
+  .step-line li:not(:last-child)::before { top: 0; bottom: 0; left: 10px; right: auto; width: 3px; height: auto; }
+  .step-dot { margin: 0; }
+  .order-facts { grid-template-columns: minmax(0, 1fr); }
+  .order-facts > div { padding: 20px; }
+  .order-facts > div + div { border-left: 0; border-top: 1px solid var(--border); }
+  .order-page h1:not(dialog *) { font-size: 22px; }
+  .file-parts .file-part { padding: 20px; }
+  .order-page .icon-action { width: 44px; height: 44px; }
+}

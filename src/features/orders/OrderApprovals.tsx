@@ -40,60 +40,6 @@ export const isApproved = (state: ToApprove | null, itemId: string) => Boolean(s
 const labelOf = (step: ApprovalStep, approvals: Approvals | null | undefined) => (step === "artwork" ? "artwork" : documentLabel(approvals));
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
-// The order details' two lines, for admins and the factory: their files, and whether they're approved.
-export function ApprovalLines({ order }: { order: Order }) {
-  const approvals = useOrderApprovals(order).data;
-  if (!approvals?.document) return null;
-  return (["document", "artwork"] as const).map((step) => (
-    <div key={step}>
-      <dt>{capital(labelOf(step, approvals))}</dt>
-      <dd>
-        <ApprovalState order={order} state={approvals[step]} after={step === "artwork" && !approvals.document.approved ? documentLabel(approvals) : null} />
-      </dd>
-    </div>
-  ));
-}
-
-// after: what has to be approved before this one can be.
-function ApprovalState({ order, state: { files, approved }, after }: { order: Order; state: ToApprove; after: string | null }) {
-  if (approved) {
-    // Older versions left out of the approval aren't new.
-    const added = files.filter((f) => f.added_at > approved.at && !approved.files.some((a) => a.item_id === f.item_id));
-    return (
-      <>
-        <FileNames files={approved.files} />
-        <div className="muted small">
-          Approved by {approved.by ?? "MARGEN"}, {formatDate(approved.at)}
-        </div>
-        {added.length > 0 && (
-          <div className="warn-text small">
-            {added.length === 1 ? "1 new file isn't approved" : `${added.length} new files aren't approved`}: {added.map((f) => f.name).join(", ")}
-          </div>
-        )}
-      </>
-    );
-  }
-  if (!files.length)
-    return <span className="muted">{["sent_to_factory", "factory_accepted"].includes(order.order_status) ? "Waiting for the factory" : "None"}</span>;
-  return (
-    <>
-      <FileNames files={files} />
-      <div className="muted small">{after ? `Can be approved after the ${after}` : "Waiting for MARGEN's approval"}</div>
-    </>
-  );
-}
-
-function FileNames({ files }: { files: { item_id: string; name: string }[] }) {
-  return (
-    <>
-      {files.length > 1 && <div>{files.length} files</div>}
-      {files.map((f) => (
-        <div key={f.item_id}>{f.name}</div>
-      ))}
-    </>
-  );
-}
-
 // The button at the top of the order while a file has to be added or approved: add it when there's none; then MARGEN
 // approves it, and the factory waits.
 export function ApprovalButton({ order, admin, onOpen }: { order: Order; admin: boolean; onOpen: () => void }) {

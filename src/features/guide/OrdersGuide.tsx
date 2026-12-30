@@ -150,18 +150,19 @@ export function OrderPageSection({ factory }: { factory: boolean }) {
         </p>
         <ul>
           <li>
-            <strong>Order details</strong>: its add-ons (e.g. Racer Jerseys: Hi-Vis),{" "}
-            <em>Needed by</em> (the day the club needs the order in hand), the <em>Race</em> it&apos;s for, and the shipping details below.
+            <strong>The progress line</strong>: where your order is, from <em>Received</em> to <em>Shipped</em>. Under it are{" "}
+            <em>Needed by</em> (the day you need the order in hand), the <em>Race</em> it&apos;s for and its add-ons (e.g. Racer Jerseys: Hi-Vis). Once it
+            ships, the shipping details take the place of Needed by.
           </li>
           <li>
-            <strong>Order delivery</strong>: who receives the order, their phone, the delivery address and any shipping note. MARGEN
+            <strong>Delivery</strong>: who receives the order, their phone, the delivery address and any shipping note. MARGEN
             fills them in and the factory ships there. If something has changed, contact MARGEN.
           </li>
           <li>
-            <strong>Files</strong>: your order&apos;s designs, under <em>MARGEN Files</em>, once MARGEN adds them. Click <Ui>Download</Ui> to save a copy.
+            <strong>Files</strong>: your order&apos;s designs, under <em>MARGEN Files</em>, once MARGEN adds them. Click the arrow beside a file to save a copy.
           </li>
           <li>
-            <strong>Order items</strong>: each item, with a small picture of its front when MARGEN has added one, its size, the
+            <strong>Items</strong>: each item, with a small picture of its front when MARGEN has added one, its size, the
             custom name printed on it if any, and its quantity, and the total number of pieces. If something looks wrong, contact
             MARGEN.
           </li>
@@ -187,24 +188,25 @@ export function OrderPageSection({ factory }: { factory: boolean }) {
           <Ui>Add artwork</Ui>, <Ui>Start production</Ui>, <Ui>Mark shipped</Ui>), and the menu beside it goes back one to correct a mistake.
         </li>
         <li>
-          <strong>Order details</strong>: the IDs, the add-ons, and when and for which race the club needs it.
+          <strong>The progress line</strong>: where the order is, and what it&apos;s waiting for. Under it are when the club needs it, your order ID, the
+          race it&apos;s for and the add-ons.
         </li>
         <li>
-          <strong>Order delivery</strong>: where to ship the order: the recipient, their phone, the delivery address and any shipping
+          <strong>Delivery</strong>: where to ship the order: the recipient, their phone, the delivery address and any shipping
           note. MARGEN fills them in; they're read only. If something is missing or looks wrong, contact MARGEN before shipping.
         </li>
         <li>
           <strong>Files</strong>: <em>MARGEN Files</em>, the designs from MARGEN to download, and <em>Factory Files</em>, yours: your job sheet or PI, your artwork, and any
-          others. Add them with <Ui>Add files</Ui>, or by dropping them on <em>Factory Files</em> (several at once is fine). MARGEN
+          others. Add them with <Ui>choose files</Ui>, or by dropping them on <em>Factory Files</em> (several at once is fine). MARGEN
           approves your job sheet or PI first, then your artwork: only then can you start production. Files can be large; keep
           the page open until they&apos;re added.
         </li>
         <li>
-          <strong>Shipping</strong>: fill in or correct any of the four fields, then click <Ui>Save changes</Ui>. They're saved
-          together. All four are optional; leave a field empty if you don't know it yet.
+          <strong>Shipping</strong>: give the date you expect the order to leave, then click <Ui>Save changes</Ui>. <Ui>Mark shipped</Ui> asks for the shipping
+          date, the shipping method and the tracker, which you can correct here afterwards.
         </li>
         <li>
-          <strong>Order items</strong>: each item, with a small picture of its front when there is one, its size and quantity,
+          <strong>Items</strong>: each item, with a small picture of its front when there is one, its size and quantity,
           and the total number of pieces. A line with a{" "}
           <em>Custom name</em> is printed with that name on each of its pieces. This list is read only. If something looks
           wrong, contact MARGEN.

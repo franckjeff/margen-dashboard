@@ -15,7 +15,7 @@ export function readinessOf(order: Order): ReadinessCheck[] {
       label: "Organization",
       ok: Boolean(order.organization_id),
       needed: true,
-      missing: "No organization - Click Add organization under Order details.",
+      missing: "No organization - Click Add organization under the order ID.",
     },
     {
       label: "Items",
@@ -30,8 +30,8 @@ export function readinessOf(order: Order): ReadinessCheck[] {
       needed: true,
       missing:
         deliveryMissing(order).length === 5
-          ? "No delivery details - Click Add delivery details under Order delivery."
-          : `Delivery details incomplete - Add the ${andList(deliveryMissing(order))} under Order delivery.`,
+          ? "No delivery details - Click Add delivery details under Delivery."
+          : `Delivery details incomplete - Add the ${andList(deliveryMissing(order))} under Delivery.`,
     },
     // The factory gives the estimated shipping date, so it's only checked once a factory is assigned.
     Boolean(order.factory_id) && {

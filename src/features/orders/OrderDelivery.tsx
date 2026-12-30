@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNotice } from "../../components/Notice";
 import { Dialog } from "../../components/Dialog";
-import { Dash, FormButtons, OrDash, Optional } from "../../components/ui";
+import { FormButtons, Optional } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import type { Order } from "../../data/queries";
 import type { Tables, TablesUpdate } from "../../lib/database.types";
@@ -126,42 +126,31 @@ export function OrderDelivery({ order, canEdit }: { order: Order; canEdit: boole
   const filled = hasDelivery(delivery);
   return (
     <>
-      <div className="section-head">
-        <h2>Order delivery</h2>
+      <div className="fact-head">
+        <h3>Delivery</h3>
         {canEdit && filled && (
-          <button type="button" className="small" onClick={() => setOpen(true)}>
+          <button type="button" className="link-button" aria-label="Edit delivery" onClick={() => setOpen(true)}>
             Edit
           </button>
         )}
       </div>
       {filled ? (
-        <dl className="details across">
-          <div>
-            <dt>Recipient</dt>
-            <dd>
-              <OrDash>{delivery.delivery_name}</OrDash>
-            </dd>
-          </div>
-          <div>
-            <dt>Phone</dt>
-            <dd>
-              <OrDash>{delivery.delivery_phone}</OrDash>
-            </dd>
-          </div>
-          <div>
-            <dt>Address</dt>
-            <dd>{deliveryAddressLines(delivery).length ? deliveryAddressLines(delivery).map((line) => <div key={line}>{line}</div>) : <Dash />}</dd>
-          </div>
-          <div>
-            <dt>Shipping note</dt>
-            <dd className="pre-line">
-              <OrDash>{delivery.delivery_note}</OrDash>
-            </dd>
-          </div>
-        </dl>
+        <div className="delivery-lines">
+          {delivery.delivery_name ? <div className="strong">{delivery.delivery_name}</div> : <div className="muted">No recipient</div>}
+          {deliveryAddressLines(delivery).map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+          {delivery.delivery_phone ? (
+            <div>
+              <a href={`tel:${delivery.delivery_phone.replace(/[^\d+]/g, "")}`}>{delivery.delivery_phone}</a>
+            </div>
+          ) : (
+            <div className="muted">No phone</div>
+          )}
+          {delivery.delivery_note && <p className="pre-line delivery-note">{delivery.delivery_note}</p>}
+        </div>
       ) : (
-        // With nothing yet, the way in is a link, like Add organization on Order details.
-        <p className="empty">
+        <p className="muted">
           {canEdit ? (
             <>
               No delivery details yet.{" "}

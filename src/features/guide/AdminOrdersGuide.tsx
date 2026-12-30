@@ -62,7 +62,7 @@ export function AdminFlowSection() {
           back to <em>New</em>, its factory is taken off.
         </li>
         <li>
-          Moving an order to another factory (<Ui>Edit</Ui> on Order details) takes it back to <em>Sent to factory</em>: both
+          Moving an order to another factory (<Ui>Edit</Ui> on Details) takes it back to <em>Sent to factory</em>: both
           approvals start again, and the new factory doesn&apos;t see what the last one added.
         </li>
         <li>An order can be cancelled until it ships. That&apos;s final.</li>
@@ -92,7 +92,7 @@ export function AdminNewOrdersSection() {
         </li>
         <li>
           Click <Ui>Create order</Ui>. The order and its items are created together, and its page opens. Don&apos;t have the items
-          yet? Click <Ui>Create order without items</Ui>, then add them later with <Ui>Edit</Ui> on <em>Order items</em>.
+          yet? Click <Ui>Create order without items</Ui>, then add them later with <Ui>Edit</Ui> on <em>Items</em>.
         </li>
       </ol>
       <h3>From an order request</h3>
@@ -107,7 +107,7 @@ export function AdminNewOrdersSection() {
       <h3>Needed by and the race</h3>
       <p>
         Each order has a <em>Needed by</em> date, the day the club needs it in hand, and a <em>Race</em>: click <Ui>Edit</Ui> on
-        <em>Order details</em> to change them. For the race, pick an event from <Link to="/events">Events</Link>, or <Ui>Another race</Ui> to
+        <em>Details</em> to change them. For the race, pick an event from <Link to="/events">Events</Link>, or <Ui>Another race</Ui> to
         type its name and date. A linked event gives the order its name and date, and they follow the event if it moves; the
         factory and the club see them on the order, without opening Events. Changes show in the order&apos;s <em>History</em>.
       </p>
@@ -115,12 +115,12 @@ export function AdminNewOrdersSection() {
       <p>
         Each order&apos;s files live in the business OneDrive, in its own folder under the client&apos;s, for example{" "}
         <em>CLIENTS / USA / LANAKILA / 2026_4_LANAKILA</em>, with <em>MARGEN Files</em> and <em>Factory Files</em> in
-        it. On the order&apos;s <em>Files</em> card, give the client&apos;s folder (pick it from the list or type it, e.g.{" "}
+        it. On the order&apos;s <em>Files</em> section, give the client&apos;s folder (pick it from the list or type it, e.g.{" "}
         <em>USA/LANAKILA</em>, never just the country) and click <Ui>Create the folders</Ui>; the organization remembers it for its
         next orders. An order for an event can go in the event&apos;s folder instead, e.g. <em>ORDERS_EVENT/HANO HANO</em>. An order
         whose folder is already there just uses it: a folder made by hand in OneDrive and named with the order ID (e.g.{" "}
         <em>2026_4_LANAKILA</em>) is found and linked by itself when the order opens, and a client folder named after the
-        organization, or with a close name, is suggested. <Ui>Change folder</Ui> moves the folder, files and all.
+        organization, or with a close name, is suggested. <Ui>Move folder</Ui> moves the folder, files and all.
       </p>
       <ul>
         <li>
@@ -130,12 +130,12 @@ export function AdminNewOrdersSection() {
         </li>
         <li>
           <strong>Factory Files</strong>: everything from the factory, in one folder: its job sheet or PI and its artwork,
-          which you approve, and anything else, such as templates. An approved file is marked ✓ and can&apos;t be deleted until
+          which you approve, and anything else, such as templates. An approved file is tagged <em>Approved job sheet</em> or <em>Approved artwork</em>, and can&apos;t be deleted until
           the order goes back a step. The club never sees any of them.
         </li>
       </ul>
       <p>
-        Add files with <Ui>Add files</Ui> or by dropping them on a part; several go up at once, each with its own progress bar. Files added or changed straight in OneDrive show up on the order too, and you can approve
+        Add files with <Ui>choose files</Ui> or by dropping them on a part; several go up at once, each with its own progress bar. Files added or changed straight in OneDrive show up on the order too, and you can approve
         them the same way: open the order, and its button changes from <Ui>Add</Ui> to <Ui>Approve</Ui>. Deleting a file here sends it to the OneDrive
         recycle bin.
       </p>
@@ -154,7 +154,7 @@ export function AdminOrderSection() {
       <h3>Sending it to a factory</h3>
       <p>
         A New order says whether it&apos;s complete, and lists only what&apos;s missing. It needs an organization (an order
-        without one has <Ui>Add organization</Ui> under Order details, to pick one or add a new one), at least one item,
+        without one has <Ui>Add organization</Ui> under its ID, to pick one or add a new one), at least one item,
         delivery details, and an email address for the organization&apos;s contact, so the club hears about its order. On{" "}
         <Ui>New orders</Ui>, a ✓ marks the orders ready to send, and a red or amber sign the ones missing something. Organization
         and factory pages list what they&apos;re missing the same way.
@@ -169,7 +169,7 @@ export function AdminOrderSection() {
         shipping date, and you get an email. Check it against the order and click <Ui>Approve job sheet</Ui> or{" "}
         <Ui>Approve PI</Ui>, at the top of the order or on its files: the order is then <em>Accepted</em>. The factory adds its
         artwork next, often several files, and <Ui>Approve artwork</Ui> approves them together: tick each file to use, and leave out
-        old versions and anything that isn&apos;t artwork. Production can then start. If a new file arrives after that, <em>Order details</em> says it
+        old versions and anything that isn&apos;t artwork. Production can then start. If a new file arrives after that, the progress line says it
         isn&apos;t approved: take the order back a step to approve the full set again.
       </p>
       <p>
@@ -179,7 +179,7 @@ export function AdminOrderSection() {
       </p>
       <h3>Delivery details</h3>
       <p>
-        Each order's <em>Order delivery</em> section says where the factory ships it: the recipient, their phone, the delivery
+        Each order's <em>Delivery</em> section says where the factory ships it: the recipient, their phone, the delivery
         address and a shipping note. Click <Ui>Add delivery details</Ui> (or <Ui>Edit</Ui>): a window lists the club's
         address and each of its contacts' addresses to choose from, with <Ui>Use this address</Ui>, or click{" "}
         <Ui>Type an address</Ui> to enter one for this order. An order needs complete delivery details (a recipient, their
@@ -191,8 +191,8 @@ export function AdminOrderSection() {
       </p>
       <h3>Items</h3>
       <p>
-        Each section of an order has its own <Ui>Edit</Ui>: on <em>Order details</em> it opens a window for the order's details, and
-        on <em>Order items</em> it opens the lines for changes until you click <Ui>Done</Ui>. There, choose a style, then the item. Pick its
+        Each section of an order has its own <Ui>Edit</Ui>: on <em>Details</em> it opens a window for the order's details, and
+        on <em>Items</em> it opens the lines for changes until you click <Ui>Done</Ui>. There, choose a style, then the item. Pick its
         gender and size, enter the quantity, type a custom name if one is printed on the jersey, and click <Ui>Add item</Ui>. Adding the same item, size
         and name again adds to its quantity; each name gets its own line. Change a line's custom name or quantity in its box.
         A style&apos;s add-ons show as soon as you choose it: tick them for the whole order.

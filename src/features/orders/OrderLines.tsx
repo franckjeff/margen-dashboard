@@ -115,7 +115,7 @@ export function OrderLines({ order, canEdit = true }: { order: Order; canEdit?: 
     <>
       <div className="section-head">
         <h2>
-          Order items <Count n={total} />
+          Items {!loading && <Count n={total} />}
         </h2>
         {canEdit && !order.archived_at && (
           <div className="section-actions">

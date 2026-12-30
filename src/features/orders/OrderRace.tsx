@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { Dash, Optional, Needed } from "../../components/ui";
 import { useEvents, type Order } from "../../data/queries";
@@ -20,14 +20,6 @@ export function RaceText({ order, linkEvent = false }: { order: Order; linkEvent
     </>
   );
 }
-
-// The Needed by and Race lines of an order's details.
-export const neededByAndRace = (order: Order, detail: (term: string, value: ReactNode) => ReactNode, linkEvent = false) => (
-  <>
-    {detail("Needed by", order.needed_by ? formatDay(order.needed_by) : <Dash />)}
-    {detail("Race", <RaceText order={order} linkEvent={linkEvent} />)}
-  </>
-);
 
 const OTHER = "other";
 

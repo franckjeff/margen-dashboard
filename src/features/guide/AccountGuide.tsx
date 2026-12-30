@@ -29,7 +29,7 @@ export function AccountSection({ factory }: { factory: boolean }) {
                   See where to ship it: the recipient, their phone, the delivery address and any shipping note.
                 </li>
                 <li>
-                  Update its <strong>shipping details</strong>: estimated and actual shipping dates, shipping method and tracker.
+                  Give the date you expect it to leave, under <strong>Shipping</strong>.
                   Marking it Shipped asks for the actual shipping date (today to start with), the shipping method and the
                   tracker.
                 </li>

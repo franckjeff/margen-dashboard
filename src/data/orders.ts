@@ -11,9 +11,9 @@ import { allRows, likeText, orderListFilter } from "./shared";
 type DeliveryField = Extract<keyof Tables<"orders">, `delivery_${string}`>;
 
 // Only an order's own page reads these and the delivery details.
-type PageField = DeliveryField | "delivery_from_organization" | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id";
+type PageField = DeliveryField | "delivery_from_organization" | "sent_to_factory_at" | "needed_by" | "event_id" | "race_date" | "race_name" | "onedrive_path" | "onedrive_folder_id";
 
-export type Order = Omit<Tables<"orders">, "created_at" | "sent_to_factory_at" | PageField> &
+export type Order = Omit<Tables<"orders">, "created_at" | PageField> &
   Partial<Pick<Tables<"orders">, PageField>> & {
   created_at: string;
   // currency: what the organization's orders are priced in today (see the currencies migration).
@@ -46,8 +46,8 @@ const ORDER_LIST_COLUMNS = `${ORDER_COLUMNS}, delivery_name, delivery_phone, del
 const DELIVERY_COLUMNS =
   "delivery_name, delivery_phone, delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_postal_code, delivery_country, delivery_note, delivery_from_organization";
 
-// When the club needs the order, and the race it's for. Only the order's page reads them.
-const RACE_COLUMNS = "needed_by, event_id, race_date, race_name";
+// When the order went to its factory, when the club needs it, and the race it's for. Only the order's page reads them.
+const RACE_COLUMNS = "sent_to_factory_at, needed_by, event_id, race_date, race_name";
 
 // One order, for its page, with its delivery details; null when it doesn't exist or the user can't see it.
 export function useOrder(id: string) {
@@ -288,8 +288,9 @@ export function useOrdersForDesigns(enabled = true) {
 
 // Written by a database trigger on every order change; newest first, with who made it.
 // One order's history, newest first.
-export function useOrderHistory(orderId: string) {
+export function useOrderHistory(orderId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.orderHistory(orderId),
     queryFn: async (): Promise<OrderEvent[]> => {
       // Changes to the order, and the files added or deleted through the app (admins only read those), newest first.

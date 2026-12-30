@@ -3,10 +3,10 @@ import { useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { useNotice } from "../../components/Notice";
-import type { Order } from "../../data/queries";
+import { type Order, useOrderHistory } from "../../data/queries";
 import { formatDate, plural } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
-import { folderLabel, folderParts, folderProblem } from "../../../supabase/functions/_shared/orderFolders";
+import { folderLabel, folderParts, folderProblem, isPrivate } from "../../../supabase/functions/_shared/orderFolders";
 import { type Approvals, ApproveFiles, approvalStepOf, documentLabel, isApproved, useOrderApprovals } from "./OrderApprovals";
 import { addOrderFile, call, downloadOrderFile, filesKey, inParallel } from "./orderFileUpload";
 import { type OrderFile, type Part, useOrderFiles } from "./useOrderFiles";
@@ -16,8 +16,8 @@ import { type OrderFile, type Part, useOrderFiles } from "./useOrderFiles";
 // OneDrive show up here too, and can be approved like the others.
 
 const HINTS: Record<Part["key"], string> = {
-  margen: "Seen by the factory and the club, so no prices, quotes or invoices here. Only a folder inside it named MARGEN only stays private.",
-  factory: "The factory's job sheet or PI, its artwork and anything else it sends. Never shown to the club.",
+  margen: "Seen by the factory and the club. Keep prices, quotes and invoices out.",
+  factory: "Job sheet or PI, artwork and anything else the factory sends. The club never sees these.",
 };
 
 export { call, filesKey, sendFile } from "./orderFileUpload";
@@ -27,6 +27,9 @@ export const cleanFolderPath = (path: string) => folderParts(path).join("/");
 
 export const fileSize = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+// What a file is, from the end of its name: "PDF", "AI", at most four letters.
+export const fileKind = (name: string) => (name.match(/\.([a-z0-9]{1,4})$/i)?.[1] ?? "file").toUpperCase();
 
 // One file being added: its bytes sent so far, and how it ended.
 type Upload = { key: string; name: string; size: number; sent: number; state: "waiting" | "sending" | "done" | "failed"; error?: string };
@@ -39,45 +42,44 @@ export function OrderFiles({ order }: { order: Order }) {
   const approvals = useOrderApprovals(order, role === "admin" || role === "factory").data ?? null;
 
   return (
-    <>
+    <section className="order-files">
       <div className="section-head">
         <h2>Files</h2>
         {admin && data?.set_up && !choosing && (
-          <>
+          <div className="section-actions">
+            <button type="button" className="link-button" onClick={() => setChoosing(true)}>
+              Move folder
+            </button>
             {data.web_url && (
-              <a className="button small" href={data.web_url} target="_blank" rel="noreferrer">
+              <a className="button" href={data.web_url} target="_blank" rel="noreferrer" title={`${folderLabel(data.path ?? "")} / ${order.margen_order_id}`}>
                 Open in OneDrive
               </a>
             )}
-            <button type="button" className="small" onClick={() => setChoosing(true)}>
-              Change folder
-            </button>
-          </>
+          </div>
         )}
       </div>
-      {files.isPending ? (
-        <p className="muted">Loading the files…</p>
-      ) : files.isError ? (
-        <p className="error-text">Couldn't load the files: {files.error.message}</p>
-      ) : !data?.set_up || choosing ? (
-        admin ? (
-          <FolderForm order={order} current={data?.path ?? null} suggested={data?.suggested_path ?? null} closeNames={data?.close_paths} close={data?.set_up ? () => setChoosing(false) : undefined} />
+      <div className="card">
+        {files.isPending ? (
+          <p className="empty">Loading the files…</p>
+        ) : files.isError ? (
+          <p className="empty error-text">Couldn't load the files: {files.error.message}</p>
+        ) : !data?.set_up || choosing ? (
+          admin ? (
+            <div className="folder-form">
+              <FolderForm order={order} current={data?.path ?? null} suggested={data?.suggested_path ?? null} closeNames={data?.close_paths} close={data?.set_up ? () => setChoosing(false) : undefined} />
+            </div>
+          ) : (
+            <p className="empty">No files yet.</p>
+          )
         ) : (
-          <p className="muted">No files yet.</p>
-        )
-      ) : (
-        <>
-          {admin && (
-            <p className="muted small">
-              In OneDrive: {folderLabel(data.path ?? "")} / {order.margen_order_id}
-            </p>
-          )}
-          {data.parts.map((part) => (
-            <FilePart key={part.key} order={order} part={part} admin={admin} approvals={approvals} />
-          ))}
-        </>
-      )}
-    </>
+          <div className="file-parts">
+            {data.parts.map((part) => (
+              <FilePart key={part.key} order={order} part={part} admin={admin} approvals={approvals} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -222,6 +224,18 @@ function FilePart({ order, part, admin, approvals }: { order: Order; part: Part;
   const toApprove = part.key === "factory" ? approvals : null;
   const approvedAs = (id: string) =>
     isApproved(toApprove?.document ?? null, id) ? documentLabel(toApprove) : isApproved(toApprove?.artwork ?? null, id) ? "artwork" : null;
+  // Files waiting for approval that were added as the job sheet, PI or artwork say so. Others there may be templates.
+  const step = approvalStepOf(order);
+  const history = useOrderHistory(order.id, admin && Boolean(toApprove && step)).data;
+  const sentAs = step === "document" ? "document" : "factory_artwork";
+  const waitingAs = (file: OrderFile) =>
+    step && toApprove?.[step]?.files.some((f) => f.item_id === file.id) && history?.some((e) => e.action === "file_added" && e.changes.part?.to === sentAs && e.changes.name?.to === file.name)
+      ? step === "document" ? documentLabel(toApprove) : "artwork"
+      : null;
+  // Approved files that aren't in the folder any more, such as one replaced by another copy in OneDrive.
+  const gone = (["document", "artwork"] as const).flatMap((s) =>
+    (toApprove?.[s]?.approved?.files ?? []).filter((a) => !part.files.some((f) => f.id === a.item_id)).map((a) => ({ ...a, as: s === "document" ? documentLabel(toApprove) : "artwork" })),
+  );
   const queryClient = useQueryClient();
   const { notify } = useNotice();
   const ask = useConfirm();
@@ -310,64 +324,86 @@ function FilePart({ order, part, admin, approvals }: { order: Order; part: Part;
         void upload(e.dataTransfer.files);
       }}
     >
-      <div className="section-head">
-        <h3>{part.title}</h3>
-        {admin && toApprove && <ApproveHere order={order} approvals={toApprove} />}
-        {part.can_add && (
-          <label className="button small">
-            Add files
-            <input
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                void upload(e.target.files);
-                e.target.value = "";
-              }}
-            />
-          </label>
-        )}
-      </div>
+      <h3>{part.title}</h3>
       {admin && <p className="muted small">{HINTS[part.key]}</p>}
-      {part.can_add && (
-        <p className={`drop-hint small${over ? "" : " muted"}`}>{over ? `Drop to add to ${part.title}` : "Or drop files here."}</p>
-      )}
       {uploads.length > 0 && <UploadList uploads={uploads} sending={busyUploading} />}
-      {part.files.length === 0 ? (
-        <p className="muted small">No files.</p>
-      ) : (
-        <ul className="file-list">
-          {part.files.map((file) => (
-            <li key={file.id}>
-              <span className="file-name">
-                {file.folder && <span className="muted">{file.folder} / </span>}
-                {file.web_url ? (
-                  <a href={file.web_url} target="_blank" rel="noreferrer">
-                    {file.name}
-                  </a>
-                ) : (
-                  file.name
-                )}
-              </span>
-              {approvedAs(file.id) && <span className="ok-text small">✓ Approved {approvedAs(file.id)}</span>}
-              <span className="muted small">
-                {fileSize(file.size)}
-                {file.modified_at && ` · ${formatDate(file.modified_at)}`}
-                {file.modified_by && ` · ${file.modified_by}`}
-              </span>
-              <span className="file-actions">
-                <button type="button" className="small" disabled={busy === file.id} onClick={() => void download(file)}>
-                  Download
-                </button>
-                {part.can_delete && !approvedAs(file.id) && (
-                  <button type="button" className="small danger" disabled={busy === file.id} onClick={() => void remove(file)}>
-                    Delete
+      {part.files.length > 0 && (
+        <ul className="file-rows">
+          {part.files.map((file) => {
+            const approved = approvedAs(file.id);
+            const waiting = approved ? null : waitingAs(file);
+            const kind = fileKind(file.name);
+            return (
+              <li key={file.id}>
+                <span className="file-kind" aria-hidden="true">
+                  {kind}
+                </span>
+                <div className="file-about">
+                  <span className="file-name">
+                    {file.folder && <span className="muted">{file.folder} / </span>}
+                    {file.web_url ? (
+                      <a href={file.web_url} target="_blank" rel="noreferrer">
+                        {file.name}
+                      </a>
+                    ) : (
+                      file.name
+                    )}
+                  </span>
+                  <span className="muted small">{[file.modified_by, file.modified_at && formatDate(file.modified_at), fileSize(file.size)].filter(Boolean).join(", ")}</span>
+                  {approved && <span className="file-tag">Approved {approved}</span>}
+                  {waiting && <span className="file-tag waits">{waiting[0].toUpperCase() + waiting.slice(1)} to approve</span>}
+                  {admin && part.key === "margen" && isPrivate(file.folder) && <span className="file-tag private">Only MARGEN sees this</span>}
+                </div>
+                <span className="file-actions">
+                  <button type="button" className="icon-action" aria-label={`Download ${file.name}`} title="Download" disabled={busy === file.id} onClick={() => void download(file)}>
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M10 3v9m-4-4 4 4 4-4M4 16.5h12" />
+                    </svg>
                   </button>
-                )}
-              </span>
-            </li>
-          ))}
+                  {part.can_delete && !approved && (
+                    <button type="button" className="icon-action danger" aria-label={`Delete ${file.name}`} title="Delete" disabled={busy === file.id} onClick={() => void remove(file)}>
+                      <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M4 5.5h12M8 5V3.5h4V5M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5" />
+                      </svg>
+                    </button>
+                  )}
+                </span>
+              </li>
+            );
+          })}
         </ul>
+      )}
+      {gone.map((f) => (
+        <p key={f.item_id} className="muted small">
+          The approved {f.as}, {f.name}, was moved or replaced in OneDrive.
+        </p>
+      ))}
+      {admin && toApprove && <ApproveHere order={order} approvals={toApprove} />}
+      {part.can_add ? (
+        <label className="file-drop">
+          {part.files.length === 0 && !over && <strong>No files yet</strong>}
+          <span>
+            {over ? (
+              `Drop to add to ${part.title}`
+            ) : (
+              <>
+                Drop files here, or <span className="file-choose">choose files</span>
+              </>
+            )}
+          </span>
+          <input
+            type="file"
+            className="sr-only"
+            aria-label={`Add files to ${part.title}`}
+            multiple
+            onChange={(e) => {
+              void upload(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      ) : (
+        part.files.length === 0 && <p className="muted">No files yet.</p>
       )}
     </div>
   );
@@ -419,7 +455,7 @@ function ApproveHere({ order, approvals }: { order: Order; approvals: Approvals 
   if (!step || !approvals[step]?.files.length) return null;
   return (
     <>
-      <button type="button" className="small primary" onClick={() => setApproving(true)}>
+      <button type="button" className="primary step-button" onClick={() => setApproving(true)}>
         Approve {step === "document" ? documentLabel(approvals) : "artwork"}
       </button>
       {approving && <ApproveFiles order={order} step={step} approvals={approvals} onClose={() => setApproving(false)} />}

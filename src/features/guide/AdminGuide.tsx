@@ -68,8 +68,8 @@ export function AdminAccountSection() {
         and says what goes with it. On a phone each row shows as a card, and sorting by column isn't available.
       </p>
       <p>
-        On a record's page, each section has its own <Ui>Edit</Ui>. On its details (<em>Order details</em>, <em>Task details</em> and so on) it opens a window over the page; on a
-        list such as <em>Contacts</em> or <em>Order items</em> it opens the list for changes, and <Ui>Done</Ui> closes it.
+        On a record's page, each section has its own <Ui>Edit</Ui>. On its details (an order's <em>Details</em>, <em>Task details</em> and so on) it opens a window over the page; on a
+        list such as <em>Contacts</em> or an order's <em>Items</em> it opens the list for changes, and <Ui>Done</Ui> closes it.
       </p>
       <p className="guide-tip">
         <strong>The database has the last word.</strong> Who sees what, and how statuses may change, is enforced by the database

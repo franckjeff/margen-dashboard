@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Count, DateTime } from "../../components/ui";
 import { useOrderHistory, type OrderEvent } from "../../data/queries";
 import { ORDER_STATUSES } from "../../lib/constants";
+import { ORDER_STEPS } from "../../lib/statusFlow";
 import { formatDay } from "../../lib/format";
 import { formatMoney, asCurrency } from "../prices/pricing";
 
@@ -45,14 +46,13 @@ const AUDIT_FIELDS: Record<string, string> = {
   currency: "Currency",
 };
 const AUDIT_ACTIONS: Record<string, string> = {
-  created: "Created",
-  updated: "Changed",
-  deleted: "Deleted",
-  item_added: "Item added",
-  item_changed: "Item changed",
-  item_removed: "Item removed",
-  file_added: "File added",
-  file_deleted: "File deleted",
+  created: "added the order",
+  deleted: "deleted the order",
+  item_added: "added an item",
+  item_changed: "changed an item",
+  item_removed: "removed an item",
+  file_added: "added a file",
+  file_deleted: "deleted a file",
 };
 const FILE_PARTS: Record<string, string> = { artwork: "MARGEN Files", margen: "MARGEN Files", document: "Job sheet or PI", factory_artwork: "Factory artwork", factory: "Factory Files" };
 
@@ -122,9 +122,9 @@ function lineChanges(e: OrderEvent): ReactNode {
   );
 }
 
-function fieldChanges(e: OrderEvent): ReactNode[] {
+function fieldChanges(e: OrderEvent, told: string[]): ReactNode[] {
   return Object.keys(AUDIT_FIELDS)
-    .filter((field) => field in e.changes)
+    .filter((field) => field in e.changes && !told.includes(field))
     // An amount's currency is shown only when it changed.
     .filter((field) => field !== "currency" || e.changes.currency.from !== e.changes.currency.to)
     .map((field) => {
@@ -145,18 +145,42 @@ function fieldChanges(e: OrderEvent): ReactNode[] {
     });
 }
 
+// What happened, as a sentence after the person's name, and the changes it already tells, which aren't listed under it.
+export function sentenceOf(e: Pick<OrderEvent, "action" | "changes">): { text: string; told: string[] } {
+  if (e.action !== "updated") return { text: AUDIT_ACTIONS[e.action] ?? e.action, told: [] };
+  const { order_status: status, factory, archived_at: archived } = e.changes;
+  for (const [field, what] of [["job_sheet_approved", "job sheet"], ["pi_approved", "PI"], ["artwork_approved", "artwork"]])
+    if (e.changes[field]?.to) return { text: `approved the ${what}`, told: ["order_status"] };
+  if (status) {
+    const [from, to] = [String(status.from), String(status.to)];
+    if (from === "new" && to === "sent_to_factory" && factory?.to) return { text: `sent it to ${String(factory.to)}`, told: ["order_status", "factory"] };
+    if (to === "in_production" && from === "artwork_approved") return { text: "started production", told: ["order_status"] };
+    if (to === "shipped") return { text: "marked it shipped", told: ["order_status"] };
+    if (to === "cancelled") return { text: "cancelled it", told: ["order_status"] };
+    const [was, is] = [ORDER_STEPS.indexOf(from), ORDER_STEPS.indexOf(to)];
+    if (was >= 0 && is >= 0) return { text: `moved it ${is < was ? "back " : ""}to ${ORDER_STATUSES[to]}`, told: ["order_status"] };
+  }
+  if (archived) return { text: archived.to ? "archived it" : "unarchived it", told: ["archived_at"] };
+  return { text: "changed the order", told: [] };
+}
+
+// How many show before "Show all".
+const FIRST = 6;
+
 // Every change to the order, newest first, with who made it. Written by database triggers.
 export function OrderHistory({ orderId }: { orderId: string }) {
   const events = useOrderHistory(orderId);
   const own = events.data ?? [];
+  const [all, setAll] = useState(false);
   return (
     <>
       <h2>
-        Order history <Count n={own.length} />
+        History <Count n={own.length} />
       </h2>
       {own.length ? (
-        <ol className="notes-list">
-          {own.map((e) => {
+        <ol className="order-history">
+          {(all ? own : own.slice(0, FIRST)).map((e) => {
+            const { text, told } = sentenceOf(e);
             const changes = e.action.startsWith("item_")
               ? lineChanges(e)
               : e.action.startsWith("file_")
@@ -166,22 +190,37 @@ export function OrderHistory({ orderId }: { orderId: string }) {
                       {String(e.changes.name?.to)}
                     </li>
                   )
-                : fieldChanges(e);
+                : fieldChanges(e, told);
             const hasChanges = Array.isArray(changes) ? changes.length > 0 : true;
             return (
-              <li key={e.id} className="note audit-event">
-                <div className="note-meta">
+              <li key={e.id}>
+                <p>
+                  <span className="strong">{e.changed_by_name ?? e.author?.email ?? "System"}</span> {text}
+                </p>
+                <p className="muted small">
                   <DateTime value={e.changed_at} />
-                  <span className="note-author">{e.changed_by_name ?? e.author?.email ?? "System"}</span>
-                </div>
-                <p className="note-body strong">{AUDIT_ACTIONS[e.action]}</p>
-                {hasChanges && <ul className="audit-changes">{changes}</ul>}
+                </p>
+                {hasChanges &&
+                  // A new order lists everything it started with: only for those who ask.
+                  (e.action === "created" ? (
+                    <details>
+                      <summary>What it started with</summary>
+                      <ul className="audit-changes">{changes}</ul>
+                    </details>
+                  ) : (
+                    <ul className="audit-changes">{changes}</ul>
+                  ))}
               </li>
             );
           })}
         </ol>
       ) : (
         <p className="empty">{events.isPending ? "Loading…" : "No changes recorded yet."}</p>
+      )}
+      {!all && own.length > FIRST && (
+        <button type="button" className="link-button" onClick={() => setAll(true)}>
+          Show all {own.length}
+        </button>
       )}
     </>
   );
