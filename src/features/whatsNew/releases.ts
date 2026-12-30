@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.43.1",
+    date: "2026-12-30",
+    summary: "A factory contact's email is optional for now.",
+    notes: {
+      admin: [{title: "Factory contacts without an email", text: "You can now add a factory, or a person there, without an email, and add it later. Until then the factory gets no emails from the Dashboard, and that person can't sign in."}],
+      factory: [{title: "Contacts without an email", text: "On My factory, a contact's email is now optional. The person who gets MARGEN's emails still needs one."}],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.43.0",
     date: "2026-12-30",
     summary: "Add screenshots when you ask for changes to a design.",
