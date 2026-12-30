@@ -15,6 +15,23 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.53.0",
+    date: "2026-12-31",
+    summary: "Marketing users who race too get their athlete page with the same sign-in.",
+    notes: {
+      admin: [
+        {title: "Marketing users who race too", text: "On Users, choose an athlete under Linked to on a Marketing user's row. They keep one sign-in and everything Marketing sees, and also get My athlete page and I'm going on events."},
+      ],
+      factory: [],
+      club: [],
+      marketing: [
+        {title: "If you're an athlete too", text: "Once MARGEN links your account to your athlete page, you'll find it in the menu as My athlete page, and you can say I'm going on events. Everything else stays as it is."},
+      ],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.52.0",
     date: "2026-12-31",
     summary: "Clone a task to add another one like it.",
