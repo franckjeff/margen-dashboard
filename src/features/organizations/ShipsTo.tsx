@@ -63,7 +63,8 @@ function chosenLines(d: ShipsToData) {
 }
 
 // The section: where the orders ship, and Edit to change it. canEdit: admins, and the organization's club users.
-export function ShipsTo({ organizationId, canEdit, yours = false }: { organizationId: string; canEdit: boolean; yours?: boolean }) {
+// fact: a column of the card at the top of the organization's page, which shows its own address already.
+export function ShipsTo({ organizationId, canEdit, yours = false, fact = false }: { organizationId: string; canEdit: boolean; yours?: boolean; fact?: boolean }) {
   const data = useShipsTo(organizationId);
   const [editing, setEditing] = useState(false);
   const d = data.data;
@@ -72,10 +73,10 @@ export function ShipsTo({ organizationId, canEdit, yours = false }: { organizati
 
   return (
     <>
-      <div className="section-head">
-        <h2>Orders ship to</h2>
+      <div className={fact ? "fact-head" : "section-head"}>
+        {fact ? <h3>Orders ship to</h3> : <h2>Orders ship to</h2>}
         {canEdit && d && (
-          <button type="button" className="small" onClick={() => setEditing(true)}>
+          <button type="button" className={fact ? "link-button" : "small"} aria-label={fact ? "Edit where orders ship" : undefined} onClick={() => setEditing(true)}>
             Edit
           </button>
         )}
@@ -84,6 +85,11 @@ export function ShipsTo({ organizationId, canEdit, yours = false }: { organizati
         <p className="muted">Loading…</p>
       ) : data.isError || !d || !chosen ? (
         <p className="error">Couldn&apos;t load where the orders ship.</p>
+      ) : chosen.ok && fact && !person ? (
+        <>
+          <p>Its own address.</p>
+          <p className="muted small">New orders ship here unless an order is given another address.</p>
+        </>
       ) : chosen.ok ? (
         <div className="ships-to">
           <span className="muted small">{person ? `${fullName(person)}'s address` : `${yours ? "Your organization" : "The organization"}'s address`}</span>

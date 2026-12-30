@@ -15,10 +15,10 @@ import {
   loadingState,
 } from "../../components/ui";
 import { deleteRow, invalidate, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
-import { countNotes, useContacts, useNotesAbout, useOrdersOf, useOrganizations, useUsers, type Organization, type User } from "../../data/queries";
+import { countNotes, useContacts, useNotesAbout, useOrdersOf, useOrganizations, useUsers, type Order, type Organization, type User } from "../../data/queries";
 import { SearchSelect } from "../../components/SearchSelect";
 import { addressLines, formatDate, fullName, addressMessage, addressMissing, place, plural } from "../../lib/format";
-import { AddressFields } from "../contacts/ContactDetails";
+import { Address, AddressFields } from "../contacts/ContactDetails";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { useUiState } from "../../lib/uiState";
 import { NotesSection } from "../notes/NotesSection";
@@ -32,6 +32,7 @@ import { organizationChecks } from "./checks";
 import { OrganizationNameField, duplicateOf } from "./duplicates";
 import { CURRENCIES, asCurrency, currencyName } from "../prices/pricing";
 import { ShipsTo } from "./ShipsTo";
+import { CurrentOrders, isCurrent } from "../orders/CurrentOrders";
 
 function OrganizationForm({ org }: { org?: Organization }) {
   const save = useSaveRecord("organizations");
@@ -481,111 +482,119 @@ function OrganizationPage({ org, editing, users }: { org: Organization; editing:
     if (await ask(deleteMessage(org.name, deleteConsequences([org], noteCount)))) remove.mutate({ id: org.id, label: org.name });
   };
 
+  const orders = useOrdersOf("organization_id", org.id);
+  const own = orders.data ?? [];
+  const current = own.filter(isCurrent);
+  const past = own.filter((o) => !isCurrent(o));
+  const emails = org.contacts.find((c) => c.is_default);
+  const address = addressLines(org);
+  const editTo = `/organizations/${org.id}/edit`;
+  const edit = (what: string) => (
+    <Link to={editTo} aria-label={`Edit ${what}`}>
+      Edit
+    </Link>
+  );
+
   return (
-    <>
+    <div className="record-page">
       <BackLink to="/organizations">Organizations</BackLink>
       <div className="page-head">
         <div className="title-block">
           <h1>{org.name}</h1>
           <p className="muted">{place(org) || "No location yet"}</p>
         </div>
-        <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending || Boolean(blocker)} title={blocker ?? undefined}>
-          Delete
-        </button>
+        <div className="page-actions">
+          {/* Opens New order with this organization chosen. */}
+          <Link to={`/order?organization=${org.id}`} className="button primary">
+            Create an order
+          </Link>
+          <button type="button" className="danger" onClick={confirmDelete} disabled={remove.isPending || Boolean(blocker)} title={blocker ?? undefined}>
+            Delete
+          </button>
+        </div>
       </div>
       <MissingInformation checks={organizationChecks(org, users)} />
-      {/* Full-width blocks, one under the other: details, contacts, orders, notes. */}
-      <div className="detail-grid stacked titles-outside">
-        <section className="card section half">
-          <>
-            {/* Edit sits on the section it changes and opens a window over the page, like on an order. */}
-            <div className="section-head">
-              <h2>Organization details</h2>
-              <Link to={`/organizations/${org.id}/edit`} className="button small">
-                Edit
-              </Link>
+      <section className="card" aria-label="Current orders and details">
+        <div className="record-top">
+          <div className="fact-head">
+            <h3>Current orders</h3>
+            {current.length > 0 && <span className="muted">{plural(current.length, "order")}</span>}
+          </div>
+          {loadingState([orders]) ?? (current.length ? <CurrentOrders orders={current} about={(o) => o.factory?.name ?? "No factory yet"} /> : <p className="muted">No orders being made right now.</p>)}
+        </div>
+        <div className="record-facts">
+          <div>
+            <div className="fact-head">
+              <h3>Details</h3>
+              {edit("details")}
             </div>
-              {/* Every field is shown, empty ones as a dash, so it's clear what's missing. */}
-              <dl className="details across">
-                <div>
-                  <dt>Name</dt>
-                  <dd>{org.name}</dd>
-                </div>
-                <div>
-                  <dt>Address</dt>
-                  <dd>
-                    {addressLines(org).length ? (
-                      <>
-                        {org.recipient_name && <div>{org.recipient_name}</div>}
-                        {addressLines(org).map((line) => (
-                          <div key={line}>{line}</div>
-                        ))}
-                        {org.recipient_phone && <div>{org.recipient_phone}</div>}
-                      </>
-                    ) : (
-                      <Dash />
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Currency</dt>
-                  <dd>{currencyName(asCurrency(org.currency))}</dd>
-                </div>
-                <div>
-                  <dt>Added</dt>
-                  <dd>{formatDate(org.created_at)}</dd>
-                </div>
-              </dl>
-          </>
-        </section>
-        <section className="card section half">
-          <People owner={{ kind: "organization", id: org.id, name: org.name, contacts: org.contacts }} users={users} />
-        </section>
-        <section className="card section half">
-          <ShipsTo organizationId={org.id} canEdit />
-        </section>
+            <dl className="facts">
+              <div>
+                <dt>Currency</dt>
+                <dd>{currencyName(asCurrency(org.currency))}</dd>
+              </div>
+              <div>
+                <dt>Gets the emails</dt>
+                <dd>{emails ? <Link to={`/contacts/${emails.id}`}>{fullName(emails)}</Link> : <span className="muted">Nobody yet</span>}</dd>
+              </div>
+              <div>
+                <dt>Added</dt>
+                <dd>{formatDate(org.created_at)}</dd>
+              </div>
+            </dl>
+          </div>
+          <div>
+            <div className="fact-head">
+              <h3>Address</h3>
+              {edit("address")}
+            </div>
+            <Address of={org} lines={address} />
+          </div>
+          <div>
+            <ShipsTo organizationId={org.id} canEdit fact />
+          </div>
+        </div>
+      </section>
+      <div className="record-row">
         <section className="card section">
-          <OrganizationOrders org={org} />
+          <People owner={{ kind: "organization", id: org.id, name: org.name, contacts: org.contacts }} users={users} />
         </section>
         <section className="card section">
           <NotesSection subject={{ organization_id: org.id }} />
         </section>
       </div>
+      <section className="card section">
+        <PastOrders orders={past} loading={orders.isPending} />
+      </section>
       {editing && (
         <Dialog title="Edit organization" onClose={() => navigate(`/organizations/${org.id}`)}>
           <OrganizationForm org={org} />
         </Dialog>
       )}
-    </>
+    </div>
   );
 }
 
-function OrganizationOrders({ org }: { org: Organization }) {
-  const orders = useOrdersOf("organization_id", org.id);
-  const own = orders.data ?? [];
+// Its shipped, cancelled and archived orders, newest first.
+function PastOrders({ orders, loading }: { orders: Order[]; loading: boolean }) {
+  const [all, setAll] = useState(false);
   return (
     <>
-      {/* Create an order opens Add order with this organization chosen, like Create an order on the Dashboard. */}
-      <div className="section-head">
-        <h2>
-          Orders <Count n={own.length} />
-        </h2>
-        <Link to={`/order?organization=${org.id}`} className="button small">
-          Create an order
-        </Link>
-      </div>
-      {own.length ? (
+      <h2>
+        Past orders {!loading && <Count n={orders.length} />}
+      </h2>
+      {orders.length ? (
         <div className="table-wrap">
           <table className="static">
             <tbody>
-              {own.map((o) => (
+              {(all ? orders : orders.slice(0, 10)).map((o) => (
                 <tr key={o.id}>
                   <td>
-                    <Link to={`/customs/${o.id}`} className="strong mono">
+                    <Link to={`/customs/${o.id}`} className="strong">
                       {o.margen_order_id}
                     </Link>
                   </td>
-                  <td className="mono hide-sm">
+                  <td className="hide-sm">
                     <OrDash>{o.factory_order_id}</OrDash>
                   </td>
                   <td>
@@ -598,7 +607,12 @@ function OrganizationOrders({ org }: { org: Organization }) {
           </table>
         </div>
       ) : (
-        <p className="empty">{orders.isPending ? "Loading…" : "No orders yet."}</p>
+        <p className="empty">{loading ? "Loading…" : "None yet. Shipped, cancelled and archived orders show here."}</p>
+      )}
+      {!all && orders.length > 10 && (
+        <button type="button" className="link-button" onClick={() => setAll(true)}>
+          Show all {orders.length}
+        </button>
       )}
     </>
   );

@@ -59,20 +59,19 @@ export function useOrder(id: string) {
 }
 
 // An organization's or a factory's orders, newest first.
-export function useOrdersOf(column: "organization_id" | "factory_id", id: string) {
+// openOnly: without the shipped, cancelled and archived ones, for a factory with many.
+export function useOrdersOf(column: "organization_id" | "factory_id", id: string, openOnly = false) {
   return useQuery({
-    queryKey: keys.ordersOf(column, id),
+    queryKey: keys.ordersOf(column, id, openOnly),
     queryFn: async (): Promise<Order[]> =>
-      allRows((from, to) =>
-        supabase
-          .from("orders")
-          .select(ORDER_LIST_COLUMNS)
-          .eq(column, id)
+      allRows((from, to) => {
+        const own = supabase.from("orders").select(ORDER_LIST_COLUMNS).eq(column, id);
+        return (openOnly ? own.is("archived_at", null).in("order_status", OPEN_ORDER_STATUSES) : own)
           .order("created_at", { ascending: false })
           .order("id")
           .range(from, to)
-          .overrideTypes<Order[], { merge: false }>(),
-      ),
+          .overrideTypes<Order[], { merge: false }>();
+      }),
   });
 }
 

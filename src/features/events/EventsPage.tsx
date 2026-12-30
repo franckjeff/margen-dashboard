@@ -14,7 +14,8 @@ import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/
 import { EVENT_COUNTRIES } from "../../lib/places";
 import { setUiValue, useUiState } from "../../lib/uiState";
 import { EventDateInputs, eventProblem } from "./EventDateInputs";
-import { EventDetails, EVENTS_VIEW, EventViews } from "./EventViews";
+import { EVENTS_VIEW, EventViews } from "./EventViews";
+import { daysAway } from "../../components/StepLine";
 import { lastDay, today } from "./eventDates";
 import { useEventFilters } from "./eventFilters";
 import { EventAthletes, GoingButtons, useEventRights, useEventsWithPeople, type EventPeople, type Goer } from "./eventPeople";
@@ -214,55 +215,65 @@ function EventPage({ event, people, editing }: { event: RaceEvent; people: Event
   const remove = useDeleteRecord("events");
   // Back to the list, or to the calendar at the month it was opened from.
   const [back] = useUiState(EVENTS_VIEW, "/events");
+  const days = dayCount(event.event_date, event.end_date);
+  const over = lastDay(event) < today();
+  const now = !over && event.event_date <= today();
   return (
-    <>
+    <div className="record-page event-page">
       <BackLink to={back}>Events</BackLink>
       <div className="page-head">
         <div className="title-block">
           <h1>{event.name}</h1>
-          <p className="muted">
-            {formatDays(event.event_date, event.end_date)} · {plural(dayCount(event.event_date, event.end_date), "day")}
-            {place(event) && ` · ${place(event)}`}
-          </p>
+          <p className="muted">{place(event) || "No location yet"}</p>
         </div>
-        {canDelete && (
-          <button
-            type="button"
-            className="danger"
-            disabled={remove.isPending}
-            onClick={async () => {
-              if (await ask(deleteMessage(event.name, ["Who was going to it is forgotten too."]))) remove.mutate({ id: event.id, label: event.name });
-            }}
-          >
-            Delete
-          </button>
-        )}
+        <div className="page-actions">
+          {canEdit && (
+            <Link to={`/events/${event.id}/edit`} className="button">
+              Edit
+            </Link>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              className="danger"
+              disabled={remove.isPending}
+              onClick={async () => {
+                if (await ask(deleteMessage(event.name, ["Who was going to it is forgotten too."]))) remove.mutate({ id: event.id, label: event.name });
+              }}
+            >
+              Delete
+            </button>
+          )}
+        </div>
       </div>
-      <div className="detail-grid stacked titles-outside">
-        {/* Beside the athletes going, for those who see them; full width otherwise. */}
-        <section className={seesAthletes ? "card section half" : "card section"}>
-          {/* Edit sits on the section it changes and opens a window over the page. */}
-          <div className="section-head">
-            <h2>Event details</h2>
-            {canEdit && (
-              <Link to={`/events/${event.id}/edit`} className="button small">
-                Edit
-              </Link>
-            )}
+      <section className="card" aria-label="Event details">
+        <div className="record-facts first">
+          <div>
+            <h3>When</h3>
+            <p className="big-day">{formatDays(event.event_date, event.end_date)}</p>
+            <p className={now ? "warn-text strong" : "muted"}>{now ? "On now" : over ? "Over" : daysAway(event.event_date)}</p>
           </div>
-          <EventDetails event={event} />
+          <div>
+            <h3>How long</h3>
+            <p className="big-day">{plural(days, "day")}</p>
+          </div>
+          <div>
+            <h3>Where</h3>
+            <p className="big-day">{event.state || event.country || "Not given yet"}</p>
+            {event.state && <p className="muted">{event.country}</p>}
+          </div>
+        </div>
+      </section>
+      {seesAthletes && (
+        <section className="card section">
+          <EventAthletes event={event} people={people} />
         </section>
-        {seesAthletes && (
-          <section className="card section half">
-            <EventAthletes event={event} people={people} />
-          </section>
-        )}
-      </div>
+      )}
       {editing && canEdit && (
         <Dialog title="Edit event" onClose={() => navigate(`/events/${event.id}`)}>
           <EventForm event={event} />
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

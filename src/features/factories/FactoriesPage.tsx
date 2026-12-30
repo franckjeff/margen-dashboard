@@ -5,6 +5,7 @@ import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
 import {
   BackLink,
+  Count,
   Dash,
   FormButtons,
   Missing,
@@ -15,10 +16,10 @@ import {
   loadingState,
 } from "../../components/ui";
 import { invalidate, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
-import { countNotes, useFactories, useFactoryOrderCounts, useNotesAbout, useUsers, type Factory, type User } from "../../data/queries";
+import { countNotes, useFactories, useFactoryOrderCounts, useNotesAbout, useOrdersOf, useUsers, type Factory, type User } from "../../data/queries";
 import { addressLines, addressMessage, addressMissing, formatDate, fullName, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
-import { AddressFields } from "../contacts/ContactDetails";
+import { Address, AddressFields } from "../contacts/ContactDetails";
 import { FACTORY_EMAIL_REQUIRED, People, PersonFields, addPerson, letSignIn, personAddressProblem, personFrom, savePersonAddress, signInFor, signInMessage, typedEmail } from "../contacts/People";
 import { useQueryClient } from "@tanstack/react-query";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
@@ -27,7 +28,8 @@ import { useConfirm } from "../../components/Confirm";
 import { MissingInformation, WarningSign } from "../../components/Checks";
 import { failing } from "../../lib/checks";
 import { factoryChecks } from "./checks";
-import { FactoryRecordFlow } from "../dashboard/OrderFlow";
+import { StatusCounts } from "../dashboard/OrderFlow";
+import { CurrentOrders, isCurrent } from "../orders/CurrentOrders";
 
 // The factory's address fields, from a form's values: a recipient and phone are needed once there's an address.
 const addressFrom = (v: Record<string, string>) => ({
@@ -331,8 +333,19 @@ function FactoryPage({ factory, editing, users }: { factory: Factory; editing: b
     if (await ask(message)) remove.mutate({ id: factory.id, label: factory.name });
   };
 
+  const orders = useOrdersOf("factory_id", factory.id, true);
+  // Counted by the database, so the page doesn't load every order the factory has.
+  const counts = useFactoryOrderCounts(factory.id);
+  const current = (orders.data ?? []).filter(isCurrent);
+  const emails = factory.contacts.find((c) => c.is_default);
+  const edit = (what: string) => (
+    <Link to={`/factories/${factory.id}/edit`} aria-label={`Edit ${what}`}>
+      Edit
+    </Link>
+  );
+
   return (
-    <>
+    <div className="record-page">
       <BackLink to="/factories">Factories</BackLink>
       <div className="page-head">
         <div className="title-block">
@@ -344,59 +357,60 @@ function FactoryPage({ factory, editing, users }: { factory: Factory; editing: b
         </button>
       </div>
       <MissingInformation checks={factoryChecks(factory, users)} />
-      {/* Full-width blocks, one under the other: details, contacts, orders, notes. */}
-      <div className="detail-grid stacked titles-outside">
-        <section className="card section half">
-          <>
-            {/* Edit sits on the section it changes and opens a window over the page. */}
-            <div className="section-head">
-              <h2>Factory details</h2>
-              <Link to={`/factories/${factory.id}/edit`} className="button small">
-                Edit
-              </Link>
+      <section className="card" aria-label="Orders and details">
+        <div className="record-top">
+          <div className="fact-head">
+            <h3>Orders by status</h3>
+            <span className="muted small">Archived orders aren&apos;t counted.</span>
+          </div>
+          {loadingState([counts]) ?? <StatusCounts factoryId={factory.id} counts={counts.data!} />}
+        </div>
+        <div className="record-facts">
+          <div>
+            <div className="fact-head">
+              <h3>Details</h3>
+              {edit("details")}
             </div>
-              {/* Every field is shown, empty ones as a dash, so it's clear what's missing. */}
-              <dl className="details across">
-                <div>
-                  <dt>Name</dt>
-                  <dd>{factory.name}</dd>
-                </div>
-                <div>
-                  <dt>Address</dt>
-                  <dd>
-                    {addressLines(factory).length ? (
-                      <>
-                        {factory.recipient_name && <div>{factory.recipient_name}</div>}
-                        {addressLines(factory).map((line) => (
-                          <div key={line}>{line}</div>
-                        ))}
-                        {factory.recipient_phone && <div>{factory.recipient_phone}</div>}
-                      </>
-                    ) : (
-                      <OrDash>{factory.country}</OrDash>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Agrees to orders with</dt>
-                  <dd>{factory.order_document === "job_sheet" ? "A job sheet" : "A PI"}</dd>
-                </div>
-                <div>
-                  <dt>Description</dt>
-                  <dd>{factory.description ? <p className="notes">{factory.description}</p> : <Dash />}</dd>
-                </div>
-                <div>
-                  <dt>Added</dt>
-                  <dd>{formatDate(factory.created_at)}</dd>
-                </div>
-              </dl>
-          </>
-        </section>
-        <section className="card section half">
-          <People owner={{ kind: "factory", id: factory.id, name: factory.name, contacts: factory.contacts }} users={users} />
-        </section>
+            <dl className="facts">
+              <div>
+                <dt>Agrees with</dt>
+                <dd>{factory.order_document === "job_sheet" ? "A job sheet" : "A PI"}</dd>
+              </div>
+              <div>
+                <dt>Gets the emails</dt>
+                <dd>{emails ? <Link to={`/contacts/${emails.id}`}>{fullName(emails)}</Link> : <span className="muted">Nobody yet</span>}</dd>
+              </div>
+              <div>
+                <dt>Added</dt>
+                <dd>{formatDate(factory.created_at)}</dd>
+              </div>
+            </dl>
+          </div>
+          <div>
+            <div className="fact-head">
+              <h3>Address</h3>
+              {edit("address")}
+            </div>
+            <Address of={factory} lines={addressLines(factory)} />
+          </div>
+          <div>
+            <div className="fact-head">
+              <h3>Description</h3>
+              {edit("description")}
+            </div>
+            {factory.description ? <p className="pre-line">{factory.description}</p> : <p className="muted">None yet</p>}
+          </div>
+        </div>
+      </section>
+      <section className="card section">
+        <h2>
+          Current orders {!orders.isPending && <Count n={current.length} />}
+        </h2>
+        {loadingState([orders]) ?? (current.length ? <CurrentOrders orders={current} about={(o) => o.organization?.name ?? o.organization_name} /> : <p className="empty">No orders being made right now.</p>)}
+      </section>
+      <div className="record-row">
         <section className="card section">
-          <FactoryOrders factory={factory} />
+          <People owner={{ kind: "factory", id: factory.id, name: factory.name, contacts: factory.contacts }} users={users} />
         </section>
         <section className="card section">
           <NotesSection subject={{ factory_id: factory.id }} />
@@ -407,24 +421,6 @@ function FactoryPage({ factory, editing, users }: { factory: Factory; editing: b
           <FactoryForm factory={factory} />
         </Dialog>
       )}
-    </>
-  );
-}
-
-// How many of this factory's orders are at each status, like the Dashboard's Orders by status, counting only the
-// orders assigned to it.
-function FactoryOrders({ factory }: { factory: Factory }) {
-  // Counted by the database, so the page doesn't load every order the factory has.
-  const counts = useFactoryOrderCounts(factory.id);
-  const waiting = loadingState([counts]);
-
-  return (
-    <>
-      <div className="section-head">
-        <h2>Orders by status</h2>
-        <span className="muted small">Archived orders aren&apos;t counted.</span>
-      </div>
-      {waiting ?? (counts.data?.orders ? <FactoryRecordFlow factoryId={factory.id} counts={counts.data} /> : <p className="empty">No orders yet.</p>)}
-    </>
+    </div>
   );
 }

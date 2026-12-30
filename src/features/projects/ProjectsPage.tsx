@@ -6,8 +6,8 @@ import { Dialog } from "../../components/Dialog";
 import { LockIcon } from "../../components/icons";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { RecordHistory } from "../../components/RecordHistory";
 import { RichText } from "../../components/RichText";
+import { daysAway, formatLongDay } from "../../components/StepLine";
 import { BackLink, Count, Dash, FormButtons, Missing, Options, OrDash, Optional, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord, useSaveRecord } from "../../data/mutations";
 import {
@@ -29,8 +29,10 @@ import { LabelFilter, LabelPicker, LabelTags, hasLabel, labelIdsFrom, saveLabels
 import { NotesSection } from "../notes/NotesSection";
 import { DoneTick, DueDate, useToggleDone } from "../tasks/TaskTick";
 import { DesignBadge, TaskBadge } from "../tasks/TaskBadge";
-import { choosesDelegates, dueSoon, isOpenProject, managesProject, projectPersonName, startsProjects, byDueDate } from "./projects";
+import { choosesDelegates, dueSoon, isOpenProject, managesProject, projectPersonName, projectProgress, startsProjects, byDueDate } from "./projects";
+import { isLongDescription } from "../tasks/taskFiles";
 import { taskPath } from "../tasks/tasks";
+import { ProjectHistory } from "./ProjectHistory";
 
 // Projects: shared work with an owner (an admin or Marketing user), a due date and a description, holding tasks, notes
 // and calls. Admins see and change every project. An Admins only project, and everything in it, is for admins
@@ -316,105 +318,172 @@ function ProjectPage({ project, editing }: { project: Project; editing: boolean 
     setStatus.mutate(status);
   };
 
+  const long = isLongDescription(project.description);
+  const edit = (what: string) =>
+    manages && (
+      <Link to={`/projects/${project.id}/edit`} aria-label={`Edit ${what}`}>
+        Edit
+      </Link>
+    );
+  const description = project.description ? <RichText value={project.description} /> : <p className="muted">None yet</p>;
+
   return (
-    <>
+    <div className="record-page project-page">
       <BackLink to="/projects">Projects</BackLink>
       <div className="page-head">
         <div className="title-block">
-          <h1>
-            {project.name} <ProjectBadge status={project.status} /> <AdminsOnlyBadge project={project} />
-          </h1>
-          <LabelTags links={project.labels} />
-          <p className="muted">
-            {[project.owner_name && `Owned by ${project.owner_id === userId ? "you" : project.owner_name}`, project.due_date && `due ${formatDay(project.due_date)}`]
-              .filter(Boolean)
-              .join(", ")}
-          </p>
+          <h1>{project.name}</h1>
+          <div className="task-for">
+            <span className="muted">
+              Owned by <strong>{project.owner_id === userId ? "you" : (project.owner_name ?? "nobody")}</strong>
+            </span>
+            <ProjectBadge status={project.status} />
+            <AdminsOnlyBadge project={project} />
+            <LabelTags links={project.labels} />
+          </div>
         </div>
-        {manages && (
-          <StatusSelect name="Project status" value={project.status} labels={PROJECT_STATUSES} disabled={setStatus.isPending} onChange={changeStatus} />
-        )}
-        {isAdmin && (
-          <button
-            type="button"
-            className="danger"
-            disabled={remove.isPending}
-            onClick={async () => {
-              const notes = await countNotes("project_id", [project.id]);
-              const message = deleteMessage(label, [
-                "Its tasks and calls stay, outside any project.",
-                notes > 0 && `Its ${plural(notes, "note")} will be deleted too.`,
-              ]);
-              if (await ask(message)) remove.mutate({ id: project.id, label });
-            }}
-          >
-            Delete
-          </button>
-        )}
+        <div className="page-actions">
+          {manages && (
+            <StatusSelect name="Project status" value={project.status} labels={PROJECT_STATUSES} disabled={setStatus.isPending} onChange={changeStatus} />
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              className="danger"
+              disabled={remove.isPending}
+              onClick={async () => {
+                const notes = await countNotes("project_id", [project.id]);
+                const message = deleteMessage(label, [
+                  "Its tasks and calls stay, outside any project.",
+                  notes > 0 && `Its ${plural(notes, "note")} will be deleted too.`,
+                ]);
+                if (await ask(message)) remove.mutate({ id: project.id, label });
+              }}
+            >
+              Delete
+            </button>
+          )}
+        </div>
       </div>
-      <div className="detail-grid stacked titles-outside">
-        <section className="card section half">
-          {/* Edit sits on the section it changes and opens a window over the page. */}
-          <div className="section-head">
-            <h2>Project details</h2>
-            {manages && (
-              <Link to={`/projects/${project.id}/edit`} className="button small">
-                Edit
-              </Link>
+      <section className="card" aria-label="Progress and details">
+        <ProjectProgress tasks={tasks} seesAll={seesAll} />
+        <div className={long ? "record-facts two" : "record-facts"}>
+          <div>
+            <h3>Due</h3>
+            {project.due_date ? (
+              <>
+                <p className="big-day">{formatLongDay(project.due_date)}</p>
+                {isOpenProject(project) && <p className={dueSoon(project) ? "warn-text strong" : "muted"}>{daysAway(project.due_date)}</p>}
+              </>
+            ) : (
+              <>
+                <p className="big-day">No due date</p>
+                {manages && isOpenProject(project) && (
+                  <p>
+                    <Link to={`/projects/${project.id}/edit`}>Set a date</Link>
+                  </p>
+                )}
+              </>
             )}
           </div>
-          <dl className="details across">
-            {detail("Owner", project.owner_id === userId ? "You" : <OrDash>{project.owner_name}</OrDash>)}
-            {project.factory_id && role !== "factory" && detail("Factory", <OrDash>{project.factory?.name}</OrDash>)}
-            {detail("Due", project.due_date ? <span className={dueSoon(project) ? "due overdue" : "due"}>{formatDay(project.due_date)}</span> : <Dash />)}
-            {detail("Status", <ProjectBadge status={project.status} />)}
-            {isAdmin && detail("Who sees it", project.admins_only ? "Admins only" : "Everyone in it")}
-            {detail("Created by", project.created_by === userId ? "You" : <OrDash>{project.created_by_name}</OrDash>)}
-            {detail("Created", formatDate(project.created_at))}
-          </dl>
-        </section>
-        <section className="card section half">
+          <div>
+            <div className="fact-head">
+              <h3>Details</h3>
+              {edit("details")}
+            </div>
+            <dl className="facts">
+              {project.factory_id && role !== "factory" && detail("Factory", <OrDash>{project.factory?.name}</OrDash>)}
+              {isAdmin && detail("Who sees it", project.admins_only ? "Admins only" : "Everyone in it")}
+              {detail("Created", [formatDate(project.created_at), project.created_by === userId ? "by you" : project.created_by_name && `by ${project.created_by_name}`].filter(Boolean).join(", "))}
+            </dl>
+          </div>
+          {!long && (
+            <div>
+              <div className="fact-head">
+                <h3>Description</h3>
+                {edit("description")}
+              </div>
+              {description}
+            </div>
+          )}
+        </div>
+      </section>
+      {long && (
+        <section className="card section">
           <div className="section-head">
             <h2>Description</h2>
-            {manages && (
-              <Link to={`/projects/${project.id}/edit`} className="button small">
-                Edit
-              </Link>
+            {edit("description")}
+          </div>
+          {description}
+        </section>
+      )}
+      {seesAll ? (
+        <div className="record-row wide-first">
+          <div className="record-column">
+            <section className="card section">
+              <ProjectTasks project={project} tasks={tasks} manages={manages} seesAll={seesAll} />
+            </section>
+            {/* Factory users have no Delegate Admins or calls; an Admins only project has no Delegate Admins. */}
+            {role !== "factory" && (
+              <section className="card section">
+                <ProjectCalls project={project} manages={manages} />
+              </section>
+            )}
+            {role !== "factory" && !project.admins_only && (
+              <section className="card section">
+                <Delegates project={project} />
+              </section>
             )}
           </div>
-          {project.description ? <RichText value={project.description} /> : <Dash />}
-        </section>
+          <div className="record-column">
+            <section className="card section">
+              <NotesSection subject={{ project_id: project.id }} placeholder="Add a note: an update, a decision, what's next…" />
+            </section>
+            <section className="card section">
+              <ProjectHistory projectId={project.id} />
+            </section>
+          </div>
+        </div>
+      ) : (
         <section className="card section">
           <ProjectTasks project={project} tasks={tasks} manages={manages} seesAll={seesAll} />
         </section>
-        {/* Factory users have no Delegate Admins or calls; an Admins only project has no Delegate Admins. */}
-        {seesAll && role !== "factory" && !project.admins_only && (
-          <section className="card section half">
-            <Delegates project={project} />
-          </section>
-        )}
-        {seesAll && role !== "factory" && (
-          <section className="card section half">
-            <ProjectCalls project={project} manages={manages} />
-          </section>
-        )}
-        {seesAll && (
-          <section className="card section">
-            <NotesSection subject={{ project_id: project.id }} placeholder="Add a note: an update, a decision, what's next…" />
-          </section>
-        )}
-        {seesAll && (
-          <section className="card section">
-            <RecordHistory column="project_id" id={project.id} />
-          </section>
-        )}
-      </div>
+      )}
       {editing && (
         <Dialog title="Edit project" onClose={() => navigate(`/projects/${project.id}`)}>
           <ProjectForm project={project} />
         </Dialog>
       )}
-    </>
+    </div>
+  );
+}
+
+// How much of the project is done: its tasks as a bar, then what's late and what's due next.
+function ProjectProgress({ tasks, seesAll }: { tasks: Task[]; seesAll: boolean }) {
+  const { done, started, late, next } = projectProgress(tasks);
+  if (!tasks.length) return <div className="record-top muted">{seesAll ? "No tasks yet, so there's no progress to show." : "No tasks for you here."}</div>;
+  return (
+    <div className="record-top">
+      <p className="big-day">
+        {seesAll ? `${done} of ${plural(tasks.length, "task")} done` : `Your tasks: ${done} of ${tasks.length} done`}
+      </p>
+      <div className="project-bar" aria-hidden="true">
+        <span className="done" style={{ flexGrow: done }} />
+        <span className="now" style={{ flexGrow: started }} />
+        <span style={{ flexGrow: tasks.length - done - started }} />
+      </div>
+      <p className="project-bar-key">
+        <span className="done">{done} done</span>
+        <span className="now">{started} in progress</span>
+        <span>{tasks.length - done - started} to do</span>
+        {late > 0 && <strong className="overdue">{late} overdue</strong>}
+      </p>
+      {next && (
+        <p>
+          <span className="muted">Next due:</span> <Link to={taskPath(next)}>{next.title}</Link> <span className="muted">{formatDay(next.due_date!)}</span>
+        </p>
+      )}
+    </div>
   );
 }
 

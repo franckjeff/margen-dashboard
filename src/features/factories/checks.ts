@@ -14,7 +14,7 @@ export const factoryChecks = (factory: Factory, users?: Pick<User, "role" | "fac
         ? { ...c, label: "Who gets the emails", missing: c.missing.replace("Make one the default under Contacts", "Choose one under People, with Edit") }
         : c,
   ),
-  addressCheck(factory, "Factory details", "to send it samples, artwork or paperwork"),
+  addressCheck(factory, "Address", "to send it samples, artwork or paperwork"),
   ...(users
     ? [
         {

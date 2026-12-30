@@ -1,3 +1,4 @@
+import { todayIso } from "../../components/DatePicker";
 import type { Project, ProjectPerson } from "../../data/queries";
 import type { Role } from "../../lib/roles";
 
@@ -37,3 +38,14 @@ export function dueSoon(project: Pick<Project, "due_date" | "status">, today = n
 // Projects soonest due first, then those with no due date, each group by name.
 export const byDueDate = <P extends Pick<Project, "due_date" | "name">>(projects: P[]) =>
   [...projects].sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.name.localeCompare(b.name));
+
+// How a project's tasks stand: done, started, past their due date, and the open one due next (today or later).
+export function projectProgress<T extends { status: string; due_date: string | null }>(tasks: T[], today = todayIso()) {
+  const dated = tasks.filter((t) => t.status !== "done" && t.due_date).sort((a, b) => a.due_date!.localeCompare(b.due_date!));
+  return {
+    done: tasks.filter((t) => t.status === "done").length,
+    started: tasks.filter((t) => t.status === "in_progress").length,
+    late: dated.filter((t) => t.due_date! < today).length,
+    next: dated.find((t) => t.due_date! >= today),
+  };
+}

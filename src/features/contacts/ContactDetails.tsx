@@ -152,3 +152,15 @@ const Lines = ({ lines }: { lines: string[] }) =>
   );
 
 export const DeliveryAddress = ({ contact }: { contact: ContactDetails }) => <Lines lines={addressLines(contact)} />;
+
+// An organization's or factory's address with who receives deliveries there, in the card at the top of its page.
+export function Address({ of, lines }: { of: { recipient_name: string | null; recipient_phone: string | null }; lines: string[] }) {
+  if (!lines.length) return <p className="muted">None yet</p>;
+  return (
+    <div className="delivery-lines">
+      {[of.recipient_name, ...lines, of.recipient_phone].filter(Boolean).map((line, i) => (
+        <p key={i}>{line}</p>
+      ))}
+    </div>
+  );
+}

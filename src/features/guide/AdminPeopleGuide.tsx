@@ -16,13 +16,14 @@ export function AdminPeopleSection() {
           and follow orders. <Ui>Add their address</Ui> takes that person&apos;s own address at the same time, and{" "}
           <Ui>Same as the address above</Ui> copies the organization&apos;s; it works the same when adding a factory or a person. For someone already in the Dashboard, such as a club user who looks after another organization, use{" "}
           <Ui>Choose someone already in the Dashboard</Ui>: if they already sign in, they see the new organization too. Its page has the same <em>People</em> section as a factory&apos;s. A club doesn&apos;t have to sign
-          in: its page suggests it but doesn&apos;t insist. Its <em>Currency</em>, USD or HKD, set with <Ui>Edit</Ui> on its{" "}
-          <em>Organization details</em>, is what its requests and orders are priced in, from the USD or HKD prices on the{" "}
+          in: its page suggests it but doesn&apos;t insist. Its <em>Currency</em>, USD or HKD, set with <Ui>Edit</Ui> beside its{" "}
+          <em>Details</em>, is what its requests and orders are priced in, from the USD or HKD prices on the{" "}
           <Link to="/prices">Prices</Link> page; only admins change it. An order keeps the currency it was priced in: after a change,
           its <em>Order amount</em> says so, and <Ui>Price again at today&apos;s prices</Ui> moves it to the new currency (its design fee
           and shipping are then entered again). An organization can't be deleted while it has orders that aren't cancelled or archived, or club accounts linked to
           it. Its cancelled and archived orders are kept with its name, marked <em>(deleted)</em>, and can still be searched
-          by it. Its contact links and notes are removed.
+          by it. Its contact links and notes are removed. The top of its page shows its <em>Current orders</em>, with how far each one is and
+          what it waits for (in amber when it needs MARGEN&apos;s approval); shipped, cancelled and archived ones are under <em>Past orders</em>.
         </li>
         <li>
           <Link to="/factories">Factories</Link> make the orders. Click <Ui>Add</Ui> and fill in the factory, with its address if
@@ -33,7 +34,7 @@ export function AdminPeopleSection() {
           <Ui>Let them sign in</Ui> gives one a sign-in. With <Ui>Edit</Ui>,{" "}
           <Ui>Remove from</Ui> takes someone off the factory and switches off their sign-in; they stay in Contacts, where they can
           be deleted for good. A factory needs someone who gets its emails and someone who can sign in:
-          its page says so until it has both. A factory's page also shows its orders by status, like the Dashboard; each card opens that order list with only this factory's orders. The order lists' <Ui>All factories</Ui> menu does the same for any factory.
+          its page says so until it has both. The top of a factory's page counts its orders by status; click a number to open that order list with only this factory's orders. <em>Current orders</em>, below, shows how far each one is and what it waits for. The order lists' <Ui>All factories</Ui> menu does the same for any factory.
           A factory with orders assigned to it can't be deleted.
         </li>
       </ul>

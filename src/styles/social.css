@@ -53,6 +53,17 @@
 .post-picture { position: relative; display: block; aspect-ratio: 1; overflow: hidden; }
 .post-picture-buttons { display: flex; justify-content: space-between; }
 
+/* A post's page: its pictures beside its caption and details. */
+.post-page .post-layout { margin-top: 34px; }
+.post-page .option-switch { margin-bottom: 20px; }
+.post-page .page-actions { justify-content: flex-start; }
+.post-page .page-actions > p { margin: 0; align-self: center; max-width: 34ch; }
+.post-details > div { padding: 22px 28px; }
+.post-details > div + div { border-top: 1px solid var(--border); }
+.post-details h2 { margin: 0 0 12px; }
+.post-details .post-buttons { margin: 0; }
+.post-details .post-caption { font-size: 15px; line-height: 1.6; }
+
 /* The month: each day lists its events, then its posts. */
 .social-waiting { margin: 0 0 10px; }
 .social-waiting a { display: inline-block; padding: 4px 12px; background: #ffe066; color: #3d3100; font-weight: 600; font-size: 0.85rem; }
@@ -101,6 +112,7 @@ div.social-day:not(.outside) { cursor: pointer; }
 }
 @media (max-width: 760px) {
   .post-fields { padding: 14px; }
+  .post-details > div { padding: 20px; }
   .social-head h2 { font-size: 1.05rem; }
   .social-month.compact .cal-weekdays span { padding: 6px 0; text-align: center; }
   .social-month.compact .social-day { position: relative; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 4px 0; border: 0; background: none; color: var(--text); text-transform: none; }
@@ -112,7 +124,7 @@ div.social-day:not(.outside) { cursor: pointer; }
   .social-open-day { margin-top: 16px; }
   .social-open-day h3 { margin: 0 0 10px; }
   .social-page .page-head button, .social-page .page-head .button, .social-page .view-switch > *, .social-page .reactions button, .social-page .section-head .button,
-  .post-buttons button, .post-buttons .button, .social-head button, .review-choose button, .review-tabs button,
+  .post-page .page-actions :is(button, .button), .post-buttons button, .post-buttons .button, .social-head button, .review-choose button, .review-tabs button,
   .post-layout .form-actions button, .post-layout .form-actions .button, .social-open-day .button, .option-switch a { min-height: 44px; }
   .social-page a.button { display: inline-flex; align-items: center; justify-content: center; }
   .social-page .view-switch > * { min-width: 44px; display: grid; place-items: center; }

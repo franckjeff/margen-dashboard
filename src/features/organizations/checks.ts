@@ -6,7 +6,7 @@ import { fullName } from "../../lib/format";
 // to them and they have an address, or else the organization's own.
 function shipsToCheck(org: Organization): Check {
   const person = org.ship_to_contact_id ? org.contacts.find((c) => c.id === org.ship_to_contact_id) : undefined;
-  if (!person) return addressCheck(org, "Organization details", "so it can be chosen as an order's delivery address");
+  if (!person) return addressCheck(org, "Address", "so it can be chosen as an order's delivery address");
   return {
     label: "Address",
     ok: Boolean(person.address_line1 && person.city),

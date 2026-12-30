@@ -109,6 +109,10 @@ export function AdminTasksSection() {
         </li>
       </ul>
       <p>
+        The top of a project&apos;s page shows how many of its tasks are done, in progress and overdue, and which is due next.
+        Below are its tasks, with its notes and history beside them.
+      </p>
+      <p>
         Emails go to a project&apos;s owner and Delegate Admins when someone else adds a note to it, and 3 days before it&apos;s
         due; and to whoever is made its owner or Delegate Admin. Your Dashboard&apos;s <em>My projects</em> lists the active ones
         you own or help manage, then the others due soon.

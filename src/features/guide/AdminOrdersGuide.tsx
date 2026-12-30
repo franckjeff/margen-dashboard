@@ -186,7 +186,7 @@ export function AdminOrderSection() {
         phone, address line 1, city and country) before it can be sent to a factory, so no order reaches a factory
         without them. Every address in the Dashboard comes with a phone: a club's address also has the recipient who
         takes deliveries there, and a contact's address needs the contact's phone. The club's own address is on its
-        organization page: <Ui>Edit</Ui> on its <em>Organization details</em>. The factory assigned to the order and the club read the delivery details;
+        organization page: <Ui>Edit</Ui> beside its <em>Address</em>. The factory assigned to the order and the club read the delivery details;
         only admins change them. The order's history records each change.
       </p>
       <h3>Items</h3>

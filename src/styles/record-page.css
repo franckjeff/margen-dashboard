@@ -143,3 +143,44 @@
 .group-by { display: flex; align-items: center; gap: 8px; }
 .list-tools > .group-by, .list-tools > .user-actions { margin-left: auto; }
 .record-page .page-head p { margin: 4px 0 0; }
+
+/* The top of an organization's, a factory's and a project's page, above its details. */
+.record-top { padding: 24px 28px 26px; }
+.record-top p { margin: 0; }
+.record-facts.first { border-top: 0; }
+/* The orders being made, each with how far it is. */
+.current-orders { display: grid; list-style: none; margin: 0; padding: 0; }
+.current-orders li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(120px, 1fr) minmax(0, 1.1fr); gap: 8px 28px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.current-orders li:first-child { padding-top: 4px; }
+.current-orders li:last-child { border-bottom: 0; padding-bottom: 0; }
+.current-orders + .link-button { margin-top: 14px; }
+.current-order-name, .current-order-state { display: grid; overflow-wrap: anywhere; }
+.current-order-name a { color: var(--ocean); font-weight: 600; }
+.current-order-state strong { font-weight: 600; }
+.step-bar { display: flex; gap: 4px; }
+.step-bar span { flex: 1; height: 7px; background: var(--border); }
+.step-bar .done { background: var(--ocean); }
+.step-bar .now { background: color-mix(in srgb, var(--ocean) 45%, var(--surface)); }
+/* A factory's orders at each step. */
+.status-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.status-counts a, .status-counts a:hover { display: grid; gap: 2px; padding: 12px 0 0; border-top: 4px solid var(--ocean); color: var(--text); text-decoration: none; }
+.status-counts strong { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.status-counts .none a { border-top-color: var(--border); }
+.status-counts .none a, .status-counts .none strong { color: var(--muted); font-weight: 400; }
+.status-counts a:hover span { text-decoration: underline; }
+/* How much of a project is done. */
+.project-bar { display: flex; gap: 3px; height: 12px; margin: 14px 0 10px; }
+.project-bar span { flex: 0 1 0; background: var(--border); }
+.project-bar .done { background: var(--ocean); }
+.project-bar .now { background: color-mix(in srgb, var(--ocean) 45%, var(--surface)); }
+.project-bar-key { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--muted); }
+.project-bar-key > span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 7px; background: var(--border); }
+.project-bar-key > .done::before { background: var(--ocean); }
+.project-bar-key > .now::before { background: color-mix(in srgb, var(--ocean) 45%, var(--surface)); }
+.project-bar-key + p { margin-top: 12px; }
+.project-bar-key + p a { margin: 0 4px; color: var(--ocean); font-weight: 500; }
+@media (max-width: 760px) {
+  .record-top { padding: 20px; }
+  .current-orders li { grid-template-columns: minmax(0, 1fr); }
+  .status-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

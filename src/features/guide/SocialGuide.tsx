@@ -16,7 +16,7 @@ export function SocialGuide({ approves }: { approves: boolean }) {
         approval. Each view, month and filter is in the link, so you can share it.
       </p>
       <p>
-        A post&apos;s preview is cropped exactly as Instagram does it, from the centre, and says how much is cut. Change the{" "}
+        A post&apos;s page starts with its steps, from draft to posted, and who it waits for. Its preview is cropped exactly as Instagram does it, from the centre, and says how much is cut. Change the{" "}
         <em>Ratio</em> to see other sizes, and tick <Ui>Guides</Ui> for thirds and, on a Story, the parts Instagram covers. A
         carousel takes up to 20 pictures, all in one ratio: drag them, or use their arrows, to change the order. Pictures are
         JPEG, PNG or WebP, up to 10 MB each. Videos can&apos;t be added yet, so a Reel stays a draft.

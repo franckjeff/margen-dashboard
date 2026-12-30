@@ -2,15 +2,14 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { loadingState, OrderBadge } from "../../components/ui";
 import { useMyOrderCounts, type OrderCounts } from "../../data/queries";
-import { orderListOf } from "../../lib/constants";
+import { ORDER_STATUSES, orderListOf } from "../../lib/constants";
 import { FACTORY_FLOW_STATUSES, FLOW_STATUSES, SIDE_STATUSES } from "./statusCounts";
 
 type FlowCounts = Pick<OrderCounts, "order_statuses">;
 
 // A card for each status with the number of orders in it now.
-// side sits beside the main ones. Each card opens the page that lists its orders; with factoryId, only that
-// factory's orders on it.
-function Flow({ counts, main, side, factoryId }: { counts?: FlowCounts; main: string[]; side?: string[]; factoryId?: string }) {
+// side sits beside the main ones. Each card opens the page that lists its orders.
+function Flow({ counts, main, side }: { counts?: FlowCounts; main: string[]; side?: string[] }) {
   const stage = (status: string) => {
     const content = (
       <>
@@ -20,9 +19,8 @@ function Flow({ counts, main, side, factoryId }: { counts?: FlowCounts; main: st
         </span>
       </>
     );
-    const list = `/${orderListOf({ order_status: status, archived_at: null })}`;
     return (
-      <Link to={factoryId ? `${list}?factory=${factoryId}` : list} className="card pipe-stage" key={status}>
+      <Link to={`/${orderListOf({ order_status: status, archived_at: null })}`} className="card pipe-stage" key={status}>
         {content}
       </Link>
     );
@@ -63,9 +61,23 @@ export function FactoryOrderFlow() {
   return <FlowSection>{waiting ?? <Flow counts={counts.data} main={FACTORY_FLOW_STATUSES} />}</FlowSection>;
 }
 
-// A factory's orders by status, on its page, with Cancelled beside them. New isn't shown: an order gets its
-// factory when it's sent to it.
-// Each card opens that list with only this factory's orders. counts: from the database (useFactoryOrderCounts).
-export function FactoryRecordFlow({ factoryId, counts }: { factoryId: string; counts: OrderCounts }) {
-  return <Flow counts={counts} main={FACTORY_FLOW_STATUSES} side={["cancelled"]} factoryId={factoryId} />;
+// A factory's orders by status, on its page: each step with its number, on the line of an order's steps, then Cancelled.
+// New isn't shown: an order gets its factory when it's sent to it. Each opens that list with only this factory's
+// orders. counts: from the database (useFactoryOrderCounts).
+export function StatusCounts({ factoryId, counts }: { factoryId: string; counts: FlowCounts }) {
+  return (
+    <ul className="status-counts">
+      {[...FACTORY_FLOW_STATUSES, "cancelled"].map((status) => {
+        const n = counts.order_statuses[status] ?? 0;
+        return (
+          <li key={status} className={n ? undefined : "none"}>
+            <Link to={`/${orderListOf({ order_status: status, archived_at: null })}?factory=${factoryId}`}>
+              <strong data-testid={`flow-count-${status}`}>{n}</strong>
+              <span>{ORDER_STATUSES[status]}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
