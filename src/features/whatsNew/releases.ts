@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.44.2",
+    date: "2026-12-30",
+    summary: "Approve a design and send it to its order in one window.",
+    notes: {
+      admin: [{title: "Approve and send in one step", text: "Approving a design now also asks which order it's for, in the same window. Choose the order and click Approve and send, or choose Decide later. The page no longer flickers when you approve."}],
+      factory: [],
+      club: [],
+      marketing: [{title: "Smoother design approvals", text: "The page no longer flickers when you approve a design or ask for changes."}],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.44.1",
     date: "2026-12-30",
     summary: "One place for MARGEN's files on an order.",
