@@ -15,6 +15,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.41.1",
+    date: "2026-12-30",
+    summary: "Order folders in OneDrive: event folders work, and clients' folders are easier to pick.",
+    notes: {
+      admin: [{title: "Orders in event folders", text: "An order's folder can now be in ORDERS_EVENT as well as CLIENTS. One that's already there, named with the order ID, is linked by itself when you open the order."}, {title: "Always in the client's folder", text: "A country alone, such as USA, is no longer accepted as an order's folder. When no folder has the organization's exact name, those with a close name are offered as buttons."}, {title: "Where the folder really is", text: "If an order's folder was moved in OneDrive, the order now shows its new place."}],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.41.0",
     date: "2026-12-30",
     summary: "See an order's tasks on its page.",
