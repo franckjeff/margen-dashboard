@@ -4,24 +4,34 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
 import { CopyLink } from "../../components/CopyLink";
 import { Dialog } from "../../components/Dialog";
-import { RecordHistory } from "../../components/RecordHistory";
-import { BackLink, Dash, StatusSelect } from "../../components/ui";
+import { StepLine, daysAway, formatLongDay } from "../../components/StepLine";
+import { BackLink, StatusSelect } from "../../components/ui";
 import { expectRows, useDbAction, useDeleteRecord } from "../../data/mutations";
-import { type Task, useNotesAbout } from "../../data/queries";
+import { type Task, useDesignReviews, useDesignSends, useNotesAbout } from "../../data/queries";
 import { TASK_STATUSES } from "../../lib/constants";
-import { formatDate, formatDateTime, formatDay, plural } from "../../lib/format";
+import { formatDate, plural } from "../../lib/format";
 import { deleteMessage } from "../../lib/forms";
 import { supabase, unwrap } from "../../lib/supabase";
 import { LabelTags } from "../labels/labels";
 import { DesignFiles } from "../designs/DesignFiles";
-import { CloseWithoutApproval } from "../designs/DesignReview";
+import { CloseWithoutApproval, ReviewDecision, useDecides } from "../designs/DesignReview";
 import { NotesSection } from "../notes/NotesSection";
-import { DesignBadge, TaskBadge } from "./TaskBadge";
 import { TaskForm } from "./TaskForm";
-import { DueDate, useToggleDone } from "./TaskTick";
-import { TaskDescription } from "./taskFiles";
+import { TaskHistory } from "./TaskHistory";
+import { dueIn, useToggleDone } from "./TaskTick";
+import { TaskDescription, isLongDescription } from "./taskFiles";
 import { OPEN_STATUSES, finishedByApproval, useChangesTask, useManagesTask, useOpensProjects } from "./taskRights";
-import { ownerName, taskPath } from "./tasks";
+import { taskSteps } from "./taskSteps";
+import { isOverdue, ownerName, taskPath } from "./tasks";
+
+// A design task's steps come from its reviews too.
+function DesignSteps({ task, assignee }: { task: Task; assignee: string | null }) {
+  const { role } = useSignedIn();
+  const decides = useDecides(task);
+  const reviews = useDesignReviews(task.id).data;
+  const sends = useDesignSends(task.id, role === "admin").data;
+  return <StepLine steps={taskSteps(task, { assignee, decides, reviews, sends: role === "admin" ? sends : null })} />;
+}
 
 export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
   const opensProjects = useOpensProjects();
@@ -53,10 +63,19 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
       <dd>{value}</dd>
     </div>
   );
-  const assignee = task.assignee_id === userId ? "You" : (ownerName(task) ?? "Nobody yet");
+  const assignee = task.assignee_id === userId ? "you" : ownerName(task);
+  const inReview = task.design?.state === "in_review" && task.status !== "done";
+  const long = isLongDescription(task.description);
+  const edit = (what: string) =>
+    isAdmin && (
+      <Link to={`${taskPath(task)}/edit`} aria-label={`Edit ${what}`}>
+        Edit
+      </Link>
+    );
+  const description = <TaskDescription task={task} edit={edit("description")} section={long} />;
 
   return (
-    <>
+    <div className="record-page task-page">
       {/* Back to the project it's in, where it was most likely added from; otherwise My tasks. */}
       {task.project_id && task.project && opensProjects ? (
         <BackLink to={`/projects/${task.project_id}`}>{task.project.name}</BackLink>
@@ -66,30 +85,41 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
       <div className="page-head">
         <div className="title-block">
           <h1>
-            <span className="muted">#{task.number}</span> {task.title} <TaskBadge status={task.status} /> <DesignBadge task={task} />
+            <span className="muted">#{task.number}</span> {task.title}
           </h1>
-          <LabelTags links={task.labels} />
-          <p className="muted">
-            {[`For ${assignee === "You" ? "you" : assignee}`, task.due_date && `due ${formatDay(task.due_date)}`].filter(Boolean).join(", ")}
-          </p>
+          <div className="task-for">
+            <span className="muted">
+              {inReview ? (
+                <>
+                  Designed by <strong>{task.design!.designer_name ?? "the Designer"}</strong>, waiting for <strong>{assignee ?? "a review"}</strong>
+                </>
+              ) : (
+                <>
+                  For <strong>{assignee ?? "nobody yet"}</strong>
+                </>
+              )}
+            </span>
+            <LabelTags links={task.labels} />
+          </div>
         </div>
-        <CopyLink path={taskPath(task)} what={`task #${task.number}`} />
-        {canChange && (
-          <>
-            {/* A design task is done once its design is approved, in Design files below. */}
-            {!byApproval && (
-              <button type="button" className="primary step-button" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
-                {task.status === "done" ? "Reopen" : "Mark done"}
-              </button>
-            )}
-            {byApproval && task.status !== "done" && role === "admin" && task.design?.state !== "in_review" && <CloseWithoutApproval task={task} />}
-            {!(byApproval && task.status === "done") && (
-              <StatusSelect name="Task status" value={task.status} labels={byApproval ? OPEN_STATUSES : TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
-            )}
-          </>
-        )}
-        {isAdmin && (
-          <>
+        <div className="page-actions">
+          {task.design && <ReviewDecision task={task} />}
+          {canChange && (
+            <>
+              {/* A design task is done once its design is approved. */}
+              {!byApproval && (
+                <button type="button" className="primary step-button" disabled={toggle.isPending} onClick={() => toggle.mutate(task)}>
+                  {task.status === "done" ? "Reopen" : "Mark done"}
+                </button>
+              )}
+              {byApproval && task.status !== "done" && role === "admin" && !inReview && <CloseWithoutApproval task={task} />}
+              {!(byApproval && (task.status === "done" || inReview)) && (
+                <StatusSelect name="Task status" value={task.status} labels={byApproval ? OPEN_STATUSES : TASK_STATUSES} disabled={setStatus.isPending} onChange={(v) => setStatus.mutate(v)} />
+              )}
+            </>
+          )}
+          <CopyLink path={taskPath(task)} what={`task #${task.number}`} />
+          {isAdmin && (
             <button
               type="button"
               className="danger"
@@ -101,53 +131,59 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
             >
               Delete
             </button>
-          </>
-        )}
+          )}
+        </div>
       </div>
-      <div className="detail-grid stacked titles-outside">
-        <section className="card section half">
-          {/* Edit sits on the section it changes and opens a window over the page. */}
-          <div className="section-head">
-            <h2>Task details</h2>
-            {isAdmin && (
-              <Link to={`${taskPath(task)}/edit`} className="button small">
-                Edit
-              </Link>
+
+      <section className="card" aria-label="Progress and details">
+        {task.design ? <DesignSteps task={task} assignee={assignee} /> : <StepLine steps={taskSteps(task, { assignee, decides: false })} />}
+        <div className={long ? "record-facts two" : "record-facts"}>
+          <div>
+            <h3>Due</h3>
+            {task.due_date ? (
+              <>
+                <p className="big-day">{formatLongDay(task.due_date)}</p>
+                {task.status !== "done" && <p className={isOverdue(task) ? "overdue" : /^To/.test(daysAway(task.due_date)) ? "warn-text strong" : "muted"}>{dueIn(task.due_date)}</p>}
+              </>
+            ) : (
+              <>
+                <p className="big-day">No due date</p>
+                {isAdmin && task.status !== "done" && (
+                  <p>
+                    <Link to={`${taskPath(task)}/edit`}>Set a date</Link>
+                  </p>
+                )}
+              </>
             )}
           </div>
-          <dl className="details across">
-            {detail("Assigned to", assignee)}
-            {detail("Due", <DueDate task={task} />)}
-            {detail(
-              "Project",
-              task.project && task.project_id ? opensProjects ? <Link to={`/projects/${task.project_id}`}>{task.project.name}</Link> : task.project.name : <Dash />,
-            )}
-            {detail(
-              "Order",
-              task.order && task.order_id ? <Link to={`/customs/${task.order_id}`}>{task.order.margen_order_id}</Link> : <Dash />,
-            )}
-            {detail("Created by", task.created_by === userId ? "You" : (task.created_by_name ?? <Dash />))}
-            {detail("Created", formatDate(task.created_at))}
-            {task.completed_at && detail("Completed", formatDateTime(task.completed_at))}
-          </dl>
-        </section>
-        {/* The description in a section of its own; its Edit opens the same window as the details'. */}
-        <TaskDescription
-          task={task}
-          edit={
-            isAdmin && (
-              <Link to={`${taskPath(task)}/edit`} className="button small">
-                Edit
-              </Link>
-            )
-          }
-        />
-        {task.design && !(task.status === "done" && !task.design.folder_id) && <DesignFiles task={task} />}
+          <div>
+            <div className="fact-head">
+              <h3>Details</h3>
+              {edit("details")}
+            </div>
+            <dl className="facts">
+              {detail(
+                "Project",
+                task.project && task.project_id ? opensProjects ? <Link to={`/projects/${task.project_id}`}>{task.project.name}</Link> : task.project.name : <span className="muted">None</span>,
+              )}
+              {(role === "admin" || task.order) &&
+                detail("Order", task.order && task.order_id ? <Link to={`/customs/${task.order_id}`}>{task.order.margen_order_id}</Link> : <span className="muted">None</span>)}
+              {detail("Created", [formatDate(task.created_at), task.created_by === userId ? "by you" : task.created_by_name && `by ${task.created_by_name}`].filter(Boolean).join(", "))}
+              {task.completed_at && detail("Completed", formatDate(task.completed_at))}
+            </dl>
+          </div>
+          {!long && description}
+        </div>
+      </section>
+
+      {long && description}
+      {task.design && !(task.status === "done" && !task.design.folder_id) && <DesignFiles task={task} />}
+      <div className="record-row">
         <section className="card section">
           <NotesSection subject={{ task_id: task.id }} placeholder="Add a note: an update, a question, what's left to do…" />
         </section>
         <section className="card section">
-          <RecordHistory column="task_id" id={task.id} />
+          <TaskHistory taskId={task.id} />
         </section>
       </div>
       {editing && (
@@ -155,6 +191,6 @@ export function TaskPage({ task, editing }: { task: Task; editing: boolean }) {
           <TaskForm task={task} />
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

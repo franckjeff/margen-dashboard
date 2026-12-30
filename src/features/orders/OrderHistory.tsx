@@ -178,7 +178,7 @@ export function OrderHistory({ orderId }: { orderId: string }) {
         History <Count n={own.length} />
       </h2>
       {own.length ? (
-        <ol className="order-history">
+        <ol className="history-list">
           {(all ? own : own.slice(0, FIRST)).map((e) => {
             const { text, told } = sentenceOf(e);
             const changes = e.action.startsWith("item_")

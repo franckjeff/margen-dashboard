@@ -54,7 +54,7 @@ function ShippingForm({ order }: { order: Order }) {
 // its own steps of the status and the shipping details, and nothing else; the database enforces that too.
 export function FactoryOrderPage({ order }: { order: Order }) {
   return (
-    <div className="order-page">
+    <div className="record-page">
       <OrdersBackLink order={order} />
       <div className="page-head">
         <div className="title-block">
@@ -69,7 +69,7 @@ export function FactoryOrderPage({ order }: { order: Order }) {
       <OrderProgress order={order}>
         <OrderFacts order={order} factoryId />
       </OrderProgress>
-      <div className="order-row items-amount">
+      <div className="record-row items-amount">
         <section className="card section">
           <OrderLines order={order} canEdit={false} />
         </section>
@@ -89,7 +89,7 @@ export function FactoryOrderPage({ order }: { order: Order }) {
 // What a club user sees: their order's status, shipping and items, read only, with no factory details.
 export function ClubOrderPage({ order }: { order: Order }) {
   return (
-    <div className="order-page">
+    <div className="record-page">
       <OrdersBackLink order={order} />
       <div className="page-head">
         <div className="title-block">
@@ -103,7 +103,7 @@ export function ClubOrderPage({ order }: { order: Order }) {
       <OrderProgress order={order}>
         <OrderFacts order={order} />
       </OrderProgress>
-      <div className="order-row items-amount">
+      <div className="record-row items-amount">
         <section className="card section">
           <OrderLines order={order} canEdit={false} />
         </section>

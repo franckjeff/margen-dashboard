@@ -260,11 +260,11 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
         <p>
           {kind === "designer" ? (
             <>
-              Click <Ui>Add</Ui> on <Ui>Tasks</Ui> to make one:
+              Click <Ui>Add task</Ui> on <Ui>Tasks</Ui> to make one:
             </>
           ) : (
             <>
-              Click <Ui>Create a task</Ui> on your Dashboard, or <Ui>Add</Ui> on <Ui>Tasks</Ui>, to make one:
+              Click <Ui>Create a task</Ui> on your Dashboard, or <Ui>Add task</Ui> on <Ui>Tasks</Ui>, to make one:
             </>
           )} give it a title, who
           it&apos;s for, and if you like a due date, labels and details.{" "}
@@ -273,7 +273,7 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
             : "It can be for you, or for an admin or Marketing user at MARGEN, who gets an email."}{" "}
           {marketing &&
             "A task you give to a Designer gets the Design label by itself, and asks for its OneDrive folder, among those an admin approved for them. When they send a version for review, the task comes back to you: approve it, which marks the task done, or ask for changes with a note and any screenshots. "}
-          You can change or reassign the tasks you created; <em>Given by me</em> on <Ui>My tasks</Ui> lists the ones you gave to
+          You can change or reassign the tasks you created; the <Ui>Given by me</Ui> tab on <Ui>Tasks</Ui> lists the ones you gave to
           someone else.
         </p>
       )}
@@ -290,7 +290,7 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
         admin, or whoever manages its project, can change a task&apos;s title, date or details, or delete it.
       </p>
       <p>
-        To see your tasks by project, switch to <Ui>Project</Ui> at the top of <Ui>My tasks</Ui>. Tasks in no project are
+        To see your tasks by project, click <Ui>Project</Ui> beside <em>Group by</em> on <Ui>My tasks</Ui>. Tasks in no project are
         listed last.
       </p>
     </>
@@ -315,8 +315,8 @@ function ProjectsSection({ marketing }: { marketing: boolean }) {
             Admins in the section of that name.
           </p>
           <p>
-            You also see everyone else&apos;s projects and tasks: <Ui>Projects</Ui> lists them all, and <Ui>All tasks</Ui> on My
-            tasks shows every task. On a project you don&apos;t run you can read everything and add notes, but not change it or
+            You also see everyone else&apos;s projects and tasks: <Ui>Projects</Ui> lists them all, and the <Ui>All tasks</Ui> tab on
+            Tasks shows every task. On a project you don&apos;t run you can read everything and add notes, but not change it or
             its tasks, apart from ticking off the ones you&apos;re given.
           </p>
           <p>

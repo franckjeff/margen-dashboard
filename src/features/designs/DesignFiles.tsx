@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useState } from "react";
 import { useConfirm } from "../../components/Confirm";
 import { Dialog } from "../../components/Dialog";
+import { DeleteIcon, DownloadIcon } from "../../components/FileIcons";
 import { useNotice } from "../../components/Notice";
 import { useDrop } from "../../components/useDrop";
 import { invalidate, useDbAction } from "../../data/mutations";
@@ -11,7 +12,7 @@ import { messageOf } from "../../lib/supabase";
 import { fileSize } from "../orders/OrderFiles";
 import { inParallel } from "../orders/orderFileUpload";
 import { type DesignFile, type Folder, type FolderRef, type Overview, type SubFolder, type Version, addDesignFile, callDesigns, openDesignFile, showPath } from "./designApi";
-import { ReviewPanel, SendForReview, useDesignOverview } from "./DesignReview";
+import { EarlierReviews, ReviewPanel, SendForReview, useDesignOverview } from "./DesignReview";
 import { FilePreview } from "./FilePreview";
 import { FolderIcon, type FolderChoice, FolderPick, folderProblem, Trail, chooseFolder } from "./FolderPick";
 
@@ -164,7 +165,10 @@ export function DesignFiles({ task }: { task: Task }) {
           )}
         </div>
       </div>
-      <ReviewPanel task={task} overview={data} />
+      <div className="design-review">
+        <ReviewPanel task={task} overview={data} />
+        <EarlierReviews task={task} />
+      </div>
       {overview.isPending ? (
         <div className="design-loading" role="status">
           Opening the design&apos;s folder in OneDrive…
@@ -372,26 +376,28 @@ function FolderView({ folder, version, home = false }: { folder: FolderRef; vers
         return <FolderNode key={f.id} folder={f} version={v ?? version} own={Boolean(v)} open={Boolean(v && v.id === latest?.id)} />;
       })}
       {files.length > 0 && (
-        <ul className="file-list">
+        <ul className="file-rows">
           {files.map((f) => (
             <li key={f.id}>
               <FilePreview className="file-thumb" name={f.name} src={f.preview} />
-              <span className="file-name">
-                {f.name}
-                <span className="muted small block">{[fileSize(f.size), f.modified_at && formatDate(f.modified_at), f.added_by].filter(Boolean).join(" · ")}</span>
+              <span className="file-about">
+                <span className="file-name">{f.name}</span>
+                <span className="muted small">{[f.added_by, f.modified_at && formatDate(f.modified_at), fileSize(f.size)].filter(Boolean).join(", ")}</span>
               </span>
               <span className="file-actions">
-                <button type="button" className="small" onClick={() => void openDesignFile(task.id, f.id).catch((e) => notify("error", `Couldn't download ${f.name}: ${messageOf(e)}`))}>
-                  Download
+                <button type="button" className="icon-action" aria-label={`Download ${f.name}`} title="Download" onClick={() => void openDesignFile(task.id, f.id).catch((e) => notify("error", `Couldn't download ${f.name}: ${messageOf(e)}`))}>
+                  <DownloadIcon />
                 </button>
                 {f.can_delete && (
                   <button
                     type="button"
-                    className="small danger"
+                    className="icon-action danger"
+                    aria-label={`Delete ${f.name}`}
+                    title="Delete"
                     disabled={remove.isPending}
                     onClick={async () => (await ask(`Delete ${f.name}?\n\nIt goes to the OneDrive recycle bin, where it can be restored.`)) && remove.mutate(f)}
                   >
-                    Delete
+                    <DeleteIcon />
                   </button>
                 )}
               </span>

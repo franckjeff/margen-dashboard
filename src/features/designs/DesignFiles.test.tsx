@@ -183,7 +183,7 @@ describe("deleting a file", () => {
     serve({ overview: overview({ versions: [], latest_files: [] }), folder: { ...folder("f"), folders: [], files: [f("wrong", true), f("sent", false)] } });
     show(<DesignFiles task={task()} />);
     await screen.findByText("sent.ai");
-    const buttons = screen.getAllByRole("button", { name: "Delete" });
+    const buttons = screen.getAllByRole("button", { name: /^Delete/ });
     expect(buttons).toHaveLength(1);
     await userEvent.click(buttons[0]);
     expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining("Delete wrong.ai?"));
@@ -326,7 +326,7 @@ describe("the review", () => {
     show(<DesignFiles task={task("in_review", "sam")} />);
     await userEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
     expect(server.rpc).toHaveBeenCalledWith("decide_design_review", { p_review: "r1", p_decision: "withdrawn", p_note: "" });
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve V2" })).toBeNull();
   });
 
   it("needs a note to ask for changes", async () => {
@@ -380,7 +380,7 @@ describe("the review", () => {
     server.rows.design_reviews = [review(), asked];
     serve({ overview: inReview() });
     show(<DesignFiles task={task("in_review", "sam")} />);
-    expect(await screen.findByText("Changes asked for before (1)")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Earlier reviews" })).toBeInTheDocument();
     expect(await screen.findByRole("img", { name: "client.png", hidden: true })).toBeInTheDocument();
   });
 
@@ -389,7 +389,7 @@ describe("the review", () => {
     server.rows.design_reviews = [review()];
     serve({ overview: inReview(["logo.ai was changed"]) });
     show(<DesignFiles task={task("in_review", "mia")} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve V2" }));
     expect(await within(screen.getByRole("dialog")).findByText(/logo\.ai was changed/)).toBeInTheDocument();
   });
 
@@ -421,7 +421,7 @@ describe("the review", () => {
     serve({ overview: inReview() });
     show(<DesignFiles task={task("in_review", "sam")} />);
     expect(await screen.findByText("V2 is in review")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve V2" })).toBeNull();
   });
 });
 
@@ -462,7 +462,7 @@ describe("sending an approved design to an order", () => {
   }
   afterEach(() => server.rpc.mockReset());
   const openApprove = async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve V2" }));
     return screen.findByRole("dialog", { name: "Approve V2" });
   };
 

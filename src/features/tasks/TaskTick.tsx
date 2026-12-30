@@ -1,4 +1,5 @@
 import { useSignedIn } from "../../auth/AuthProvider";
+import { daysAway } from "../../components/StepLine";
 import { Dash } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import type { Task } from "../../data/queries";
@@ -11,6 +12,20 @@ import { isOverdue } from "./tasks";
 
 export const DueDate = ({ task }: { task: Task }) =>
   task.due_date ? <span className={isOverdue(task) ? "due overdue" : "due"}>{formatDay(task.due_date)}</span> : <Dash />;
+
+// "15 days late", "Today" or "In 5 days".
+export const dueIn = (day: string, today?: string) => daysAway(day, today).replace(/ago$/, "late");
+
+// When a task is due, with how far off that is under it while it's open.
+export function DueWithDays({ task }: { task: Task }) {
+  if (!task.due_date) return <span className="muted">No date</span>;
+  return (
+    <span className="due-days">
+      <DueDate task={task} />
+      {task.status !== "done" && <span className={isOverdue(task) ? "small overdue" : "small muted"}>{dueIn(task.due_date)}</span>}
+    </span>
+  );
+}
 
 // Marks a task done, or back to do.
 export function useToggleDone() {

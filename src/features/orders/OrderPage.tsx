@@ -62,7 +62,7 @@ export function OrderPage({ order, editing }: { order: Order; editing: boolean }
   };
 
   return (
-    <div className="order-page">
+    <div className="record-page">
       <OrdersBackLink order={order} />
       <div className="page-head">
         <div className="title-block">
@@ -115,7 +115,7 @@ export function OrderPage({ order, editing }: { order: Order; editing: boolean }
           }
         />
       </OrderProgress>
-      <div className="order-row items-amount">
+      <div className="record-row items-amount">
         <section className="card section">
           <OrderLines order={order} canEdit />
         </section>
@@ -124,8 +124,8 @@ export function OrderPage({ order, editing }: { order: Order; editing: boolean }
         </section>
       </div>
       <OrderFiles order={order} />
-      <div className="order-row">
-        <div className="order-column">
+      <div className="record-row">
+        <div className="record-column">
           <section className="card section">
             <OrderNotes order={order} />
           </section>

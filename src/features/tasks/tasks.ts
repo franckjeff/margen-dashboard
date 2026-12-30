@@ -37,6 +37,11 @@ export function dueGroup(task: Groupable, today = localDay()): DueGroup {
   return "later";
 }
 
+// A design someone sent this person to review. The task is theirs until they've decided.
+type Reviewable = { status: string; assignee_id: string | null; design?: { state: string | null; designer_id: string | null } | null };
+export const isToReview = (task: Reviewable, userId: string | null | undefined) =>
+  task.status !== "done" && task.design?.state === "in_review" && task.assignee_id === userId && task.design.designer_id !== userId;
+
 export const isOverdue = (task: Groupable, today = localDay()) => dueGroup(task, today) === "overdue";
 
 // The tasks in each group, in the groups' order. Each group keeps the order it was given (due soonest first).

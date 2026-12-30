@@ -66,7 +66,7 @@ export function LabelFilter({ value, onChange }: { value: string; onChange: (id:
   const current = all.some((l) => l.id === value) ? value : "";
   if (!all.length) return null;
   return (
-    <select className="filter" aria-label="Filter by label" value={current} onChange={(e) => onChange(e.target.value)}>
+    <select className={current ? "filter on" : "filter"} aria-label="Filter by label" value={current} onChange={(e) => onChange(e.target.value)}>
       <option value="">All labels</option>
       {all.map((l) => (
         <option key={l.id} value={l.id}>

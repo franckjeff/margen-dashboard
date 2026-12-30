@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
+import { DeleteIcon, DownloadIcon } from "../../components/FileIcons";
 import { useConfirm } from "../../components/Confirm";
 import { useNotice } from "../../components/Notice";
 import { type Order, useOrderHistory } from "../../data/queries";
@@ -356,15 +357,11 @@ function FilePart({ order, part, admin, approvals }: { order: Order; part: Part;
                 </div>
                 <span className="file-actions">
                   <button type="button" className="icon-action" aria-label={`Download ${file.name}`} title="Download" disabled={busy === file.id} onClick={() => void download(file)}>
-                    <svg viewBox="0 0 20 20" aria-hidden="true">
-                      <path d="M10 3v9m-4-4 4 4 4-4M4 16.5h12" />
-                    </svg>
+                    <DownloadIcon />
                   </button>
                   {part.can_delete && !approved && (
                     <button type="button" className="icon-action danger" aria-label={`Delete ${file.name}`} title="Delete" disabled={busy === file.id} onClick={() => void remove(file)}>
-                      <svg viewBox="0 0 20 20" aria-hidden="true">
-                        <path d="M4 5.5h12M8 5V3.5h4V5M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5" />
-                      </svg>
+                      <DeleteIcon />
                     </button>
                   )}
                 </span>

@@ -45,7 +45,7 @@ const show = () => {
     <QueryClientProvider client={new QueryClient()}>
       <NoticeProvider>
         <NoticeBar />
-        <TaskDescription task={{ id: "t1", description: "Old text" } as Task} edit={null} />
+        <TaskDescription task={{ id: "t1", description: "Old text" } as Task} edit={null} section />
       </NoticeProvider>
     </QueryClientProvider>,
   );

@@ -18,7 +18,7 @@ const REVIEW_TABLES = ["tasks", "design_reviews"] as const;
 
 // Whether the signed-in person may decide on this task's design: its reviewer, or any admin. The database checks too,
 // and refuses automation accounts.
-function useDecides(task: Task) {
+export function useDecides(task: Task) {
   const { role, userId } = useSignedIn();
   return role === "admin" || (role === "marketing" && task.design?.reviewer_id === userId);
 }
@@ -142,32 +142,94 @@ function Said({ review }: { review: DesignReview }) {
   );
 }
 
-// The version being reviewed, or the approved one: its files large enough to judge, and the decision.
-export function ReviewPanel({ task, overview }: { task: Task; overview: Overview | undefined }) {
-  const { role, userId } = useSignedIn();
+// The latest review and where the design stands. A decision changes the task and its review, which load again one after
+// the other. Until they agree, what was there stays: taking it away and putting it back flickers, and closes its windows.
+function useReviewNow(task: Task) {
   const reviews = useDesignReviews(task.id);
-  const decides = useDecides(task);
-  const { notify } = useNotice();
-  const [asking, setAsking] = useState(false);
-  const [large, setLarge] = useState<ReviewFile | null>(null);
-  // The window that approves a version, or sends an approved one to an order. It keeps its own review, as the panel's changes.
-  const [deciding, setDeciding] = useState<{ review: DesignReview; approve: boolean } | null>(null);
-  // Saved from here, not from its window: the panel redraws as the review changes, which would lose the window's closing.
-  const decide = useDecision(task);
-  // Loaded with the rest, so the order's line doesn't come in after the approval.
-  useDesignSends(task.id, role === "admin");
   const current = { latest: reviews.data?.find((r) => r.status !== "withdrawn"), state: task.design?.state };
-  // A decision changes the task and its review, which load again one after the other. Until they agree, what was there
-  // stays: taking the panel away and putting it back flickers, and closes its windows.
   const agree = !current.state || current.latest?.status === current.state;
   const [settled, setSettled] = useState<typeof current | null>(null);
   if (agree && (settled?.latest !== current.latest || settled?.state !== current.state)) setSettled(current);
-  const { latest, state } = (agree ? current : settled) ?? {};
+  return (agree ? current : settled) ?? { latest: undefined, state: undefined };
+}
+
+// Approve and Ask for changes, for whoever decides, with their windows. Drawn even when there's nothing to decide, so a
+// window stays while what it saved changes the review.
+export function ReviewDecision({ task }: { task: Task }) {
+  const decides = useDecides(task);
+  const overview = useDesignOverview(task).data;
+  const { latest, state } = useReviewNow(task);
+  const decide = useDecision(task);
+  const [approving, setApproving] = useState<DesignReview | null>(null);
+  const [asking, setAsking] = useState<DesignReview | null>(null);
+  const now = approving && overview?.review?.id === approving.id ? overview.review : null;
+  return (
+    <>
+      {decides && state === "in_review" && latest && (
+        <>
+          <button type="button" className="primary step-button" onClick={() => setApproving(latest)}>
+            Approve {latest.version_name}
+          </button>
+          <button type="button" onClick={() => setAsking(latest)}>
+            Ask for changes
+          </button>
+        </>
+      )}
+      {approving && <ApproveDialog task={task} review={approving} approve files={now?.files} changed={now?.changed ?? []} onClose={() => setApproving(null)} />}
+      {asking && (
+        <ChangesDialog
+          task={task}
+          review={asking}
+          saving={decide.isPending}
+          onSave={(note, pictures) => decide.mutate({ review: asking, decision: "changes_requested", note, pictures }, { onSuccess: () => setAsking(null) })}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </>
+  );
+}
+
+// What was said on the versions sent before the one shown, newest first.
+export function EarlierReviews({ task }: { task: Task }) {
+  const reviews = useDesignReviews(task.id);
+  const { latest, state } = useReviewNow(task);
+  const earlier = (reviews.data ?? []).filter((r) => r.status !== "in_review" && !(state && r.id === latest?.id));
+  if (!earlier.length) return null;
+  const who = (r: DesignReview) =>
+    r.status === "withdrawn" ? `taken back by ${r.sent_by_name ?? "the Designer"}` : `${r.decided_by_name ?? "MARGEN"} ${r.status === "approved" ? "approved it" : "asked for changes"}`;
+  return (
+    <div className="earlier-reviews">
+      <h3>Earlier reviews</h3>
+      <ol>
+        {earlier.map((r) => (
+          <li key={r.id}>
+            <p>
+              <strong>{r.version_name}</strong>, {who(r)}
+            </p>
+            <p className="muted small">{formatDateTime(r.decided_at ?? r.sent_at)}</p>
+            <Said review={r} />
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+// The version being reviewed, or the approved one: its files large enough to judge, and the decision.
+export function ReviewPanel({ task, overview }: { task: Task; overview: Overview | undefined }) {
+  const { role, userId } = useSignedIn();
+  const { notify } = useNotice();
+  const [large, setLarge] = useState<ReviewFile | null>(null);
+  // The window that sends an approved version to an order. It keeps its own review, as the panel's changes.
+  const [sending, setSending] = useState<DesignReview | null>(null);
+  const decide = useDecision(task);
+  // Loaded with the rest, so the order's line doesn't come in after the approval.
+  useDesignSends(task.id, role === "admin");
+  const { latest, state } = useReviewNow(task);
   if (!state || !latest) return null;
   const mine = role === "designer" && task.design?.designer_id === userId;
   const now = overview?.review?.id === latest.id ? overview.review : null;
   const changed = now?.changed ?? [];
-  const earlier = reviews.data!.filter((r) => r.status === "changes_requested" && r.id !== latest.id);
 
   return (
     <div className={`review-panel ${state}`}>
@@ -181,19 +243,6 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
       </p>
       {state === "in_review" && latest.message && <blockquote className="pre-line">{latest.message}</blockquote>}
       {state !== "in_review" && <Said review={latest} />}
-      {state !== "changes_requested" && earlier.length > 0 && (
-        <details className="review-earlier">
-          <summary>Changes asked for before ({earlier.length})</summary>
-          {earlier.map((r) => (
-            <div key={r.id}>
-              <p className="field-label">
-                On {r.version_name}, {formatDateTime(r.decided_at ?? r.sent_at)}
-              </p>
-              <Said review={r} />
-            </div>
-          ))}
-        </details>
-      )}
       {state !== "changes_requested" && (
         <>
           {changed.length > 0 && (
@@ -219,36 +268,16 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
           </ul>
         </>
       )}
-      {state === "in_review" && (decides || mine) && (
-        <div className="form-actions">
-          {decides && (
-            <>
-              <button type="button" className="primary" onClick={() => setDeciding({ review: latest, approve: true })}>
-                Approve
-              </button>
-              <button type="button" onClick={() => setAsking(true)}>
-                Ask for changes
-              </button>
-            </>
-          )}
-          {mine && (
-            <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ review: latest, decision: "withdrawn", note: "" })}>
-              Withdraw
-            </button>
-          )}
-        </div>
-      )}
-      {state === "approved" && <OrderChoice task={task} review={latest} onSend={() => setDeciding({ review: latest, approve: false })} />}
-      {deciding && <ApproveDialog task={task} {...deciding} files={now?.files} changed={changed} onClose={() => setDeciding(null)} />}
-      {asking && (
-        <ChangesDialog
-          task={task}
-          review={latest}
-          saving={decide.isPending}
-          onSave={(note, pictures) => decide.mutate({ review: latest, decision: "changes_requested", note, pictures }, { onSuccess: () => setAsking(false) })}
-          onClose={() => setAsking(false)}
-        />
-      )}
+      <div className="form-actions review-decide">
+        <ReviewDecision task={task} />
+        {mine && state === "in_review" && (
+          <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ review: latest, decision: "withdrawn", note: "" })}>
+            Withdraw
+          </button>
+        )}
+      </div>
+      {state === "approved" && <OrderChoice task={task} review={latest} onSend={() => setSending(latest)} />}
+      {sending && <ApproveDialog task={task} review={sending} approve={false} files={now?.files} changed={changed} onClose={() => setSending(null)} />}
       {large && (
         <Dialog title={large.name} onClose={() => setLarge(null)}>
           <img className="review-large" src={large.large ?? large.preview ?? ""} alt={large.name} />

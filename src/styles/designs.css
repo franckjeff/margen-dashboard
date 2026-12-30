@@ -35,13 +35,21 @@
 .check-line input { width: auto; flex: none; margin-top: 3px; }
 .price-warning, .review-changed { padding: 10px 12px; border-left: 3px solid var(--danger); background: var(--surface-dim); }
 
-.review-panel { margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--border); border-left: 4px solid var(--ocean); border-radius: 6px; }
+/* The version being looked at, with what was said on the earlier ones beside it. */
+.design-review { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px 32px; align-items: start; margin-bottom: 16px; }
+.form-actions.review-decide > button { flex: none; }
+.review-files .link-button { padding: 0; }
+.design-review:empty, .review-decide:empty { display: none; }
+.earlier-reviews ol { list-style: none; margin: 0; padding: 0; }
+.earlier-reviews li { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.earlier-reviews li:last-child { border-bottom: 0; }
+.earlier-reviews p { margin: 0; }
+.earlier-reviews blockquote { margin: 6px 0 0; overflow-wrap: anywhere; }
+.design-files .file-rows li { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.review-panel { padding: 14px 16px; border: 1px solid var(--border); border-left: 4px solid var(--ocean); border-radius: 6px; }
 .review-panel.changes_requested { border-left-color: var(--danger); }
 .review-panel h3 { margin: 0 0 2px; }
 .review-panel blockquote { margin: 10px 0; padding-left: 12px; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
-.review-earlier { margin: 10px 0; }
-.review-earlier > summary { cursor: pointer; }
-.review-earlier > div { margin-top: 10px; }
 .review-files { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .review-files li { display: grid; gap: 4px; min-width: 0; align-content: start; }
 .review-files .link-button { overflow-wrap: anywhere; text-align: left; }
@@ -50,7 +58,6 @@
 .review-large { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; background: #fff; }
 @media (max-width: 700px) {
   .folder-node > .folder-view { padding-left: 12px; }
-  .design-files .file-list .file-actions { margin-left: 0; }
 }
 /* A window opened from a table's row keeps its own wrapping, not the row's. */
 td .dialog { white-space: normal; text-align: left; }

@@ -37,3 +37,12 @@ export function useDesignReviews(taskId: string) {
     queryFn: async () => unwrap(await supabase.from("design_reviews").select("*, pictures:files(id, name)").eq("task_id", taskId).order("sent_at", { ascending: false })) as unknown as DesignReview[],
   });
 }
+
+// The version waiting for a review on each design task that has one, by task.
+export function useVersionsInReview(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.versionsInReview,
+    enabled,
+    queryFn: async () => new Map(unwrap(await supabase.from("design_reviews").select("task_id, version_name").eq("status", "in_review")).map((r) => [r.task_id, r.version_name])),
+  });
+}

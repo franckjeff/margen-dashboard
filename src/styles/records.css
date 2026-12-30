@@ -90,13 +90,6 @@ h1.mono { font-size: 1.4rem; font-weight: 500; }
   .page-head .filter { flex: 0 1 150px; min-width: 88px; text-overflow: ellipsis; }
   .page-head .search { flex: 0 1 210px; min-width: 120px; }
 }
-/* Tasks (the list with the Show choice) keeps its title, filters and buttons on one line on wide screens, the filters
-   shrinking to fit. */
-@media (min-width: 1200px) {
-  .page-head:has(> select[aria-label="Show"]) { flex-wrap: nowrap; }
-  .page-head:has(> select[aria-label="Show"]) > h1 { flex: none; white-space: nowrap; }
-  .page-head:has(> select[aria-label="Show"]) > .view-switch { flex: none; }
-}
 /* Events' filters keep their full width ("All months", "All athletes") and wrap onto a second line when needed. */
 @media (min-width: 861px) {
   .page-head:has(> select[aria-label="Filter by month"]) .filter { flex: 0 0 auto; min-width: 0; }

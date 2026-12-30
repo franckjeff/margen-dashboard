@@ -8,6 +8,9 @@ import { ownerName } from "./tasks";
 // The project filter's choice for tasks in no project.
 const NONE = "none";
 
+// A filter that narrows the list stands out from those left on All.
+const filterClass = (narrows: boolean) => (narrows ? "filter on" : "filter");
+
 // The filters every Tasks view shares (status, project, label, and on All tasks and Given by me the owner),
 // remembered while switching between All tasks, My tasks and Given by me.
 export function useTaskFilters(tasks: Task[]) {
@@ -29,12 +32,12 @@ export function useTaskFilters(tasks: Task[]) {
     (!byOwner || ownerNow === "" || t.assignee_id === ownerNow);
   const controls = (
     <>
-      <select className="filter" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+      <select className={filterClass(status !== "")} aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="open">Not done</option>
         <Options labels={TASK_STATUSES} />
         <option value="">All statuses</option>
       </select>
-      <select className="filter" aria-label="Filter by project" value={projectNow} onChange={(e) => setProject(e.target.value)}>
+      <select className={filterClass(projectNow !== "")} aria-label="Filter by project" value={projectNow} onChange={(e) => setProject(e.target.value)}>
         <option value="">All projects</option>
         {projects.map(([id, name]) => (
           <option key={id} value={id}>
@@ -47,7 +50,7 @@ export function useTaskFilters(tasks: Task[]) {
     </>
   );
   const ownerFilter = (
-    <select className="filter" aria-label="Filter by owner" value={ownerNow} onChange={(e) => setOwner(e.target.value)}>
+    <select className={filterClass(ownerNow !== "")} aria-label="Filter by owner" value={ownerNow} onChange={(e) => setOwner(e.target.value)}>
       <option value="">All owners</option>
       {owners.map(([id, name]) => (
         <option key={id} value={id}>

@@ -9,8 +9,51 @@
   .inline-select { flex-wrap: wrap; }
   .inline-select .view-switch { flex-wrap: wrap; max-width: 100%; }
 }
-.my-tasks .task-group + .task-group { margin-top: 18px; }
-.my-tasks .task-group h2 { margin-bottom: 6px; }
+.my-tasks .task-group + .task-group { margin-top: 30px; }
+.my-tasks .task-group h2 { margin-bottom: 10px; }
+.my-tasks .card.empty { margin: 0; padding: 22px 26px; }
+/* Tasks' own rows: the title over its project, where it stands, and when it's due. */
+.my-tasks .task-list { border-top: 0; }
+.my-tasks .task-row { gap: 18px; padding: 13px 24px; }
+.my-tasks .task-row:last-child { border-bottom: 0; }
+.my-tasks .show-all { display: block; width: 100%; padding: 13px 24px; border-top: 1px solid var(--border); text-align: left; }
+.task-about { display: grid; flex: 1; min-width: 0; }
+.my-tasks .task-title { font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+.my-tasks .task-row > :last-child { flex: 0 0 116px; justify-items: end; text-align: right; }
+.due-days { display: grid; line-height: 1.45; }
+.overdue { color: var(--danger); }
+.owner { display: inline-flex; align-items: center; gap: 9px; }
+.owner-initial { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: color-mix(in srgb, var(--ocean) 12%, var(--surface)); color: var(--ocean); font-size: 0.72rem; font-weight: 700; }
+@media (min-width: 601px) {
+  .tasks-page td { padding-top: 12px; padding-bottom: 12px; }
+}
+.tasks-page .task-cell .task-title-link { font-weight: 500; }
+/* A task's page: who it's for, and its description beside the details. */
+.task-for { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.task-for strong { color: var(--text); font-weight: 600; }
+.task-page .add-files { margin: 12px 0 0; }
+.task-page .add-files label { display: inline; cursor: pointer; }
+.task-page .page-head { flex-wrap: nowrap; }
+.task-page .page-head h1 { display: block; }
+.task-page .page-head h1 > .muted { margin-right: 0; }
+.page-actions { display: flex; flex: none; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; max-width: 62%; }
+.task-page .task-description .section-head a { color: var(--ocean); font-weight: 500; }
+/* Where a task stands, as quiet tags in sentence case. */
+.tasks-page .status { padding: 3px 9px; font: 600 0.75rem/1.5 var(--body); letter-spacing: 0; text-transform: none; }
+.tasks-page .status.tone-yellow { background: color-mix(in srgb, var(--ocean) 12%, var(--surface)); color: var(--ocean); }
+@media (max-width: 1000px) {
+  .task-page .page-head { flex-wrap: wrap; }
+  .page-actions { max-width: 100%; justify-content: flex-start; }
+}
+@media (max-width: 600px) {
+  .my-tasks .task-row { gap: 4px 12px; padding: 14px 16px; align-items: flex-start; }
+  .my-tasks .task-about { flex-basis: calc(100% - 40px); }
+  .my-tasks .task-meta { flex: 1 1 0; }
+  .my-tasks .task-row > :last-child { flex: 0 0 auto; }
+  .list-tools > .group-by, .list-tools > .user-actions { margin-left: 0; }
+  .list-tools .filter { order: 0; max-width: none; }
+  .tasks-page td.tick-cell { width: auto; }
+}
 .task-group-overdue h2 { color: var(--danger); }
 .task-group-done h2 .link-button { color: inherit; text-decoration: none; font-weight: inherit; }
 .task-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }

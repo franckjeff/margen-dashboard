@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { todayIso } from "../../components/DatePicker";
+import { type Step, StepLine, daysAway, formatLongDay } from "../../components/StepLine";
 import { type Order, type OrderEvent, useOrderHistory } from "../../data/queries";
 import { CLUB_STATUSES, ORDER_STATUSES, clubStatus } from "../../lib/constants";
-import { formatDate, formatDay, plural } from "../../lib/format";
+import { formatDate, formatDay } from "../../lib/format";
 import { ORDER_STEPS } from "../../lib/statusFlow";
 import { type Approvals, documentLabel, useOrderApprovals } from "./OrderApprovals";
 import { OrderDelivery } from "./OrderDelivery";
@@ -16,9 +17,6 @@ import { isReady, readinessOf } from "./readiness";
 // goes. Admins, factories and clubs each see it with what they're allowed to know.
 
 type Viewer = "admin" | "factory" | "club";
-// waits: someone has to act for the order to move on. warn: something to look at on a step already done.
-export type Step = { key: string; label: string; state: "done" | "current" | "later"; note?: string; waits?: boolean; warn?: string };
-
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 // The day an order last moved to a status, from its history, which only admins read.
@@ -100,16 +98,6 @@ export function stepsOf(order: Order, viewer: Viewer, approvals?: Approvals | nu
   });
 }
 
-const STATE_NAMES = { done: "Done", current: "Now", later: "Later" };
-
-// "In 24 days", counted from today, for the day an order is needed.
-export function daysAway(day: string, today = todayIso()): string {
-  const n = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
-  if (n === 0) return "Today";
-  if (n === 1) return "Tomorrow";
-  return n > 0 ? `In ${n} days` : `${plural(-n, "day")} ago`;
-}
-
 export function OrderProgress({ order, children }: { order: Order; children: ReactNode }) {
   const { role } = useSignedIn();
   const viewer: Viewer = role === "admin" || role === "factory" ? role : "club";
@@ -124,7 +112,7 @@ export function OrderProgress({ order, children }: { order: Order; children: Rea
       ) : (
         <FactorySteps order={order} />
       )}
-      <div className="order-facts">{children}</div>
+      <div className="record-facts">{children}</div>
     </section>
   );
 }
@@ -137,26 +125,6 @@ function AdminSteps({ order }: { order: Order }) {
 
 function FactorySteps({ order }: { order: Order }) {
   return <StepLine steps={stepsOf(order, "factory", useOrderApprovals(order).data)} />;
-}
-
-function StepLine({ steps }: { steps: Step[] }) {
-  return (
-    <ol className="step-line">
-      {steps.map((s) => (
-        <li key={s.key} className={s.state} aria-current={s.state === "current" ? "step" : undefined}>
-          <span className="step-dot" aria-hidden="true" />
-          <div>
-            <strong>
-              {s.label}
-              <span className="sr-only"> ({STATE_NAMES[s.state]})</span>
-            </strong>
-            {s.note && <span className={s.waits ? "step-note waits" : "step-note"}>{s.note}</span>}
-            {s.warn && <span className="step-note waits">{s.warn}</span>}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 // The three columns under the line. action: what changes the details, for admins.
@@ -208,5 +176,3 @@ export function OrderFacts({ order, action, linkEvent = false, factoryId = false
     </>
   );
 }
-
-const formatLongDay = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });

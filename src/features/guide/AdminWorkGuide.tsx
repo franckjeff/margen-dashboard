@@ -8,7 +8,7 @@ export function AdminTasksSection() {
     <>
       <p>
         <Link to="/tasks">Tasks</Link> are to-dos for one person: you, another admin, or a factory, Marketing, Designer, Athlete or Dealer user
-        (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add</Ui> (or <Ui>Create a task</Ui> on the Dashboard), give the task a title, choose who
+        (someone with one of those accounts; a factory contact without an account can't get tasks). Click <Ui>Add task</Ui> (or <Ui>Create a task</Ui> on the Dashboard), give the task a title, choose who
         it's for, and if you like a due date, its project, the order it's about and a description. The description can hold
         pictures (<Ui>Picture</Ui>, or paste or drop them in, when adding the task or later with <Ui>Edit</Ui>; take one out and
         save, and it's deleted for good); the person it's for sees them, and the
@@ -18,17 +18,18 @@ export function AdminTasksSection() {
       </p>
       <ul>
         <li>
-          <Ui>Tasks</Ui> opens on <em>My tasks</em>: your own tasks by when they're due: Overdue, Today, Next 7 days, Later and No due date, or by
-          project with <Ui>Project</Ui>. Click the round tick to mark one done; done tasks fold away under <em>Completed</em>.
+          <Ui>Tasks</Ui> opens on <em>My tasks</em>: first the designs waiting for your review, then your other tasks by when they're due: Overdue, Today,
+          Next 7 days, Later and No due date. Under <em>Group by</em>, <Ui>Project</Ui> sorts them by project instead. The line under the title sums up what needs you. Click the round tick to mark one done; done tasks fold away under <em>Completed</em>.
         </li>
         <li>
-          To see everyone's, choose <Ui>All tasks</Ui> at the top: one table with when each is due and was created, filters by status, project,
+          To see everyone's, click the <Ui>All tasks</Ui> tab: one table with when each is due and was created, filters by status, project,
           label and owner (who has the task), sorting and tick boxes to delete. To see one person's, choose them under <em>All owners</em>. It starts with the tasks
-          not done yet; choose another status in the filter.
+          not done yet; choose another status in the filter. <Ui>Given by me</Ui> lists the ones you gave to others, by person.
         </li>
         <li>
-          A task's page has its details and its notes, where you and the person it's for can write updates. Change its status
-          there, or click <Ui>Edit</Ui> on <em>Task details</em> or <em>Description</em> to change anything else.
+          A task's page starts with its steps: <em>To do</em>, <em>In progress</em> and <em>Done</em>, or for a design, from its Designer to the
+          order it's sent to, with what it's waiting for. Its notes are where you and the person it's for write updates. Change its status
+          at the top, or click <Ui>Edit</Ui> on <em>Details</em> or <em>Description</em> to change anything else.
         </li>
       </ul>
       <p>
@@ -53,7 +54,7 @@ export function AdminTasksSection() {
         </li>
         <li>
           <strong>Review.</strong> When the Designer sends a version, the task comes to whoever created it (for an automation account, the person
-          it works for), with an email. <Ui>Approve</Ui> marks it done; <Ui>Ask for changes</Ui> sends it back with your note and any
+          it works for), with an email. It's first on your <Ui>Tasks</Ui>, and <Ui>Approve</Ui> is at the top of its page. Approving marks it done; <Ui>Ask for changes</Ui> sends it back with your note and any
           screenshots you drop or paste in, such as the client&apos;s. The Designer then updates the same version for small changes, or starts a new
           one. Any admin can
           decide; automation accounts can&apos;t.

@@ -6,7 +6,6 @@ import { useNotice } from "../../components/Notice";
 import { isPicture, refusedMessage, sortOut } from "../../components/PicturePicker";
 import { RichText, isHtml, plainToHtml } from "../../components/RichText";
 import { useDrop } from "../../components/useDrop";
-import { Dash } from "../../components/ui";
 import { expectRows, invalidate, saveRow, useDbAction } from "../../data/mutations";
 import type { Task } from "../../data/queries";
 import { plural } from "../../lib/format";
@@ -52,8 +51,12 @@ export async function addTaskFiles(taskId: string, files: File[]) {
   return failed;
 }
 
+// Whether a description needs the page's width: a long one, or one with pictures.
+export const isLongDescription = (html: string | null) => Boolean(html && (/<img/i.test(html) || html.replace(/<[^>]*>/g, "").length > 320 || (html.match(/<(li|p|h\d)\b/gi)?.length ?? 0) > 8));
+
 // The task's description, with its documents. Admins add to it by dropping files anywhere on it, or with Add files.
-export function TaskDescription({ task, edit }: { task: Task; edit: ReactNode }) {
+// section: in a card of its own, for a long one; otherwise it's a column of the card at the top.
+export function TaskDescription({ task, edit, section }: { task: Task; edit: ReactNode; section: boolean }) {
   const canAdd = useSignedIn().role === "admin";
   const documents = useTaskFiles(task.id).data ?? [];
   const queryClient = useQueryClient();
@@ -91,29 +94,14 @@ export function TaskDescription({ task, edit }: { task: Task; edit: ReactNode })
   });
   const drop = useDrop(canAdd && !busy, (files) => void add(files));
 
+  const Box = section ? "section" : "div";
   return (
-    <section className={`card section half task-description${drop.over ? " drop-over" : ""}`} {...(canAdd ? drop.handlers : {})}>
-      <div className="section-head">
-        <h2>Description</h2>
-        {canAdd && (
-          <label className="button small" title={`Add ${BUG_FILE_KINDS}, 10 MB each`}>
-            {busy ? "Adding…" : "Add files"}
-            <input
-              type="file"
-              className="sr-only"
-              accept={BUG_FILE_ACCEPT}
-              multiple
-              disabled={busy}
-              onChange={(e) => {
-                void add([...(e.target.files ?? [])]);
-                e.target.value = "";
-              }}
-            />
-          </label>
-        )}
+    <Box className={`${section ? "card section " : ""}task-description${drop.over ? " drop-over" : ""}`} {...(canAdd ? drop.handlers : {})}>
+      <div className={section ? "section-head" : "fact-head"}>
+        {section ? <h2>Description</h2> : <h3>Description</h3>}
         {edit}
       </div>
-      {task.description ? <RichText value={task.description} /> : <Dash />}
+      {task.description ? <RichText value={task.description} /> : <p className="muted">None</p>}
       {documents.length > 0 && (
         <ul className="file-list" aria-label="Files">
           {documents.map((f) => (
@@ -134,7 +122,25 @@ export function TaskDescription({ task, edit }: { task: Task; edit: ReactNode })
           ))}
         </ul>
       )}
-      {canAdd && <p className="muted small drop-hint">{busy ? "Adding the files…" : "Drop pictures or files here to add them."}</p>}
-    </section>
+      {canAdd && (
+        <p className="add-files">
+          <label className="link-button" title={`${BUG_FILE_KINDS}, 10 MB each`}>
+            {busy ? "Adding…" : "Add files"}
+            <input
+              type="file"
+              className="sr-only"
+              accept={BUG_FILE_ACCEPT}
+              multiple
+              disabled={busy}
+              onChange={(e) => {
+                void add([...(e.target.files ?? [])]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {!busy && <span className="muted small"> or drop them here</span>}
+        </p>
+      )}
+    </Box>
   );
 }

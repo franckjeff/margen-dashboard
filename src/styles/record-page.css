@@ -1,15 +1,16 @@
-/* An order's page (OrderPage, OtherOrderPages): its steps as a line at the top, then its sections. Its headings and
+/* A record's page in the new design (an order's, a task's): its steps as a line at the top, then its sections; and the
+   Tasks lists. Its headings and
    buttons are in sentence case, unlike the pages that don't have this design yet. Windows opened from it keep theirs. */
-.order-page { font-size: 14px; }
-.order-page :is(h1, h2, h3, button, .button, .inline-select, .back, th, dt):not(dialog *) { text-transform: none; letter-spacing: 0; }
-.order-page h1:not(dialog *) { font-size: 27px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
-.order-page h2:not(dialog *) { font-size: 18px; font-weight: 600; letter-spacing: -0.005em; }
-.order-page h3:not(dialog *) { font-size: 15px; font-weight: 600; color: var(--text); margin: 0; }
-.order-page :is(button, .button):not(dialog *, .link-button) { font-size: 0.82rem; font-weight: 500; }
-.order-page .page-head { margin-bottom: 20px; }
-.order-page .title-block p a, .order-facts a, .order-page .link-button:not(dialog *), .order-files .file-choose { color: var(--ocean); font-weight: 500; }
-.order-page .link-button:not(dialog *) { font-size: inherit; text-decoration: none; }
-.order-page .link-button:hover { text-decoration: underline; }
+.record-page { font-size: 14px; }
+.record-page :is(h1, h2, h3, button, .button, .inline-select, .back, th, dt):not(dialog *) { text-transform: none; letter-spacing: 0; }
+.record-page h1:not(dialog *) { font-size: 27px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+.record-page h2:not(dialog *) { font-size: 18px; font-weight: 600; letter-spacing: -0.005em; }
+.record-page h3:not(dialog *) { font-size: 15px; font-weight: 600; color: var(--text); margin: 0; }
+.record-page :is(button, .button):not(dialog *, .link-button) { font-size: 0.82rem; font-weight: 500; }
+.record-page .page-head { margin-bottom: 20px; }
+.record-page .title-block p a, .record-facts a:not(.label-tag, .rich-text a), .record-page .link-button:not(dialog *), .order-files .file-choose { color: var(--ocean); font-weight: 500; }
+.record-page .link-button:not(dialog *) { font-size: inherit; text-decoration: none; }
+.record-page .link-button:hover { text-decoration: underline; }
 
 /* The steps. Each draws the line to the next one. */
 .step-line { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 28px 28px 24px; }
@@ -29,11 +30,12 @@
 .order-cancelled { margin: 0; padding: 22px 28px; color: var(--danger); font-weight: 600; }
 
 /* When it's needed, its details, and where it goes. */
-.order-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
-.order-facts > div { padding: 22px 28px; min-width: 0; }
-.order-facts > div + div { border-left: 1px solid var(--border); }
-.order-facts p { margin: 0; }
-.order-facts > div > h3 { margin-bottom: 10px; }
+.record-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+.record-facts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.record-facts > div { padding: 22px 28px; min-width: 0; }
+.record-facts > div + div { border-left: 1px solid var(--border); }
+.record-facts p { margin: 0; }
+.record-facts > div > h3 { margin-bottom: 10px; }
 .fact-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
 .big-day { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
 .facts { display: grid; gap: 6px; margin: 0; }
@@ -47,36 +49,36 @@
 .delivery-lines + .muted.small { margin-top: 8px; }
 
 /* The amount: each part on its own line. */
-.order-page .details.across:not(dialog *) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.order-page .details:not(dialog *) > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; align-items: baseline; }
-.order-page .details:not(dialog *) dt { font: 400 14px/1.6 var(--body); color: var(--muted); }
-.order-page .details:not(dialog *) dd { margin: 0; color: var(--text); }
-.order-page th:not(dialog *) { font-size: 0.82rem; font-weight: 500; color: var(--muted); }
-.order-page .empty { padding-left: 0; padding-top: 0; }
-.order-page .order-files .empty { padding: 22px 26px; }
+.record-page .details.across:not(dialog *) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.record-page .details:not(dialog *) > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.record-page .details:not(dialog *) dt { font: 400 14px/1.6 var(--body); color: var(--muted); }
+.record-page .details:not(dialog *) dd { margin: 0; color: var(--text); }
+.record-page th:not(dialog *) { font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+.record-page .empty { padding-left: 0; padding-top: 0; }
+.record-page .order-files .empty { padding: 22px 26px; }
 
 /* The sections: each title sits above its card. */
-.order-row, .order-page > .order-files, .order-page > .card.section { margin-top: 34px; }
-.order-row { display: grid; gap: 34px 28px; grid-template-columns: minmax(0, 1fr); }
-.order-row > .card.section { min-width: 0; }
-.order-column { display: grid; gap: 34px; align-content: start; min-width: 0; }
-.order-page .card.section { margin-top: 0; }
-.order-page > .card.section { margin-top: 34px; }
-.order-page .card.section > :is(h2:first-child, .section-head:first-child),
-.order-page .card.section > .stack:first-child > h2:first-child {
+.record-row, .record-page > .order-files, .record-page > .card.section { margin-top: 34px; }
+.record-row { display: grid; gap: 34px 28px; grid-template-columns: minmax(0, 1fr); }
+.record-row > .card.section { min-width: 0; }
+.record-column { display: grid; gap: 34px; align-content: start; min-width: 0; }
+.record-page .card.section { margin-top: 0; }
+.record-page > .card.section { margin-top: 34px; }
+.record-page .card.section > :is(h2:first-child, .section-head:first-child),
+.record-page .card.section > .stack:first-child > h2:first-child {
   display: flex; align-items: center; min-height: 48px; margin: -23px -23px 20px; padding: 0 0 12px;
   background: var(--bg); border-bottom: 1px solid var(--border);
 }
-.order-page .card.section > .stack:first-child > h2:first-child { margin-bottom: 0; }
+.record-page .card.section > .stack:first-child > h2:first-child { margin-bottom: 0; }
 /* A wide table scrolls in its own box instead of widening the page. */
-.order-page .card.section > .stack { grid-template-columns: minmax(0, 1fr); }
-.order-page .section-head { min-height: 36px; }
+.record-page .card.section > .stack { grid-template-columns: minmax(0, 1fr); }
+.record-page .section-head { min-height: 36px; }
 @media (min-width: 1100px) {
-  .order-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .order-row.items-amount { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+  .record-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-row.items-amount { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
   /* Changing the lines, or a price with its table, needs the whole width. */
-  .order-row.items-amount:has(.editing, .price-quote) { grid-template-columns: minmax(0, 1fr); }
-  .order-row > .order-column + .card.section { align-self: start; }
+  .record-row.items-amount:has(.editing, .price-quote) { grid-template-columns: minmax(0, 1fr); }
+  .record-row > .record-column + .card.section { align-self: start; }
 }
 
 /* Files: MARGEN's and the factory's side by side, each taking dropped files. */
@@ -95,25 +97,25 @@
 .file-tag.waits { color: var(--warn); background: var(--warn-soft); }
 .file-tag.private { color: var(--text); background: var(--surface-dim); }
 .file-rows .file-actions { display: flex; }
-.order-page .icon-action { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
-.order-page .icon-action:hover { color: var(--text); background: var(--surface-dim); }
-.order-page .icon-action.danger:hover { color: var(--danger); background: var(--danger-soft); }
+.record-page .icon-action { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.record-page .icon-action:hover { color: var(--text); background: var(--surface-dim); }
+.record-page .icon-action.danger:hover { color: var(--danger); background: var(--danger-soft); }
 .icon-action svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .file-part > .step-button { align-self: flex-start; margin-top: 16px; }
 .file-part > .file-rows + p { margin-top: 12px; }
 .file-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-top: 16px; padding: 15px; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); text-align: center; cursor: pointer; }
 .file-drop:first-of-type:has(strong) { flex: 1; min-height: 116px; }
-.order-page .file-drop { font-weight: 400; }
+.record-page .file-drop { font-weight: 400; }
 .file-drop strong { font-weight: 500; color: var(--text); }
 .file-drop:hover, .file-drop:focus-within, .drop-over .file-drop { border-color: var(--ocean); background: color-mix(in srgb, var(--ocean) 6%, var(--surface)); }
 
 /* History: who did what, as sentences. */
-.order-history { list-style: none; margin: 0 0 8px; padding: 0; }
-.order-history li:not(.audit-changes li) { padding: 10px 0; border-bottom: 1px solid var(--border); }
-.order-history > li:first-child { padding-top: 0; }
-.order-history p { margin: 0; overflow-wrap: anywhere; }
-.order-history .audit-changes { margin-top: 4px; }
-.order-history summary { margin-top: 4px; font-size: 0.85rem; color: var(--ocean); cursor: pointer; }
+.history-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.history-list li:not(.audit-changes li) { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.history-list > li:first-child { padding-top: 0; }
+.history-list p { margin: 0; overflow-wrap: anywhere; }
+.history-list .audit-changes { margin-top: 4px; }
+.history-list summary { margin-top: 4px; font-size: 0.85rem; color: var(--ocean); cursor: pointer; }
 
 /* On a phone the steps go down the page, the line beside them. */
 @media (max-width: 760px) {
@@ -122,10 +124,22 @@
   .step-line li:last-child { padding-bottom: 0; }
   .step-line li:not(:last-child)::before { top: 0; bottom: 0; left: 10px; right: auto; width: 3px; height: auto; }
   .step-dot { margin: 0; }
-  .order-facts { grid-template-columns: minmax(0, 1fr); }
-  .order-facts > div { padding: 20px; }
-  .order-facts > div + div { border-left: 0; border-top: 1px solid var(--border); }
-  .order-page h1:not(dialog *) { font-size: 22px; }
+  .record-facts, .record-facts.two { grid-template-columns: minmax(0, 1fr); }
+  .record-facts > div { padding: 20px; }
+  .record-facts > div + div { border-left: 0; border-top: 1px solid var(--border); }
+  .record-page h1:not(dialog *) { font-size: 22px; }
   .file-parts .file-part { padding: 20px; }
-  .order-page .icon-action { width: 44px; height: 44px; }
+  .record-page .icon-action { width: 44px; height: 44px; }
 }
+
+/* A list's page (Tasks): tabs for its views, then its filters, then groups of rows, each in a card. */
+.view-tabs { display: flex; gap: 28px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.record-page .view-tabs button { padding: 10px 0; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-size: 0.95rem; white-space: nowrap; }
+.record-page .view-tabs button:hover { color: var(--text); }
+.record-page .view-tabs button[aria-pressed="true"] { border-bottom-color: var(--ocean); color: var(--text); font-weight: 600; }
+.list-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.list-tools .filter { min-width: 0; max-width: 240px; text-overflow: ellipsis; }
+.record-page .filter.on, .record-page .group-by button[aria-pressed="true"] { border-color: transparent; background-color: color-mix(in srgb, var(--ocean) 12%, var(--surface)); color: var(--ocean); font-weight: 600; }
+.group-by { display: flex; align-items: center; gap: 8px; }
+.list-tools > .group-by, .list-tools > .user-actions { margin-left: auto; }
+.record-page .page-head p { margin: 4px 0 0; }

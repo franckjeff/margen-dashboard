@@ -215,6 +215,7 @@ export function ListPage({
   remote,
   groups,
   separate,
+  top,
 }: {
   title: string;
   // Shown beside the title; leave out for a list with no count (Items, whose rows are genders, not items).
@@ -246,6 +247,8 @@ export function ListPage({
   groups?: ListGroup[];
   // With groups: a table of its own per section, its name above it (like the Prices page), not a heading row.
   separate?: boolean;
+  // The page's own heading, with its Add button, in place of the title and count; the filters go on a line under it.
+  top?: ReactNode;
 }) {
   const navigate = useNavigate();
   // While the rows are still loading, the heading shows no number rather than a false 0.
@@ -428,17 +431,20 @@ export function ListPage({
 
   return (
     <>
-      <div className="page-head">
-        <h1>
-          {title}{" "}
-          {countShown ? (
-            loading ? null : (
-              <span className="count">{shownCount < rows.length ? `${shownCount} of ${rows.length}` : rows.length}</span>
-            )
-          ) : (
-            !stillLoading && count !== undefined && <Count n={count} />
-          )}
-        </h1>
+      {top}
+      <div className={top ? "list-tools" : "page-head"}>
+        {!top && (
+          <h1>
+            {title}{" "}
+            {countShown ? (
+              loading ? null : (
+                <span className="count">{shownCount < rows.length ? `${shownCount} of ${rows.length}` : rows.length}</span>
+              )
+            ) : (
+              !stillLoading && count !== undefined && <Count n={count} />
+            )}
+          </h1>
+        )}
         {filters}
         {!noSearch && <SearchBox value={query} onChange={setQuery} placeholder={placeholder} />}
         {actions}

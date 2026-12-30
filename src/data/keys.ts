@@ -73,6 +73,7 @@ export const keys = {
   labels: ["labels"] as const,
   designLocations: ["designLocations"] as const,
   designs: ["designs"] as const,
+  versionsInReview: ["designs", "inReview"] as const,
   // A design task's folder, versions and reviews, and what's in each of its folders.
   design: (taskId: string) => ["designs", taskId] as const,
   designReviews: (taskId: string) => ["designs", taskId, "reviews"] as const,

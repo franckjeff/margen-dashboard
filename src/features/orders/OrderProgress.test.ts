@@ -3,7 +3,8 @@ import type { Order } from "../../data/queries";
 import type { Approvals } from "./OrderApprovals";
 import { fileKind } from "./OrderFiles";
 import { sentenceOf } from "./OrderHistory";
-import { daysAway, stepsOf } from "./OrderProgress";
+import { daysAway } from "../../components/StepLine";
+import { stepsOf } from "./OrderProgress";
 import { shippingRow } from "./orderParts";
 
 const order = (o: Partial<Order>) => ({ order_status: "factory_accepted", created_at: "2026-12-28T10:00:00Z", estimated_ship_date: null, actual_ship_date: null, addon_ids: [], pieces: 0, ...o }) as unknown as Order;
