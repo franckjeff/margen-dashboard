@@ -2,7 +2,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { Dialog } from "../../components/Dialog";
 import { useNotice } from "../../components/Notice";
-import { Count, EmailInput, FormButtons, OrDash, loadingState, Needed } from "../../components/ui";
+import { Optional, Count, EmailInput, FormButtons, OrDash, loadingState, Needed } from "../../components/ui";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useMyContacts, type MyContact } from "../../data/queries";
 import { fullName, addressMissing, addressMessage } from "../../lib/format";
@@ -14,6 +14,7 @@ import { contactDetailsRow, type ContactDetails } from "./details";
 import { useConfirm } from "../../components/Confirm";
 import { ShipsTo, useMyOrganizations } from "../organizations/ShipsTo";
 import { MyDetails, MyFactory } from "../factories/MyFactory";
+import { FACTORY_EMAIL_REQUIRED } from "./People";
 
 type Fields = { first_name: string; last_name: string; email: string | null } & ContactDetails;
 
@@ -21,6 +22,7 @@ type Fields = { first_name: string; last_name: string; email: string | null } & 
 function ContactForm({ contact }: { contact?: MyContact }) {
   const navigate = useNavigate();
   const { role } = useSignedIn();
+  const emailRequired = role !== "factory" || FACTORY_EMAIL_REQUIRED;
   // A club user with several organizations adds a contact from one of them (#/my-organization/new?organization=<id>).
   const [params] = useSearchParams();
   const { notify } = useNotice();
@@ -58,7 +60,7 @@ function ContactForm({ contact }: { contact?: MyContact }) {
       onSubmit={(event) => {
         const v = formValues(event);
         if (!v.first_name || !v.last_name) return notify("error", "The contact needs a first and last name.");
-        if (!v.email?.trim()) return notify("error", "The contact needs an email: it's where the app sends their emails.");
+        if (!v.email?.trim() && emailRequired) return notify("error", "The contact needs an email: it's where the app sends their emails.");
         const missing = addressMissing(v, { recipient: null, phone: "phone" });
         if (missing.length) return notify("error", addressMessage(missing));
         save.mutate({ first_name: v.first_name, last_name: v.last_name, email: v.email.toLowerCase() || null, ...contactDetailsRow(v) });
@@ -75,8 +77,8 @@ function ContactForm({ contact }: { contact?: MyContact }) {
         </label>
       </div>
       <label>
-        <Needed>Email</Needed>
-        <EmailInput name="email" required autoComplete="off" defaultValue={contact?.email ?? ""} placeholder="Where the app sends this contact's emails" />
+        {emailRequired ? <Needed>Email</Needed> : <Optional>Email</Optional>}
+        <EmailInput name="email" required={emailRequired} autoComplete="off" defaultValue={contact?.email ?? ""} placeholder="Where the app sends this contact's emails" />
       </label>
       <ContactDetailsFields contact={contact} />
       <FormButtons label={contact ? "Save changes" : "Add contact"} cancel={contactsBase(role)} busy={save.isPending} />

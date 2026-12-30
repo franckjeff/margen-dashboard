@@ -19,7 +19,7 @@ import { countNotes, useFactories, useFactoryOrderCounts, useNotesAbout, useUser
 import { addressLines, addressMessage, addressMissing, formatDate, fullName, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { AddressFields } from "../contacts/ContactDetails";
-import { People, PersonFields, addPerson, letSignIn, personAddressProblem, personFrom, savePersonAddress, signInFor, signInMessage } from "../contacts/People";
+import { FACTORY_EMAIL_REQUIRED, People, PersonFields, addPerson, letSignIn, personAddressProblem, personFrom, savePersonAddress, signInFor, signInMessage, typedEmail } from "../contacts/People";
 import { useQueryClient } from "@tanstack/react-query";
 import { messageOf, supabase, unwrap } from "../../lib/supabase";
 import { NotesSection } from "../notes/NotesSection";
@@ -108,11 +108,15 @@ function AddFactory() {
   const [busy, setBusy] = useState(false);
   const [signIn, setSignIn] = useState(true);
   const [someoneElse, setSomeoneElse] = useState(false);
+  const [email, setEmail] = useState("");
+  // Signing in takes an email.
+  const canSignIn = FACTORY_EMAIL_REQUIRED || someoneElse || email !== "";
 
   return (
     <Dialog title="Add factory" onClose={() => navigate("/factories")}>
       <form
         className="stack add-factory"
+        onInput={(event) => setEmail(typedEmail(event.currentTarget))}
         onSubmit={async (event) => {
           const v = formValues(event);
           const person = personFrom(v);
@@ -141,8 +145,9 @@ function AddFactory() {
               unwrap(await supabase.from("factories").update({ order_document: v.order_document }).eq("id", added.factory_id).select("id"));
             await savePersonAddress(added.contact_id, person);
             const name = `${person.first_name} ${person.last_name}`;
+            const isAdded = person.email ? `${v.name} is added, with ${name} getting its emails.` : `${v.name} is added. It gets no emails until ${name} has an email address.`;
             // Who signs in: the person, or someone else, who's added as a person too.
-            if (signIn) {
+            if (signIn && canSignIn) {
               const signer = other ?? person;
               const signerName = `${signer.first_name} ${signer.last_name}`;
               try {
@@ -150,12 +155,12 @@ function AddFactory() {
                 const contactId = other ? await addPerson(owner, other) : added.contact_id;
                 if (other) await savePersonAddress(contactId, other);
                 const msg = signInMessage(signerName, await letSignIn(owner, contactId, signer));
-                notify(msg.kind, `${v.name} is added, with ${name} getting its emails. ${msg.text}`, { keep: msg.kind === "error" });
+                notify(msg.kind, `${isAdded} ${msg.text}`, { keep: msg.kind === "error" });
               } catch (error) {
                 notify("error", `${v.name} is added, but ${signerName} couldn't be given a sign-in: ${messageOf(error)}. Use Let them sign in under People.`, { keep: true });
               }
             } else {
-              notify("success", `${v.name} is added, with ${name} getting its emails.`);
+              notify("success", isAdded);
             }
             // The lists reload in the background: the new factory's page opens straight away.
             void Promise.all([invalidate(queryClient, "factories"), invalidate(queryClient, "contacts"), invalidate(queryClient, "profiles")]);
@@ -174,13 +179,15 @@ function AddFactory() {
         <h3 className="form-step">
           <span className="step-num">2</span> Who do you deal with there?
         </h3>
-        <PersonFields address="copy" />
-        <p className="muted small">They get the factory&apos;s emails: new orders and notes from MARGEN.</p>
+        <PersonFields address="copy" emailRequired={FACTORY_EMAIL_REQUIRED} />
+        <p className="muted small">
+          They get the factory&apos;s emails: new orders and notes from MARGEN.{!FACTORY_EMAIL_REQUIRED && " Without an email, the factory gets none."}
+        </p>
         <label className="check-row">
-          <input type="checkbox" checked={signIn} onChange={(e) => setSignIn(e.target.checked)} />
+          <input type="checkbox" checked={signIn && canSignIn} disabled={!canSignIn} onChange={(e) => setSignIn(e.target.checked)} />
           <span>
             <strong>Let {someoneElse ? "someone" : "them"} sign in to the Dashboard</strong>
-            <span className="muted small block">{signInFor("factory")} They get a welcome email with a password.</span>
+            <span className="muted small block">{canSignIn ? `${signInFor("factory")} They get a welcome email with a password.` : "They need an email to sign in."}</span>
           </span>
         </label>
         {signIn &&

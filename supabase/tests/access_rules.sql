@@ -710,6 +710,13 @@ select pg_temp.check('add_factory_person: someone with the same email is linked,
   b := public.add_factory_person('0000ace5-0000-4000-8000-0000000f0002', 'Sam', 'Same', 'SAME@access-test.invalid', '');
   if a <> b then raise exception 'added twice'; end if;
 end $d$$q$, 'ok');
+select pg_temp.check('add_factory_person: works without an email, never linking to someone else without one', 'admin', $q$do $d$ declare a uuid; b uuid; begin
+  a := public.add_factory_person('0000ace5-0000-4000-8000-0000000f0001', 'No', 'Email', '', '');
+  b := public.add_factory_person('0000ace5-0000-4000-8000-0000000f0001', 'No', 'Email', null, '');
+  if a = b or (select count(*) from public.contacts where id in (a, b) and email is null) <> 2 then raise exception 'wrong'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('add_factory_person: a typed email must be a real one', 'admin', $q$select public.add_factory_person('0000ace5-0000-4000-8000-0000000f0001', 'a', 'b', 'nope', '')$q$, 'error');
+select pg_temp.check('add_organization_person: still needs an email', 'admin', $q$select public.add_organization_person('0000ace5-0000-4000-8000-0000000b0001', 'a', 'b', '', '')$q$, 'error');
 select pg_temp.check('add_factory_person: a factory user can''t', 'factory', $q$select public.add_factory_person('0000ace5-0000-4000-8000-0000000f0001', 'a', 'b', 'c@access-test.invalid', '')$q$, 'denied');
 select pg_temp.check('users: a factory user is linked to one of its factory''s people', 'admin', $q$do $d$ declare c uuid; begin
   c := public.add_factory_person('0000ace5-0000-4000-8000-0000000f0001', 'Fay', 'Factory', 'fay@access-test.invalid', '');

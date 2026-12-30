@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { NoticeProvider } from "../../components/Notice";
 import { FactoriesPage } from "./FactoriesPage";
 
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/supabase", async (original) => ({ ...(await original<object>()), supabase: { rpc } }));
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => ({ userId: "me", role: "admin" }) }));
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
@@ -78,9 +80,27 @@ describe("Factories page", () => {
     const dialog = screen.getByRole("dialog", { name: "Add factory" });
     expect(dialog).toHaveTextContent("The factory");
     expect(dialog).toHaveTextContent("Who do you deal with there?");
-    expect(screen.getByRole("checkbox", { name: /Let them sign in to the Dashboard/ })).toBeChecked();
+    const signIn = screen.getByRole("checkbox", { name: /Let them sign in to the Dashboard/ });
+    // Signing in takes an email.
+    expect(signIn).toBeDisabled();
+    await user.type(screen.getByLabelText(/^Email/), "li@example.com");
+    expect(signIn).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Someone else signs in instead" }));
     expect(screen.getByRole("group", { name: "Who signs in instead" })).toBeInTheDocument();
+  });
+
+  it("adds a factory whose person has no email yet, without a sign-in", async () => {
+    const user = userEvent.setup();
+    rpc.mockResolvedValue({ data: { factory_id: "f1", contact_id: "c9" }, error: null });
+    renderPage("/factories/new");
+    await user.type(screen.getByLabelText(/^Name/), "Reef Two");
+    await user.type(screen.getByLabelText(/^First name/), "Li");
+    await user.type(screen.getByLabelText(/^Last name/), "Wei");
+    expect(screen.getByLabelText(/^Email/)).not.toBeRequired();
+    await user.click(screen.getByRole("button", { name: "Add factory" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/factories/f1"));
+    expect(rpc.mock.calls.filter(([name]) => String(name).startsWith("add_"))).toHaveLength(1);
+    expect(rpc).toHaveBeenCalledWith("add_factory", expect.objectContaining({ name: "Reef Two", person: expect.objectContaining({ first_name: "Li", email: "" }) }));
   });
 
   it("closes the window with ×, back to the list", async () => {

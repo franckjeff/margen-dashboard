@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, useRemoteList } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, QueryGate, loadingState, Needed } from "../../components/ui";
+import { Optional, BackLink, Count, EmailInput, FormButtons, Missing, OrDash, QueryGate, loadingState, Needed } from "../../components/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidate, saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { ADDRESS_FIELDS } from "../../lib/constants";
@@ -11,7 +11,7 @@ import { messageOf } from "../../lib/supabase";
 import { NO_PLACE, countNotes, useAthletes, useCalls, useContact, useContactList, useContactPlaces, useFactories, useNotesAbout, useOrganizations, useUsers, type Contact, type ContactFilter, type User } from "../../data/queries";
 import { AthleteSignIn } from "../athletes/AthleteSignIn";
 import { STATUS_LABELS } from "../athletes/athleteFields";
-import { RemovePerson, letSignIn, signInMessage, type PeopleOwner } from "./People";
+import { FACTORY_EMAIL_REQUIRED, RemovePerson, letSignIn, signInMessage, type PeopleOwner } from "./People";
 import { manageUser } from "../../data/createUser";
 import { addressLines, contactLocation, formatDate, fullName, addressMissing, addressMessage, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
@@ -28,6 +28,7 @@ function ContactForm({ contact }: { contact?: Contact }) {
   const save = useSaveRecord("contacts");
   const { notify } = useNotice();
   const back = contact ? `/contacts/${contact.id}` : "/contacts";
+  const emailRequired = FACTORY_EMAIL_REQUIRED || !contact?.factories.length || contact.organizations.length > 0;
   const text = (name: "first_name" | "last_name" | "email") => contact?.[name] ?? "";
   return (
     <>
@@ -42,7 +43,7 @@ function ContactForm({ contact }: { contact?: Contact }) {
             ...contactDetailsRow(v),
           };
           if (!row.first_name || !row.last_name) return notify("error", "The contact needs a first and last name.");
-          if (!row.email) return notify("error", "The contact needs an email: it's where the app sends their emails.");
+          if (!row.email && emailRequired) return notify("error", "The contact needs an email: it's where the app sends their emails.");
           const missing = addressMissing(v, { recipient: null, phone: "phone" });
           if (missing.length) return notify("error", addressMessage(missing));
           save.mutate({ row, id: contact?.id, label: fullName(row) });
@@ -57,8 +58,8 @@ function ContactForm({ contact }: { contact?: Contact }) {
           <input name="last_name" required autoComplete="off" defaultValue={text("last_name")} />
         </label>
         <label>
-          <Needed>Email</Needed>
-          <EmailInput name="email" required autoComplete="off" defaultValue={text("email")} placeholder="Where the app sends this contact's emails" />
+          {emailRequired ? <Needed>Email</Needed> : <Optional>Email</Optional>}
+          <EmailInput name="email" required={emailRequired} autoComplete="off" defaultValue={text("email")} placeholder="Where the app sends this contact's emails" />
         </label>
         <ContactDetailsFields contact={contact} />
         <FormButtons label={contact ? "Save changes" : "Add contact"} cancel={back} busy={save.isPending} />

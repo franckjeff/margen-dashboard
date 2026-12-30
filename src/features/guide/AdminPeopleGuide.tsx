@@ -26,7 +26,7 @@ export function AdminPeopleSection() {
         </li>
         <li>
           <Link to="/factories">Factories</Link> make the orders. Click <Ui>Add</Ui> and fill in the factory, with its address if
-          you have it, then <em>Who do you deal with there?</em>: that person gets the factory&apos;s emails. Leave{" "}
+          you have it, then <em>Who do you deal with there?</em>: that person gets the factory&apos;s emails. Their email can be added later: until then the factory gets no emails, and they can&apos;t sign in. Leave{" "}
           <Ui>Let them sign in to the Dashboard</Ui> ticked to give them a sign-in as well, or choose{" "}
           <Ui>Someone else signs in instead</Ui>. On the factory&apos;s page, <em>People</em> shows everyone there, who{" "}
           <em>Gets the emails</em> and who <em>Can sign in</em>; <Ui>Add a person</Ui> adds more, and{" "}

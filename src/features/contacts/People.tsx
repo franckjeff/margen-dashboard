@@ -44,9 +44,25 @@ type Address = Record<(typeof ADDRESS)[number], string | null>;
 
 export type Person = { first_name: string; last_name: string; email: string; phone: string; address?: Address | null };
 
+// For now a person at a factory can be added without an email (temporary, 2026-12-30). To require it again, set this to
+// true and undo the factory_person_email_optional migration.
+export const FACTORY_EMAIL_REQUIRED = false;
+// What's typed as the first person's email in a form, to follow it as it changes.
+export const typedEmail = (form: HTMLFormElement) => (form.elements.namedItem("email") as HTMLInputElement | null)?.value.trim() ?? "";
+
 // The name, email and phone of a person, as typed in a form. prefix: for a second person in the same form.
 // address: also offer their own address; "copy" when the form has an address above it to copy.
-export function PersonFields({ prefix = "", autoFocus = false, address }: { prefix?: string; autoFocus?: boolean; address?: true | "copy" }) {
+export function PersonFields({
+  prefix = "",
+  autoFocus = false,
+  address,
+  emailRequired = true,
+}: {
+  prefix?: string;
+  autoFocus?: boolean;
+  address?: true | "copy";
+  emailRequired?: boolean;
+}) {
   return (
     <>
       <div className="field-row">
@@ -61,8 +77,8 @@ export function PersonFields({ prefix = "", autoFocus = false, address }: { pref
       </div>
       <div className="field-row">
         <label>
-          <Needed>Email</Needed>
-          <EmailInput name={`${prefix}email`} required />
+          {emailRequired ? <Needed>Email</Needed> : <Optional>Email</Optional>}
+          <EmailInput name={`${prefix}email`} required={emailRequired} />
         </label>
         <label>
           <Optional>Phone</Optional>
@@ -172,10 +188,16 @@ function AddPerson({ owner, onClose }: { owner: PeopleOwner; onClose: () => void
   const { notify } = useNotice();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const emailRequired = owner.kind === "organization" || FACTORY_EMAIL_REQUIRED;
+  const [email, setEmail] = useState("");
+  const [signIn, setSignIn] = useState(true);
+  // Signing in takes an email.
+  const canSignIn = emailRequired || email !== "";
   return (
     <Dialog title={`Add a person at ${owner.name}`} onClose={onClose}>
       <form
         className="stack"
+        onInput={(event) => setEmail(typedEmail(event.currentTarget))}
         onSubmit={async (event) => {
           const v = formValues(event);
           const p = personFrom(v);
@@ -186,7 +208,7 @@ function AddPerson({ owner, onClose }: { owner: PeopleOwner; onClose: () => void
             const contactId = await addPerson(owner, p);
             await savePersonAddress(contactId, p);
             const name = `${p.first_name} ${p.last_name}`;
-            if (v.sign_in) {
+            if (signIn && p.email) {
               try {
                 const msg = signInMessage(name, await letSignIn(owner, contactId, p));
                 notify(msg.kind, msg.text, { keep: msg.kind === "error" });
@@ -205,12 +227,12 @@ function AddPerson({ owner, onClose }: { owner: PeopleOwner; onClose: () => void
           }
         }}
       >
-        <PersonFields autoFocus address />
+        <PersonFields autoFocus address emailRequired={emailRequired} />
         <label className="check-row">
-          <input type="checkbox" name="sign_in" defaultChecked />
+          <input type="checkbox" checked={signIn && canSignIn} disabled={!canSignIn} onChange={(e) => setSignIn(e.target.checked)} />
           <span>
             <strong>Let them sign in to the Dashboard</strong>
-            <span className="muted small block">{KIND[owner.kind].signInFor} They get a welcome email.</span>
+            <span className="muted small block">{canSignIn ? `${KIND[owner.kind].signInFor} They get a welcome email.` : "They need an email to sign in."}</span>
           </span>
         </label>
         <p className="muted small">Someone already in the Dashboard with this email is linked, not added twice.</p>
