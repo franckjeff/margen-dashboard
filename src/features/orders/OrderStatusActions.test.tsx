@@ -173,19 +173,22 @@ describe("an order's status controls", () => {
     files.document = [file("v2"), file("v1")];
     show({ order_status: "sent_to_factory" });
     fireEvent.click(await screen.findByRole("button", { name: "Approve job sheet" }));
-    expect(await screen.findByLabelText(/^v2\.pdf/)).toBeChecked();
+    expect(await screen.findByLabelText(/^v2\.pdf/)).not.toBeChecked();
     fireEvent.click(screen.getByLabelText(/^v1\.pdf/));
     confirm("Approve job sheet");
     await waitFor(() => expect(approve).toHaveBeenCalledWith("approve_order_files", { order_id: "o1", step: "document", item_ids: ["v1"] }));
     await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument());
   });
 
-  it("approves the artwork files together, but for those unticked", async () => {
+  it("approves the artwork files ticked together, none being ticked to start with", async () => {
     files.artwork = [file("front"), file("back"), file("old")];
     show({ order_status: "factory_accepted" });
     fireEvent.click(await screen.findByRole("button", { name: "Approve artwork" }));
-    for (const name of [/^front/, /^back/, /^old/]) expect(await screen.findByLabelText(name)).toBeChecked();
-    fireEvent.click(screen.getByLabelText(/^old/));
+    for (const name of [/^front/, /^back/, /^old/]) expect(await screen.findByLabelText(name)).not.toBeChecked();
+    confirm("Approve artwork");
+    expect(await screen.findAllByText(/Tick the files you're approving/)).not.toHaveLength(0);
+    expect(approve).not.toHaveBeenCalled();
+    for (const name of [/^front/, /^back/]) fireEvent.click(screen.getByLabelText(name));
     confirm("Approve artwork");
     await waitFor(() => expect(approve).toHaveBeenCalledWith("approve_order_files", { order_id: "o1", step: "artwork", item_ids: ["front", "back"] }));
   });

@@ -153,6 +153,10 @@ create function pg_temp.add_file(order_id uuid, part text, item text, what text 
 language sql security definer as $f$
   insert into public.order_file_events (order_id, item_id, part, name, action) values (order_id, item, part, item || '.pdf', what);
 $f$;
+-- A file found in OneDrive under a name of its own.
+create function pg_temp.add_copy(order_id uuid, item text, name text) returns void language sql security definer as $f$
+  insert into public.order_file_events (order_id, item_id, part, name, action) values (order_id, item, 'factory', name, 'added');
+$f$;
 -- Steps an order along, one status at a time, up to the target, as an admin, adding and approving its job sheet and
 -- its artwork on the way.
 create function pg_temp.walk_order(order_id uuid, target text) returns void language plpgsql as $f$
@@ -597,6 +601,7 @@ begin
   perform public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['F2']);
 end $d$$q$, 'ok');
 select pg_temp.check('approve_order_files: the approved job sheet isn''t the artwork, wherever it was added', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1']); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['F1'])$q$, 'error');
+select pg_temp.check('approve_order_files: a copy of the approved job sheet, with its name, doesn''t wait as artwork', 'admin', $q$do $d$ begin perform pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'factory', 'F1'); perform public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1']); perform pg_temp.add_copy('0000ace5-0000-4000-8000-0000000d0002', 'F1-copy', 'F1.pdf'); perform pg_temp.add_copy('0000ace5-0000-4000-8000-0000000d0002', 'F1-1', 'Old/f1 1.pdf'); perform pg_temp.add_copy('0000ace5-0000-4000-8000-0000000d0002', 'F1-2', 'F1(2).pdf'); if jsonb_array_length(public.order_approvals_state('0000ace5-0000-4000-8000-0000000d0002') -> 'artwork' -> 'files') <> 0 then raise exception 'waits'; end if; perform pg_temp.add_copy('0000ace5-0000-4000-8000-0000000d0002', 'ART', 'F1 M.pdf'); perform public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'artwork', array['ART']); end $d$$q$, 'ok');
 select pg_temp.check('approve_order_files: MARGEN''s own files aren''t the factory''s', 'admin', $q$select pg_temp.add_file('0000ace5-0000-4000-8000-0000000d0002', 'margen', 'F1'); select public.approve_order_files('0000ace5-0000-4000-8000-0000000d0002', 'document', array['F1'])$q$, 'error');
 select pg_temp.check('order_file_events: a file found in OneDrive emails nobody', 'admin', $q$do $d$
 declare n int := (select count(*) from public.email_outbox);

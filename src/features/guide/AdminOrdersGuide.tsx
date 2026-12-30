@@ -168,8 +168,8 @@ export function AdminOrderSection() {
         The factory first adds its job sheet (Red Knot) or PI (other factories), with its own order ID and the estimated
         shipping date, and you get an email. Check it against the order and click <Ui>Approve job sheet</Ui> or{" "}
         <Ui>Approve PI</Ui>, at the top of the order or on its files: the order is then <em>Accepted</em>. The factory adds its
-        artwork next, often several files, and <Ui>Approve artwork</Ui> approves them together: untick any that shouldn&apos;t be
-        used, such as old versions. Production can then start. If a new file arrives after that, <em>Order details</em> says it
+        artwork next, often several files, and <Ui>Approve artwork</Ui> approves them together: tick each file to use, and leave out
+        old versions and anything that isn&apos;t artwork. Production can then start. If a new file arrives after that, <em>Order details</em> says it
         isn&apos;t approved: take the order back a step to approve the full set again.
       </p>
       <p>

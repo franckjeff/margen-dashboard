@@ -302,8 +302,8 @@ function DropFiles({ name, several, chosen, disabled, onFiles, onRemove }: { nam
   );
 }
 
-// MARGEN checks the files against the order and approves them: one job sheet or PI, or the artwork files ticked, all to
-// start with.
+// MARGEN checks the files against the order and approves them: one job sheet or PI, or the artwork files ticked. None
+// is to start with: Factory Files holds other files too.
 export function ApproveFiles({ order, step, approvals, onClose }: { order: Order; step: ApprovalStep; approvals: Approvals; onClose: () => void }) {
   const { notify } = useNotice();
   const label = labelOf(step, approvals);
@@ -337,17 +337,17 @@ export function ApproveFiles({ order, step, approvals, onClose }: { order: Order
         <p className="muted small">
           {step === "document"
             ? `Check the items, sizes and quantities against order ${id}. Once it's approved, the order is Accepted.`
-            : `Check every artwork file of order ${id}, and untick any that shouldn't be used, such as old versions or templates. Once they're approved, the factory can start production.`}
+            : `Tick every artwork file to use for order ${id}, and leave out anything else, such as old versions, templates or a job sheet. Once they're approved, the factory can start production.`}
         </p>
         <fieldset className="approve-files">
           <legend>{files.length === 1 ? "File" : step === "document" ? "Which file are you approving?" : "Which files are you approving?"}</legend>
-          {files.map((file, i) => (
+          {files.map((file) => (
             <div key={file.item_id} className="approve-file">
               <label>
                 {step === "document" ? (
-                  <input type="radio" name="item_id" value={file.item_id} defaultChecked={i === 0} required />
+                  <input type="radio" name="item_id" value={file.item_id} defaultChecked={files.length === 1} required />
                 ) : (
-                  <input type="checkbox" name="item_id" value={file.item_id} defaultChecked />
+                  <input type="checkbox" name="item_id" value={file.item_id} />
                 )}
                 <span>
                   {file.name}
