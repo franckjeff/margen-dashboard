@@ -15,6 +15,28 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.45.0",
+    date: "2026-12-30",
+    summary: "A new look for the order page.",
+    notes: {
+      admin: [
+        {title: "A new order page", text: "A line at the top shows each step of the order, who approved what and when, and what it's waiting for. When it's needed, its details and its delivery are together under the line."},
+        {title: "Clearer files", text: "MARGEN Files and Factory Files are side by side. Each file says who added it and when, with tags such as Approved job sheet and Artwork to approve. Drop files in the box, or choose them."},
+        {title: "Shipping details once shipped", text: "The actual shipping date, shipping method and tracker only appear once an order ships: Mark shipped asks for them."},
+        {title: "Easier history", text: "An order's history reads as sentences, latest first. Click Show all for the rest."},
+      ],
+      factory: [
+        {title: "A new order page", text: "A line at the top shows where the order is and what it's waiting for, with when it's needed and where to deliver it underneath."},
+        {title: "Clearer files", text: "Drop files in the Factory Files box, or choose them. Approved files are tagged."},
+        {title: "Fewer shipping fields", text: "Until the order ships, only the estimated shipping date is asked for. Mark shipped asks for the shipping date, the shipping method and the tracker."},
+      ],
+      club: [{title: "A new order page", text: "A line at the top shows where your order is: Received, In production or Shipped. When you need it, its details and its delivery are together under the line."}],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.44.4",
     date: "2026-12-30",
     summary: "Safer artwork approvals.",
