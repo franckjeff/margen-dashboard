@@ -8,7 +8,8 @@ import { MyAthletePage } from "./MyAthletePage";
 // What the database returns to an Athlete account: its own athlete, or nothing while it isn't linked.
 let athletes: Athlete[] = [];
 const done = (data: unknown) => ({ data, isPending: false, isError: false, isSuccess: true, status: "success" });
-vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => ({ userId: "me", role: "athlete" }) }));
+let signedIn: { userId: string; role: string; athleteId?: string } = { userId: "me", role: "athlete" };
+vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => signedIn }));
 vi.mock("../../data/queries", async (original) => ({
   ...(await original<typeof import("../../data/queries")>()),
   useAthletes: () => done(athletes),
@@ -55,6 +56,14 @@ const KAI: Athlete = {
 };
 
 describe("My athlete page", () => {
+  it("shows a Marketing user the athlete they're linked to, out of all they see", () => {
+    signedIn = { userId: "me", role: "marketing", athleteId: "a1" };
+    athletes = [{ ...KAI, id: "a0", first_name: "Ana" }, KAI];
+    show();
+    signedIn = { userId: "me", role: "athlete" };
+    expect(screen.getByRole("heading", { level: 1, name: /Kai Lenny/ })).toBeInTheDocument();
+  });
+
   it("says the account isn't linked yet when the database returns no athlete", () => {
     athletes = [];
     show();

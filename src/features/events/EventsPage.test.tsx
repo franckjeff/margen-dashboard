@@ -10,7 +10,7 @@ import { eventProblem } from "./EventDateInputs";
 import { today } from "./eventDates";
 import { EventsPage } from "./EventsPage";
 
-let signedIn = { userId: "me", role: "admin" };
+let signedIn: { userId: string; role: string; athleteId?: string } = { userId: "me", role: "admin" };
 vi.mock("../../auth/AuthProvider", () => ({ useSignedIn: () => signedIn }));
 
 const done = (data: unknown) => ({ data, isPending: false, isError: false, isSuccess: true, status: "success" });
@@ -299,6 +299,29 @@ describe("Events", () => {
       expect(screen.getByRole("checkbox", { name: "Select Gold Coast Ocean" })).not.toBeChecked();
       expect(screen.getByRole("checkbox", { name: "Select Waikato Sprint" })).toBeChecked();
     });
+  });
+
+  it("lets a Marketing user who is an athlete say they're going, and still choose who else goes", () => {
+    signedIn = { userId: "me", role: "marketing", athleteId: "ath1" };
+    athletes = [{ id: "ath0", first_name: "Ana", last_name: "Lee" }, { id: "ath1", first_name: "Kai", last_name: "Lenny" }];
+    events = [event("next", "Molokai Hoe", "2999-10-10", { attending: 1, athleteIds: ["ath0"] }), event("own", "Own race", "2999-11-10", { attending: 1, athleteIds: ["ath1"] })];
+    const { unmount } = show();
+    expect(screen.getByRole("columnheader", { name: /Are you going/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I'm going to Molokai Hoe" })).toBeInTheDocument();
+    // Theirs is the athlete they're linked to, not the first in the list.
+    expect(screen.getByRole("button", { name: "I'm not going to Own race" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Only my events" })).toBeInTheDocument();
+    unmount();
+    show("next");
+    expect(screen.getByRole("button", { name: "I'm going to Molokai Hoe" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add athlete" })).toBeInTheDocument();
+  });
+
+  it("asks a Marketing user who isn't an athlete nothing about going", () => {
+    signedIn = { userId: "me", role: "marketing" };
+    show();
+    expect(screen.queryByRole("button", { name: /^I'm/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Only my events" })).not.toBeInTheDocument();
   });
 
   it("offers no athlete filter to dealers or athletes", () => {

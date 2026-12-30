@@ -11,6 +11,11 @@ export const NAME_LABELS: Record<NameField, string> = { first_name: "First name"
 
 const notChanged = (user: User) => `${user.email} wasn't changed. You may not have permission.`;
 
+// Which accounts can be linked to an athlete: Athlete accounts must be, and a Marketing user who also races may be.
+export const linksToAthlete = (u: Pick<User, "role" | "automation">) => roleLink(u.role) === "athlete" || (u.role === "marketing" && !u.automation);
+// The account an athlete signs in with, if any.
+export const accountOfAthlete = (users: User[] | undefined, athleteId: string) => users?.find((u) => linksToAthlete(u) && u.athlete_id === athleteId);
+
 export type UserChanges = ReturnType<typeof useUserChanges>;
 
 // Everything the Users list changes on an account (access level, name, and what it's linked to), each saved as soon as
@@ -70,15 +75,20 @@ export function useUserChanges(users: User[] | undefined) {
       ? (organizations.data ?? []).filter((o) => o.id !== u.organization_id && o.contacts.some((c) => c.id === u.contact_id)).map((o) => o.name)
       : [];
 
-  // An athlete account sees and edits only the athlete page it's linked to.
+  // An athlete account sees and edits only the athlete page it's linked to. A Marketing account linked to one gets that
+  // page as its own, on top of everything Marketing sees.
   const setAthlete = useDbAction({
     tables: ["profiles"],
     run: async ({ user, athlete_id }: { user: User; athlete_id: string | null }) =>
       expectRows(unwrap(await supabase.from("profiles").update({ athlete_id }).eq("id", user.id).select("id")), notChanged(user)),
     success: ({ user, athlete_id }) =>
       athlete_id
-        ? `${user.email} now sees ${athleteName(athlete_id)}'s athlete page.`
-        : `${user.email} isn't linked to an athlete any more, so they see no athlete page.`,
+        ? user.role === "marketing"
+          ? `${user.email} now also has ${athleteName(athlete_id)}'s athlete page, and keeps Marketing access.`
+          : `${user.email} now sees ${athleteName(athlete_id)}'s athlete page.`
+        : user.role === "marketing"
+          ? `${user.email} isn't linked to an athlete any more. They still have Marketing access.`
+          : `${user.email} isn't linked to an athlete any more, so they see no athlete page.`,
     failure: ({ user }) => `Couldn't change ${user.email}`,
   });
   // An automation account works for a real account, and shares its Scrapbook.
@@ -112,7 +122,7 @@ export function useUserChanges(users: User[] | undefined) {
       ? factoryName(u.factory_id)
       : roleLink(u.role) === "organization"
         ? [organizationName(u.organization_id), ...alsoOrganizations(u)].join(" ")
-        : roleLink(u.role) === "athlete"
+        : linksToAthlete(u)
           ? athleteName(u.athlete_id)
           : "";
 

@@ -11,7 +11,7 @@ import { openViewAs } from "../../lib/viewAs";
 import { DesignFoldersButton } from "../designs/DesignLocations";
 import { MessageStatus, type UserMessage } from "./userMessages";
 import { userName } from "./userSort";
-import { NAME_LABELS, type UserChanges } from "./userChanges";
+import { linksToAthlete, NAME_LABELS, type UserChanges } from "./userChanges";
 
 // Every account but an Admin's can be disabled or deleted, and never your own.
 export const canManage = (u: User, me: string) => u.id !== me && u.role !== "admin";
@@ -138,14 +138,14 @@ export function UserRow({
             </span>
           )}
           </>
-        ) : roleLink(u.role) === "athlete" ? (
+        ) : linksToAthlete(u) ? (
           <select
             aria-label={`Athlete for ${u.email}`}
             value={u.athlete_id ?? ""}
             disabled={athletes.isPending || (setAthlete.isPending && setAthlete.variables?.user.id === u.id)}
             onChange={(e) => setAthlete.mutate({ user: u, athlete_id: e.target.value || null })}
           >
-            <option value="">Not linked</option>
+            <option value="">{u.role === "marketing" ? "Not an athlete" : "Not linked"}</option>
             {athletes.data?.map((a) => (
               <option key={a.id} value={a.id}>
                 {fullName(a)}

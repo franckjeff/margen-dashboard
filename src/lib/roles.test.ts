@@ -1,4 +1,4 @@
-import { PAGES } from "./constants";
+import { PAGES, visiblePages } from "./constants";
 import { ALL_ACCESS_LEVELS, ALL_ROLES, ROLE_LABELS, ROLES, accessLevelOf, fromAccessLevel } from "./roles";
 
 // Everything outside src/lib/roles.ts that lists the roles must agree with it.
@@ -8,6 +8,21 @@ const createUser = raw(import.meta.glob("../../supabase/functions/create-user/in
 const templates = raw(import.meta.glob("../../supabase/functions/send-emails/templates.ts", { query: "?raw", import: "default", eager: true }));
 const only = (files: Record<string, string>) => Object.values(files)[0] ?? "";
 const quoted = (list: string) => [...list.matchAll(/["']([a-z_]+)["']/g)].map((m) => m[1]);
+
+describe("My athlete page in the menu", () => {
+  const has = (...args: Parameters<typeof visiblePages>) => visiblePages(...args).some((p) => p.name === "my-athlete");
+
+  it("shows for every athlete, and for a Marketing user linked to an athlete, who keeps every Marketing page", () => {
+    expect(has("athlete")).toBe(true);
+    expect(has("marketing")).toBe(false);
+    expect(has("marketing", "a1")).toBe(true);
+    expect(visiblePages("marketing", "a1").filter((p) => p.name !== "my-athlete")).toEqual(visiblePages("marketing"));
+  });
+
+  it("stays away from every other role, linked or not", () => {
+    for (const role of ALL_ROLES.filter((r) => r !== "athlete" && r !== "marketing")) expect(has(role, "a1")).toBe(false);
+  });
+});
 
 describe("the roles", () => {
   it("are the ones the database allows, as the newest migration that sets profiles.role says", () => {

@@ -9,7 +9,8 @@ import { allRows, withPerson } from "./shared";
 
 // disabled: an admin disabled the account; it keeps its profile but has no access.
 // mustChangePassword: they still have the temporary password from their welcome email.
-export type Profile = { role: Role | null; automation: boolean; firstName: string | null; disabled: boolean; mustChangePassword: boolean };
+// athleteId: the athlete an admin linked the account to: an Athlete account's, or a Marketing user who also races.
+export type Profile = { role: Role | null; athleteId: string | null; automation: boolean; firstName: string | null; disabled: boolean; mustChangePassword: boolean };
 
 export type User = Pick<Tables<"profiles">, "id" | "email" | "first_name" | "last_name" | "muted_email_kinds" | "automation" | "works_for" | "factory_id" | "organization_id" | "athlete_id" | "contact_id" | "created_at" | "disabled_at"> & {
   role: Role;
@@ -23,9 +24,9 @@ export function useProfile(userId: string) {
   return useQuery({
     queryKey: keys.profile(userId),
     queryFn: async (): Promise<Profile> => {
-      const { data, error } = await supabase.from("profiles").select("role, automation, first_name, disabled_at, must_change_password").eq("id", userId).maybeSingle();
+      const { data, error } = await supabase.from("profiles").select("role, athlete_id, automation, first_name, disabled_at, must_change_password").eq("id", userId).maybeSingle();
       if (error) throw new DbError(error);
-      return { role: (data?.role as Role | undefined) ?? null, automation: data?.automation ?? false, firstName: data?.first_name ?? null, disabled: Boolean(data?.disabled_at), mustChangePassword: data?.must_change_password ?? false };
+      return { role: (data?.role as Role | undefined) ?? null, athleteId: data?.athlete_id ?? null, automation: data?.automation ?? false, firstName: data?.first_name ?? null, disabled: Boolean(data?.disabled_at), mustChangePassword: data?.must_change_password ?? false };
     },
   });
 }

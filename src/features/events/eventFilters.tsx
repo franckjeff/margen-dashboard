@@ -85,6 +85,7 @@ function useFilterParams(view: "list" | "calendar") {
 // Athletes filter. The month box is the list's only.
 export function useEventFilters(all: RaceEvent[], people: EventPeople, view: "list" | "calendar") {
   const { role } = useSignedIn();
+  const mayBeGoing = role === "athlete" || Boolean(people.me);
   const filter = useFilterParams(view);
   const country = filter.get("country");
   const region = filter.get("region");
@@ -149,7 +150,7 @@ export function useEventFilters(all: RaceEvent[], people: EventPeople, view: "li
       {people.seesGoing && (
         <select className="filter" aria-label="Filter by athlete" value={athleteNow} onChange={(e) => filter.set("athletes")(e.target.value)}>
           <option value="">All athletes</option>
-          {role === "athlete" && <option value={MINE}>Only my events</option>}
+          {mayBeGoing && <option value={MINE}>Only my events</option>}
           <option value={WITH}>With athletes</option>
           <option value={NONE}>Without athletes</option>
           {going.length > 0 && (

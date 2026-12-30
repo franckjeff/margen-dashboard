@@ -10,7 +10,7 @@ const ACCESS_LEVELS: [AccessLevel, string, string][] = [
     "One or more organizations",
     "Those organizations' orders and their prices, Submit an order, and their contacts. A club user belongs to the organization set here and to every organization their contact belongs to.",
   ],
-  ["marketing", "—", "Athletes, Events and Calls, and every project and task, changing only the projects they run and the tasks they're given. Never orders."],
+  ["marketing", "An athlete, if they race too", "Athletes, Events and Calls, and every project and task, changing only the projects they run and the tasks they're given. Never orders. Linked to an athlete, they also get that athlete's page as their own."],
   ["marketing_automation", "—", "Exactly what a Marketing user sees and changes, for an account an automation signs in with. Gets no emails."],
   ["designer", "—", "The tasks they're given, and the projects those tasks are in."],
   ["athlete", "An athlete", "Their own athlete page, and Events."],

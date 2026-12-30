@@ -4,6 +4,7 @@ import { useSignedIn } from "../../auth/AuthProvider";
 import { Count, loadingState } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
 import { useAthletes, useEventAthletes, useEventGoing, useEvents, type RaceEvent } from "../../data/queries";
+import { hasOwnAthletePage } from "../../lib/constants";
 import { fullName, place } from "../../lib/format";
 import { supabase, unwrap } from "../../lib/supabase";
 import { AthleteThumb } from "../athletes/AthleteThumb";
@@ -26,20 +27,20 @@ export function useEventRights(event?: RaceEvent) {
 export type Goer = { id: string; first_name: string; last_name: string; home: Home | null; small_photo_id?: string | null };
 export type EventPeople = {
   byId: Map<string, Goer>; // A to Z
-  me: { id: string } | undefined; // an athlete user's own athlete, if their account is linked to one
+  me: { id: string } | undefined; // the user's own athlete, if their account (Athlete or Marketing) is linked to one
   seesGoing: boolean; // whether they see who goes: not dealers, nor an athlete user not linked to an athlete
 };
 
 // Every event with who goes to it, as far as the signed-in user may see. Admins and Marketing users read the athletes
 // themselves; athletes get names, flags and small photos only (event_going).
 export function useEventsWithPeople() {
-  const { role } = useSignedIn();
+  const { role, athleteId } = useSignedIn();
   const isAthlete = role === "athlete";
   const manager = role === "admin" || role === "marketing";
   const events = useEvents();
   const athletes = useAthletes();
   const going = useEventGoing(isAthlete);
-  const me = isAthlete ? athletes.data?.[0] : undefined;
+  const me = isAthlete ? athletes.data?.[0] : hasOwnAthletePage(role, athleteId) ? athletes.data?.find((a) => a.id === athleteId) : undefined;
 
   const byId = new Map<string, Goer>();
   if (manager) for (const a of athletes.data ?? []) byId.set(a.id, { id: a.id, first_name: a.first_name, last_name: a.last_name, home: homeOf(a), small_photo_id: a.small_photo_id });
@@ -141,6 +142,7 @@ export function EventAthletes({ event, people }: { event: RaceEvent; people: Eve
     );
   }
 
+  const { me } = people;
   const choices = (athletes.data ?? []).filter((a) => !goingIds.has(a.id));
   return (
     <>
@@ -159,7 +161,7 @@ export function EventAthletes({ event, people }: { event: RaceEvent; people: Eve
                     <Link to={`/athletes/${g.athlete_id}`} className="strong">
                       {fullName(g.athlete)}
                     </Link>
-                    <span className="muted">{place(g.athlete)}</span>
+                    <span className="muted">{g.athlete_id === me?.id ? "You" : place(g.athlete)}</span>
                     <button
                       type="button"
                       className="ghost small"
@@ -176,6 +178,11 @@ export function EventAthletes({ event, people }: { event: RaceEvent; people: Eve
         ) : (
           <p className="empty">No athletes are going yet.</p>
         ))}
+      {me && going.data && (
+        <p>
+          <GoingButtons event={event} athleteId={me.id} going={goingIds.has(me.id)} />
+        </p>
+      )}
       <form
         className="inline-add"
         onSubmit={(e) => {

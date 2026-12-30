@@ -195,7 +195,8 @@ export const PAGES: Page[] = [
   // Consecutive pages with the same group sit under that heading in the menu. A group only one page of which a role
   // can see shows as that page alone. The menu is grouped by job: your own work, orders, clients, marketing,
   // production, then reports and settings; Help sits apart, beside the signed-in user (see MENU_FOOTER_GROUP).
-  // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page.
+  // An Athlete account's own athlete page, which it edits; the one it's linked to on the Users page. A Marketing account
+  // linked to an athlete has it too (hasOwnAthletePage).
   { name: "my-athlete", label: "My athlete page", roles: ["athlete"] },
   // Shared work with an owner, a due date, tasks, notes and calls. Admins see every project; Marketing those
   // they own or help manage, and those with a task of theirs; Designer, Dealer and factory users only those with a task of
@@ -265,4 +266,9 @@ export const MENU_FOOTER_GROUP = "Help";
 // While a group is closed, its heading shows the count of the page that most needs attention, if any.
 export const GROUP_HEADLINE_PAGE: Record<string, PageName> = { "My work": "tasks", Orders: "customs", Clients: "leads", Marketing: "social" };
 
-export const visiblePages = (role: Role) => PAGES.filter((p) => p.roles.includes(role));
+// Whether an account has an athlete page of its own: every Athlete account, and a Marketing account linked to an athlete
+// on the Users page, for someone who does both. It keeps everything Marketing sees and changes.
+export const hasOwnAthletePage = (role: Role, athleteId?: string | null) => role === "athlete" || (role === "marketing" && Boolean(athleteId));
+
+export const visiblePages = (role: Role, athleteId?: string | null) =>
+  PAGES.filter((p) => p.roles.includes(role) || (p.name === "my-athlete" && hasOwnAthletePage(role, athleteId)));

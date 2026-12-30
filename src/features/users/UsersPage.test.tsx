@@ -6,6 +6,7 @@ import { NoticeBar, NoticeProvider } from "../../components/Notice";
 import type { User } from "../../data/queries";
 import { resetUiState } from "../../lib/uiState";
 import { UsersPage } from "./UsersPage";
+import { accountOfAthlete, linksToAthlete } from "./userChanges";
 
 const person = (id: string, role: User["role"], extra: Partial<User> = {}): User => ({
   id,
@@ -73,6 +74,21 @@ const renderPage = () =>
 // The users list's rows, not the access levels table above it.
 const order = () => within(document.querySelector(".users-table") as HTMLElement).getAllByRole("row").slice(1).map((r) => within(r).getByLabelText(/^Select /).getAttribute("aria-label")!.replace("Select ", "").replace("@example.com", ""));
 const row = (email: string) => screen.getByText(email).closest("tr")!;
+
+describe("Who can be linked to an athlete", () => {
+  it("is an Athlete account, or a Marketing user who races too, but not an automation", () => {
+    expect(linksToAthlete(person("a", "athlete"))).toBe(true);
+    expect(linksToAthlete(person("m", "marketing"))).toBe(true);
+    expect(linksToAthlete(person("bot", "marketing", { automation: true }))).toBe(false);
+    expect(linksToAthlete(person("d", "dealer"))).toBe(false);
+  });
+
+  it("finds the account an athlete signs in with, Marketing ones included", () => {
+    const users = [person("club", "club", { athlete_id: "ath1" }), person("m", "marketing", { athlete_id: "ath1" })];
+    expect(accountOfAthlete(users, "ath1")?.id).toBe("m");
+    expect(accountOfAthlete(users, "ath2")).toBeUndefined();
+  });
+});
 
 describe("Users page", () => {
   beforeEach(() => {

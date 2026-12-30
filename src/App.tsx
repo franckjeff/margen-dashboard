@@ -97,24 +97,24 @@ function SignedIn({ session }: { session: NonNullable<ReturnType<typeof useSessi
   const email = session.user.email ?? "";
   if (profile.isPending) return <Loading />;
   if (profile.isError) return <NoAccess email={email} error={messageOf(profile.error)} />;
-  const { role, firstName, disabled, mustChangePassword } = profile.data;
+  const { role, athleteId, automation, firstName, disabled, mustChangePassword } = profile.data;
   if (!role) return <NoAccess email={email} />;
   if (disabled) return <NoAccess email={email} disabled />;
   // Viewing as someone (src/lib/viewAs.ts) shows the app they'd see once they've chosen their password.
   if (mustChangePassword && !readViewAs()) return <ChooseOwnPasswordPage email={email} onSaved={() => profile.refetch()} />;
   return (
-    <SignedInProvider value={{ session, userId: session.user.id, email, role, firstName }}>
+    <SignedInProvider value={{ session, userId: session.user.id, email, role, firstName, athleteId: automation ? null : athleteId }}>
       <AppRoutes />
     </SignedInProvider>
   );
 }
 
 function AppRoutes() {
-  const { role } = useSignedIn();
-  const home = `/${visiblePages(role)[0].name}`;
+  const { role, athleteId } = useSignedIn();
+  const home = `/${visiblePages(role, athleteId)[0].name}`;
   // Hiding a page is only cosmetic: the database's access rules are what protect the data.
   const page = (name: PageName, element: ReactNode) =>
-    visiblePages(role).some((p) => p.name === name) ? element : <Navigate to={home} replace />;
+    visiblePages(role, athleteId).some((p) => p.name === name) ? element : <Navigate to={home} replace />;
   // A list, its "new" panel, a record's page and its edit mode.
   const records = (name: PageName, render: (id?: string, editing?: boolean) => ReactNode) => (
     <Route path={name}>

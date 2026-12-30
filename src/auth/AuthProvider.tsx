@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export const useSession = () => useContext(SessionContext);
 export const useRecovery = () => useContext(RecoveryContext);
 
-export type SignedIn = { session: Session; userId: string; email: string; role: Role; firstName: string | null };
+export type SignedIn = { session: Session; userId: string; email: string; role: Role; firstName: string | null; athleteId?: string | null };
 const SignedInContext = createContext<SignedIn | null>(null);
 
 // Everything inside has a signed-in user with an access level.

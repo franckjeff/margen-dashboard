@@ -15,7 +15,7 @@ const FIRST = 8;
 // The events an athlete goes to, on their page: admins and Marketing users, and the athlete on their own page, add
 // and remove them.
 export function AthleteRaces({ athleteId }: { athleteId: string }) {
-  const { role } = useSignedIn();
+  const { role, athleteId: myId } = useSignedIn();
   const races = useAthleteRaces(athleteId);
   const events = useEvents();
   const [picked, setPicked] = useState("");
@@ -30,7 +30,7 @@ export function AthleteRaces({ athleteId }: { athleteId: string }) {
   const shown = all || own.length <= FIRST ? own : (coming.length ? coming : own.slice(-FIRST)).slice(0, FIRST);
   const going = new Set(own.map((r) => r.event_id));
   const choices = (events.data ?? []).filter((e) => !going.has(e.id));
-  const mine = role === "athlete";
+  const mine = role === "athlete" || athleteId === myId;
 
   const add = useDbAction({
     tables: ["event_athletes"],

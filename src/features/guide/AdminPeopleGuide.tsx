@@ -211,6 +211,12 @@ export function AdminUsersSection() {
       </div>
       <p>You can change a user's access level and link on the Users page at any time.</p>
       <p>
+        A Marketing user who is also an athlete keeps one account: add them on <Ui>Athletes</Ui>, then choose them under{" "}
+        <Ui>Linked to</Ui> on the Marketing user&apos;s row. They keep everything Marketing sees, and also get{" "}
+        <Ui>My athlete page</Ui> and <Ui>I&apos;m going</Ui> on events. Don&apos;t change their access level to Athlete: they
+        would lose Marketing.
+      </p>
+      <p>
         For an account that an automation signs in with, choose <Ui>Admin Automation</Ui> or <Ui>Marketing Automation</Ui>.
         Each has exactly the access of Admin or Marketing; only its name differs, so you can tell those accounts apart.
         A task given to one gets the <Ui>Automation</Ui> label, which comes off again when a person is given the task (choose

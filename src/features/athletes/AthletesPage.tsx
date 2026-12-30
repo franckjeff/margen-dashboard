@@ -8,6 +8,7 @@ import { countNotes, useAthletes, useUsers, type Athlete } from "../../data/quer
 import { fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage } from "../../lib/forms";
 import { useConfirm } from "../../components/Confirm";
+import { accountOfAthlete } from "../users/userChanges";
 import { AthleteForm } from "./AthleteForm";
 import { AthletePage } from "./AthletePage";
 import { AthleteThumb } from "./AthleteThumb";
@@ -41,7 +42,7 @@ export function AthletesPage({ id, editing = false }: { id?: string; editing?: b
   // Sign-ins are shown to admins only, as on an athlete's page.
   const users = useUsers({ enabled: isAdmin });
   const signInOf = (a: Athlete) => {
-    const account = users.data?.find((u) => u.role === "athlete" && u.athlete_id === a.id);
+    const account = accountOfAthlete(users.data, a.id);
     return account ? (account.disabled_at ? "Sign-in disabled" : "Can sign in") : "No";
   };
   const removeMany = useDeleteRecords("athletes", "athletes");

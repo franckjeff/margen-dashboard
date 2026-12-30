@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { FormButtons, QueryGate } from "../../components/ui";
+import { useSignedIn } from "../../auth/AuthProvider";
 import { useNotice } from "../../components/Notice";
 import { saveAthlete, useDbAction, type AthleteSave } from "../../data/mutations";
 import { useAthletes, type Athlete } from "../../data/queries";
@@ -13,13 +14,14 @@ import { AthleteRaces } from "../events/AthleteRaces";
 
 // An Athlete account's own page (#/my-athlete): the athlete an admin linked it to on the Users page. The database
 // shows an Athlete account only that athlete, without notes, and lets it change the details but not add or delete
-// athletes.
+// athletes. A Marketing account linked to an athlete has this page too; it sees every athlete, so theirs is picked out.
 export function MyAthletePage({ editing = false }: { editing?: boolean }) {
+  const { role, athleteId } = useSignedIn();
   const athletes = useAthletes();
   return (
     <QueryGate queries={[athletes]}>
       {() => {
-        const athlete = athletes.data![0];
+        const athlete = role === "athlete" ? athletes.data![0] : athletes.data!.find((a) => a.id === athleteId);
         if (!athlete) {
           return (
             <>

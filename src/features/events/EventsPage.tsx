@@ -94,6 +94,7 @@ function EventList({ all, people, loading, newEvent }: { all: RaceEvent[]; peopl
   const removeMany = useDeleteRecords("events", "events");
   const { controls, shown } = useEventFilters(all, people, "list");
   const { me } = people;
+  const asksGoing = role === "athlete" || Boolean(me);
   const now = today();
   // An event's page leads back here, not to the calendar.
   useEffect(() => setUiValue(EVENTS_VIEW, "/events"), []);
@@ -136,7 +137,7 @@ function EventList({ all, people, loading, newEvent }: { all: RaceEvent[]; peopl
               How long
             </SortHeader>
             {people.seesGoing && <SortHeader column="attending">Athletes</SortHeader>}
-            {role === "athlete" && (
+            {asksGoing && (
               <SortHeader column="mine" className="num">
                 Are you going?
               </SortHeader>
@@ -169,7 +170,7 @@ function EventList({ all, people, loading, newEvent }: { all: RaceEvent[]; peopl
                   <GoingNames ids={e.athleteIds} count={e.attending} byId={people.byId} />
                 </td>
               )}
-              {role === "athlete" && (
+              {asksGoing && (
                 <td className="num">{me ? <GoingButtons event={e} athleteId={me.id} going={e.athleteIds.includes(me.id)} /> : <Dash />}</td>
               )}
             </>

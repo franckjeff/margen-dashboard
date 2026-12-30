@@ -15,6 +15,7 @@ export function newRolesGuideSections(signIn: ReactNode, kind: NewRolesGuide = "
     { id: "sign-in", title: "Signing in and your password", body: signIn },
     { id: "dashboard", title: "The Dashboard", body: <DashboardSection team={marketing || designer} scrapbook={marketing || kind === "dealer"} /> },
     ...(marketing ? [{ id: "athletes", title: "Athletes", body: <AthletesSection /> }] : []),
+    ...(marketing ? [{ id: "my-athlete", title: "If you're an athlete too", body: <MarketingAthleteSection /> }] : []),
     ...(marketing ? [{ id: "calls", title: "Calls", body: <CallsSection /> }] : []),
     ...(marketing ? [{ id: "social", title: "Social calendar", body: <SocialGuide approves={false} /> }] : []),
     ...(kind === "athlete" ? [{ id: "my-athlete", title: "Your athlete page", body: <MyAthleteSection /> }] : []),
@@ -187,6 +188,22 @@ function AthletesSection() {
         Each athlete&apos;s page has their notes, newest first, with who wrote each one. Type in the box and press Enter to
         add one (Shift+Enter starts a new line). MARGEN admins get an email about each note you add. You can delete your own
         notes with the <Ui>×</Ui> beside them.
+      </p>
+    </>
+  );
+}
+
+// For a Marketing user who also races: what linking their account to an athlete adds.
+function MarketingAthleteSection() {
+  return (
+    <>
+      <p>
+        If you race too, a MARGEN admin can link your account to your athlete page. You keep everything you see as Marketing,
+        with the same sign-in, and get <Ui>My athlete page</Ui> in the menu: your details, photo and season.
+      </p>
+      <p>
+        On <Ui>Events</Ui> you can then click <Ui>I&apos;m going</Ui> or <Ui>I&apos;m not going</Ui> for yourself, and choose{" "}
+        <em>Only my events</em> in the athletes filter.
       </p>
     </>
   );

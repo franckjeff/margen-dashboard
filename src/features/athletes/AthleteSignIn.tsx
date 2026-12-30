@@ -6,6 +6,7 @@ import { useUsers, type Athlete } from "../../data/queries";
 import { createUser } from "../../data/createUser";
 import { messageOf } from "../../lib/supabase";
 import { signInMessage } from "../contacts/People";
+import { accountOfAthlete } from "../users/userChanges";
 import { fullName } from "../../lib/format";
 
 // Whether an athlete can sign in, with Let them sign in when they can't. Shown on the athlete's page and on their contact's.
@@ -14,7 +15,7 @@ export function AthleteSignIn({ athlete }: { athlete: Pick<Athlete, "id" | "cont
   const { notify } = useNotice();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const account = users.data?.find((u) => u.role === "athlete" && u.athlete_id === athlete.id);
+  const account = accountOfAthlete(users.data, athlete.id);
   if (!users.data) return null;
   if (account)
     return <span className={`status ${account.disabled_at ? "tone-muted" : "tone-success"}`}>{account.disabled_at ? "Sign-in disabled" : "Can sign in"}</span>;

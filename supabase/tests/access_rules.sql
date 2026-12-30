@@ -3535,6 +3535,23 @@ create function pg_temp.order_in_email(w text, own boolean default false) return
 select pg_temp.check('order in task emails: ' || w || case when own then ', their own' else '' end, 'admin', format($q$select (coalesce(pg_temp.order_in_email(%L, %L), 'none') = %L)::int$q$, w, own, n), '1')
 from (values ('admin', false, 'ACCESS_TEST_A'), ('factory_b', true, 'ACCESS_TEST_A'), ('factory_b', false, 'none'), ('marketing', false, 'none'), ('designer', false, 'none')) x(w, own, n);
 
+-- A Marketing user linked to an athlete, for someone who does both: they save their own athlete page and their events, still
+-- see every athlete, and gain nothing else. Only an admin can link them.
+select pg_temp.check('marketing athlete: can''t link themselves', 'marketing',
+  $q$with x as (update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0003' where id = auth.uid() returning 1) select count(*) from x$q$, '0');
+update public.profiles set athlete_id = '0000ace5-0000-4000-8000-0000000b0003' where id = pg_temp.user_id('marketing');
+select pg_temp.check('marketing athlete: reads their own link', 'marketing',
+  $q$select count(*) from public.profiles where id = auth.uid() and athlete_id = '0000ace5-0000-4000-8000-0000000b0003'$q$, '1');
+select pg_temp.check('marketing athlete: still sees the other athletes', 'marketing',
+  $q$select count(*) from public.athletes where id in ('0000ace5-0000-4000-8000-0000000b0003', '0000ace5-0000-4000-8000-0000000b0007')$q$, '2');
+select pg_temp.check('marketing athlete: saves their own page', 'marketing',
+  $q$select count(*) from (select public.save_athlete('0000ace5-0000-4000-8000-0000000b0003', '{"first_name":"Access","last_name":"Test"}', '{"top_size":"M"}')) x$q$, '1');
+select pg_temp.check('marketing athlete: changes their own photo', 'marketing',
+  $q$select public.can_change_athlete_photo('0000ace5-0000-4000-8000-0000000b0003')::int$q$, '1');
+select pg_temp.check('marketing athlete: still sees no order', 'marketing', 'select count(*) from public.orders', '0');
+select pg_temp.check('marketing athlete: still can''t delete an athlete', 'marketing',
+  $q$with x as (delete from public.athletes returning 1) select count(*) from x$q$, '0');
+
 -- Report, and undo everything above.
 do $$
 declare
