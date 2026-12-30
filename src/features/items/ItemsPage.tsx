@@ -359,7 +359,7 @@ export function ItemsPage({ id }: { id?: string; editing?: boolean }) {
       />
       {/* The styles beside the items in them: their minimums and price groups. */}
       {prices.data && (
-        <div className="detail-grid stacked titles-outside items-styles">
+        <div className="record-page items-styles">
           <section className="card section">
             <StylesTable prices={prices.data} />
           </section>

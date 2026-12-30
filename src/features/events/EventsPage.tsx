@@ -9,12 +9,13 @@ import { PlaceInputs } from "../../components/PlaceInputs";
 import { BackLink, Dash, FormButtons, Missing, Needed, Optional, OrDash } from "../../components/ui";
 import { useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import type { RaceEvent } from "../../data/queries";
-import { dayCount, formatDay, formatDays, fullName, place, plural } from "../../lib/format";
+import { dayCount, formatDays, fullName, place, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
 import { EVENT_COUNTRIES } from "../../lib/places";
 import { setUiValue, useUiState } from "../../lib/uiState";
 import { EventDateInputs, eventProblem } from "./EventDateInputs";
 import { EVENTS_VIEW, EventViews } from "./EventViews";
+import { NextEvent } from "./NextEvent";
 import { daysAway } from "../../components/StepLine";
 import { lastDay, today } from "./eventDates";
 import { useEventFilters } from "./eventFilters";
@@ -108,12 +109,9 @@ function EventList({ all, people, loading, newEvent }: { all: RaceEvent[]; peopl
         placeholder="Search events"
         loading={loading}
         groups={WHEN_GROUPS}
-        filters={
-          <>
-            <EventViews now="list" />
-            {controls}
-          </>
-        }
+        intro={!loading && <NextEvent all={all} people={people} />}
+        views={<EventViews now="list" />}
+        filters={controls}
         deletion={
           canDelete
             ? {
@@ -129,12 +127,14 @@ function EventList({ all, people, loading, newEvent }: { all: RaceEvent[]; peopl
         }
         head={
           <>
-            <SortHeader column="date">Start date</SortHeader>
-            <SortHeader column="end">End date</SortHeader>
-            <SortHeader column="days">Duration</SortHeader>
-            <SortHeader column="name">Name</SortHeader>
-            <SortHeader column="state">Region</SortHeader>
-            <SortHeader column="country">Country</SortHeader>
+            <SortHeader column="date">When</SortHeader>
+            <SortHeader column="name">Event</SortHeader>
+            <SortHeader column="place" className="hide-sm">
+              Where
+            </SortHeader>
+            <SortHeader column="days" className="hide-sm">
+              How long
+            </SortHeader>
             {people.seesGoing && <SortHeader column="attending">Athletes</SortHeader>}
             {role === "athlete" && (
               <SortHeader column="mine" className="num">
@@ -150,25 +150,20 @@ function EventList({ all, people, loading, newEvent }: { all: RaceEvent[]; peopl
           label: e.name,
           group: lastDay(e) < now ? "past" : "upcoming",
           search: `${e.name} ${place(e)}`.toLowerCase(),
-          sort: { date: e.event_date, end: lastDay(e), days: dayCount(e.event_date, e.end_date), name: e.name, state: e.state, country: e.country, attending: e.attending, mine: me && e.athleteIds.includes(me.id) ? 1 : 0 },
+          sort: { date: e.event_date, days: dayCount(e.event_date, e.end_date), name: e.name, place: [e.country, e.state].filter(Boolean).join(" "), attending: e.attending, mine: me && e.athleteIds.includes(me.id) ? 1 : 0 },
           cells: (
             <>
-              <td className="nowrap">{formatDay(e.event_date)}</td>
-              <td className="nowrap">
-                <OrDash>{e.end_date && formatDay(e.end_date)}</OrDash>
+              <td className="two-lines">
+                <span className="strong">{formatDays(e.event_date, e.end_date)}</span>
+                {lastDay(e) >= now && <span className="muted small">{e.event_date <= now ? "On now" : daysAway(e.event_date)}</span>}
               </td>
-              <td className="nowrap">{plural(dayCount(e.event_date, e.end_date), "day")}</td>
-              <td className="wrap-cell">
-                <Link to={`/events/${e.id}`} className="strong">
-                  {e.name}
-                </Link>
+              <td className="wrap">
+                <Link to={`/events/${e.id}`}>{e.name}</Link>
               </td>
-              <td>
-                <OrDash>{e.state}</OrDash>
+              <td className="hide-sm">
+                <OrDash>{place(e)}</OrDash>
               </td>
-              <td>
-                <OrDash>{e.country}</OrDash>
-              </td>
+              <td className="hide-sm">{plural(dayCount(e.event_date, e.end_date), "day")}</td>
               {people.seesGoing && (
                 <td className="going-names">
                   <GoingNames ids={e.athleteIds} count={e.attending} byId={people.byId} />

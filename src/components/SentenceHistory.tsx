@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRecordHistory, type HistorySubject } from "../data/queries";
-import { recordHistoryValue } from "./RecordHistory";
+import { recordHistoryValue } from "./recordHistoryValue";
 import { Count, DateTime } from "./ui";
 
 export type HistoryChanges = Record<string, { from?: unknown; to?: unknown }>;

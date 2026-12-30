@@ -216,6 +216,7 @@ export function ListPage({
   groups,
   separate,
   top,
+  views,
 }: {
   title: string;
   // Shown beside the title; leave out for a list with no count (Items, whose rows are genders, not items).
@@ -237,7 +238,7 @@ export function ListPage({
   search?: ReturnType<typeof useSearch>;
   // No search box: the list has filters instead.
   noSearch?: boolean;
-  // A short line under the heading saying what the list holds.
+  // A short line under the heading: what the list holds, or what in it needs attention.
   intro?: ReactNode;
   deletion?: ListDeletion;
   // Where the chosen sort is remembered while moving between pages; the title unless given.
@@ -249,6 +250,8 @@ export function ListPage({
   separate?: boolean;
   // The page's own heading, with its Add button, in place of the title and count; the filters go on a line under it.
   top?: ReactNode;
+  // Tabs under the heading, when the list can be seen another way (e.g. Events as a calendar).
+  views?: ReactNode;
 }) {
   const navigate = useNavigate();
   // While the rows are still loading, the heading shows no number rather than a false 0.
@@ -429,45 +432,58 @@ export function ListPage({
     </div>
   );
 
+  const add = newTo && (
+    <Link to={newTo} className="button primary">
+      {newLabel}
+    </Link>
+  );
+  const hasTools = Boolean(filters) || !noSearch || Boolean(deletion);
+
   return (
-    <>
-      {top}
-      <div className={top ? "list-tools" : "page-head"}>
-        {!top && (
-          <h1>
-            {title}{" "}
-            {countShown ? (
-              loading ? null : (
-                <span className="count">{shownCount < rows.length ? `${shownCount} of ${rows.length}` : rows.length}</span>
-              )
-            ) : (
-              !stillLoading && count !== undefined && <Count n={count} />
-            )}
-          </h1>
-        )}
-        {filters}
-        {!noSearch && <SearchBox value={query} onChange={setQuery} placeholder={placeholder} />}
-        {actions}
-        {deletion && (
-          <div className="user-actions" role="group" aria-label={`Selected ${deletion.nouns}`}>
-            {tickedKeys.length > 0 && <span className="muted small">{tickedKeys.length} selected</span>}
-            <button
-              type="button"
-              className="danger"
-              disabled={deletion.busy || tickedKeys.length === 0}
-              onClick={() => deletion.onDelete(tickedKeys, () => setTicked(new Set()))}
-            >
-              Delete
-            </button>
+    <div className="record-page list-page">
+      {top ?? (
+        <div className="page-head">
+          <div className="title-block">
+            <h1>
+              {title}{" "}
+              {countShown ? (
+                loading ? null : (
+                  <span className="count">{shownCount < rows.length ? `${shownCount} of ${rows.length}` : rows.length}</span>
+                )
+              ) : (
+                !stillLoading && count !== undefined && <Count n={count} />
+              )}
+            </h1>
+            {intro && <p className="muted">{intro}</p>}
           </div>
-        )}
-        {newTo && (
-          <Link to={newTo} className="button primary">
-            {newLabel}
-          </Link>
-        )}
-      </div>
-      {intro && <p className="muted small list-intro">{intro}</p>}
+          {(actions || add) && (
+            <div className="page-actions">
+              {actions}
+              {add}
+            </div>
+          )}
+        </div>
+      )}
+      {views}
+      {hasTools && (
+        <div className="list-tools">
+          {filters}
+          {!noSearch && <SearchBox value={query} onChange={setQuery} placeholder={placeholder} />}
+          {deletion && (
+            <div className="user-actions" role="group" aria-label={`Selected ${deletion.nouns}`}>
+              {tickedKeys.length > 0 && <span className="muted small">{tickedKeys.length} selected</span>}
+              <button
+                type="button"
+                className="danger"
+                disabled={deletion.busy || tickedKeys.length === 0}
+                onClick={() => deletion.onDelete(tickedKeys, () => setTicked(new Set()))}
+              >
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="layout">
         <section className={`card list${groups && separate ? " sectioned" : ""}`}>
           {loading ?? (
@@ -480,6 +496,6 @@ export function ListPage({
           {bar}
         </section>
       </div>
-    </>
+    </div>
   );
 }

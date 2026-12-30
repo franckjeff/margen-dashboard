@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { useConfirm } from "../../components/Confirm";
@@ -6,6 +6,7 @@ import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader, type ListGroup } from "../../components/ListPage";
 import { RichText } from "../../components/RichText";
 import { useNotice } from "../../components/Notice";
+import { daysAway, formatLongDay } from "../../components/StepLine";
 import { BackLink, Count, EmailInput, FormButtons, Missing, OrDash, Optional, QueryGate, loadingState, Needed } from "../../components/ui";
 import { saveRow, useDbAction, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { storeHeldPictures } from "../../lib/pictures";
@@ -180,6 +181,16 @@ export function CallsPage({ id, editing = false }: { id?: string; editing?: bool
       <ListPage
         title="Calls"
         count={all.length}
+        intro={
+          calls.data &&
+          (upcoming[0] ? (
+            <>
+              Next: <Link to={`/calls/${upcoming[0].id}`}>{upcoming[0].title}</Link>, {formatDateTime(upcoming[0].scheduled_at)}.
+            </>
+          ) : (
+            "No calls coming up."
+          ))
+        }
         newTo="/calls/new"
         newLabel="Add"
         placeholder="Search calls"
@@ -219,15 +230,15 @@ export function CallsPage({ id, editing = false }: { id?: string; editing?: bool
             sort: { when: c.scheduled_at, title: c.title, topic: c.topic ?? "", people, status: CALL_STATUSES[c.status] ?? c.status, creator: c.created_by_name ?? "" },
             cells: (
               <>
-                <td>
+                <td className="wrap">
                   <Link to={`/calls/${c.id}`} className="strong">
                     {c.title}
                   </Link>
                 </td>
-                <td>
+                <td className="wrap">
                   <OrDash>{c.topic}</OrDash>
                 </td>
-                <td className="hide-sm">
+                <td className="wrap hide-sm">
                   <OrDash>{people}</OrDash>
                 </td>
                 <td className="nowrap">{formatDateTime(c.scheduled_at)}</td>
@@ -252,91 +263,108 @@ function CallPage({ call, editing }: { call: Call; editing: boolean }) {
   const remove = useDeleteRecord("calls");
   const projects = useProjects();
   const project = call.project_id ? projects.data?.find((p) => p.id === call.project_id) : undefined;
+  const at = new Date(call.scheduled_at);
+  const day = toLocalInput(call.scheduled_at).slice(0, 10);
+  const none = <span className="muted">Not given</span>;
+  const row = (term: string, value: ReactNode) => (
+    <div>
+      <dt>{term}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+  // Everything is changed in the same window.
+  const edit = (what: string) => (
+    <Link to={`/calls/${call.id}/edit`} aria-label={`Edit ${what}`}>
+      Edit
+    </Link>
+  );
   return (
-    <>
+    <div className="record-page">
       <BackLink to="/calls">Calls</BackLink>
       <div className="page-head">
         <div className="title-block">
           <h1>{call.title}</h1>
-          <p className="muted">{formatDateTime(call.scheduled_at)}</p>
+          <p className="muted">{call.topic || "No topic yet"}</p>
         </div>
-        <button
-          type="button"
-          className="danger"
-          disabled={remove.isPending}
-          onClick={async () => {
-            if (await ask(deleteMessage(call.title, ["Its summary and transcript are deleted too. The people on it stay in contacts."])))
-              remove.mutate({ id: call.id, label: call.title });
-          }}
-        >
-          Delete
-        </button>
+        <div className="page-actions">
+          <Link to={`/calls/${call.id}/edit`} className="button">
+            Edit
+          </Link>
+          <button
+            type="button"
+            className="danger"
+            disabled={remove.isPending}
+            onClick={async () => {
+              if (await ask(deleteMessage(call.title, ["Its summary and transcript are deleted too. The people on it stay in contacts."])))
+                remove.mutate({ id: call.id, label: call.title });
+            }}
+          >
+            Delete
+          </button>
+        </div>
       </div>
-      <div className="detail-grid stacked titles-outside">
-        <section className="card section half">
-          {/* Edit sits on the section it changes and opens a window over the page. */}
-          <div className="section-head">
-            <h2>Call details</h2>
-            <Link to={`/calls/${call.id}/edit`} className="button small">
-              Edit
-            </Link>
+      <section className="card" aria-label="Call details">
+        <div className="record-facts two first">
+          <div>
+            <h3>When</h3>
+            <p className="big-day">{formatLongDay(day)}</p>
+            <p className="muted">
+              {at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}, {daysAway(day).replace(/^[A-Z]/, (l) => l.toLowerCase())}
+            </p>
           </div>
-          <dl className="details across">
-            <div>
-              <dt>Topic</dt>
-              <dd>
-                <OrDash>{call.topic}</OrDash>
-              </dd>
+          <div>
+            <h3>Details</h3>
+            <dl className="facts">
+              {row("Status", <StatusBadge status={call.status} />)}
+              {row("Project", project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : call.project_id ? "A project you don't manage" : <span className="muted">None</span>)}
+              {row("Created by", call.created_by_name || none)}
+            </dl>
+          </div>
+        </div>
+      </section>
+      <div className="record-row wide-first">
+        <div className="record-column">
+          <section className="card section">
+            <div className="section-head">
+              <h2>Summary</h2>
+              {edit("the summary")}
             </div>
-            <div>
-              <dt>When</dt>
-              <dd>{formatDateTime(call.scheduled_at)}</dd>
+            {call.summary ? <p className="pre-line">{call.summary}</p> : <p className="empty">No summary yet.</p>}
+          </section>
+          <section className="card section">
+            <div className="section-head">
+              <h2>Transcript</h2>
+              {edit("the transcript")}
             </div>
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <StatusBadge status={call.status} />
-              </dd>
-            </div>
-            <div>
-              <dt>Project</dt>
-              <dd>{project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : call.project_id ? "A project you don't manage" : <OrDash>{null}</OrDash>}</dd>
-            </div>
-            <div>
-              <dt>Created by</dt>
-              <dd>
-                <OrDash>{call.created_by_name}</OrDash>
-              </dd>
-            </div>
-          </dl>
-        </section>
-        <section className="card section half">
+            {call.transcript ? <Transcript html={call.transcript} /> : <p className="empty">No transcript yet. Paste one with Edit.</p>}
+          </section>
+        </div>
+        <section className="card section">
           <CallPeople call={call} />
-        </section>
-        <section className="card section">
-          {/* Summary and transcript are changed in the same window as the details. */}
-          <div className="section-head">
-            <h2>Summary</h2>
-            <Link to={`/calls/${call.id}/edit`} className="button small">
-              Edit
-            </Link>
-          </div>
-          {call.summary ? <p className="pre-line">{call.summary}</p> : <p className="empty">No summary yet.</p>}
-        </section>
-        <section className="card section">
-          <div className="section-head">
-            <h2>Transcript</h2>
-            <Link to={`/calls/${call.id}/edit`} className="button small">
-              Edit
-            </Link>
-          </div>
-          {call.transcript ? <RichText value={call.transcript} /> : <p className="empty">No transcript yet. Paste one with Edit on this section.</p>}
         </section>
       </div>
       {editing && (
         <Dialog title="Edit call" onClose={() => navigate(`/calls/${call.id}`)}>
           <CallForm call={call} />
         </Dialog>
+      )}
+    </div>
+  );
+}
+
+// A long transcript starts folded, so the page stays short.
+function Transcript({ html }: { html: string }) {
+  const long = html.replace(/<[^>]*>/g, "").length > 1500;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className={long && !open ? "folded" : undefined}>
+        <RichText value={html} />
+      </div>
+      {long && (
+        <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Show the whole transcript"}
+        </button>
       )}
     </>
   );
@@ -382,26 +410,20 @@ function CallPeople({ call }: { call: Call }) {
       </h2>
       {loadingState([directory]) ??
         (people.length ? (
-          <div className="table-wrap">
-            <table className="static">
-              <tbody>
-                {people.map((c) => (
-                  <tr key={c.id}>
-                    <td>{role === "admin" ? <Link to={`/contacts/${c.id}`} className="strong">{fullName(c)}</Link> : <span className="strong">{fullName(c)}</span>}</td>
-                    <td className="muted hide-sm">
-                      <OrDash>{c.email}</OrDash>
-                    </td>
-                    <td>{c.linked.length ? c.linked.join(", ") : <span className="muted">Not linked to a club or factory</span>}</td>
-                    <td className="row-actions">
-                      <button type="button" className="ghost small" aria-label={`Take ${fullName(c)} off the call`} disabled={takeOff.isPending} onClick={() => takeOff.mutate(c.id)}>
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="people-list">
+            {people.map((c) => (
+              <li key={c.id}>
+                <div>
+                  {role === "admin" ? <Link to={`/contacts/${c.id}`} className="strong">{fullName(c)}</Link> : <span className="strong">{fullName(c)}</span>}
+                  <span className="muted small block">{c.linked.length ? c.linked.join(", ") : "Not linked to a club or factory"}</span>
+                  {c.email && <span className="muted small block">{c.email}</span>}
+                </div>
+                <button type="button" className="ghost small" aria-label={`Take ${fullName(c)} off the call`} disabled={takeOff.isPending} onClick={() => takeOff.mutate(c.id)}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p className="empty">No one on this call yet.</p>
         ))}

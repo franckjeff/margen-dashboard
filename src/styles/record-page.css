@@ -134,6 +134,10 @@
 
 /* A list's page (Tasks): tabs for its views, then its filters, then groups of rows, each in a card. */
 .view-tabs { display: flex; gap: 28px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+/* Links, when each view has its own address. */
+.record-page .view-tabs a { padding: 10px 0; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--muted); font-size: 0.95rem; font-weight: 500; text-decoration: none; }
+.record-page .view-tabs a:hover { color: var(--text); }
+.record-page .view-tabs a[aria-current] { border-bottom-color: var(--ocean); color: var(--text); font-weight: 600; }
 .record-page .view-tabs button { padding: 10px 0; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-size: 0.95rem; white-space: nowrap; }
 .record-page .view-tabs button:hover { color: var(--text); }
 .record-page .view-tabs button[aria-pressed="true"] { border-bottom-color: var(--ocean); color: var(--text); font-weight: 600; }
@@ -184,3 +188,34 @@
   .current-orders li { grid-template-columns: minmax(0, 1fr); }
   .status-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Every list: its title over a line saying what needs attention, its filters, then rows with room to read. */
+.list-page .title-block h1 { min-height: 0; }
+.list-page .count { font-weight: 500; }
+.list-page .list-tools .search { flex: 0 1 260px; }
+.list-page .list-tools .filter { flex: 0 1 auto; min-width: 110px; }
+.list-page td { font-size: 0.9rem; }
+@media (min-width: 861px) { .list-page td { padding-top: 12px; padding-bottom: 12px; } }
+.list-page .card.list td a:not(.button, .label-tag, .badge) { color: var(--ocean); font-weight: 600; }
+.list-page .status { padding: 3px 9px; font: 600 0.75rem/1.5 var(--body); letter-spacing: 0; text-transform: none; }
+.list-page tr.group-row th { padding: 16px 14px 8px; font: 600 0.95rem var(--body); letter-spacing: 0; text-transform: none; color: var(--text); }
+.list-page .list-section h3 { font-size: 16px; margin: 0 0 10px; }
+.two-lines > * { display: block; }
+.record-page :is(.badge, .status):not(dialog *) { text-transform: none; letter-spacing: 0; }
+.list-page td .badge:not(.count) { padding: 3px 9px; font: 600 0.75rem/1.5 var(--body); }
+@media (max-width: 860px) {
+  .list-page .list-tools :is(.search, .filter) { order: 0; }
+  .list-page .list-tools .search { flex: 1 1 100%; }
+  .list-page td::before { text-transform: none !important; letter-spacing: 0 !important; font-size: 0.82rem !important; line-height: 1.6 !important; top: 5px !important; }
+}
+/* A long transcript, until it's opened. */
+.folded { max-height: 420px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+.folded + .link-button { margin-top: 10px; }
+.bug-browser { margin-top: 10px; }
+.bug-browser summary { color: var(--ocean); cursor: pointer; }
+/* Links in a section, blue like the ones in the details above. */
+.record-page .section-head a:not(.button), .record-page .people-list a { color: var(--ocean); font-weight: 500; }
+.list-page h1 .count { margin-left: 6px; }
+.list-page .card.list > .empty, .list-page .card.list > .loading { padding: 24px; }
+.list-page .page-actions .primary { background: var(--ocean); border-color: var(--ocean); color: var(--on-ocean); }
+.list-page .page-actions .primary:hover { background: var(--ocean-hover); border-color: var(--ocean-hover); }

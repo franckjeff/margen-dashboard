@@ -37,7 +37,6 @@
   .top-search kbd { display: none; }
   .search-window { margin-top: 4vh; max-height: 88vh; }
 }
-.list-intro { margin: -6px 0 14px; }
 /* A finished search result (done task, shipped order…): greyed out, with a small tag saying so. */
 .search-result.done .search-result-title, .search-result.done .search-result-sub { opacity: 0.6; }
 .search-result.done .search-result-title { text-decoration: none; }

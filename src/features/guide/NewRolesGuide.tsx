@@ -222,12 +222,12 @@ function EventsSection({ kind }: { kind: NewRolesGuide }) {
   return (
     <>
       <p>
-        <Ui>Events</Ui> lists the races, upcoming ones first, then past ones, each with its start and end dates, how many days it lasts and where it is. Click one to
+        <Ui>Events</Ui> lists the races, upcoming ones first, then past ones, each with when it is, where and how long it lasts. The line under the title says which is next. Click one to
         open it. To add a race that isn&apos;t there yet, click <Ui>Add</Ui> and give its name and start date, its end date
         if it lasts more than one day, and its region and country if you know them.
       </p>
       <p>
-        <Ui>Calendar</Ui>, at the top of the page, shows 2027 a month at a time. Click an event for its details
+        The <Ui>Calendar</Ui> tab shows 2027 a month at a time. Click an event for its details
         {kind === "marketing" && " and to add or remove athletes"}
         {kind === "athlete" && " and to say whether you're going"}, or <Ui>+N more</Ui> to see everything on a busy day.
         {kind !== "dealer" && " An event athletes are going to is filled in, with how many; one with none is an outline."} The

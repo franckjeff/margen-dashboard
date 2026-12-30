@@ -90,9 +90,9 @@ export function AdminLeadsSection() {
     <>
       <p>
         Anyone can ask for a quote on the public home page. Each request becomes a lead on <Link to="/leads">Leads</Link>, and
-        the admins who chose to get an email. Move each lead through its statuses as you follow it up:{" "}
+        the admins who chose to get an email. Its page starts with how far it is. Move it along as you follow it up:{" "}
         {Object.values(LEAD_STATUSES).join(", ")}. What they wrote with their request shows as the lead's{" "}
-        <em>Message</em>; add your own notes about the lead under <em>Notes</em>, like on contacts and organizations. Its{" "}
+        <em>message</em>; add your own notes about the lead under <em>Notes</em>, like on contacts and organizations. Its{" "}
         <em>History</em> shows every change to it, its status included, with when and who made it.
       </p>
       <p>
@@ -104,14 +104,14 @@ export function AdminLeadsSection() {
         the athlete see it; other athletes see only a small copy, on events the athlete is going to.
       </p>
       <p>
-        <Link to="/events">Events</Link> lists the races, upcoming ones first, with their start and end dates and how many days they last (leave the end date
+        <Link to="/events">Events</Link> lists the races, upcoming ones first, with when they are, where and how long they last. The line under the title says which is next, and how many coming up have nobody going: click it to see them (leave a race's end date
         empty for a one-day event). Admins, Marketing, Athlete, Dealer and club users all add
         events (clubs from the race box on <Ui>Submit an order</Ui>); whoever added one can edit it, and only admins delete them.
         When anyone but an admin adds one, every admin gets a <em>New event to check</em> email: fix or remove it here if it&apos;s wrong. Add athletes to an event on its page, or events on an
         athlete&apos;s page; athletes add themselves with <Ui>I&apos;m going</Ui>. Athletes see who else is going, by name, home flag and small photo only. Dealers see the events but not who goes.
       </p>
       <p>
-        <Ui>Calendar</Ui>, at the top of Events, shows 2027 a month at a time. An event athletes go to is filled in, with how
+        The <Ui>Calendar</Ui> tab on Events shows 2027 a month at a time. An event athletes go to is filled in, with how
         many; one with none is an outline. Click an event to see its details and add or remove athletes, and{" "}
         <Ui>+N more</Ui> for a busy day&apos;s full list. The filters work in both views, and the link keeps the month, so you can
         share it.

@@ -10,7 +10,8 @@ import { useNotice } from "../../components/Notice";
 import { BackLink, Dash, Missing, Optional, Options, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
 import { expectRows, invalidate, useDbAction, useDeleteRecords } from "../../data/mutations";
 import { countNotes, useBugErrors, useBugReports, useNotesAbout, type BugReport } from "../../data/queries";
-import { RecordHistory } from "../../components/RecordHistory";
+import { SentenceHistory } from "../../components/SentenceHistory";
+import { StepLine } from "../../components/StepLine";
 import { BUG_KINDS, BUG_STATUSES, BUG_TONES, CLOSED_BUG_STATUSES, ROLE_LABELS, SUGGESTION_STATUSES, type Role } from "../../lib/constants";
 import { formatDate, formatDateTime, plural } from "../../lib/format";
 import { deleteManyMessage, deleteMessage, formValues, orNull } from "../../lib/forms";
@@ -20,6 +21,7 @@ import { NotesSection } from "../notes/NotesSection";
 import { APP_VERSION } from "../whatsNew/releases";
 import { BugPictures } from "./BugPictures";
 import { bugPath } from "./bugs";
+import { bugSentence, bugSteps } from "./bugSteps";
 import { ReportBug } from "./ReportBug";
 
 // Bugs and suggestions: anyone who can sign in reports a problem with the app, or suggests a feature, and follows it here. Admins see every
@@ -72,6 +74,14 @@ export function BugsPage({ id }: { id?: string }) {
   );
 }
 
+// What's open, under the list's title: "7 open, 2 waiting for a reply."
+function openSummary(all: BugReport[], isAdmin: boolean) {
+  const open = all.filter((b) => !isClosed(b));
+  const waiting = open.filter((b) => b.status === "waiting").length;
+  if (!open.length) return all.length ? "Nothing open." : undefined;
+  return `${open.length} open${waiting ? `, ${waiting} waiting for ${isAdmin ? "a reply" : "you"}` : ""}.`;
+}
+
 // Every report and suggestion for admins, with who sent it; everyone else's own. Open ones until another filter is picked.
 function BugList() {
   const ask = useConfirm();
@@ -88,6 +98,7 @@ function BugList() {
     <ListPage
       title="Bugs & suggestions"
       count={all.filter(shown).length}
+      intro={bugs.data && openSummary(all, isAdmin)}
       actions={
         // Side by side, the same color, never split over two lines.
         <span className="button-pair">
@@ -320,6 +331,9 @@ function ErrorsAroundThen({ bug }: { bug: BugReport }) {
   );
 }
 
+// What its History lists under each sentence.
+const HISTORY_FIELDS = { title: "Title", resolution: "Note", fixed_in: "Version", description: "What happened", expected: "Expected instead" };
+
 // One report: what happened, its status, the closing note once it's fixed or closed, and the notes.
 function BugPage({ bug }: { bug: BugReport }) {
   const ask = useConfirm();
@@ -357,88 +371,104 @@ function BugPage({ bug }: { bug: BugReport }) {
     onError: (error) => notify("error", `Couldn't delete ${label}: ${messageOf(error)}`),
   });
 
-  const detail = (term: string, value: ReactNode, wide = false) => (
-    <div className={wide ? "wide" : undefined}>
+  const suggestion = isSuggestion(bug);
+  const detail = (term: string, value: ReactNode) => (
+    <div>
       <dt>{term}</dt>
       <dd>{value}</dd>
     </div>
   );
 
   return (
-    <>
+    <div className="record-page">
       <BackLink to="/bugs">Bugs &amp; suggestions</BackLink>
       <div className="page-head">
         <div className="title-block">
           <h1>
-            <span className="muted">#{bug.number}</span> {bug.title} <BugBadge bug={bug} />
+            <span className="muted">#{bug.number}</span> {bug.title}
           </h1>
           <p className="muted">
-            {isSuggestion(bug) ? "Suggestion" : "Bug"} · {mine ? (isSuggestion(bug) ? "You suggested it" : "You reported it") : `${isSuggestion(bug) ? "Suggested" : "Reported"} by ${bug.reporter_name ?? "someone"}`} on{" "}
-            {formatDate(bug.created_at)}
+            {isSuggestion(bug) ? "Suggestion" : "Bug"}. {mine ? (isSuggestion(bug) ? "You suggested it" : "You reported it") : `${isSuggestion(bug) ? "Suggested" : "Reported"} by ${bug.reporter_name ?? "someone"}`} on{" "}
+            {formatDate(bug.created_at)}.
           </p>
         </div>
-        {isAdmin && !closed && (
-          <>
-            <button type="button" className="primary step-button" onClick={() => setClosing("fixed")}>
-              {isSuggestion(bug) ? "Mark done" : "Mark fixed"}
+        <div className="page-actions">
+          {isAdmin && !closed && (
+            <>
+              <button type="button" className="primary step-button" onClick={() => setClosing("fixed")}>
+                {isSuggestion(bug) ? "Mark done" : "Mark fixed"}
+              </button>
+              <StatusSelect
+                name="Bug report status"
+                value={bug.status}
+                labels={statusLabels(bug)}
+                disabled={setStatus.isPending}
+                onChange={(v) => (CLOSED_BUG_STATUSES.includes(v) ? setClosing(v as "fixed" | "closed") : setStatus.mutate(v))}
+              />
+            </>
+          )}
+          <CopyLink path={bugPath(bug)} what={`${isSuggestion(bug) ? "suggestion" : "bug"} #${bug.number}`} />
+          {closed && (isAdmin || mine) && (
+            <button type="button" className="primary step-button" onClick={() => setReopening(true)}>
+              Reopen
             </button>
-            <StatusSelect
-              name="Bug report status"
-              value={bug.status}
-              labels={statusLabels(bug)}
-              disabled={setStatus.isPending}
-              onChange={(v) => (CLOSED_BUG_STATUSES.includes(v) ? setClosing(v as "fixed" | "closed") : setStatus.mutate(v))}
-            />
-          </>
-        )}
-        <CopyLink path={bugPath(bug)} what={`${isSuggestion(bug) ? "suggestion" : "bug"} #${bug.number}`} />
-        {closed && (isAdmin || mine) && (
-          <button type="button" className="primary step-button" onClick={() => setReopening(true)}>
-            Reopen
-          </button>
-        )}
-        {isAdmin && (
-          <button
-            type="button"
-            className="danger"
-            disabled={remove.isPending}
-            onClick={async () =>
-              (await ask(deleteMessage(label, [noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`]))) && remove.mutate()
-            }
-          >
-            Delete
-          </button>
-        )}
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              className="danger"
+              disabled={remove.isPending}
+              onClick={async () =>
+                (await ask(deleteMessage(label, [noteCount > 0 && `Its ${plural(noteCount, "note")} will be deleted too.`]))) && remove.mutate()
+              }
+            >
+              Delete
+            </button>
+          )}
+        </div>
       </div>
       {closing && <CloseBug bug={bug} status={closing} onClose={() => setClosing(null)} />}
       {reopening && <ReopenBug bug={bug} onClose={() => setReopening(false)} />}
       {bug.status === "waiting" && mine && (
         <p className="notice">MARGEN has a question for you: answer with a note below.</p>
       )}
-      <div className="detail-grid stacked titles-outside">
-        {closed && bug.resolution && (
-          <section className="card section bug-resolution">
-            <h2>{statusLabels(bug)[bug.status]}</h2>
-            <p className="notes">{bug.resolution}</p>
-            <p className="muted small">
-              {[bug.closed_at && formatDateTime(bug.closed_at), bug.fixed_in && `${isSuggestion(bug) ? "Added" : "Fixed"} in version ${bug.fixed_in}`].filter(Boolean).join(" · ")}
-            </p>
-          </section>
-        )}
-        <section className="card section">
-          <h2>{isSuggestion(bug) ? "Suggestion details" : "Bug report details"}</h2>
-          <dl className="details across">
-            {detail(isSuggestion(bug) ? "Suggested by" : "Reported by", reporter(bug, userId))}
-            {detail(isSuggestion(bug) ? "Suggested" : "Reported", formatDateTime(bug.created_at))}
-            {detail("Where in the app", bug.page ?? <Dash />)}
-            {detail("App version", bug.app_version ?? <Dash />)}
-            {detail(isSuggestion(bug) ? "What they'd like" : "What happened", <p className="notes">{bug.description}</p>, true)}
-            {detail(isSuggestion(bug) ? "How it would help" : "Expected instead", bug.expected ? <p className="notes">{bug.expected}</p> : <Dash />, true)}
-            {isAdmin && detail("Screen", bug.screen ?? <Dash />)}
-            {isAdmin && detail("Browser", bug.user_agent ? <span className="small">{bug.user_agent}</span> : <Dash />, true)}
-          </dl>
+      <section className="card" aria-label="Progress and details">
+        <StepLine steps={bugSteps(bug, { mine, admin: isAdmin })} />
+        <div className="record-facts">
+          <div>
+            <h3>{suggestion ? "What they'd like" : "What happened"}</h3>
+            <p className="pre-line">{bug.description}</p>
+          </div>
+          <div>
+            <h3>{suggestion ? "How it would help" : "Expected instead"}</h3>
+            {bug.expected ? <p className="pre-line">{bug.expected}</p> : <p className="muted">Not given</p>}
+          </div>
+          <div>
+            <h3>Details</h3>
+            <dl className="facts">
+              {detail(suggestion ? "Suggested by" : "Reported by", reporter(bug, userId))}
+              {detail(suggestion ? "Suggested" : "Reported", formatDateTime(bug.created_at))}
+              {detail("Where", bug.page ?? <Dash />)}
+              {detail("App version", bug.app_version ?? <Dash />)}
+              {isAdmin && bug.screen && detail("Screen", bug.screen)}
+            </dl>
+            {isAdmin && bug.user_agent && (
+              <details className="bug-browser">
+                <summary>Browser</summary>
+                <p className="muted small">{bug.user_agent}</p>
+              </details>
+            )}
+          </div>
+        </div>
+      </section>
+      {closed && bug.resolution && (
+        <section className="card section bug-resolution">
+          <h2>{bug.status === "closed" ? "Why it's closed" : suggestion ? "What was done" : "What was fixed"}</h2>
+          <p className="pre-line">{bug.resolution}</p>
         </section>
-        <BugPictures bugId={bug.id} canAdd={isAdmin || mine} />
+      )}
+      <BugPictures bugId={bug.id} canAdd={isAdmin || mine} />
+      <div className="record-row">
         <section className="card section">
           <NotesSection
             subject={{ bug_report_id: bug.id }}
@@ -454,10 +484,10 @@ function BugPage({ bug }: { bug: BugReport }) {
           />
         </section>
         <section className="card section">
-          <RecordHistory column="bug_report_id" id={bug.id} />
+          <SentenceHistory column="bug_report_id" id={bug.id} fields={HISTORY_FIELDS} sentence={bugSentence(suggestion)} />
         </section>
-        {isAdmin && !isSuggestion(bug) && <ErrorsAroundThen bug={bug} />}
       </div>
-    </>
+      {isAdmin && !suggestion && <ErrorsAroundThen bug={bug} />}
+    </div>
   );
 }

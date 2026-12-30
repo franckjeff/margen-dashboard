@@ -11,6 +11,7 @@ import { lastDay, monthOf, monthsOf, today } from "./eventDates";
 import { CALENDAR_MONTH, useEventFilters } from "./eventFilters";
 import { EventAthletes, useEventsWithPeople, type EventPeople } from "./eventPeople";
 import { EventDetails, EVENTS_VIEW, EventViews } from "./EventViews";
+import { NextEvent } from "./NextEvent";
 
 // 2027's events a month at a time, with who goes to each. A grid of weeks; on a phone, a list by day.
 
@@ -57,12 +58,24 @@ export function EventCalendar() {
   const showEvent = (e: RaceEvent) => setOpen({ event: e.id });
 
   return (
-    <>
+    <div className="record-page list-page">
       <div className="page-head">
-        <h1>Events</h1>
-        <EventViews now="calendar" />
-        {controls}
+        <div className="title-block">
+          <h1>Events</h1>
+          {!loading && (
+            <p className="muted">
+              <NextEvent all={all} people={people} />
+            </p>
+          )}
+        </div>
+        <div className="page-actions">
+          <Link to="/events/new" className="button primary">
+            Add
+          </Link>
+        </div>
       </div>
+      <EventViews now="calendar" />
+      <div className="list-tools">{controls}</div>
       <div className="cal-head">
         <button type="button" disabled={at === 0} onClick={() => go(MONTHS_2027[at - 1])}>
           Previous
@@ -106,7 +119,7 @@ export function EventCalendar() {
           </div>
         </Dialog>
       )}
-    </>
+    </div>
   );
 }
 

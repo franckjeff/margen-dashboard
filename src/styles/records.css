@@ -83,17 +83,6 @@ h1.mono { font-size: 1.4rem; font-weight: 500; }
 .section .empty { padding: 0 0 14px; }
 .search { width: 240px; }
 .filter { width: auto; min-width: 150px; }
-/* In a list's header the filters and search shrink a little rather than wrap, so a list with many filters (Tasks)
-   keeps them on one line; they still wrap when the window is too narrow. */
-@media (min-width: 861px) {
-  .page-head:has(> .filter) { gap: 8px; }
-  .page-head .filter { flex: 0 1 150px; min-width: 88px; text-overflow: ellipsis; }
-  .page-head .search { flex: 0 1 210px; min-width: 120px; }
-}
-/* Events' filters keep their full width ("All months", "All athletes") and wrap onto a second line when needed. */
-@media (min-width: 861px) {
-  .page-head:has(> select[aria-label="Filter by month"]) .filter { flex: 0 0 auto; min-width: 0; }
-}
 /* The athletes going to an event, by name: two, then "+3". */
 .going-names { white-space: normal; }
 

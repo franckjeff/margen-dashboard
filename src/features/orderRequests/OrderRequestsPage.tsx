@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ListPage, SortHeader } from "../../components/ListPage";
 import { useNotice } from "../../components/Notice";
-import { BackLink, Count, Dash, DateTime, FormButtons, Missing, OrDash, Optional, QueryGate, StatusSelect, loadingState, Needed } from "../../components/ui";
+import { StepLine, daysAway, formatLongDay } from "../../components/StepLine";
+import { BackLink, Count, DateTime, FormButtons, Missing, Optional, QueryGate, loadingState, Needed } from "../../components/ui";
 import { SearchSelect, organizationOptions } from "../../components/SearchSelect";
 import { invalidate, useDbAction, useDeleteRecord } from "../../data/mutations";
 import { useAddonNames, useOrderRequests, useOrganizations, usePrices, type OrderRequest } from "../../data/queries";
@@ -39,10 +40,12 @@ export function OrderRequestsPage({ id }: { id?: string }) {
   }
 
   const all = requests.data ?? [];
+  const waiting = all.filter((r) => r.status === "new").length;
   return (
     <ListPage
       title="Order requests"
       count={all.length}
+      intro={waiting > 0 ? `${waiting} to turn into ${waiting === 1 ? "an order" : "orders"}.` : undefined}
       placeholder="Search requests"
       loading={loadingState([requests])}
       empty="No order requests yet. Signed-in clubs send them from the Submit an order page."
@@ -111,140 +114,140 @@ function OrderRequestPage({ request }: { request: OrderRequest }) {
     (a, b) => (a.item?.name ?? "").localeCompare(b.item?.name ?? "") || SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || byCustomName(a, b),
   );
 
+  const none = <span className="muted">Not given</span>;
+  const row = (term: string, value: ReactNode) => (
+    <div>
+      <dt>{term}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+  const converted = request.status === "converted";
+
   return (
-    <>
+    <div className="record-page">
       <BackLink to="/order-requests">Order requests</BackLink>
       <div className="page-head">
         <div className="title-block">
-          <h1>
-            {request.organization_name} <RequestBadge status={request.status} />
-          </h1>
+          <h1>{request.organization_name}</h1>
           <p className="muted">
-            Received <DateTime value={request.created_at} />
+            Order request from {request.contact_name}, <DateTime value={request.created_at} />
           </p>
         </div>
-        {request.status === "new" && (
-          <button type="button" className="primary step-button" onClick={() => setConverting(true)}>
-            Turn into an order
-          </button>
-        )}
-        {request.status === "rejected" && (
-          <button type="button" className="primary step-button" onClick={() => setStatus.mutate("new")} disabled={setStatus.isPending}>
-            Reopen
-          </button>
-        )}
-        {/* A request turned into an order stays that way: its order is where things happen now. */}
-        {request.status !== "converted" && (
-          <StatusSelect
-            name="Request status"
-            value={request.status}
-            labels={{ new: STATUS_LABELS.new, rejected: STATUS_LABELS.rejected }}
-            disabled={setStatus.isPending}
-            onChange={(v) => setStatus.mutate(v as "new" | "rejected")}
-          />
-        )}
-        <button
-          type="button"
-          className="danger"
-          disabled={remove.isPending}
-          onClick={async () => {
-            if (await ask(deleteMessage(label))) remove.mutate({ id: request.id, label });
-          }}
-        >
-          Delete
-        </button>
-      </div>
-      <div className="detail-grid stacked titles-outside">
-        <section className="card section">
-          <h2>Request details</h2>
-          <dl className="details across">
-            <div>
-              <dt>Contact</dt>
-              <dd>{request.contact_name}</dd>
-            </div>
-            <div>
-              <dt>Email</dt>
-              <dd>
-                <a href={`mailto:${request.email}`}>{request.email}</a>
-              </dd>
-            </div>
-            <div>
-              <dt>Phone</dt>
-              <dd>
-                <OrDash>{request.phone}</OrDash>
-              </dd>
-            </div>
-            <div>
-              <dt>Add-ons</dt>
-              <dd>{addonsText(request.addon_ids, addonNames.data ?? [])}</dd>
-            </div>
-            <div>
-              <dt>Needed by</dt>
-              <dd>{request.needed_by ? formatDay(request.needed_by) : <Dash />}</dd>
-            </div>
-            <div>
-              <dt>Race</dt>
-              <dd>{[request.race_name, request.race_date && formatDay(request.race_date)].filter(Boolean).join(" · ") || <Dash />}</dd>
-            </div>
-            <div>
-              <dt>Uploaded template</dt>
-              <dd>
-                <OrDash>{request.file_name}</OrDash>
-              </dd>
-            </div>
-            <div>
-              <dt>Order</dt>
-              <dd>{request.order_id ? <Link to={`/customs/${request.order_id}`}>Open the order</Link> : <Dash />}</dd>
-            </div>
-          </dl>
-          {request.notes && (
+        <div className="page-actions">
+          {request.status === "new" && (
             <>
-              <h3>Notes from the club</h3>
-              <p className="notes">{request.notes}</p>
+              <button type="button" className="primary step-button" onClick={() => setConverting(true)}>
+                Turn into an order
+              </button>
+              <button type="button" onClick={() => setStatus.mutate("rejected")} disabled={setStatus.isPending}>
+                Reject
+              </button>
             </>
           )}
-        </section>
-        <section className="card section">
-          <h2>
-            Items <Count n={pieces(request)} />
-          </h2>
-          <div className="table-wrap">
-            <table className="static">
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Size</th>
-                  <th className="num">Qty</th>
-                  <th>Custom name</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((l) => (
-                  <tr key={l.id}>
-                    <td>{l.item?.name ?? "Unknown item"}</td>
-                    <td>{l.size}</td>
-                    <td className="num">{l.quantity}</td>
-                    <td>{l.custom_name ?? ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={2}>Total</td>
-                  <td className="num">{pieces(request)}</td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </section>
-        <section className="card section">
-          <h2>Price</h2>
-          <RequestQuote request={request} />
-        </section>
+          {request.status === "rejected" && (
+            <button type="button" className="primary step-button" onClick={() => setStatus.mutate("new")} disabled={setStatus.isPending}>
+              Reopen
+            </button>
+          )}
+          {/* A request turned into an order stays that way: its order is where things happen now. */}
+          {converted && request.order_id && (
+            <Link to={`/customs/${request.order_id}`} className="button primary step-button">
+              Open the order
+            </Link>
+          )}
+          <button
+            type="button"
+            className="danger"
+            disabled={remove.isPending}
+            onClick={async () => {
+              if (await ask(deleteMessage(label))) remove.mutate({ id: request.id, label });
+            }}
+          >
+            Delete
+          </button>
+        </div>
       </div>
+      <section className="card" aria-label="Progress and details">
+        {request.status === "rejected" ? (
+          <p className="order-cancelled">Rejected</p>
+        ) : (
+          <StepLine
+            steps={[
+              { key: "received", label: "Received", state: "done", note: formatDate(request.created_at) },
+              { key: "converted", label: "Turned into an order", state: converted ? "done" : "current", note: converted ? undefined : "Waiting for MARGEN", waits: !converted },
+            ]}
+          />
+        )}
+        <div className="record-facts">
+          <div>
+            <h3>Needed by</h3>
+            <p className="big-day">{request.needed_by ? formatLongDay(request.needed_by) : "No date given"}</p>
+            {request.needed_by && request.status === "new" && <p className="muted">{daysAway(request.needed_by)}</p>}
+            <dl className="facts">{row("Race", [request.race_name, request.race_date && formatDay(request.race_date)].filter(Boolean).join(", ") || none)}</dl>
+          </div>
+          <div>
+            <h3>Contact</h3>
+            <dl className="facts">
+              {row("Name", request.contact_name)}
+              {row("Email", <a href={`mailto:${request.email}`}>{request.email}</a>)}
+              {row("Phone", request.phone ? <a href={`tel:${request.phone.replace(/[^\d+]/g, "")}`}>{request.phone}</a> : none)}
+            </dl>
+          </div>
+          <div>
+            <h3>Details</h3>
+            <dl className="facts">
+              {row("Add-ons", addonsText(request.addon_ids, addonNames.data ?? []))}
+              {row("Template", request.file_name || none)}
+            </dl>
+          </div>
+        </div>
+      </section>
+      {request.notes && (
+        <section className="card section">
+          <h2>Notes from the club</h2>
+          <p className="pre-line">{request.notes}</p>
+        </section>
+      )}
+      <section className="card section">
+        <h2>
+          Items <Count n={pieces(request)} />
+        </h2>
+        <div className="table-wrap">
+          <table className="static">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Size</th>
+                <th className="num">Qty</th>
+                <th>Custom name</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l) => (
+                <tr key={l.id}>
+                  <td>{l.item?.name ?? "Unknown item"}</td>
+                  <td>{l.size}</td>
+                  <td className="num">{l.quantity}</td>
+                  <td>{l.custom_name ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={2}>Total</td>
+                <td className="num">{pieces(request)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+      <section className="card section">
+        <h2>Price</h2>
+        <RequestQuote request={request} />
+      </section>
       {converting && <ConvertForm request={request} onClose={() => setConverting(false)} />}
-    </>
+    </div>
   );
 }
 

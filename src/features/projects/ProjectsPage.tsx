@@ -1,3 +1,4 @@
+import { todayIso } from "../../components/DatePicker";
 import { Suspense, lazy, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
@@ -202,10 +203,14 @@ function ProjectList() {
   );
   const shown = (p: Project) => (status === "" || (status === "open" ? isOpenProject(p) : p.status === status)) && (owner === "" || p.owner_id === owner) && hasLabel(p.labels, label);
 
+  const open = all.filter(isOpenProject);
+  const late = open.filter((p) => p.due_date && p.due_date < todayIso()).length;
+
   return (
     <ListPage
       title="Projects"
       count={all.filter(shown).length}
+      intro={open.length ? `${open.length} open${late ? `, ${late} past ${late === 1 ? "its" : "their"} due date` : ""}.` : undefined}
       newTo={startsProjects(role) ? "/projects/new" : undefined}
       newLabel="Add"
       placeholder="Search projects"

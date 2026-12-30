@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidate, saveAthlete, useDeleteRecord, useDeleteRecords, useSaveRecord } from "../../data/mutations";
 import { ADDRESS_FIELDS } from "../../lib/constants";
 import { messageOf } from "../../lib/supabase";
-import { NO_PLACE, countNotes, useAthletes, useCalls, useContact, useContactList, useContactPlaces, useFactories, useNotesAbout, useOrganizations, useUsers, type Contact, type ContactFilter, type User } from "../../data/queries";
+import { NO_PLACE, countNotes, useAthletes, useContact, useContactList, useContactPlaces, useFactories, useNotesAbout, useOrganizations, useUsers, type Contact, type ContactFilter, type User } from "../../data/queries";
 import { AthleteSignIn } from "../athletes/AthleteSignIn";
 import { STATUS_LABELS } from "../athletes/athleteFields";
 import { FACTORY_EMAIL_REQUIRED, RemovePerson, letSignIn, signInMessage, type PeopleOwner } from "./People";
@@ -272,7 +272,7 @@ function ContactList({ adding }: { adding: boolean }) {
 // Where a contact is, for the list: city, state, country.
 const listLocation = (c: Contact) => [c.city, c.state, c.country].map((v) => v?.trim()).filter(Boolean).join(", ");
 
-// Full page for one contact, laid out like the organization page.
+// Full page for one contact: how to reach them, then what they're with beside their notes and calls.
 function ContactPage({ contact, editing }: { contact: Contact; editing: boolean }) {
   const ask = useConfirm();
   const remove = useDeleteRecord("contacts");
@@ -283,8 +283,6 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
   const [linksEditing, setLinksEditing] = useState<LinkOwner | null>(null);
   const toggleLinks = (owner: LinkOwner) => setLinksEditing((open) => (open === owner ? null : owner));
   const users = useUsers();
-  const calls = useCalls();
-  const callCount = (calls.data ?? []).filter((c) => c.contact_ids.includes(contact.id)).length;
   // A contact who's with something shows only what they're with; one who isn't yet shows every section, to link them.
   const linkedToAnything = Boolean(contact.athlete) || contact.organizations.length > 0 || contact.factories.length > 0;
   const { notify } = useNotice();
@@ -312,15 +310,21 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
     remove.mutate({ id: contact.id, label });
   };
 
+  const edit = (what: string) => (
+    <Link to={`/contacts/${contact.id}/edit`} aria-label={`Edit ${what}`}>
+      Edit
+    </Link>
+  );
+
   return (
-    <>
+    <div className="record-page">
       <BackLink to="/contacts">Contacts</BackLink>
       <div className="page-head">
         <div className="title-block">
           <h1>{label}</h1>
           <ContactSummary contact={contact} users={users.data} />
         </div>
-        <div className="section-actions">
+        <div className="page-actions">
           {/* The quickest ways to reach them, where they have an email or phone. */}
           {contact.email && (
             <a href={`mailto:${contact.email}`} className="button">
@@ -341,68 +345,72 @@ function ContactPage({ contact, editing }: { contact: Contact; editing: boolean 
           )}
         </div>
       </div>
-      {/* Three full-width blocks: the contact's details, its organizations, then its factories. */}
-      <div className="detail-grid stacked titles-outside">
-        <section className="card section half">
-          <>
-            {/* Edit sits on the section it changes and opens a window over the page, like on an organization. */}
-            <div className="section-head">
-              <h2>Contact details</h2>
-              <Link to={`/contacts/${contact.id}/edit`} className="button small">
-                Edit
-              </Link>
+      <section className="card" aria-label="Contact details">
+        <div className="record-facts two first">
+          <div>
+            <div className="fact-head">
+              <h3>Details</h3>
+              {edit("details")}
             </div>
-              {/* The name is the page's title; every other field is shown, empty ones saying what's missing. */}
-              <dl className="details across">
-                <div>
-                  <dt>Email</dt>
-                  <dd>{contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : <span className="muted">No email yet</span>}</dd>
-                </div>
-                <div>
-                  <dt>Phone</dt>
-                  <dd>{contact.phone ? <Phone contact={contact} /> : <span className="muted">No phone yet</span>}</dd>
-                </div>
-                <div>
-                  <dt>Address</dt>
-                  <dd>{addressLines(contact).length ? <DeliveryAddress contact={contact} /> : <span className="muted">No address yet</span>}</dd>
-                </div>
-                <div>
-                  <dt>Added</dt>
-                  <dd>{formatDate(contact.created_at)}</dd>
-                </div>
-              </dl>
-          </>
-        </section>
-        {/* Only what they're with: a factory's person has no empty Athlete or Organizations section, and so on. */}
-        {(!linkedToAnything || contact.athlete) && (
-          <section className="card section half">
-            <ContactAthlete contact={contact} />
+            {/* The name is the page's title; every other field is shown, empty ones saying what's missing. */}
+            <dl className="facts">
+              <div>
+                <dt>Email</dt>
+                <dd>{contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : <span className="muted">No email yet</span>}</dd>
+              </div>
+              <div>
+                <dt>Phone</dt>
+                <dd>{contact.phone ? <Phone contact={contact} /> : <span className="muted">No phone yet</span>}</dd>
+              </div>
+              <div>
+                <dt>Added</dt>
+                <dd>{formatDate(contact.created_at)}</dd>
+              </div>
+            </dl>
+          </div>
+          <div>
+            <div className="fact-head">
+              <h3>Address</h3>
+              {edit("address")}
+            </div>
+            {addressLines(contact).length ? <DeliveryAddress contact={contact} /> : <p className="muted">No address yet</p>}
+          </div>
+        </div>
+      </section>
+      <div className="record-row">
+        <div className="record-column">
+          {/* Only what they're with: a factory's person has no empty Athlete or Organizations section, and so on. */}
+          {(!linkedToAnything || contact.athlete) && (
+            <section className="card section">
+              <ContactAthlete contact={contact} />
+            </section>
+          )}
+          {(!linkedToAnything || contact.organizations.length > 0) && (
+            <section className="card section">
+              <ContactOwners contact={contact} owner="organization" editing={linksEditing === "organization"} onToggle={() => toggleLinks("organization")} />
+            </section>
+          )}
+          {(!linkedToAnything || contact.factories.length > 0) && (
+            <section className="card section">
+              <ContactOwners contact={contact} owner="factory" editing={linksEditing === "factory"} onToggle={() => toggleLinks("factory")} />
+            </section>
+          )}
+        </div>
+        <div className="record-column">
+          <section className="card section">
+            <NotesSection subject={{ contact_id: contact.id }} />
           </section>
-        )}
-        {(!linkedToAnything || contact.organizations.length > 0) && (
-          <section className="card section half">
-            <ContactOwners contact={contact} owner="organization" editing={linksEditing === "organization"} onToggle={() => toggleLinks("organization")} />
+          <section className="card section">
+            <ContactCalls contactId={contact.id} />
           </section>
-        )}
-        {(!linkedToAnything || contact.factories.length > 0) && (
-          <section className="card section half">
-            <ContactOwners contact={contact} owner="factory" editing={linksEditing === "factory"} onToggle={() => toggleLinks("factory")} />
-          </section>
-        )}
-        {/* With no calls, just a line, not an empty box. */}
-        <section className={`card section${calls.data && callCount === 0 ? " quiet" : ""}`}>
-          <ContactCalls contactId={contact.id} />
-        </section>
-        <section className="card section">
-          <NotesSection subject={{ contact_id: contact.id }} />
-        </section>
+        </div>
       </div>
       {editing && (
         <Dialog title="Edit contact" onClose={() => navigate(`/contacts/${contact.id}`)}>
           <ContactForm contact={contact} />
         </Dialog>
       )}
-    </>
+    </div>
   );
 }
 
@@ -449,7 +457,7 @@ function ContactAthlete({ contact }: { contact: Contact }) {
           <li>
             <div>
               <Link to={`/athletes/${contact.athlete.id}`} className="strong">
-                {fullName(contact)} →
+                {fullName(contact)}
               </Link>
               {athleteLine && <span className="muted small block">{athleteLine}</span>}
             </div>
@@ -629,7 +637,7 @@ function ContactSummary({ contact, users }: { contact: Contact; users: User[] | 
   const getsEmails = [...contact.organizations, ...contact.factories].some((o) => o.is_default);
   return (
     <div className="contact-summary">
-      <span className="muted">{words.length ? words.join(" · ") : "Not with an organization or factory yet"}</span>
+      <span className="muted">{words.length ? words.join(", ") : "Not with an organization or factory yet"}</span>
       <span className="people-badges">
         {getsEmails && <span className="badge">Gets the emails</span>}
         {users &&
@@ -652,7 +660,7 @@ function CopyEmail({ email }: { email: string }) {
       onClick={() =>
         navigator.clipboard.writeText(email).then(
           () => notify("success", `Copied ${email}.`),
-          () => notify("error", "Couldn't copy the email. Select it under Contact details instead."),
+          () => notify("error", "Couldn't copy the email. Select it under Details instead."),
         )
       }
     >

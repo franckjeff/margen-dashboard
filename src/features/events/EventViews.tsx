@@ -11,7 +11,7 @@ export const EVENTS_VIEW = "eventsView";
 export function EventViews({ now }: { now: "list" | "calendar" }) {
   const calendar = useCalendarLink();
   return (
-    <nav className="view-switch" aria-label="Show events as">
+    <nav className="view-tabs" aria-label="Show events as">
       <Link to="/events" aria-current={now === "list" ? "page" : undefined}>
         List
       </Link>

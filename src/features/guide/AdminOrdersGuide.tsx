@@ -98,7 +98,7 @@ export function AdminNewOrdersSection() {
       <h3>From an order request</h3>
       <p>
         Clubs send orders with items, sizes and quantities from <Ui>Submit an order</Ui>; they arrive on{" "}
-        <Link to="/order-requests">Requests</Link>, under <em>Orders</em>, and every admin who chose to gets an email. Open a request, check it,
+        <Link to="/order-requests">Requests</Link>, under <em>Orders</em>, and every admin who chose to gets an email. Open a request, check it (<Ui>Reject</Ui> it if it won&apos;t go ahead),
         then click <Ui>Turn into an order</Ui> at the top: give it a Margen order ID and the organization (picked for you when the name
         matches). The order is created with the request's items, its add-ons, and the <em>Needed by</em>{" "}
         date and race the club gave, and opens. The request shows its price as the club saw it when sending it, and the order

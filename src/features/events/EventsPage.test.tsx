@@ -71,10 +71,25 @@ describe("Events", () => {
     expect(screen.getByRole("columnheader", { name: /Athletes/ })).toBeInTheDocument();
   });
 
+  it("says what's next, and how many events have nobody going to those who choose", () => {
+    events = [event("next", "Molokai Hoe", "2999-10-10", { attending: 0 }), event("late", "Late race", "2999-12-10", { attending: 2 })];
+    signedIn = { userId: "me", role: "admin" };
+    show();
+    expect(screen.getByText(/^Next/)).toHaveTextContent(/Next: Molokai Hoe, in \d+ days\. 1 event coming up with nobody going\./);
+    expect(screen.getByRole("link", { name: "1 event coming up" })).toHaveAttribute("href", "/events?athletes=none");
+  });
+
+  it("doesn't tell dealers how many have nobody going", () => {
+    signedIn = { userId: "me", role: "dealer" };
+    show();
+    expect(screen.getByText(/^Next/)).toBeInTheDocument();
+    expect(screen.queryByText(/nobody going/)).not.toBeInTheDocument();
+  });
+
   it("shows dealers the events but not who goes, and no Delete", () => {
     signedIn = { userId: "me", role: "dealer" };
     show();
-    expect(screen.getByRole("link", { name: "Molokai Hoe" })).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByRole("link", { name: "Molokai Hoe" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: /Athletes|Going/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add" })).toHaveAttribute("href", "/events/new");
@@ -126,13 +141,13 @@ describe("Events", () => {
     ];
     const user = userEvent.setup();
     show();
-    const row = (name: string) => within(screen.getByRole("link", { name }).closest("tr")!);
+    const row = (name: string) => within(within(screen.getByRole("table")).getByRole("link", { name }).closest("tr")!);
     expect(row("Channel Week").getByText("4 days")).toBeInTheDocument();
     expect(row("Sprint Day").getByText("1 day")).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toContain("Upcoming 3");
     for (const month of ["2999-01", "2999-02"]) {
       await user.selectOptions(screen.getByLabelText("Filter by month"), month);
-      expect(screen.getByRole("link", { name: "Channel Week" }).closest("tr")).not.toHaveAttribute("hidden");
+      expect(within(screen.getByRole("table")).getByRole("link", { name: "Channel Week" }).closest("tr")).not.toHaveAttribute("hidden");
     }
   });
 
@@ -161,7 +176,7 @@ describe("Events", () => {
     ];
     const user = userEvent.setup();
     show();
-    const shown = () => screen.getAllByRole("link").map((l) => l.textContent).filter((t) => /Hoe|Classic|Cup/.test(t ?? "")).sort();
+    const shown = () => within(screen.getByRole("table")).getAllByRole("link").map((l) => l.textContent).filter((t) => /Hoe|Classic|Cup/.test(t ?? "")).sort();
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by country" }), "United States");
     expect(shown()).toEqual(["Catalina Classic", "Molokai Hoe"]);
     // Only the chosen country's regions are offered.
@@ -186,7 +201,7 @@ describe("Events", () => {
     ];
     events = [event("hi", "Molokai Hoe", "2999-10-10", { attending: 3, athleteIds: ["a1", "a2", "a3"] })];
     show();
-    const row = screen.getByRole("link", { name: "Molokai Hoe" }).closest("tr")!;
+    const row = within(screen.getByRole("table")).getByRole("link", { name: "Molokai Hoe" }).closest("tr")!;
     expect(within(row).getByTitle("Kai Lenny, Ana Lopes, Tea Moana")).toHaveTextContent("Kai L., Ana L. +1");
     athletes = [];
   });
@@ -208,7 +223,7 @@ describe("Events", () => {
     afterEach(() => {
       athletes = [];
     });
-    const names = () => screen.getAllByRole("link").map((l) => l.textContent ?? "").filter((t) => /Sprint|Relay|Ocean|Harbour|Va'a/.test(t)).sort();
+    const names = () => within(screen.getByRole("table")).getAllByRole("link").map((l) => l.textContent ?? "").filter((t) => /Sprint|Relay|Ocean|Harbour|Va'a/.test(t)).sort();
     const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
 
     it("filters by country, month and Without athletes, alone and together, with X of the total in the heading", async () => {
