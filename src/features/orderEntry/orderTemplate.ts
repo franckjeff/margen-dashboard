@@ -50,8 +50,8 @@ export const sheetNameOf = (style: string) => {
 };
 
 const squash = (text: unknown) => String(text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-// Size headings as clubs may write them: "xl", "XXL" for 2XL, "Size 10", "one size" or "OS".
-const SIZE_ALIASES: Record<string, string> = { xxl: "2XL", xxxl: "3XL", xxxxl: "4XL", os: "One Size", osfa: "One Size", onesizefitsall: "One Size" };
+// Size headings as clubs may write them: "xl", "XXL" for 2XL, "2XS" for XXS, "Size 10", "one size" or "OS".
+const SIZE_ALIASES: Record<string, string> = { "2xs": "XXS", xxl: "2XL", xxxl: "3XL", xxxxl: "4XL", os: "One Size", osfa: "One Size", onesizefitsall: "One Size" };
 const sizeOf = (heading: string) => {
   const key = squash(heading).replace(/^size/, "");
   return SIZE_ALIASES[key] ?? SIZES.find((s) => squash(s) === key);

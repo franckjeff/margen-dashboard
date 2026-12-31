@@ -99,9 +99,9 @@ export const orderListOf = (o: { order_status: string; archived_at: string | nul
     : ((Object.keys(ORDER_LISTS) as OrderList[]).find((l) => ORDER_LISTS[l].includes(o.order_status)) ?? "customs");
 
 // Every size, in the order they're shown and sorted: kids, adult, waist, one size. Must match private.sizes() in the
-// database (see the style_sizes migration). Each style picks its own sizes from these.
+// database (see the xxs_size migration). Each style picks its own sizes from these.
 export const JUNIOR_SIZES = ["2", "4", "6", "8", "10", "12", "14", "16"];
-export const ADULT_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
+export const ADULT_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
 export const WAIST_SIZES = ["30", "32", "34", "36"];
 export const ONE_SIZE = "One Size";
 export const SIZES = [...JUNIOR_SIZES, ...ADULT_SIZES, ...WAIST_SIZES, ONE_SIZE];

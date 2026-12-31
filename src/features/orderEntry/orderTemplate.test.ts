@@ -181,6 +181,16 @@ describe("sizes per style", () => {
     { id: "polo", item_code: "POLO", name: "Polo", style_name: "Polo Shirts", style_sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"] },
   ];
 
+  it("reads XXS, also written 2XS", () => {
+    const tank: EntryItem = { id: "tank", item_code: "TANK", name: "Tank", style_name: "Racer Jerseys", style_sizes: ["XXS", "XS"] };
+    for (const heading of ["XXS", "2XS"]) {
+      expect(linesFromSheet([["Item", heading, "XS"], ["Tank", "2", "1"]], [tank]).lines).toEqual([
+        { item_id: "tank", size: "XXS", custom_name: null, quantity: 2 },
+        { item_id: "tank", size: "XS", custom_name: null, quantity: 1 },
+      ]);
+    }
+  });
+
   it("refuses a size the item's style doesn't come in, and reads XXXXL and OS", () => {
     const { lines, errors } = linesFromSheet(
       [

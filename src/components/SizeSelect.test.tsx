@@ -16,6 +16,7 @@ function Picker({ sizes, start = "" }: { sizes: string[]; start?: string }) {
 describe("sizesOf", () => {
   it("keeps a style's sizes in the master order, and gives every size when none are chosen", () => {
     expect(sizesOf(["XL", "2", "M"])).toEqual(["2", "M", "XL"]);
+    expect(sizesOf(["S", "XS", "XXS", "14"])).toEqual(["14", "XXS", "XS", "S"]);
     expect(sizesOf([])).toEqual(SIZES);
     expect(sizesOf(null)).toEqual(SIZES);
   });
