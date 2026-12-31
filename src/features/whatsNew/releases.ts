@@ -15,6 +15,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.55.0",
+    date: "2026-12-31",
+    summary: "A new order template, with pictures of the products.",
+    notes: {
+      admin: [
+        {title: "New order template", text: "The order template has a new look, with sizes down the side, products across and their pictures. It's made from your current products, sizes and add-ons each time it's downloaded, on New order and in an order's Upload items window."},
+        {title: "Names beside the quantity", text: "Names to print go in the cell beside the quantity, such as KAMAKA (2), WEZA (1), (1 no name). If something doesn't add up, the upload says which cell to fix. Older templates can still be uploaded."},
+      ],
+      factory: [],
+      club: [
+        {title: "New order template", text: "The template you download from the order form has a new look: pictures of each product, sizes down the side, Yes or No for add-ons, and a first sheet that explains it and adds up your order."},
+        {title: "Names beside the quantity", text: "Write names to print in the cell beside the quantity, such as KAMAKA (2), WEZA (1), (1 no name). If something doesn't add up, the order form says which cell to fix. Older templates can still be uploaded."},
+      ],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.54.1",
     date: "2026-12-31",
     summary: "Search results show properly on iPhones.",
