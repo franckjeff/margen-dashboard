@@ -15,6 +15,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.55.2",
+    date: "2026-12-31",
+    summary: "Deleting a design folder no longer shows an error.",
+    notes: {
+      admin: [
+        {title: "Deleting design folders", text: "Deleting a folder that's open in Design files no longer shows a message that the folder isn't there any more."},
+      ],
+      factory: [],
+      club: [],
+      marketing: [
+        {title: "Deleting design folders", text: "Deleting a folder that's open in Design files no longer shows a message that the folder isn't there any more."},
+      ],
+      athlete: [],
+      designer: [
+        {title: "Deleting design folders", text: "Deleting a folder that's open in Design files no longer shows a message that the folder isn't there any more."},
+      ],
+    },
+  },
+  {
     version: "1.55.1",
     date: "2026-12-31",
     summary: "Australia in every Country list, and steadier uploads.",
