@@ -15,6 +15,32 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.55.1",
+    date: "2026-12-31",
+    summary: "Australia in every Country list, and steadier uploads.",
+    notes: {
+      admin: [
+        {title: "Australia in Country lists", text: "You can now choose Australia in every Country list, not only for events."},
+        {title: "Steadier uploads", text: "If your connection drops while you add order files, a spreadsheet of items or design files, the upload tries again by itself and carries on from where it stopped."},
+      ],
+      factory: [
+        {title: "Steadier uploads", text: "If your connection drops while you add files to an order, the upload tries again by itself and carries on from where it stopped."},
+      ],
+      club: [
+        {title: "Australia in Country lists", text: "You can now choose Australia in every Country list, not only for events."},
+      ],
+      marketing: [
+        {title: "Australia in Country lists", text: "You can now choose Australia in every Country list, not only for events."},
+      ],
+      athlete: [
+        {title: "Australia in Country lists", text: "You can now choose Australia in every Country list, not only for events."},
+      ],
+      designer: [
+        {title: "Steadier uploads", text: "If your connection drops while you add design files, the upload tries again by itself and carries on from where it stopped."},
+      ],
+    },
+  },
+  {
     version: "1.55.0",
     date: "2026-12-31",
     summary: "A new order template, with pictures of the products.",
