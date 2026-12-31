@@ -29,11 +29,11 @@ describe("the Country and State boxes", () => {
     expect(screen.getByRole("textbox", { name: "State / region" })).toHaveValue("Tokyo");
   });
 
-  it("offers Australia and New Zealand on events only, and Fiji everywhere", () => {
+  it("offers New Zealand on events only, and Australia and Fiji everywhere", () => {
     const options = () => [...screen.getByRole("combobox", { name: "Country" }).querySelectorAll("option")].map((o) => o.textContent);
     const { unmount } = render(<PlaceInputs countryName="country" stateName="state" />);
-    expect(options()).toContain("Fiji");
-    expect(options()).not.toContain("Australia");
+    expect(options()).toEqual(expect.arrayContaining(["Australia", "Fiji"]));
+    expect(options()).not.toContain("New Zealand");
     unmount();
     render(<PlaceInputs countryName="country" stateName="state" countries={EVENT_COUNTRIES} />);
     expect(options()).toEqual(expect.arrayContaining(["Fiji", "Australia", "New Zealand"]));
