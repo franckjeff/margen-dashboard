@@ -82,6 +82,12 @@ export function ApproveDialog({ task, review, approve, files, changed, onClose }
   const to = places ? where : "later";
   const sending = to === "order";
 
+  // While it's saved, and the page behind loads again, the window keeps looking as it did when it was submitted: what was
+  // just saved would otherwise change it for a few seconds, like a second window.
+  const current = { approved, sent: mine.length > 0, already };
+  const [submitted, setSubmitted] = useState<typeof current | null>(null);
+  const shown = submitted ?? current;
+
   // What was saved comes back rather than failing whole: the approval stands even when the files couldn't be sent.
   const save = useDbAction({
     tables: [...TABLES],
@@ -103,14 +109,17 @@ export function ApproveDialog({ task, review, approve, files, changed, onClose }
       }
     },
     failure: () => `Couldn't approve ${version}`,
+    onError: () => setSubmitted(null),
   });
 
   const submit = () => {
     setProblem(null);
+    setSubmitted(current);
     save.mutate(undefined, {
       onSuccess: (data) => {
         const result = data as { sent?: Sent; problem?: string };
         if (sending) void queryClient.invalidateQueries({ queryKey: filesKey(order!.id) });
+        if (result.problem || result.sent?.failed.length) setSubmitted(null);
         if (result.problem) return setProblem(result.problem);
         if (result.sent?.failed.length) {
           // Only what failed stays ticked, to try again.
@@ -166,17 +175,17 @@ export function ApproveDialog({ task, review, approve, files, changed, onClose }
             )}
           </div>
         )}
-        {!approved && changed.length > 0 && (
+        {!shown.approved && changed.length > 0 && (
           <p className="review-changed">
             <strong>Changed since it was sent:</strong> {changed.join("; ")}. You&apos;re approving what was sent.
           </p>
         )}
         {places && (
           <fieldset className="approve-where">
-            <legend className={approved && mine.length ? "sr-only" : "field-label"}>Which order is it for?</legend>
-            {!(approved && mine.length) && choice("order", "Send it to an order", "copies the files to its MARGEN Files, for its factory and club")}
+            <legend className={shown.approved && shown.sent ? "sr-only" : "field-label"}>Which order is it for?</legend>
+            {!(shown.approved && shown.sent) && choice("order", "Send it to an order", "copies the files to its MARGEN Files, for its factory and club")}
             {sending && (
-              <div className={approved && mine.length ? "stack" : "approve-order"}>
+              <div className={shown.approved && shown.sent ? "stack" : "approve-order"}>
                 {orders.data ? (
                   <SearchSelect
                     name="order"
@@ -200,10 +209,10 @@ export function ApproveDialog({ task, review, approve, files, changed, onClose }
                     <Link to={`/customs/${order.id}`} target="_blank">
                       Open the order
                     </Link>{" "}
-                    to create it{approved ? "" : ", or choose Decide later to approve now"}.
+                    to create it{shown.approved ? "" : ", or choose Decide later to approve now"}.
                   </p>
                 )}
-                {already && !failed.length && <p className="price-warning">This version has already been sent to {order?.margen_order_id}. Sending it again adds second copies.</p>}
+                {shown.already && !failed.length && <p className="price-warning">This version has already been sent to {order?.margen_order_id}. Sending it again adds second copies.</p>}
                 <div className="send-files" role="group" aria-label="Files to send">
                   {review.files.map((f) => (
                     <label key={f.id} className="check-line">
@@ -222,11 +231,11 @@ export function ApproveDialog({ task, review, approve, files, changed, onClose }
                 </div>
               </div>
             )}
-            {!mine.length && choice("none", "It isn't for an order", "nothing is sent")}
-            {!approved && choice("later", "Decide later", "send it from the task when you know")}
+            {!shown.sent && choice("none", "It isn't for an order", "nothing is sent")}
+            {!shown.approved && choice("later", "Decide later", "send it from the task when you know")}
           </fieldset>
         )}
-        {!approved && (
+        {!shown.approved && (
           <label>
             <span>
               Note to {task.design?.designer_name ?? "the Designer"} <span className="muted">(optional)</span>
@@ -234,7 +243,7 @@ export function ApproveDialog({ task, review, approve, files, changed, onClose }
             <textarea rows={2} disabled={busy} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
         )}
-        {!approved && <p className="muted small">The task is marked Done, and {task.design?.designer_name ?? "the Designer"} gets an email.</p>}
+        {!shown.approved && <p className="muted small">The task is marked Done, and {task.design?.designer_name ?? "the Designer"} gets an email.</p>}
         <div className="form-actions">
           <button type="submit" className="primary" disabled={busy || (sending && (!order?.onedrive_folder_id || !chosen.length))}>
             {busy

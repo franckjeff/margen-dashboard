@@ -506,6 +506,39 @@ describe("sending an approved design to an order", () => {
     expect(sentWith()).toEqual([{ action: "to_order", task_id: "t", order_id: "o1", file_ids: ["x", "y"] }]);
   });
 
+  it.each(["Approve and send", "Send to order"])("looks the same from clicking %s until it closes, though the page loads what was saved", async (button) => {
+    let reload = () => {};
+    serve({ overview: approved() });
+    const answer = server.call.getMockImplementation()!;
+    server.call.mockImplementation(async (body: { action: string }) => {
+      if (body.action === "to_order") {
+        server.rows.design_sends = [send()];
+        return { order: "2027_1_OUTRIGGER", copied: files, failed: [] };
+      }
+      // Loading the page again after it's sent takes OneDrive a few seconds.
+      if (body.action === "overview" && server.rows.design_sends) return new Promise((done) => (reload = () => done(approved())));
+      return answer(body);
+    });
+    if (button === "Send to order") {
+      show(<DesignFiles task={{ ...task("approved", "sam"), order_id: "o1" } as Task} />);
+      await openWindow();
+    } else {
+      approving("o1");
+      await openApprove();
+    }
+    const box = screen.getByRole("dialog");
+    await waitFor(() => expect(within(box).getByRole("button", { name: button })).toBeEnabled());
+    const parts = () => [...box.querySelectorAll("label, legend, .price-warning, p")].map((e) => e.textContent);
+    const before = parts();
+    await userEvent.click(within(box).getByRole("button", { name: button }));
+    // The page behind already says where it went.
+    expect(await screen.findByRole("link", { name: "2027_1_OUTRIGGER", hidden: true })).toBeInTheDocument();
+    expect(box).toBeInTheDocument();
+    expect(parts()).toEqual(before);
+    reload();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("approves without sending: not for an order, or later", async () => {
     serve({ overview: approved() });
     approving();
