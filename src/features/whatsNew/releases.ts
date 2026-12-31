@@ -15,6 +15,36 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.54.0",
+    date: "2026-12-31",
+    summary: "Pictures in a task's notes, and a bigger box to write notes in.",
+    notes: {
+      admin: [
+        {title: "Pictures in task notes", text: "Paste, drop or choose up to 5 pictures in a task's Notes box and they're saved with your note. Click one to see it full size."},
+        {title: "Bigger note box", text: "The Notes box is taller on every page, and grows as you type, so you can see more of what you're writing."},
+      ],
+      factory: [
+        {title: "Pictures in task notes", text: "Paste, drop or choose up to 5 pictures in a task's Notes box and they're saved with your note. Click one to see it full size."},
+        {title: "Bigger note box", text: "The Notes box is taller on every page, and grows as you type, so you can see more of what you're writing."},
+      ],
+      club: [
+        {title: "Bigger note box", text: "The Notes box is taller on every page, and grows as you type, so you can see more of what you're writing."},
+      ],
+      marketing: [
+        {title: "Pictures in task notes", text: "Paste, drop or choose up to 5 pictures in a task's Notes box and they're saved with your note. Click one to see it full size."},
+        {title: "Bigger note box", text: "The Notes box is taller on every page, and grows as you type, so you can see more of what you're writing."},
+      ],
+      athlete: [
+        {title: "Pictures in task notes", text: "Paste, drop or choose up to 5 pictures in a task's Notes box and they're saved with your note. Click one to see it full size."},
+        {title: "Bigger note box", text: "The Notes box is taller on every page, and grows as you type, so you can see more of what you're writing."},
+      ],
+      designer: [
+        {title: "Pictures in task notes", text: "Paste, drop or choose up to 5 pictures in a task's Notes box and they're saved with your note. Click one to see it full size."},
+        {title: "Bigger note box", text: "The Notes box is taller on every page, and grows as you type, so you can see more of what you're writing."},
+      ],
+    },
+  },
+  {
     version: "1.53.0",
     date: "2026-12-31",
     summary: "Marketing users who race too get their athlete page with the same sign-in.",
