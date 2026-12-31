@@ -476,7 +476,8 @@ function FolderNode({ folder, version, own, open: startsOpen }: { folder: SubFol
           </button>
         )}
       </div>
-      {open && <FolderView folder={folder} version={version} />}
+      {/* Closed from the moment it's being deleted, so that the refresh afterwards doesn't ask for a folder that's gone. */}
+      {open && !remove.isPending && !remove.isSuccess && <FolderView folder={folder} version={version} />}
     </div>
   );
 }

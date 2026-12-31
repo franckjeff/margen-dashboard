@@ -208,6 +208,28 @@ describe("deleting a folder", () => {
     expect(deleted()).toEqual([{ action: "delete_folder", task_id: "t", folder_id: "v1" }]);
   });
 
+  it("closes an open folder while it's deleted, and never asks for it again", async () => {
+    let gone = false;
+    serve({ overview: overview() });
+    const answer = server.call.getMockImplementation()!;
+    server.call.mockImplementation(async (body: { action: string; folder_id?: string }) => {
+      if (body.action === "delete_folder") {
+        // OneDrive takes a moment, so the page has time to redraw.
+        await new Promise((r) => setTimeout(r, 30));
+        gone = true;
+      }
+      if (body.action === "folder" && body.folder_id === "f" && gone) return { ...folder("f"), folders: folder("f").folders.filter((f) => f.id !== "v1") };
+      return answer(body);
+    });
+    show(<DesignFiles task={task()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /^V1/ }));
+    const asked = () => server.call.mock.calls.filter(([b]) => b.action === "folder" && b.folder_id === "v1").length;
+    await waitFor(() => expect(asked()).toBe(1));
+    await userEvent.click(screen.getByRole("button", { name: "Delete folder V1" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete folder V1" })).toBeNull());
+    expect(asked()).toBe(1);
+  });
+
   it("says why when it's refused", async () => {
     serve({ overview: overview(), delete_folder: new Error("V1 holds another task's design, so it can't be deleted here.") });
     show(<DesignFiles task={task()} />);
