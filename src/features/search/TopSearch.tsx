@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import { useSignedIn } from "../../auth/AuthProvider";
 import { LIST_SEARCH_NEXT } from "../../components/ListPage";
@@ -182,11 +182,24 @@ function SearchGlass() {
 
 type Row = { key: string; path: string; title: ReactNode; sub: string; snippet?: string | null; recent: Recent; flag?: ReactNode; done?: string | null };
 
+// Keeps --seen-height on the window at the height left above a phone's keyboard, which covers the page without resizing it.
+function useSeenHeight(dialog: RefObject<HTMLDialogElement | null>) {
+  useEffect(() => {
+    const seen = window.visualViewport;
+    if (!seen) return;
+    const set = () => dialog.current?.style.setProperty("--seen-height", `${seen.height}px`);
+    set();
+    seen.addEventListener("resize", set);
+    return () => seen.removeEventListener("resize", set);
+  }, [dialog]);
+}
+
 export function SearchWindow({ onClose }: { onClose: () => void }) {
   const { userId, role } = useSignedIn();
   const navigate = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  useSeenHeight(dialog);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   // Enter pressed before the results came: the search it was for, so the top result opens as soon as they do.
@@ -358,6 +371,9 @@ export function SearchWindow({ onClose }: { onClose: () => void }) {
           spellCheck={false}
         />
         <kbd>Esc</kbd>
+        <button type="button" className="link-button search-window-close" onClick={onClose}>
+          Close
+        </button>
       </div>
       <div id="search-results" className="search-results" role="listbox" aria-label="Results">
         {sections.map((s, n) => (

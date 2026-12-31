@@ -89,6 +89,24 @@ describe("Top search", () => {
   });
 });
 
+describe("On a phone", () => {
+  it("closes with its button, and stays above the keyboard", async () => {
+    const seen = Object.assign(new EventTarget(), { height: 700 });
+    vi.stubGlobal("visualViewport", seen);
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: "Search everything" }));
+    const box = screen.getByRole("dialog", { name: "Search everything" });
+    expect(box.style.getPropertyValue("--seen-height")).toBe("700px");
+    seen.height = 380;
+    seen.dispatchEvent(new Event("resize"));
+    expect(box.style.getPropertyValue("--seen-height")).toBe("380px");
+    await user.click(within(box).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("Typing fast", () => {
   it("opens the top result when Enter is pressed before the results come, and Esc closes at once", async () => {
     const user = userEvent.setup();
