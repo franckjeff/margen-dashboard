@@ -15,6 +15,31 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.54.1",
+    date: "2026-12-31",
+    summary: "Search results show properly on iPhones.",
+    notes: {
+      admin: [
+        {title: "Search on iPhone", text: "Search results now show properly on iPhones, above the keyboard, and the window has a Close button."},
+      ],
+      factory: [
+        {title: "Search on iPhone", text: "Search results now show properly on iPhones, above the keyboard, and the window has a Close button."},
+      ],
+      club: [
+        {title: "Search on iPhone", text: "Search results now show properly on iPhones, above the keyboard, and the window has a Close button."},
+      ],
+      marketing: [
+        {title: "Search on iPhone", text: "Search results now show properly on iPhones, above the keyboard, and the window has a Close button."},
+      ],
+      athlete: [
+        {title: "Search on iPhone", text: "Search results now show properly on iPhones, above the keyboard, and the window has a Close button."},
+      ],
+      designer: [
+        {title: "Search on iPhone", text: "Search results now show properly on iPhones, above the keyboard, and the window has a Close button."},
+      ],
+    },
+  },
+  {
     version: "1.54.0",
     date: "2026-12-31",
     summary: "Pictures in a task's notes, and a bigger box to write notes in.",
