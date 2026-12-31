@@ -6,10 +6,12 @@ export const loadSheetJS = () => import("xlsx");
 export async function readSheets(file: File): Promise<{ name: string; rows: string[][] }[]> {
   const XLSX = await loadSheetJS();
   const book = XLSX.read(await file.arrayBuffer());
-  return book.SheetNames.map((name) => ({
-    name,
-    rows: XLSX.utils.sheet_to_json<string[]>(book.Sheets[name], { header: 1, raw: false, defval: "" }),
-  }));
+  return book.SheetNames.map((name) => {
+    // From A1, even when the first rows are empty, so a row's place is its number in the spreadsheet.
+    const range = XLSX.utils.decode_range(book.Sheets[name]["!ref"] ?? "A1");
+    range.s = { r: 0, c: 0 };
+    return { name, rows: XLSX.utils.sheet_to_json<string[]>(book.Sheets[name], { header: 1, raw: false, defval: "", blankrows: true, range }) };
+  });
 }
 
 // A sheet to save. columns: [heading, width in characters]; dates become real Excel dates.

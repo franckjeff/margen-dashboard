@@ -1,4 +1,5 @@
 import { SIZES, sizesOf } from "../../lib/constants";
+import { cellName } from "../../lib/styledWorkbook";
 import { CUSTOM_NAME_MAX, cleanCustomName } from "../orders/lines";
 
 // What the public Order Entry page knows about an item: no more than its name and code.
@@ -27,62 +28,26 @@ export type EntryLine = { item_id: string; size: string; custom_name: string | n
 
 export const MAX_QUANTITY = 99999;
 
-// The club order template. It has a sheet per style: one row per item, one column per size, quantities in the cells,
-// for pieces without a name, then the style's add-ons, each with a cell to type "yes" in. Its Names sheet has one row
-// per name to print: the item, size, name and quantity. (Older templates had one Order sheet for every item and no
-// add-ons: they're still read.)
-// A sheet's columns: the item, then a column for each size (a style's own sizes, or every size).
-export const columnsFor = (sizes: string[] = SIZES): [string, number][] => [["Item", 28], ...sizes.map((s): [string, number] => [s, s.length > 4 ? 10 : 6])];
-export const TEMPLATE_COLUMNS = columnsFor();
-export const NAMES_COLUMNS: [string, number][] = [["Item", 28], ["Size", 8], ["Quantity", 10], ["Custom name", 24]];
+// The club order template (made by brandedTemplate.ts) has a sheet per style, with blocks of items across and sizes
+// down. Above each block's headings is a hidden row: ITEMS_MARK, then in each item's quantity column its id and code,
+// and NAMES_MARK over its names column. Its add-ons have one too, with their ids, and "Yes" or "No" under them.
+// Older templates are still read: one row per item and one column per size (a sheet per style, with add-ons to type
+// "yes" beside, or one Order sheet), and a Names sheet with one row per name.
+export const ITEMS_MARK = "margen:items";
+export const ADDONS_MARK = "margen:add-ons";
+export const NAMES_MARK = "names";
 
 // What the template needs to know about the styles and their add-ons (see the style_addons migration).
-// sizes: the style's sizes, its sheet's size columns (none: every size).
+// sizes: the style's sizes (none: every size).
 export type TemplateStyle = { id: string; name: string; sizes?: string[] | null };
 export type TemplateAddon = { id: string; style_id: string; label: string; charge: string };
 const ADDON_HEADING = "Add-ons";
-const ADDON_WANTED = "Add it? (yes)";
 
 // A style's sheet name: Excel allows 31 characters and none of []:*?/\, and the Names sheet keeps its name.
 export const sheetNameOf = (style: string) => {
   const name = style.replace(/[[\]:*?/\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Items";
   return squash(name) === "names" ? `${name} items` : name;
 };
-
-// The template's sheets: one per style with items, in the styles' order (items without a style last, on "Other
-// items"), then Names. styleOf: the style of an item, or null.
-export function templateSheets(
-  items: EntryItem[],
-  styleOf: (item: EntryItem) => string | null,
-  styles: TemplateStyle[],
-  addons: TemplateAddon[],
-): { name: string; columns: [string, number][]; rows: unknown[][] }[] {
-  const used = new Set<string>();
-  const unique = (name: string) => {
-    let n = name;
-    for (let i = 2; used.has(squash(n)); i++) n = `${name.slice(0, 28)} ${i}`;
-    used.add(squash(n));
-    return n;
-  };
-  used.add("names");
-  const sheets = styles.flatMap((style) => {
-    const own = items.filter((i) => styleOf(i) === style.id);
-    if (!own.length) return [];
-    const ticks = addons.filter((a) => a.style_id === style.id && a.charge !== "named");
-    const named = addons.filter((a) => a.style_id === style.id && a.charge === "named");
-    const sizes = sizesOf(style.sizes);
-    const rows: unknown[][] = own.map((i) => [i.name, ...sizes.map(() => null)]);
-    if (ticks.length || named.length) {
-      rows.push([], [ADDON_HEADING, ADDON_WANTED]);
-      for (const a of ticks) rows.push([a.label, null]);
-      for (const a of named) rows.push([`${a.label}: added to every piece with a custom name (Names sheet)`]);
-    }
-    return [{ name: unique(sheetNameOf(style.name)), columns: columnsFor(sizes), rows }];
-  });
-  const others = items.filter((i) => !styles.some((s) => s.id === styleOf(i)));
-  if (others.length) sheets.push({ name: unique("Other items"), columns: TEMPLATE_COLUMNS, rows: others.map((i) => [i.name, ...SIZES.map(() => null)]) });
-  return [...sheets, { name: "Names", columns: NAMES_COLUMNS, rows: [] }];
-}
 
 const squash = (text: unknown) => String(text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 // Size headings as clubs may write them: "xl", "XXL" for 2XL, "Size 10", "one size" or "OS".
@@ -99,7 +64,7 @@ const notMadeIn = (item: EntryItem, size: string) => {
 };
 
 const NOT_TEMPLATE =
-  "This file isn't the MARGEN order template: it needs an Item column and a column for each size, or a Names sheet. Download the template and fill it in.";
+  "This file isn't the MARGEN order template. Download the template, fill it in and upload it again.";
 
 // Whether a sheet's rows are the Names sheet: a heading row with Item and Custom name (or Name).
 const namesHeading = (row: string[]) => row.some((c) => squash(c) === "item") && row.some((c) => ["customname", "name"].includes(squash(c)));
@@ -111,6 +76,94 @@ const isAddonHeading = (cells: string[]) => squash(cells[0]) === squash(ADDON_HE
 // "yes", "x" or a tick count as wanted; empty, "no", "0" or "false" don't.
 const wanted = (text: string) => text.trim() !== "" && !["no", "n", "0", "false"].includes(squash(text));
 
+const isMark = (row: string[], mark: string) => String(row[0] ?? "").trim() === mark;
+const cellAt = (row: number, column: number) => cellName(row + 1, column + 1);
+
+// The names in one cell, one per line or separated by commas: "KAMAKA (2), WEZA, (1 no name)" is two KAMAKA, one WEZA
+// and one piece without a name (null).
+export function namesInCell(text: string): { name: string | null; quantity: number }[] {
+  return text
+    .split(/[\n\r,;]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const without = /^\(?\s*(?:(\d+)\s*x?\s*)?(?:no|without) names?\s*\)?(?:\s*\(\s*x?\s*(\d+)\s*\))?$/i.exec(part);
+      if (without) return { name: null, quantity: Number(without[1] ?? without[2] ?? 1) };
+      const counted = /^(.*\S)\s*\(\s*x?\s*(\d+)\s*x?\s*\)$/i.exec(part) ?? /^(.*\S)\s+x\s*(\d+)$/i.exec(part);
+      return counted ? { name: cleanCustomName(counted[1]), quantity: Number(counted[2]) } : { name: cleanCustomName(part), quantity: 1 };
+    });
+}
+
+// Reads the template with blocks: each hidden row says which item is in which column, and the rows under it give the
+// size in their first cell, until the block's total. Problems name the sheet and cell to fix.
+function linesFromBlocks(sheets: { name: string; rows: string[][] }[], items: EntryItem[], addons: TemplateAddon[]) {
+  const lines: EntryLine[] = [];
+  const errors: string[] = [];
+  const addonIds: string[] = [];
+  for (const { name: sheet, rows } of sheets) {
+    const text = (row: number, column: number) => String(rows[row]?.[column] ?? "").trim();
+    // The marked columns of a hidden row, with the heading under each.
+    const marked = (row: number) =>
+      rows[row].flatMap((cell, column) => {
+        const mark = String(cell ?? "").trim();
+        return column > 0 && mark && mark !== NAMES_MARK ? [{ column, mark, label: text(row + 1, column), named: text(row, column + 1) === NAMES_MARK }] : [];
+      });
+    rows.forEach((cells, start) => {
+      if (isMark(cells, ADDONS_MARK)) {
+        for (const { column, mark, label } of marked(start)) {
+          if (!wanted(text(start + 2, column))) continue;
+          if (addons.some((a) => a.id === mark)) addonIds.push(mark);
+          else errors.push(`${sheet} sheet, cell ${cellAt(start + 2, column)}: "${label}" is no longer one of the add-ons. Download the template again.`);
+        }
+      }
+      if (!isMark(cells, ITEMS_MARK)) return;
+      const columns = marked(start).map((c) => {
+        const [id, ...code] = c.mark.split(" ");
+        // By its id, or by its code when the item was made again.
+        return { ...c, item: items.find((i) => i.id === id) ?? findItem(items, code.join(" ")) };
+      });
+      for (let row = start + 2; row < rows.length; row++) {
+        const heading = text(row, 0);
+        if (squash(heading) === "total" || rows[row].some((c) => [ITEMS_MARK, ADDONS_MARK].includes(String(c ?? "").trim()))) break;
+        if (squash(heading) === "size") continue;
+        for (const { column, item, label, named } of columns) {
+          const quantityText = text(row, column);
+          const namesText = named ? text(row, column + 1) : "";
+          const quantity = Number(quantityText.replace(/,(?=\d{3}\b)/g, ""));
+          if (quantityText === "" && !namesText) continue;
+          const where = `${sheet} sheet, cell ${cellAt(row, column)}`;
+          const size = squash(heading) === "quantity" && item ? sizesOf(item.style_sizes)[0] : sizeOf(heading);
+          if (!item) {
+            if (quantity !== 0) errors.push(`${where}: "${label}" is no longer one of our items. Download the template again.`);
+          } else if (!size) errors.push(heading ? `${where}: "${heading}" isn't one of our sizes.` : `${where}: there's no size at the start of this row.`);
+          else if (quantityText === "") errors.push(`${where}: there are names beside it, but no quantity.`);
+          else if (!Number.isInteger(quantity) || quantity < 0 || quantity > MAX_QUANTITY)
+            errors.push(`${where}: "${quantityText}" isn't a whole number from 1 to ${MAX_QUANTITY}.`);
+          else if (!madeIn(item, size)) {
+            if (quantity) errors.push(`${where}: ${notMadeIn(item, size)}`);
+          } else {
+            const names = namesInCell(namesText);
+            const total = names.reduce((sum, n) => sum + n.quantity, 0);
+            const beside = `${sheet} sheet, cell ${cellAt(row, column + 1)}`;
+            const long = names.find((n) => n.name && n.name.length > CUSTOM_NAME_MAX);
+            if (names.some((n) => n.name !== null) && item.takes_names === false) errors.push(`${beside}: ${item.name} can't have names printed.`);
+            else if (long) errors.push(`${beside}: "${long.name}" is longer than ${CUSTOM_NAME_MAX} characters.`);
+            else if (names.length && total !== quantity)
+              errors.push(
+                `${beside}: the names add up to ${total}, but the quantity is ${quantity}.${total < quantity ? ` Add (${quantity - total} no name) if the others have no name.` : ""}`,
+              );
+            else if (quantity)
+              for (const n of names.length ? names : [{ name: null, quantity }])
+                if (n.quantity) lines.push({ item_id: item.id, size, custom_name: n.name || null, quantity: n.quantity });
+          }
+        }
+      }
+    });
+  }
+  if (!lines.length && !errors.length) errors.push("No quantities are filled in.");
+  return { lines: mergeLines([], lines), errors, addon_ids: [...new Set(addonIds)] };
+}
+
 // Reads a filled-in template (each sheet's rows of cell text, as readSheets returns them) into order lines: every
 // style sheet's quantities and the add-ons marked yes, and the Names sheet's named lines. Problems are listed per row,
 // so the club can fix the file; a file that is neither throws. addon_ids is null when the file has no add-ons part
@@ -121,6 +174,7 @@ export function linesFromWorkbook(
   styles: TemplateStyle[] = [],
   addons: TemplateAddon[] = [],
 ): { lines: EntryLine[]; errors: string[]; addon_ids: string[] | null } {
+  if (sheets.some((s) => s.rows.some((row) => isMark(row, ITEMS_MARK)))) return linesFromBlocks(sheets, items, addons);
   const names = sheets.find((s) => isNamesSheet(s.rows));
   const grids = sheets.filter((s) => s !== names && s.rows.some((row) => row.some((c) => squash(c) === "item")));
   if (!names && !grids.length) throw new Error(NOT_TEMPLATE);

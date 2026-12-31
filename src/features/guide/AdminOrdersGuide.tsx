@@ -198,7 +198,7 @@ export function AdminOrderSection() {
         A style&apos;s add-ons show as soon as you choose it: tick them for the whole order.
         Item and add-on changes are saved as you make them, and the order's history records them.
         To read them from a spreadsheet, click <Ui>Upload items</Ui> and drop a filled-in order template on the window, or
-        choose it (it's the one clubs fill in, with a sheet per style and its add-ons; the window can download it). It shows what
+        choose it (it's the one clubs fill in, made from your current items, sizes, add-ons and front images; the window can download it). Older templates still work. It shows what
         it read before saving, asks whether to add to the order's items or replace them, and keeps the spreadsheet in the
         order's MARGEN Files, in the <em>MARGEN only</em> folder that the factory and club don&apos;t see. The add-ons marked yes are added to the order's (with Replace, they take their place); an
         older template without add-ons leaves them as they are. An order without

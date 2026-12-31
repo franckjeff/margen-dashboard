@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Optional } from "../../components/ui";
 import { usePrices } from "../../data/queries";
-import { downloadSheets, readSheets } from "../../lib/spreadsheet";
+import { readSheets } from "../../lib/spreadsheet";
 import { messageOf } from "../../lib/supabase";
-import { type EntryItem, linesFromWorkbook, templateSheets } from "./orderTemplate";
+import { downloadOrderTemplate } from "./downloadOrderTemplate";
+import { type EntryItem, linesFromWorkbook } from "./orderTemplate";
 
 // The order template: download it, fill it in, and upload it to add its items and add-ons to the order form.
 export function TemplateUpload({
@@ -22,16 +23,19 @@ export function TemplateUpload({
   onError: (message: string) => void;
 }) {
   const [fileProblems, setFileProblems] = useState<string[]>([]);
+  const [making, setMaking] = useState(false);
   // The items as the order template reads them: with their style's sizes, and whether they take names.
   const fileItems = items.map((i) => ({ ...i, takes_names: takesNames(i) }));
 
   async function downloadTemplate() {
+    if (!prices.data) return;
+    setMaking(true);
     try {
-      // A sheet per style, with its add-ons.
-      const styleOf = (i: EntryItem) => prices.data?.groups.find((g) => g.id === i.price_group_id)?.style_id ?? null;
-      await downloadSheets("margen-order-template.xlsx", templateSheets(items, styleOf, prices.data?.styles ?? [], prices.data?.addons ?? []));
+      await downloadOrderTemplate(items, prices.data);
     } catch (problem) {
       onError(`Couldn't create the template: ${messageOf(problem)}`);
+    } finally {
+      setMaking(false);
     }
   }
 
@@ -49,9 +53,8 @@ export function TemplateUpload({
   return (
     <div className="public-upload">
       <p className="muted small">
-        Ordering a lot? <button type="button" className="link-button" onClick={downloadTemplate} disabled={prices.isPending}>Download the order template</button>:
-        it has a sheet per style. Fill in a quantity for each item and size, type yes beside the style&apos;s add-ons you want, and on
-        its Names sheet one row for each name to print, with its quantity, then upload it here.
+        Ordering a lot? <button type="button" className="link-button" onClick={downloadTemplate} disabled={!prices.data || making}>{making ? "Making the template…" : "Download the order template"}</button>:
+        it has a sheet per style, with pictures. Fill in the quantities, the names to print and the add-ons you want, then upload it here.
       </p>
       <label>
         <Optional>Upload the filled-in template</Optional>
@@ -67,7 +70,7 @@ export function TemplateUpload({
       </label>
       {fileProblems.length > 0 && (
         <div className="notice error">
-          <p>Some rows of the file couldn't be used{hasLines ? "; the others were added" : ""}:</p>
+          <p>Some of the file couldn't be used{hasLines ? "; the rest was added" : ""}:</p>
           <ul>
             {fileProblems.map((p) => (
               <li key={p}>{p}</li>

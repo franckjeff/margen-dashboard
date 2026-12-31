@@ -1,4 +1,4 @@
-import { linesFromSheet, linesFromWorkbook, mergeLines, namedLinesFromSheet, sheetNameOf, templateSheets, type EntryItem } from "./orderTemplate";
+import { linesFromSheet, linesFromWorkbook, mergeLines, namedLinesFromSheet, sheetNameOf, type EntryItem } from "./orderTemplate";
 
 const items: EntryItem[] = [
   { id: "i1", item_code: "MEN-TANK", name: "Men's Tank" },
@@ -127,37 +127,17 @@ describe("mergeLines", () => {
   });
 });
 
-describe("a sheet per style", () => {
+describe("an older template with a sheet per style", () => {
   const styles = [
     { id: "jerseys", name: "Racer Jerseys" },
     { id: "hats", name: "Hats" },
   ];
   const styled = [...items, { id: "i3", item_code: "CAP", name: "Cap" }];
-  const styleOf = (i: EntryItem) => ({ i1: "jerseys", i2: "jerseys", i3: "hats" })[i.id as "i1"] ?? null;
   const addons = [
     { id: "a1", style_id: "jerseys", label: "Hi-Vis", charge: "piece" },
     { id: "a2", style_id: "jerseys", label: "Name print", charge: "named" },
     { id: "a3", style_id: "hats", label: "Rubber patch", charge: "piece" },
   ];
-
-  it("makes a sheet per style with its items and add-ons, then Names", () => {
-    const sheets = templateSheets(styled, styleOf, styles, addons);
-    expect(sheets.map((s) => s.name)).toEqual(["Racer Jerseys", "Hats", "Names"]);
-    expect(sheets[0].rows.map((r) => r[0])).toEqual([
-      "Men's Tank",
-      "Junior Short Sleeve",
-      undefined,
-      "Add-ons",
-      "Hi-Vis",
-      "Name print: added to every piece with a custom name (Names sheet)",
-    ]);
-    expect(sheets[1].rows.map((r) => r[0])).toEqual(["Cap", undefined, "Add-ons", "Rubber patch"]);
-  });
-
-  it("puts items without a style on Other items, and skips styles without items", () => {
-    const sheets = templateSheets([...styled, { id: "i4", item_code: "X", name: "Sticker" }], styleOf, [...styles, { id: "empty", name: "Polos" }], []);
-    expect(sheets.map((s) => s.name)).toEqual(["Racer Jerseys", "Hats", "Other items", "Names"]);
-  });
 
   it("names sheets as Excel allows", () => {
     expect(sheetNameOf("Tops / Bottoms: 2027 [new] collection for the club")).toBe("Tops Bottoms 2027 new collectio");
@@ -200,21 +180,6 @@ describe("sizes per style", () => {
     { id: "cap", item_code: "CAP", name: "Cap", style_name: "Hats", style_sizes: ["One Size"] },
     { id: "polo", item_code: "POLO", name: "Polo", style_name: "Polo Shirts", style_sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"] },
   ];
-
-  it("gives each style's sheet only its own size columns", () => {
-    const sheets = templateSheets(
-      styled,
-      (i) => (i.id === "cap" ? "hats" : "polos"),
-      [
-        { id: "hats", name: "Hats", sizes: ["One Size"] },
-        { id: "polos", name: "Polo Shirts", sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"] },
-      ],
-      [],
-    );
-    expect(sheets[0].columns.map(([c]) => c)).toEqual(["Item", "One Size"]);
-    expect(sheets[0].rows).toEqual([["Cap", null]]);
-    expect(sheets[1].columns.map(([c]) => c)).toEqual(["Item", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"]);
-  });
 
   it("refuses a size the item's style doesn't come in, and reads XXXXL and OS", () => {
     const { lines, errors } = linesFromSheet(

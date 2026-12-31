@@ -337,9 +337,9 @@ export function NewOrderSection() {
         </li>
         <li>
           Choose a style, then the item. Its gender (Men, Women, Junior or Unisex), size and quantity then show, when there's a choice: hats are One Size. Click <Ui>Add item</Ui>. To print a name on a jersey, type it as the <em>Custom name</em>: each name
-          gets its own line, so add one line per name. Ordering a lot? Click <Ui>Download the order template</Ui>: it has a sheet per style (Racer Jerseys, Hats…). Fill in the
-          quantities for each item and size, type <em>yes</em> beside each of the style&apos;s add-ons you want, and add one row per name on its{" "}
-          <em>Names</em> sheet, with its quantity (a row without one isn't ordered), then upload it.
+          gets its own line, so add one line per name. Ordering a lot? Click <Ui>Download the order template</Ui>: it has a sheet per style (Racer Jerseys, Hats…), with pictures of the
+          items. Type the quantities beside each size, and choose <em>Yes</em> for the add-ons you want. To print names, write them in the cell beside the quantity, each with how many of
+          it: <em>KAMAKA (2), WEZA (1), (1 no name)</em>. They must add up to the quantity. Its <em>Start here</em> sheet explains it and adds up your order. Save the file, then upload it.
         </li>
         <li>
           A style&apos;s add-ons show under the items as soon as you choose it, such as Hi-Vis or Heavyweight for Racer Jerseys: a

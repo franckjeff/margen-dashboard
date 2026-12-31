@@ -18,6 +18,8 @@
 //           one (Clone), each on its own; gives back each one's new id, and the names of those that couldn't be.
 //   links   JSON { action: "links", ids: [...] }: a link for each file the user may see, valid for an hour. With download: true, a picture's link saves it too. Files
 //           they may not see are left out; athletes also get the small photo of athletes going to an event. A document's link downloads it under its own name, never opens it.
+//   item_pictures  JSON { action: "item_pictures", ids: [...] }: the front images themselves (base64), at most 10, of the
+//           items the user may see, for the order template made in the browser.
 // Each call also tidies a little: it deletes from R2 a few files whose rows were removed (private.removed_files), and
 // moves a few files stored before folders existed (at the top of the bucket, under their id) into their folder.
 //
@@ -25,6 +27,7 @@
 // R2_SECRET_ACCESS_KEY and R2_BUCKET. The R2 keys never reach the browser.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { AwsClient } from "npm:aws4fetch@1";
+import { Buffer } from "node:buffer";
 import { jpegSize } from "./jpeg.ts";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -214,6 +217,22 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch {
     return reply(400, { error: "The request wasn't readable." });
+  }
+  if (body.action === "item_pictures") {
+    const wanted = Array.isArray(body.ids) ? body.ids.filter((id): id is string => typeof id === "string" && UUID.test(id)).slice(0, 10) : [];
+    // As the user, and items' images only.
+    const { data: files, error } = wanted.length
+      ? await asUser.from("files").select("id, path, old_key, content_type").not("item_id", "is", null).in("id", wanted)
+      : { data: [], error: null };
+    if (error) return reply(400, { error: error.message });
+    const pictures: Record<string, { type: string; data: string }> = {};
+    await Promise.all(
+      (files ?? []).map(async (f) => {
+        const res = await r2.client.fetch(r2.url(f.old_key ?? f.path)).catch(() => null);
+        if (res?.ok) pictures[f.id] = { type: f.content_type, data: Buffer.from(await res.arrayBuffer()).toString("base64") };
+      }),
+    );
+    return reply(200, { pictures });
   }
   if (body.action === "copy" && body.to_task !== undefined) {
     const to = String(body.to_task);

@@ -5,10 +5,11 @@ import { FormButtons } from "../../components/ui";
 import { useDbAction } from "../../data/mutations";
 import { useItems, useOrderLines, usePrices, type Order } from "../../data/queries";
 import { plural } from "../../lib/format";
-import { downloadSheets, readSheets } from "../../lib/spreadsheet";
+import { readSheets } from "../../lib/spreadsheet";
 import { supabase, unwrap } from "../../lib/supabase";
 import { SIZES } from "../../lib/constants";
-import { linesFromWorkbook, mergeLines, templateSheets, type EntryItem, type EntryLine } from "../orderEntry/orderTemplate";
+import { downloadOrderTemplate } from "../orderEntry/downloadOrderTemplate";
+import { linesFromWorkbook, mergeLines, type EntryLine } from "../orderEntry/orderTemplate";
 import { addonsText, takesNames } from "../prices/pricing";
 import { FolderForm, call, filesKey, sendFile } from "./OrderFiles";
 import { useOrderFiles } from "./useOrderFiles";
@@ -35,6 +36,7 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<UploadMode>("add");
   const [over, setOver] = useState(false);
+  const [making, setMaking] = useState(false);
 
   const current = orderLines.data ?? [];
   const known = items.data ?? [];
@@ -72,11 +74,14 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
   }
 
   async function downloadTemplate() {
+    if (!prices.data) return;
+    setMaking(true);
     try {
-      const styleOf = (i: EntryItem) => known.find((k) => k.id === i.id)?.catalog?.style_id ?? null;
-      await downloadSheets("margen-order-template.xlsx", templateSheets(known, styleOf, styles, addons));
+      await downloadOrderTemplate(known, prices.data);
     } catch (problem) {
       setError(`Couldn't create the template: ${messageOf(problem)}`);
+    } finally {
+      setMaking(false);
     }
   }
 
@@ -128,8 +133,8 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
       >
         <p className="muted">
           Choose a filled-in MARGEN order template: the same file clubs fill in on Submit an order.{" "}
-          <button type="button" className="link-button" onClick={downloadTemplate} disabled={items.isPending || prices.isPending}>
-            Download the template
+          <button type="button" className="link-button" onClick={downloadTemplate} disabled={items.isPending || !prices.data || making}>
+            {making ? "Making the template…" : "Download the template"}
           </button>
         </p>
 
@@ -170,7 +175,7 @@ export function UploadItems({ order, onClose }: { order: Order; onClose: () => v
         )}
         {problems.length > 0 && (
           <div className="notice error upload-problems" role="alert">
-            <p>Fix {problems.length === 1 ? "this row" : "these rows"} in the spreadsheet, then choose it again:</p>
+            <p>Fix {problems.length === 1 ? "this" : "these"} in the spreadsheet, then choose it again:</p>
             <ul>
               {problems.map((p) => (
                 <li key={p}>{p}</li>

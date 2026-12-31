@@ -133,6 +133,21 @@ export async function uploadItemImage(file: File, itemId: string): Promise<strin
   return id;
 }
 
+// The front images themselves, by id, for the order template: a link only shows a picture, it can't be read from the
+// page. The files function gives at most 10 at a time; one it can't give is left out.
+export async function itemPictures(ids: string[]): Promise<Record<string, Blob>> {
+  const wanted = [...new Set(ids)];
+  const groups = Array.from({ length: Math.ceil(wanted.length / 10) }, (_, i) => wanted.slice(i * 10, (i + 1) * 10));
+  const found = await Promise.all(
+    groups.map(async (group) => {
+      const { data, error } = await supabase.functions.invoke("files", { body: { action: "item_pictures", ids: group } }).catch(() => ({ data: null, error: true }));
+      const pictures = error ? {} : (data as { pictures: Record<string, { type: string; data: string }> }).pictures;
+      return Object.entries(pictures).map(([id, p]) => [id, new Blob([Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0))], { type: p.type })] as const);
+    }),
+  );
+  return Object.fromEntries(found.flat());
+}
+
 // Stores an athlete's profile photo, already cut to size (see photoCrop): the full one and its small copy together,
 // in place of the photo before.
 export async function uploadAthletePhoto({ full, small }: { full: File; small: File }, athleteId: string) {
