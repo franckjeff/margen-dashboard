@@ -6,6 +6,8 @@ import { useNotice } from "../../components/Notice";
 import { expectRows, useDbAction } from "../../data/mutations";
 import { useMentionable, useNotesAbout, type Note, type NoteSubject } from "../../data/queries";
 import { plural } from "../../lib/format";
+import { PicturePicker } from "../../components/PicturePicker";
+import { storeTaskPicture } from "../../lib/taskPictures";
 import { NoteBody, stillTagged, useMentionPicker } from "./mentions";
 import { DbError, supabase, unwrap } from "../../lib/supabase";
 import { useConfirm } from "../../components/Confirm";
@@ -48,7 +50,7 @@ export function NoteMeta({ note, before, after }: { note: Note; before?: ReactNo
 
 // Notes timeline for a contact, organization, athlete, factory, order, lead, task or bug report, newest first, with a
 // box to add one. Admins delete any note; anyone else (a factory on its orders and tasks, anyone on their bug reports)
-// only their own. adminsOnly offers admins an "Admins only" tick box, for notes the other side never sees (bug reports).
+// only their own. A task's notes can carry pictures, pasted, dropped or chosen. adminsOnly offers admins an "Admins only" tick box, for notes the other side never sees (bug reports).
 export function NotesSection({
   subject,
   placeholder,
@@ -68,6 +70,8 @@ export function NotesSection({
   const notes = useNotesAbout(column, subjectId);
   const own = notes.data ?? [];
   const [privateNote, setPrivateNote] = useState(false);
+  const takesPictures = column === "task_id";
+  const [pictures, setPictures] = useState<File[]>([]);
   const offerPrivate = adminsOnly && role === "admin";
   const { notify } = useNotice();
   // Admins, Marketing and Designers tag people with @: the ones who can read this note.
@@ -99,29 +103,62 @@ export function NotesSection({
   // The database stamps the time and author. Then the people still tagged in it are recorded, and emailed.
   const add = useDbAction({
     tables: ["notes", "note_mentions"],
-    run: async (body: string) => {
-      const { data: note, error } = await supabase
-        .from("notes")
-        .insert({ ...subject, body, ...(offerPrivate && privateNote ? { admins_only: true } : {}) })
-        .select("id")
-        .single();
-      if (error) throw new DbError(error);
+    run: async ({ body, files }: { body: string; files: File[] }) => {
+      let noteId: string;
+      if (files.length) {
+        // The pictures first, then the note with them in one go, so its email never goes out without them.
+        const stored = await Promise.all(files.map((f) => storeTaskPicture(f, subjectId)));
+        noteId = unwrap(await supabase.rpc("add_task_note", { p_task: subjectId, p_body: body, p_pictures: stored }));
+      } else {
+        const { data: note, error } = await supabase
+          .from("notes")
+          .insert({ ...subject, body, ...(offerPrivate && privateNote ? { admins_only: true } : {}) })
+          .select("id")
+          .single();
+        if (error) throw new DbError(error);
+        noteId = note.id;
+      }
       const tagged = stillTagged(body, picker.picked);
       if (!tagged.length) return 0;
-      return unwrap(await supabase.rpc("mention_in_note", { note_id: note.id, people: tagged }));
+      return unwrap(await supabase.rpc("mention_in_note", { note_id: noteId, people: tagged }));
     },
     success: () => {
       if (input.current) input.current.value = "";
+      setPictures([]);
       picker.reset();
       return null;
     },
-    // What was typed stays in the box, so nothing is lost.
+    // What was typed, and the pictures, stay in the box, so nothing is lost.
     failure: () => "Couldn't save the note",
   });
   const remove = useDeleteNote();
 
   // Ready for the next note once the box is enabled again.
   const refocus = () => setTimeout(() => input.current?.focus());
+
+  const box = (
+    <div className="mention-box">
+      <textarea
+        ref={input}
+        name="body"
+        rows={5}
+        aria-label="New note"
+        disabled={add.isPending}
+        placeholder={placeholder ?? "Add a note: a call, a conversation, something to remember…"}
+        onInput={picker.look}
+        onClick={picker.look}
+        onBlur={picker.close}
+        // Enter saves the note; Shift+Enter adds a line break. While the @ list is open, Enter picks a name.
+        onKeyDown={(event) => {
+          if (picker.onKeyDown(event)) return;
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.currentTarget.form?.requestSubmit();
+        }}
+      />
+      {picker.list}
+    </div>
+  );
 
   return (
     <>
@@ -132,9 +169,9 @@ export function NotesSection({
         className="note-form"
         onSubmit={(event) => {
           event.preventDefault();
-          const body = input.current?.value.trim();
-          if (body)
-            add.mutate(body, {
+          const body = input.current?.value.trim() ?? "";
+          if (!add.isPending && (body || pictures.length))
+            add.mutate({ body, files: pictures }, {
               onSettled: refocus,
               onSuccess: (tagged) => {
                 if (tagged) notify("success", `Note saved. ${plural(Number(tagged), "person", "people")} tagged will get an email and see it on their Dashboard.`);
@@ -142,27 +179,13 @@ export function NotesSection({
             });
         }}
       >
-        <div className="mention-box">
-          <textarea
-            ref={input}
-            name="body"
-            rows={2}
-            aria-label="New note"
-            disabled={add.isPending}
-            placeholder={placeholder ?? "Add a note: a call, a conversation, something to remember…"}
-            onInput={picker.look}
-            onClick={picker.look}
-            onBlur={picker.close}
-            // Enter saves the note; Shift+Enter adds a line break. While the @ list is open, Enter picks a name.
-            onKeyDown={(event) => {
-              if (picker.onKeyDown(event)) return;
-              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }}
-          />
-          {picker.list}
-        </div>
+        {takesPictures ? (
+          <PicturePicker files={pictures} onChange={setPictures} picturesOnly compact>
+            {box}
+          </PicturePicker>
+        ) : (
+          box
+        )}
         {offerPrivate && (
           <label className="check">
             <input type="checkbox" checked={privateNote} onChange={(e) => setPrivateNote(e.target.checked)} disabled={add.isPending} />
@@ -170,8 +193,13 @@ export function NotesSection({
           </label>
         )}
         <p className="muted small">
-          {hint && `${hint} `}Press Enter to save. Shift+Enter starts a new line.{people.length > 0 && " Type @ to tag someone."}
+          {hint && `${hint} `}Press Enter to save. Shift+Enter starts a new line.{people.length > 0 && " Type @ to tag someone."}{takesPictures && " Paste or drop pictures here too."}
         </p>
+        {pictures.length > 0 && (
+          <button type="submit" className="primary small" disabled={add.isPending}>
+            {add.isPending ? "Saving…" : "Save note"}
+          </button>
+        )}
       </form>
       {own.length ? (
         <ol className="notes-list">

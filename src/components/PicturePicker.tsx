@@ -17,16 +17,18 @@ export const refusedMessage = (names: string[], picturesOnly = false) =>
 
 // Choosing screenshots and files for something not saved yet (a bug report, changes to a design): a file input, plus
 // pasting and dropping, with a small preview of each picture and the name of each file, to take any back off.
-// picturesOnly leaves documents out. What's inside it (children), such as the text box, takes pastes and drops too.
+// picturesOnly leaves documents out. compact shows the file input as a link, for a small form such as Notes. What's inside it (children), such as the text box, takes pastes and drops too.
 export function PicturePicker({
   files,
   onChange,
   picturesOnly = false,
+  compact = false,
   children,
 }: {
   files: File[];
   onChange: (files: File[]) => void;
   picturesOnly?: boolean;
+  compact?: boolean;
   children?: ReactNode;
 }) {
   const what = picturesOnly ? "Screenshots" : "Screenshots and files";
@@ -45,7 +47,8 @@ export function PicturePicker({
     <div
       className="picture-picker"
       onPaste={(e) => {
-        if (e.clipboardData.files.length) {
+        // Copying from Word or Excel puts a picture of the text beside the text itself: then the text is what's wanted.
+        if (e.clipboardData.files.length && !e.clipboardData.getData("text/plain")) {
           e.preventDefault();
           add(e.clipboardData.files);
         }
@@ -58,10 +61,11 @@ export function PicturePicker({
     >
       {children}
       {files.length < MAX_PICTURES && (
-        <label className="picture-add">
-          <Optional>{what}</Optional>
+        <label className={compact ? "link-button small picture-add-link" : "picture-add"}>
+          {compact ? "Add pictures" : <Optional>{what}</Optional>}
           <input
             type="file"
+            className={compact ? "sr-only" : undefined}
             accept={picturesOnly ? PICTURE_TYPES.join(",") : BUG_FILE_ACCEPT}
             multiple
             onChange={(e: ChangeEvent<HTMLInputElement>) => {
@@ -69,9 +73,11 @@ export function PicturePicker({
               e.target.value = "";
             }}
           />
-          <span className="muted small">
-            Up to {MAX_PICTURES} {picturesOnly ? PICTURE_KINDS : BUG_FILE_KINDS}, 10 MB each. You can also paste or drop them here.
-          </span>
+          {!compact && (
+            <span className="muted small">
+              Up to {MAX_PICTURES} {picturesOnly ? PICTURE_KINDS : BUG_FILE_KINDS}, 10 MB each. You can also paste or drop them here.
+            </span>
+          )}
         </label>
       )}
       {refused && (

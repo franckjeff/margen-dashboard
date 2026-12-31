@@ -7,7 +7,7 @@ import { PicturePicker, Thumb } from "../../components/PicturePicker";
 import { useDbAction } from "../../data/mutations";
 import { type DesignReview, type Task, useDesignReviews, useDesignSends, useProjectPeople } from "../../data/queries";
 import { formatDateTime, plural } from "../../lib/format";
-import { uploadPicture } from "../../lib/pictures";
+import { storeTaskPicture } from "../../lib/taskPictures";
 import { supabase } from "../../lib/supabase";
 import { projectPersonName } from "../projects/projects";
 import { FilePreview } from "./FilePreview";
@@ -288,20 +288,12 @@ export function ReviewPanel({ task, overview }: { task: Task; overview: Overview
 }
 
 type Decision = "changes_requested" | "withdrawn";
-// Pictures already stored, so trying again after a failure doesn't store them twice.
-const storedPictures = new WeakMap<File, string>();
-async function storePicture(file: File, taskId: string) {
-  const id = storedPictures.get(file) ?? (await uploadPicture(file, { task_id: taskId }));
-  storedPictures.set(file, id);
-  return id;
-}
-
 function useDecision(task: Task) {
   return useDbAction({
     tables: [...REVIEW_TABLES],
     run: async ({ review, decision, note, pictures = [] }: { review: DesignReview; decision: Decision; note: string; pictures?: File[] }) => {
       const { error } = pictures.length
-        ? await supabase.rpc("ask_design_changes", { p_review: review.id, p_note: note, p_pictures: await Promise.all(pictures.map((f) => storePicture(f, task.id))) })
+        ? await supabase.rpc("ask_design_changes", { p_review: review.id, p_note: note, p_pictures: await Promise.all(pictures.map((f) => storeTaskPicture(f, task.id))) })
         : await supabase.rpc("decide_design_review", { p_review: review.id, p_decision: decision, p_note: note });
       if (error) throw error;
     },

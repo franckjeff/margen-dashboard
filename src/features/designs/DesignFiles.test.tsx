@@ -356,7 +356,7 @@ describe("the review", () => {
     const shot = (name: string, type = "image/png") => new File(["x"], name, { type });
     drop(words, [shot("client.png"), shot("list.pdf", "application/pdf")]);
     expect(box.getByRole("alert")).toHaveTextContent("list.pdf isn't added");
-    fireEvent.paste(words, { clipboardData: { files: [shot("pasted.png")] } });
+    fireEvent.paste(words, { clipboardData: { files: [shot("pasted.png")], getData: () => "" } });
     expect(box.getAllByRole("img")).toHaveLength(2);
     upload.mockReset();
     upload.mockResolvedValueOnce("p1").mockRejectedValueOnce(new Error("Try again")).mockResolvedValueOnce("p2");

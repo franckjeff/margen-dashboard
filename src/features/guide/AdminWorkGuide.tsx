@@ -33,7 +33,7 @@ export function AdminTasksSection() {
         </li>
         <li>
           A task's page starts with its steps: <em>To do</em>, <em>In progress</em> and <em>Done</em>, or for a design, from its Designer to the
-          order it's sent to, with what it's waiting for. Its notes are where you and the person it's for write updates. Change its status
+          order it's sent to, with what it's waiting for. Its notes are where you and the person it's for write updates: paste or drop up to 5 pictures in the box, or click <Ui>Add pictures</Ui>, and they show with the note. Change its status
           at the top, or click <Ui>Edit</Ui> on <em>Details</em> or <em>Description</em> to change anything else.
         </li>
       </ul>

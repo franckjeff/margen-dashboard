@@ -306,7 +306,7 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
       </p>
       <p>
         Click the round tick beside a task to mark it done, or open it to set its status to <em>To do</em>,{" "}
-        <em>In progress</em> or <em>Done</em>. On a task&apos;s page you can add a note, for example a question or an update,
+        <em>In progress</em> or <em>Done</em>. On a task&apos;s page you can add a note, with pictures if you paste or drop them in the box, for example a question or an update,
         which the person who gave it reads. Its <em>History</em> shows every change to it, such as its status or due date, and who made it. Only an
         admin, or whoever manages its project, can change a task&apos;s title, date or details, or delete it.
       </p>

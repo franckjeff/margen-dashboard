@@ -2252,10 +2252,13 @@ select pg_temp.check('files: admin adds a picture to a task', 'admin',
   $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.png', 'image/png', 10)$q$, 'ok');
 select pg_temp.check('files: marketing adds a picture to a call', 'marketing',
   $q$insert into public.files (call_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000c0001', 'x.png', 'image/png', 10)$q$, 'ok');
-select pg_temp.check('files: factory can''t add one to its task', 'factory',
-  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.png', 'image/png', 10)$q$, 'denied');
-select pg_temp.check('files: marketing can''t add one to their own task', 'marketing',
-  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0003', 'x.png', 'image/png', 10)$q$, 'denied');
+-- For the task's notes; a file that isn't a picture stays with admins.
+select pg_temp.check('files: factory stores a picture for its task''s notes', 'factory',
+  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.png', 'image/png', 10)$q$, 'ok');
+select pg_temp.check('files: factory can''t add a document to its task', 'factory',
+  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0001', 'x.pdf', 'application/pdf', 10)$q$, 'denied');
+select pg_temp.check('files: marketing stores a picture for their task''s notes', 'marketing',
+  $q$insert into public.files (task_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000a0003', 'x.png', 'image/png', 10)$q$, 'ok');
 select pg_temp.check('files: club can''t add one to a call', 'club',
   $q$insert into public.files (call_id, name, content_type, size_bytes) values ('0000ace5-0000-4000-8000-0000000c0001', 'x.png', 'image/png', 10)$q$, 'denied');
 select pg_temp.check('files: admin can''t say someone else added it', 'admin',
@@ -3466,7 +3469,6 @@ create function pg_temp.clean_pictures() returns void language plpgsql security 
   perform private.remove_abandoned_pictures(); end $$;
 select pg_temp.check('change pictures: ' || w || ' on task ' || n, w, format($q$select pg_temp.ask_with_picture(%L, %s)$q$, w, n), x)
 from (values ('admin', 1, 'ok'), ('admin', 2, 'ok'), ('marketing', 2, 'ok'), ('marketing', 1, 'denied'), ('designer', 1, 'denied'), ('designer_b', 1, 'denied'), ('factory', 1, 'denied'), ('club', 1, 'denied')) v(w, n, x);
-select pg_temp.check('change pictures: Marketing adds none when it isn''t in review', 'marketing', $q$select pg_temp.picture(2)$q$, 'denied');
 select pg_temp.check('change pictures: the designer can''t ask for changes', 'designer', $q$select public.ask_design_changes(pg_temp.send(1), 'x', '{}')$q$, 'denied');
 select pg_temp.check('change pictures: nobody signed out', 'anon', $q$select public.ask_design_changes(gen_random_uuid(), 'x', '{}')$q$, 'denied');
 select pg_temp.check('change pictures: need a note', 'admin', $q$select pg_temp.ask_with_picture('admin', 1, ' ')$q$, 'error');
@@ -3487,6 +3489,42 @@ select pg_temp.check('change pictures: stay after the description changes and th
   if not exists (select 1 from public.files where id = p) then raise exception 'gone'; end if;
   if exists (select 1 from public.files where id = loose) then raise exception 'loose one kept'; end if;
 end $d$$q$, 'ok');
+
+-- Pictures in a task's notes: whoever sees the task adds them with a note, and sees them; nobody else.
+create function pg_temp.note_with_picture(n int, words text default 'See this') returns uuid language plpgsql as $$ declare p uuid; begin
+  p := pg_temp.picture(n); perform public.add_task_note(pg_temp.design_task(n), words, array[p]); return p; end $$;
+select pg_temp.check('note pictures: ' || w || ' on task ' || n, w, format($q$select pg_temp.note_with_picture(%s)$q$, n), x)
+from (values ('designer_b', 1, 'denied'), ('factory', 1, 'denied'), ('club', 1, 'denied'), ('athlete', 1, 'denied'), ('dealer', 1, 'denied'), ('anon', 1, 'denied')) v(w, n, x);
+select pg_temp.check('note pictures: ' || w || ' adds one, tied to their note', w, $q$do $d$ declare p uuid := pg_temp.note_with_picture(1); begin
+  if not exists (select 1 from public.files f join public.notes n on n.id = f.note_id where f.id = p and n.body = 'See this' and n.created_by = auth.uid()) then raise exception 'not tied'; end if; end $d$$q$, 'ok')
+from unnest(array['admin', 'marketing', 'designer']) w;
+select pg_temp.check('note pictures: a note can be only a picture', 'designer', $q$do $d$ declare p uuid := pg_temp.note_with_picture(1, ' '); begin
+  if not exists (select 1 from public.files f join public.notes n on n.id = f.note_id where f.id = p and n.body = 'Added a picture.') then raise exception 'words'; end if; end $d$$q$, 'ok');
+select pg_temp.check('note pictures: an empty note without one is refused', 'admin', $q$select public.add_task_note(pg_temp.design_task(1), ' ', '{}')$q$, 'error');
+select pg_temp.check('note pictures: only this task''s own, and then no note', 'admin', $q$select public.add_task_note(pg_temp.design_task(1), 'x', array[pg_temp.picture(2)])$q$, 'error');
+select pg_temp.check('note pictures: at most 5', 'admin', $q$select public.add_task_note(pg_temp.design_task(1), 'x', array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid()])$q$, 'error');
+select pg_temp.check('note pictures: not someone else''s', 'admin', $q$do $d$ declare p uuid := pg_temp.picture(1); begin perform pg_temp.act('designer'); perform public.add_task_note(pg_temp.design_task(1), 'x', array[p]); end $d$$q$, 'error');
+select pg_temp.check('note pictures: can''t be stored straight onto a note', 'designer', $q$do $d$ declare n uuid; begin
+  insert into public.notes (task_id, body) values (pg_temp.design_task(1), 'x') returning id into n;
+  insert into public.files (task_id, note_id, name, content_type, size_bytes, uploaded_by) values (pg_temp.design_task(1), n, 'a.png', 'image/png', 10, auth.uid()); end $d$$q$, 'denied');
+select pg_temp.check('note pictures: only pictures for those who aren''t admins', 'designer', $q$insert into public.files (task_id, name, content_type, size_bytes, uploaded_by) values (pg_temp.design_task(1), 'a.pdf', 'application/pdf', 10, auth.uid())$q$, 'denied');
+select pg_temp.check('note pictures: seen by who sees the task, no one else', 'admin', $q$do $d$ declare p uuid := pg_temp.note_with_picture(1); begin
+  perform pg_temp.act('designer');
+  if not exists (select 1 from public.files where id = p) then raise exception 'designer'; end if;
+  perform pg_temp.act('designer_b');
+  if exists (select 1 from public.files where id = p) then raise exception 'other designer'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('note pictures: stay after the description changes and the daily cleanup, and go with the note', 'admin', $q$do $d$ declare p uuid := pg_temp.note_with_picture(1); begin
+  update public.tasks set description = 'New words' where id = pg_temp.design_task(1);
+  perform pg_temp.clean_pictures();
+  if not exists (select 1 from public.files where id = p) then raise exception 'gone'; end if;
+  delete from public.notes where id = (select note_id from public.files where id = p);
+  if exists (select 1 from public.files where id = p) then raise exception 'left behind'; end if;
+end $d$$q$, 'ok');
+create function pg_temp.note_email_says(p uuid) returns text language sql security definer as $$
+  select private.task_email_details(f.task_id, pg_temp.user_id('designer'), f.note_id) ->> 'body' from public.files f where f.id = p $$;
+select pg_temp.check('note pictures: the email says so', 'admin', $q$do $d$ begin
+  if pg_temp.note_email_says(pg_temp.note_with_picture(1)) <> E'See this\n(With 1 picture.)' then raise exception 'email'; end if; end $d$$q$, 'ok');
 
 -- Sending an approved design to an order.
 create function pg_temp.to_order(w text, n int, ord uuid, files jsonb default '[{"id":"c1","name":"logo.ai"}]', decision text default 'approved') returns uuid language plpgsql as $$ declare r uuid; begin

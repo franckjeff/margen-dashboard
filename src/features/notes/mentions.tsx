@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Thumb } from "../../components/PicturePicker";
 import type { Note } from "../../data/queries";
 
 // @ mentions in Notes boxes. Typing @ offers the people who can be tagged on that note; picking one writes
@@ -108,7 +109,25 @@ export function useMentionPicker(box: RefObject<HTMLTextAreaElement | null>, peo
 }
 
 // A note's text, with the people it tags highlighted.
-export function NoteBody({ note }: { note: Pick<Note, "body" | "mentions"> }) {
+export function NoteBody({ note }: { note: Pick<Note, "body" | "mentions" | "pictures"> }) {
+  const pictures = [...(note.pictures ?? [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  return (
+    <>
+      <NoteWords note={note} />
+      {pictures.length > 0 && (
+        <ul className="picture-thumbs" aria-label="Pictures in this note">
+          {pictures.map((p) => (
+            <li key={p.id}>
+              <Thumb id={p.id} name={p.name} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function NoteWords({ note }: { note: Pick<Note, "body" | "mentions"> }) {
   const names = [...new Set((note.mentions ?? []).map((m) => m.mentioned_name))].sort((a, b) => b.length - a.length);
   if (!names.length) return <p className="note-body">{note.body}</p>;
   const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

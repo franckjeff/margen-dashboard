@@ -31,6 +31,8 @@ export type Note = Pick<
   social: { title: string } | null;
   // The people tagged with @ in it, by the name it shows.
   mentions?: { user_id: string; mentioned_name: string }[];
+  // The pictures added with it (a task's notes only).
+  pictures?: { id: string; name: string; sort_order: number | null }[];
 };
 
 // The columns that say what a note is about; a note has exactly one of them.
@@ -64,7 +66,7 @@ export function useRecordHistory(column: HistorySubject, id: string) {
 // Newest notes first, with who wrote them. The foreign key is named because notes also
 // reach profiles through note_dismissals, which makes a bare "profiles" ambiguous.
 const NOTE_COLUMNS =
-  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, social_post_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title, number), bug:bug_reports(title, number), project:projects(name), social:social_posts(title), mentions:note_mentions(user_id, mentioned_name)";
+  "id, contact_id, athlete_id, factory_id, organization_id, order_id, lead_id, task_id, bug_report_id, project_id, social_post_id, body, created_at, created_by, author_name, from_factory, admins_only, author:profiles!notes_created_by_fkey(email), contact:contacts(first_name, last_name), athlete:athletes(contact:contacts(first_name, last_name)), organization:organizations(name), factory:factories(name), order:orders(margen_order_id), lead:leads(first_name, last_name), task:tasks(title, number), bug:bug_reports(title, number), project:projects(name), social:social_posts(title), mentions:note_mentions(user_id, mentioned_name), pictures:files(id, name, sort_order)";
 
 // A note's athlete comes with their contact, which holds the name.
 type NoteRow = Omit<Note, "athlete"> & { athlete: { contact: { first_name: string; last_name: string } | null } | null };

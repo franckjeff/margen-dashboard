@@ -1132,6 +1132,7 @@ export type Database = {
           id: string
           item_id: string | null
           name: string
+          note_id: string | null
           old_key: string | null
           path: string
           photo_size: string | null
@@ -1152,6 +1153,7 @@ export type Database = {
           id?: string
           item_id?: string | null
           name: string
+          note_id?: string | null
           old_key?: string | null
           path: string
           photo_size?: string | null
@@ -1171,6 +1173,7 @@ export type Database = {
           id?: string
           item_id?: string | null
           name?: string
+          note_id?: string | null
           old_key?: string | null
           path?: string
           photo_size?: string | null
@@ -1214,6 +1217,13 @@ export type Database = {
             columns: ["item_id"]
             isOneToOne: false
             referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "files_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
             referencedColumns: ["id"]
           },
           {
@@ -3693,6 +3703,10 @@ export type Database = {
           organization_id: string
           phone: string
         }
+        Returns: string
+      }
+      add_task_note: {
+        Args: { p_body: string; p_pictures: string[]; p_task: string }
         Returns: string
       }
       addon_names: {
