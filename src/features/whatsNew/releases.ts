@@ -15,6 +15,21 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.55.4",
+    date: "2026-12-31",
+    summary: "Sending a design to an order is steadier.",
+    notes: {
+      admin: [
+        {title: "Sending designs to an order", text: "The window no longer changes for a few seconds after you click Approve and send or Send to order. It stays the same until the files are sent, then closes."},
+      ],
+      factory: [],
+      club: [],
+      marketing: [],
+      athlete: [],
+      designer: [],
+    },
+  },
+  {
     version: "1.55.3",
     date: "2026-12-31",
     summary: "Styles can come in XXS.",
