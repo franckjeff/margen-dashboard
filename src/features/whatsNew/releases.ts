@@ -15,6 +15,26 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.55.3",
+    date: "2026-12-31",
+    summary: "Styles can come in XXS.",
+    notes: {
+      admin: [
+        {title: "Size XXS", text: "A style can now come in XXS. Tick it under Styles and price groups on the Items page: order forms and the order template then offer it. XXS is also in the list for an athlete's top size."},
+        {title: "Sizes on phones", text: "The sizes under Styles and price groups now fit the screen on phones."},
+      ],
+      factory: [],
+      club: [],
+      marketing: [
+        {title: "Size XXS", text: "XXS is now in the list for an athlete's top size."},
+      ],
+      athlete: [
+        {title: "Size XXS", text: "XXS is now in the list for your top size."},
+      ],
+      designer: [],
+    },
+  },
+  {
     version: "1.55.2",
     date: "2026-12-31",
     summary: "Deleting a design folder no longer shows an error.",
