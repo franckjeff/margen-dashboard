@@ -293,7 +293,7 @@ function TasksSection({ creates, marketing, kind }: { creates: boolean; marketin
             ? "You can give it to anyone who has tasks, and put it in one of the projects you manage, or in none."
             : "It can be for you, or for an admin or Marketing user at MARGEN, who gets an email."}{" "}
           {marketing &&
-            "A task you give to a Designer gets the Design label by itself, and asks for its OneDrive folder, among those an admin approved for them. When they send a version for review, the task comes back to you: approve it, which marks the task done, or ask for changes with a note and any screenshots. "}
+            "A task you give to a Designer gets the Design label by itself, and asks for its OneDrive folder, among those an admin approved for them. When they send a version for review, the task comes back to you: approve it, which marks the task done, or ask for changes with a note and any screenshots. Edit, under your note, changes its words or removes its screenshots later. "}
           You can change or reassign the tasks you created; the <Ui>Given by me</Ui> tab on <Ui>Tasks</Ui> lists the ones you gave to
           someone else. To add one like a task you see, open it and click <Ui>Clone</Ui>: a new one opens with its details, for you to
           change and save. Its pictures and files stay on the original.

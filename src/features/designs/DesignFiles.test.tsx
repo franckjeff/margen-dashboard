@@ -406,6 +406,53 @@ describe("the review", () => {
     expect(await screen.findByRole("img", { name: "client.png", hidden: true })).toBeInTheDocument();
   });
 
+  it("lets whoever wrote a comment edit it, and nobody else", async () => {
+    const asked = review({ status: "changes_requested", note: "Wider stripes\n(With 2 pictures.)", decided_by: "sam", decided_by_name: "Sam" });
+    server.rows.design_reviews = [asked];
+    serve({ overview: overview() });
+    for (const who of [{ userId: "dan", role: "designer" }, { userId: "amy", role: "admin" }]) {
+      Object.assign(signedIn, who);
+      const { unmount } = show(<DesignFiles task={task("changes_requested")} />);
+      expect(await screen.findByText(/Wider stripes/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Edit your comment on V2" })).toBeNull();
+      unmount();
+    }
+    Object.assign(signedIn, { userId: "sam", role: "admin" });
+    show(<DesignFiles task={task("changes_requested")} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit your comment on V2" }));
+    const words = screen.getByRole("textbox", { name: "Your comment on V2" });
+    expect(words).toHaveValue("Wider stripes");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.type(words, ", in yellow");
+    server.rows.design_reviews = [{ ...asked, note: "Wider stripes, in yellow\n(With 2 pictures.)", note_edited_at: "2026-12-29T12:00:00Z" }];
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(server.rpc).toHaveBeenCalledWith("edit_design_review_note", { p_review: "r1", p_note: "Wider stripes, in yellow", p_remove: [] });
+    expect(await screen.findByText(/Wider stripes, in yellow/)).toBeInTheDocument();
+    expect(screen.getByText(/^Edited /)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Your comment on V2" })).toBeNull();
+  });
+
+  it("takes pictures off a comment only once it's saved", async () => {
+    Object.assign(signedIn, { userId: "sam", role: "admin" });
+    const pictures = [{ id: "p1", name: "old.png" }, { id: "p2", name: "logo.png" }];
+    server.rows.design_reviews = [review({ status: "changes_requested", note: "Wider stripes\n(With 2 pictures.)", decided_by: "sam", pictures })];
+    serve({ overview: overview() });
+    show(<DesignFiles task={task("changes_requested")} />);
+    const edit = () => userEvent.click(screen.getByRole("button", { name: "Edit your comment on V2" }));
+    await screen.findByRole("img", { name: "old.png" });
+    await edit();
+    await userEvent.click(screen.getByRole("button", { name: "Remove old.png" }));
+    expect(screen.queryByRole("img", { name: "old.png" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("img", { name: "old.png" })).toBeInTheDocument();
+    expect(server.rpc).not.toHaveBeenCalledWith("edit_design_review_note", expect.anything());
+    await edit();
+    await userEvent.click(screen.getByRole("button", { name: "Remove old.png" }));
+    expect(screen.getByText(/1 picture will be deleted when you save/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(server.rpc).toHaveBeenCalledWith("edit_design_review_note", { p_review: "r1", p_note: "Wider stripes", p_remove: ["p1"] });
+  });
+
   it("warns before approving files changed since they were sent", async () => {
     Object.assign(signedIn, { userId: "mia", role: "marketing" });
     server.rows.design_reviews = [review()];

@@ -124,12 +124,36 @@ function SendDialog({ task, overview, version, onClose }: { task: Task; overview
   );
 }
 
-// What the reviewer said when they decided, with their pictures.
+// A comment without the line the database adds about its pictures, which isn't theirs to edit.
+const commentOf = (note: string) => note.replace(/\n\(With \d+ pictures?\.\)$/, "");
+
+// What the reviewer said when they decided, with their pictures. Whoever wrote it can edit it,
+// and take its pictures off.
 function Said({ review }: { review: DesignReview }) {
+  const { userId } = useSignedIn();
+  const [editing, setEditing] = useState(false);
   return (
     <>
-      {review.note && <blockquote className="pre-line">{review.note}</blockquote>}
-      {!!review.pictures?.length && (
+      {review.note && editing ? (
+        <EditComment review={review} note={review.note} onClose={() => setEditing(false)} />
+      ) : (
+        review.note && (
+          <>
+            <blockquote className="pre-line">{review.note}</blockquote>
+            {(review.note_edited_at || review.decided_by === userId) && (
+              <p className="comment-actions muted small">
+                {review.note_edited_at && <span>Edited {formatDateTime(review.note_edited_at)}</span>}
+                {review.decided_by === userId && (
+                  <button type="button" className="link-button small" aria-label={`Edit your comment on ${review.version_name}`} onClick={() => setEditing(true)}>
+                    Edit
+                  </button>
+                )}
+              </p>
+            )}
+          </>
+        )
+      )}
+      {!editing && !!review.pictures?.length && (
         <ul className="picture-thumbs" aria-label={`Pictures of the changes to ${review.version_name}`}>
           {review.pictures.map((p) => (
             <li key={p.id}>
@@ -139,6 +163,57 @@ function Said({ review }: { review: DesignReview }) {
         </ul>
       )}
     </>
+  );
+}
+
+function EditComment({ review, note, onClose }: { review: DesignReview; note: string; onClose: () => void }) {
+  const [text, setText] = useState(() => commentOf(note));
+  // Pictures taken off here are only deleted by Save: Cancel keeps them.
+  const [removed, setRemoved] = useState<string[]>([]);
+  const kept = review.pictures?.filter((p) => !removed.includes(p.id)) ?? [];
+  const save = useDbAction({
+    tables: ["design_reviews"],
+    run: async () => {
+      const { error } = await supabase.rpc("edit_design_review_note", { p_review: review.id, p_note: text, p_remove: removed });
+      if (error) throw error;
+    },
+    success: () => `Comment on ${review.version_name} saved.`,
+    failure: () => "Couldn't save the comment",
+  });
+  return (
+    <form
+      className="stack edit-comment"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(undefined, { onSuccess: onClose });
+      }}
+    >
+      <textarea rows={6} required autoFocus aria-label={`Your comment on ${review.version_name}`} disabled={save.isPending} value={text} onChange={(e) => setText(e.target.value)} />
+      {kept.length > 0 && (
+        <ul className="picture-thumbs" aria-label="Pictures with your comment">
+          {kept.map((p) => (
+            <li key={p.id}>
+              <Thumb id={p.id} name={p.name} />
+              <button type="button" className="icon-btn" aria-label={`Remove ${p.name}`} title="Remove" disabled={save.isPending} onClick={() => setRemoved([...removed, p.id])}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted small">
+        {removed.length > 0 && `${plural(removed.length, "picture")} will be deleted when you save. `}
+        It changes here and in the task&apos;s notes. No new email is sent.
+      </p>
+      <div className="form-actions">
+        <button type="submit" className="primary" disabled={save.isPending || !text.trim() || (text.trim() === commentOf(note) && !removed.length)}>
+          {save.isPending ? "Saving…" : "Save"}
+        </button>
+        <button type="button" disabled={save.isPending} onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 

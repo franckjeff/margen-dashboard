@@ -581,6 +581,7 @@ export type Database = {
           id: string
           message: string | null
           note: string | null
+          note_edited_at: string | null
           reviewer_id: string | null
           reviewer_name: string | null
           sent_at: string
@@ -600,6 +601,7 @@ export type Database = {
           id?: string
           message?: string | null
           note?: string | null
+          note_edited_at?: string | null
           reviewer_id?: string | null
           reviewer_name?: string | null
           sent_at?: string
@@ -618,6 +620,7 @@ export type Database = {
           id?: string
           message?: string | null
           note?: string | null
+          note_edited_at?: string | null
           reviewer_id?: string | null
           reviewer_name?: string | null
           sent_at?: string
@@ -3821,6 +3824,10 @@ export type Database = {
       }
       delete_social_post: { Args: { post_id: string }; Returns: undefined }
       design_access: { Args: { p_task: string }; Returns: Json }
+      edit_design_review_note: {
+        Args: { p_note: string; p_remove?: string[]; p_review: string }
+        Returns: undefined
+      }
       event_going: {
         Args: Record<PropertyKey, never>
         Returns: {

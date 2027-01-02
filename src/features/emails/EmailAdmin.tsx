@@ -134,12 +134,17 @@ export function SenderSettings({ settings }: { settings: EmailSettings }) {
   );
 }
 
+// The emails that go to a factory's or club's contact, who may have no account: these have a version without a button.
+const TO_CONTACTS: Kind[] = ["order_assigned", "order_note_from_admin", "order_shipped"];
+
 // Each template written with made-up details, exactly as the send-emails function writes it.
 export function TemplatePreview({ kinds }: { kinds: Record<string, string> }) {
   const { firstName } = useSignedIn();
   const [kind, setKind] = useState(Object.keys(kinds)[0] as Kind);
+  const [signsIn, setSignsIn] = useState(true);
+  const toContact = TO_CONTACTS.includes(kind);
   const message = write(
-    { kind, sample: true, details: { first_name: firstName }, order_id: null, order_request_id: null, lead_id: null },
+    { kind, sample: true, details: { first_name: firstName, can_open: signsIn || !toContact }, order_id: null, order_request_id: null, lead_id: null },
     window.location.origin,
   );
 
@@ -155,6 +160,12 @@ export function TemplatePreview({ kinds }: { kinds: Record<string, string> }) {
           ))}
         </select>
       </div>
+      {toContact && (
+        <label className="check-line">
+          <input type="checkbox" checked={!signsIn} onChange={(e) => setSignsIn(!e.target.checked)} />
+          <span>As a contact who can&apos;t sign in gets it: no button, and a new order lists its items</span>
+        </label>
+      )}
       <p>
         <span className="muted">Subject:</span> <strong>{message.subject}</strong>
       </p>

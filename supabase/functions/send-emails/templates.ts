@@ -36,7 +36,9 @@ export type Kind =
   | "design_review"
   | "design_approved"
   | "design_changes_requested";
-export type Details = Record<string, string | number | boolean | null | { name?: unknown; email?: unknown }[]>;
+export type Details = Record<string, string | number | boolean | null | { name?: unknown; email?: unknown }[] | OrderItem[]>;
+// A line of an order, in an email to someone who can't open it.
+export type OrderItem = { name: string; code: string; size: string; quantity: number; custom_name: string | null };
 
 // What a template needs to know about the email it writes.
 export type EmailFacts = {
@@ -44,7 +46,8 @@ export type EmailFacts = {
   order_id: string | null;
   order_request_id: string | null;
   lead_id: string | null;
-  // A sample has made-up details, and its button opens the Dashboard's home page.
+  // A sample has made-up details, and its button opens the Dashboard's home page. Its details may say can_open: false,
+  // for the email as a contact without an account gets it.
   sample: boolean;
   details: Details | null;
 };
@@ -178,8 +181,46 @@ type Row = [label: string, value: unknown, link?: boolean];
 export const logoHeader = (appUrl: string) =>
   `<tr><td style="background:#111111;padding:18px 24px"><img src="${escape(appUrl)}/email-logo.png" width="180" height="44" alt="MARGEN Customs" style="display:block;border:0;width:180px;height:44px;color:#ffffff;font-size:18px;letter-spacing:3px"></td></tr>`;
 
-// One email: a heading, a few lines of text, a table of details and a button into the Dashboard.
-function layout(title: string, intro: string[], rows: Row[], button: { label: string; url: string }, appUrl: string) {
+// How an email ends: a button into the Dashboard or, for someone who can't sign in, what to do instead.
+type End = { label: string; url: string } | { say: string };
+
+// An order's items, each with its sizes under it.
+function itemsTable(items: OrderItem[]) {
+  const groups: { title: string; pieces: number; lines: OrderItem[] }[] = [];
+  for (const i of items) {
+    const title = `${i.name} (${i.code})`;
+    if (groups.at(-1)?.title !== title) groups.push({ title, pieces: 0, lines: [] });
+    const group = groups.at(-1)!;
+    group.pieces += Number(i.quantity);
+    group.lines.push(i);
+  }
+  const cell = "padding:5px 12px 5px 0;border-top:1px solid #eeebe2;vertical-align:top";
+  const html = groups.length
+    ? `<h2 style="font-size:15px;font-weight:600;margin:0 0 8px">Items</h2>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-collapse:collapse;width:100%">
+${groups
+  .map(
+    (g) =>
+      `<tr><td colspan="2" style="padding:12px 12px 5px 0;font-weight:600">${escape(g.title)}</td><td style="padding:12px 0 5px;font-weight:600;text-align:right">${g.pieces}</td></tr>` +
+      g.lines
+        .map(
+          (l) =>
+            `<tr><td style="${cell};white-space:nowrap;color:#666666">${escape(l.size)}</td><td style="${cell}">${escape(l.custom_name)}</td><td style="${cell};padding-right:0;text-align:right">${escape(l.quantity)}</td></tr>`,
+        )
+        .join(""),
+  )
+  .join("")}
+</table>`
+    : "";
+  const text = groups.length
+    ? ["", "Items", ...groups.flatMap((g) => ["", `${g.title}: ${g.pieces}`, ...g.lines.map((l) => `- ${l.size}${l.custom_name ? `, ${l.custom_name}` : ""}: ${l.quantity}`)])]
+    : [];
+  return { html, text };
+}
+
+// One email: a heading, a few lines of text, a table of details, an order's items if given, and how it ends.
+function layout(title: string, intro: string[], rows: Row[], end: End, appUrl: string, orderItems: OrderItem[] = []) {
+  const items = itemsTable(orderItems);
   const shown = rows
     .map(([label, value, link]): Row => [label, plainText(value), link])
     .filter(([, value]) => value !== null && value !== undefined && value !== "");
@@ -200,22 +241,30 @@ ${shown
   )
   .join("")}
 </table>
-<a href="${escape(button.url)}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:400;text-transform:uppercase;letter-spacing:0.5px;padding:11px 20px">${escape(button.label)}</a>
+${items.html}${
+  "say" in end
+    ? `<p style="margin:0;padding:12px 16px;background:#f8f7f3;border-left:3px solid #111111;font-weight:600;line-height:1.7">${escape(end.say)}</p>`
+    : `<a href="${escape(end.url)}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:400;text-transform:uppercase;letter-spacing:0.5px;padding:11px 20px">${escape(end.label)}</a>`
+}
 </td></tr>
 <tr><td style="padding:14px 24px;color:#666666;font-size:12px;border-top:1px solid #e2ded3">Sent automatically by the MARGEN Dashboard.</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [title, "", ...intro, "", ...shown.map(([label, value]) => `${label}: ${value}`), "", `${button.label}: ${button.url}`].join("\n");
+  const text = [title, "", ...intro, "", ...shown.map(([label, value]) => `${label}: ${value}`), ...items.text, "", "say" in end ? end.say : `${end.label}: ${end.url}`].join("\n");
   return { html, text };
 }
 
 // Writes one email. A sample uses made-up details (only the greeting's first name is real) and says so in its subject.
 // sender is the From address, the organizer of meeting invites. Samples come without invites.
 export function write(email: EmailFacts, appUrl: string, today = new Date(), sender?: string): Message {
-  const d = email.sample ? { ...sampleDetails(today), first_name: email.details?.first_name ?? null } : (email.details ?? {});
+  const real = email.details ?? {};
+  const d = email.sample ? { ...sampleDetails(today), first_name: real.first_name ?? null, can_open: real.can_open ?? true } : real;
+  // A factory's or club's contact who can't sign in, as the database says when the email is sent: no button, and nothing
+  // about the Dashboard. They answer by email.
+  const noSignIn = d.can_open === false;
   const hello = d.first_name ? `Hello ${d.first_name},` : "Hello,";
   const open = (path: string) => (email.sample ? `${appUrl}/` : `${appUrl}/#/${path}`);
   // The email layout, with the logo served from this Dashboard.
-  const page = (title: string, intro: string[], rows: Row[], button: { label: string; url: string }) => layout(title, intro, rows, button, appUrl);
+  const page = (title: string, intro: string[], rows: Row[], end: End, items?: OrderItem[]) => layout(title, intro, rows, end, appUrl, items);
   const order = open(`customs/${email.order_id}`);
   const socialRows: Row[] = [
     ["Post", d.post_options ? null : d.post_title],
@@ -227,22 +276,33 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
   const message = (() => {
     switch (email.kind) {
       // To the factory's default contact. Factories don't see club details, so none are included.
-      case "order_assigned":
+      case "order_assigned": {
+        const document = d.order_document === "job_sheet" ? "job sheet" : "PI";
         return {
           subject: `New MARGEN order ${d.margen_order_id} for ${d.factory_name}`,
           ...page(
             `Order ${d.margen_order_id} is sent to ${d.factory_name}`,
-            [hello, `MARGEN has sent a new order to your factory. Open it in the Dashboard to see its items and sizes, then add your ${d.order_document === "job_sheet" ? "job sheet" : "PI"} to agree to it.`],
+            [
+              hello,
+              noSignIn
+                ? "MARGEN has sent a new order to your factory. Here is what to make."
+                : `MARGEN has sent a new order to your factory. Open it in the Dashboard to see its items and sizes, then add your ${document} to agree to it.`,
+            ],
             [
               ["Margen order ID", d.margen_order_id],
               ["Factory order ID", d.factory_order_id],
-              ["Order status", ORDER_STATUSES[String(d.order_status)] ?? d.order_status],
+              ["Order status", noSignIn ? null : (ORDER_STATUSES[String(d.order_status)] ?? d.order_status)],
               ["Pieces", d.pieces],
+              ["Add-ons", noSignIn ? d.addons : null],
               ["Estimated shipping", day(d.estimated_ship_date)],
             ],
-            { label: "Open the order", url: order },
+            noSignIn
+              ? { say: `To agree to this order, reply to this email with your ${document}, your own order ID and the estimated shipping date.` }
+              : { label: "Open the order", url: order },
+            noSignIn ? (d.items as OrderItem[]) : [],
           ),
         };
+      }
       // To the organization's default contact. Clubs don't see factory details, so none are included.
       case "order_shipped":
         return {
@@ -257,7 +317,7 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
               ["Shipping method", d.shipping_method],
               ["Tracker", d.tracking_number, true],
             ],
-            { label: "See your order", url: order },
+            noSignIn ? { say: "Any questions? Reply to this email." } : { label: "See your order", url: order },
           ),
         };
       // To the admins.
@@ -334,14 +394,14 @@ export function write(email: EmailFacts, appUrl: string, today = new Date(), sen
           subject: `MARGEN added a note to order ${d.margen_order_id}`,
           ...page(
             `Note from MARGEN on order ${d.margen_order_id}`,
-            [hello, `MARGEN added a note to order ${d.margen_order_id}. You can reply with a note on the order in the Dashboard.`],
+            [hello, `MARGEN added a note to order ${d.margen_order_id}.${noSignIn ? "" : " You can reply with a note on the order in the Dashboard."}`],
             [
               ["Order", d.margen_order_id],
               ["Factory order ID", d.factory_order_id],
               ["Note", d.body],
               ["Written by", d.written_by],
             ],
-            { label: "Open the order", url: open(`customs/${d.order_id}`) },
+            noSignIn ? { say: "To answer, reply to this email." } : { label: "Open the order", url: open(`customs/${d.order_id}`) },
           ),
         };
       // To the admin or factory user a task was given to. Only the order's MARGEN ID: no club details.
@@ -763,6 +823,13 @@ export function sampleDetails(today = new Date()): Details {
     factory_order_id: "F-1001",
     order_status: "sent_to_factory",
     pieces: 48,
+    addons: "Racer Jerseys: Name print",
+    items: [
+      { name: "RACER Tank · Men", code: "MTK", size: "M", quantity: 20, custom_name: null },
+      { name: "RACER Tank · Men", code: "MTK", size: "L", quantity: 1, custom_name: "KAI" },
+      { name: "RACER Tank · Men", code: "MTK", size: "L", quantity: 7, custom_name: null },
+      { name: "RACER Hoodie · Women", code: "WHD", size: "S", quantity: 20, custom_name: null },
+    ],
     estimated_ship_date: isoDay(new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000)),
     actual_ship_date: isoDay(today),
     shipping_method: "DHL Express",

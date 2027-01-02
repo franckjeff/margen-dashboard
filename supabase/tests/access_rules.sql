@@ -1101,6 +1101,48 @@ select pg_temp.check('email_outbox: a default contact without email is skipped',
 select pg_temp.check('email_outbox: only default contacts get order emails', 'admin', $q$select count(*) from public.email_outbox where order_id is not null and kind <> 'job_sheet_added' and (contact_id = '0000ace5-0000-4000-8000-0000000f0013' or recipient_id is not null)$q$, '0');
 select pg_temp.check('email_outbox: shipped order emails its organization''s default contact', 'admin', $q$select count(*) from public.email_outbox where kind = 'order_shipped' and order_id = '0000ace5-0000-4000-8000-0000000d0001' and contact_id = '0000ace5-0000-4000-8000-0000000b0002' and recipient_name = 'Access Test' and status = 'pending'$q$, '1');
 select pg_temp.check('email_outbox: shipping to an organization without contacts is skipped', 'admin', $q$select pg_temp.ship_to_org_without_contacts()$q$, '1');
+-- Emails to contacts: the button only for one who can open the order. The contact of factory A (f0011) or of the test
+-- organization (b0002) is given the email address of an account, which may be disabled or another factory's or club's.
+create function pg_temp.contact_can_open(contact uuid, account text default null, disabled boolean default false) returns text
+language plpgsql security definer as $f$
+declare
+  d jsonb;
+begin
+  if account is not null then
+    update public.profiles set email = ' Factory-Contact@access-test.invalid', disabled_at = case when disabled then now() end where id = pg_temp.user_id(account);
+    if not found then raise exception 'no such account'; end if;
+    update public.contacts set email = 'factory-contact@access-test.invalid' where id = contact;
+  end if;
+  d := private.email_details('0000ace5-0000-4000-8000-0000000d0001', null, null, contact);
+  return (d ->> 'can_open') || ' ' || coalesce(jsonb_array_length(d -> 'items')::text, 'no items');
+end $f$;
+select pg_temp.check('emails without sign-in: a factory contact with no account gets no button, and the items', 'admin',
+  $q$select (pg_temp.contact_can_open('0000ace5-0000-4000-8000-0000000f0011') = 'false 1')::int$q$, '1');
+select pg_temp.check('emails without sign-in: one with the factory''s account gets the button', 'admin',
+  $q$select (pg_temp.contact_can_open('0000ace5-0000-4000-8000-0000000f0011', 'factory') = 'true no items')::int$q$, '1');
+select pg_temp.check('emails without sign-in: one whose account is disabled gets no button', 'admin',
+  $q$select (pg_temp.contact_can_open('0000ace5-0000-4000-8000-0000000f0011', 'factory', true) = 'false 1')::int$q$, '1');
+select pg_temp.check('emails without sign-in: one with a club account gets no button on another club''s order', 'admin',
+  $q$select (pg_temp.contact_can_open('0000ace5-0000-4000-8000-0000000f0011', 'club_b') = 'false 1')::int$q$, '1');
+select pg_temp.check('emails without sign-in: a club contact with no account gets no button', 'admin',
+  $q$select (pg_temp.contact_can_open('0000ace5-0000-4000-8000-0000000b0002') = 'false 1')::int$q$, '1');
+select pg_temp.check('emails without sign-in: one with the club''s account gets the button', 'admin',
+  $q$select (pg_temp.contact_can_open('0000ace5-0000-4000-8000-0000000b0002', 'club') = 'true no items')::int$q$, '1');
+create function pg_temp.note_can_open(contact uuid) returns text language plpgsql security definer as $f$
+declare
+  note uuid;
+begin
+  insert into public.notes (order_id, body) values ('0000ace5-0000-4000-8000-0000000d0001', 'From MARGEN') returning id into note;
+  return private.order_note_email_details(note, null, contact) ->> 'can_open';
+end $f$;
+select pg_temp.check('emails without sign-in: a note''s email too', 'admin',
+  $q$select (pg_temp.note_can_open('0000ace5-0000-4000-8000-0000000f0011') = 'false')::int$q$, '1');
+select pg_temp.check('emails without sign-in: ' || w || ' can''t call it', w,
+  $q$select private.contact_opens_order(gen_random_uuid(), gen_random_uuid())$q$, 'denied')
+from unnest(array['factory', 'club', 'admin']) w;
+select pg_temp.check('emails without sign-in: ' || w || ' can''t read an order''s items with it', w,
+  $q$select private.order_email_items('0000ace5-0000-4000-8000-0000000d0001')$q$, 'denied')
+from unnest(array['factory_b', 'club_b', 'dealer']) w;
 select pg_temp.check('email_outbox: order request emails admins', 'admin', $q$select count(*) from public.email_outbox where kind = 'order_request' and order_request_id = '0000ace5-0000-4000-8000-0000000b0006' and recipient_id = '0000ace5-0000-4000-8000-000000000001'$q$, '1');
 select pg_temp.check('email_outbox: order request emails only admins', 'admin', $q$select count(*) from public.email_outbox o join public.profiles p on p.id = o.recipient_id where o.order_request_id = '0000ace5-0000-4000-8000-0000000b0006' and p.role <> 'admin'$q$, '0');
 select pg_temp.check('email_outbox: athlete notes email the other admins', 'admin', $q$select pg_temp.athlete_note_emails()$q$, '4');
@@ -3471,6 +3513,42 @@ create function pg_temp.clean_pictures() returns void language plpgsql security 
   perform private.remove_abandoned_pictures(); end $$;
 select pg_temp.check('change pictures: ' || w || ' on task ' || n, w, format($q$select pg_temp.ask_with_picture(%L, %s)$q$, w, n), x)
 from (values ('admin', 1, 'ok'), ('admin', 2, 'ok'), ('marketing', 2, 'ok'), ('marketing', 1, 'denied'), ('designer', 1, 'denied'), ('designer_b', 1, 'denied'), ('factory', 1, 'denied'), ('club', 1, 'denied')) v(w, n, x);
+-- Editing the comment left with a decision: its writer only, on the review and its note together.
+create function pg_temp.edited(n int, w text, editor text, words text, pictures boolean default false) returns text language plpgsql security definer as $$
+declare r uuid := pg_temp.send(n); p uuid;
+begin
+  perform pg_temp.act(w);
+  if pictures then p := pg_temp.picture(n); perform public.ask_design_changes(r, 'Wider', array[p]);
+  else perform public.decide_design_review(r, 'changes_requested', 'Wider'); end if;
+  perform pg_temp.act(editor);
+  perform public.edit_design_review_note(r, words);
+  return (select x.note || ' | ' || (x.note_edited_at is not null) || ' | ' || (select string_agg(o.body, ',') from public.notes o where o.task_id = x.task_id and o.body like 'Changes needed%')
+          from public.design_reviews x where x.id = r);
+end $$;
+select pg_temp.check('edit comment: its writer, on the version and its note', 'admin',
+  $q$select (pg_temp.edited(1, 'admin', 'admin', ' Narrower ') = 'Narrower | true | Changes needed on V1: Narrower')::int$q$, '1');
+select pg_temp.check('edit comment: keeps what it says of its pictures', 'admin',
+  $q$select (pg_temp.edited(1, 'admin', 'admin', 'Narrower', true) = E'Narrower\n(With 1 picture.) | true | Changes needed on V1: Narrower\n(With 1 picture.)')::int$q$, '1');
+select pg_temp.check('edit comment: takes a picture off, and only from that comment', 'admin', $q$do $d$ declare r uuid := pg_temp.send(1); a uuid; b uuid; other uuid; begin
+  perform pg_temp.act('admin'); a := pg_temp.picture(1); b := pg_temp.picture(1); other := pg_temp.picture(1);
+  perform public.ask_design_changes(r, 'Wider', array[a, b]);
+  perform public.edit_design_review_note(r, 'Wider', array[a, other]);
+  if exists (select 1 from public.files where id = a) or (select count(*) from public.files where id in (b, other)) <> 2 then raise exception 'wrong pictures'; end if;
+  if (select note from public.design_reviews where id = r) <> E'Wider\n(With 1 picture.)' then raise exception 'count'; end if;
+  perform public.edit_design_review_note(r, 'Wider', array[b]);
+  if (select note from public.design_reviews where id = r) <> 'Wider' then raise exception 'none left'; end if;
+  if not exists (select 1 from public.notes where task_id = pg_temp.design_task(1) and body = 'Changes needed on V1: Wider') then raise exception 'note'; end if;
+end $d$$q$, 'ok');
+select pg_temp.check('edit comment: another admin can''t take its pictures off', 'admin', $q$do $d$ declare r uuid := pg_temp.send(1); a uuid; begin
+  perform pg_temp.act('admin'); a := pg_temp.picture(1); perform public.ask_design_changes(r, 'Wider', array[a]);
+  perform pg_temp.act('admin_b'); perform public.edit_design_review_note(r, 'Wider', array[a]); end $d$$q$, 'denied');
+select pg_temp.check('edit comment: a Marketing reviewer edits theirs', 'marketing',
+  $q$select (pg_temp.edited(2, 'marketing', 'marketing', 'Narrower') like 'Narrower | true%')::int$q$, '1');
+select pg_temp.check('edit comment: ' || w || ' can''t edit an admin''s', 'admin', format($q$select pg_temp.edited(1, 'admin', %L, 'Narrower')$q$, w), 'denied')
+from unnest(array['admin_b', 'designer', 'marketing', 'factory']) w;
+select pg_temp.check('edit comment: it can''t be empty', 'admin', $q$select pg_temp.edited(1, 'admin', 'admin', '  ')$q$, 'error');
+select pg_temp.check('edit comment: not before a decision', 'admin', $q$do $d$ declare r uuid := pg_temp.send(1); begin perform public.edit_design_review_note(r, 'x'); end $d$$q$, 'denied');
+select pg_temp.check('edit comment: nobody signed out', 'anon', $q$select public.edit_design_review_note(gen_random_uuid(), 'x')$q$, 'denied');
 select pg_temp.check('change pictures: the designer can''t ask for changes', 'designer', $q$select public.ask_design_changes(pg_temp.send(1), 'x', '{}')$q$, 'denied');
 select pg_temp.check('change pictures: nobody signed out', 'anon', $q$select public.ask_design_changes(gen_random_uuid(), 'x', '{}')$q$, 'denied');
 select pg_temp.check('change pictures: need a note', 'admin', $q$select pg_temp.ask_with_picture('admin', 1, ' ')$q$, 'error');

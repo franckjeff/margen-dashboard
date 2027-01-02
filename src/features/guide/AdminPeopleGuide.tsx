@@ -61,7 +61,8 @@ export function AdminPeopleSection() {
         the Dashboard emails about its orders. Without one, or without an email address, the email is skipped and the log says
         why. On an organization's page, <Ui>Edit</Ui> on <em>People</em> adds someone already in the Dashboard, removes people and chooses who gets the emails (<Ui>Done</Ui> when
         finished). A contact&apos;s own page shows the same for each organization and factory they&apos;re with, and the Users page
-        shows the person each sign-in belongs to. Factory and club users can manage their own contacts and choose who gets their emails too.
+        shows the person each sign-in belongs to. Factory and club users can manage their own contacts and choose who gets their emails too. Someone
+        without a sign-in gets the same emails without the button into the Dashboard, and replies by email.
       </p>
       <p>
         <strong>A club user at several organizations.</strong> A club user belongs to the organization set on their account and to every

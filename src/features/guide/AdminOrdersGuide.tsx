@@ -161,7 +161,9 @@ export function AdminOrderSection() {
       </p>
       <p>
         Then click <Ui>Send to factory</Ui> at the top of the order and pick the factory. It sees the order from then on, and
-        the person who gets its emails hears about it a few minutes later.
+        the person who gets its emails hears about it a few minutes later. If they can&apos;t sign in, their email has no button:
+        it lists the order&apos;s items and asks them to reply with their job sheet or PI. Replies come to the sender&apos;s address, set on{" "}
+        <Link to="/email-settings">Email settings</Link>.
       </p>
       <h3>Approving the job sheet or PI, then the artwork</h3>
       <p>

@@ -60,7 +60,7 @@ export function AdminTasksSection() {
         <li>
           <strong>Review.</strong> When the Designer sends a version, the task comes to whoever created it (for an automation account, the person
           it works for), with an email. It's first on your <Ui>Tasks</Ui>, and <Ui>Approve</Ui> is at the top of its page. Approving marks it done; <Ui>Ask for changes</Ui> sends it back with your note and any
-          screenshots you drop or paste in, such as the client&apos;s. The Designer then updates the same version for small changes, or starts a new
+          screenshots you drop or paste in, such as the client&apos;s. <Ui>Edit</Ui> under your comment changes its words or removes its screenshots later, without a new email. The Designer then updates the same version for small changes, or starts a new
           one. Any admin can
           decide; automation accounts can&apos;t.
         </li>

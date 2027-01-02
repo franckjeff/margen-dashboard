@@ -50,6 +50,9 @@
 .review-panel.changes_requested { border-left-color: var(--danger); }
 .review-panel h3 { margin: 0 0 2px; }
 .review-panel blockquote { margin: 10px 0; padding-left: 12px; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
+.comment-actions { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
+.earlier-reviews .comment-actions { margin: 4px 0 0; }
+.edit-comment { margin: 10px 0; }
 .review-files { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .review-files li { display: grid; gap: 4px; min-width: 0; align-content: start; }
 .review-files .link-button { overflow-wrap: anywhere; text-align: left; }
