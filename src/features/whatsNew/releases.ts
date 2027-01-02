@@ -15,6 +15,27 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.56.0",
+    date: "2027-01-02",
+    summary: "Edit your comments on designs, and emails that suit contacts who can't sign in.",
+    notes: {
+      admin: [
+        {title: "Edit your design comments", text: "Edit, under a comment you left on a design version, changes its words or removes its screenshots. The task's notes change with it, and the version says it was edited. No new email is sent."},
+        {title: "Emails without a button", text: "A factory's or club's contact who can't sign in no longer gets an Open button in emails about orders. The email asks them to reply instead, and a new order lists its items by size. Contacts who can open the order still get the button."},
+        {title: "Preview both versions", text: "On Email settings, a tick box above the preview of these emails shows what someone who can't sign in gets."},
+      ],
+      factory: [],
+      club: [],
+      marketing: [
+        {title: "Edit your design comments", text: "Edit, under a comment you left on a design version, changes its words or removes its screenshots. The task's notes change with it. No new email is sent."},
+      ],
+      athlete: [],
+      designer: [
+        {title: "Edited comments", text: "Whoever reviewed your design can now edit their comment. The version then says when it was edited, so check it again before you start: no new email is sent."},
+      ],
+    },
+  },
+  {
     version: "1.55.4",
     date: "2026-12-31",
     summary: "Sending a design to an order is steadier.",
